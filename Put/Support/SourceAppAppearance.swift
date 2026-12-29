@@ -71,32 +71,37 @@ enum SourceAppTintResolver {
         let width = 16
         let height = 16
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        guard
-            let bitmapContext = CGContext(
-                data: &pixels,
-                width: width,
-                height: height,
-                bitsPerComponent: 8,
-                bytesPerRow: width * 4,
-                space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            )
-        else {
-            return nil
-        }
+        let didDraw = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard
+                let baseAddress = buffer.bindMemory(to: UInt8.self).baseAddress,
+                let bitmapContext = CGContext(
+                    data: baseAddress,
+                    width: width,
+                    height: height,
+                    bitsPerComponent: 8,
+                    bytesPerRow: width * 4,
+                    space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                )
+            else {
+                return false
+            }
 
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = NSGraphicsContext(
-            cgContext: bitmapContext,
-            flipped: false
-        )
-        image.draw(
-            in: NSRect(x: 0, y: 0, width: width, height: height),
-            from: .zero,
-            operation: .copy,
-            fraction: 1
-        )
-        NSGraphicsContext.restoreGraphicsState()
+            NSGraphicsContext.saveGraphicsState()
+            defer { NSGraphicsContext.restoreGraphicsState() }
+            NSGraphicsContext.current = NSGraphicsContext(
+                cgContext: bitmapContext,
+                flipped: false
+            )
+            image.draw(
+                in: NSRect(x: 0, y: 0, width: width, height: height),
+                from: .zero,
+                operation: .copy,
+                fraction: 1
+            )
+            return true
+        }
+        guard didDraw else { return nil }
 
         var redTotal = 0.0
         var greenTotal = 0.0

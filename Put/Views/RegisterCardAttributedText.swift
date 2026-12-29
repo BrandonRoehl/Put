@@ -5,10 +5,16 @@ import SwiftUI
 enum RegisterCardAttributedText {
     static func make(data: Data?, plainText: String) -> AttributedString {
         if let data,
-            let nsAttributed = RichTextCodec.decodeAttributedString(from: data),
-            let attributed = try? AttributedString(nsAttributed, including: \.appKit)
+            let nsAttributed = RichTextCodec.decodeAttributedString(from: data)
         {
-            return attributed
+            let preview = NSMutableAttributedString(attributedString: nsAttributed)
+            preview.removeAttribute(
+                .foregroundColor,
+                range: NSRange(location: 0, length: preview.length)
+            )
+            if let attributed = try? AttributedString(preview, including: \.appKit) {
+                return attributed
+            }
         }
         return AttributedString(plainText)
     }

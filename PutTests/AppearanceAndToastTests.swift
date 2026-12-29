@@ -8,14 +8,27 @@ import Testing
 
 struct SourceAppAppearanceTests {
     private func solidImage(_ color: CGColor) -> NSImage {
-        let image = NSImage(size: NSSize(width: 32, height: 32))
-        image.lockFocus()
-        if let context = NSGraphicsContext.current?.cgContext {
-            context.setFillColor(color)
-            context.fill(CGRect(x: 0, y: 0, width: 32, height: 32))
+        let width = 32
+        let height = 32
+        guard
+            let context = CGContext(
+                data: nil,
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+        else {
+            return NSImage(size: NSSize(width: width, height: height))
         }
-        image.unlockFocus()
-        return image
+        context.setFillColor(color)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        guard let image = context.makeImage() else {
+            return NSImage(size: NSSize(width: width, height: height))
+        }
+        return NSImage(cgImage: image, size: NSSize(width: width, height: height))
     }
 
     @Test func missingOrUnusableIconFallsBackToNeutralGrayTint() {
