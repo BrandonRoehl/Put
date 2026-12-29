@@ -59,16 +59,11 @@ struct SettingsShortcutsView: View {
             }
         }
         .formStyle(.grouped)
-        .onChange(of: model.recordingAction) { _, action in
-            updateKeyMonitor(isRecording: action != nil)
-            if action == nil {
-                recordingFocus = nil
-            }
+        .onChange(of: model.recordingAction) { _, _ in
+            reconcileRecordingState()
         }
-        .onChange(of: recordingFocus) { _, focused in
-            if model.recordingAction != nil, focused != model.recordingAction {
-                model.cancelRecording()
-            }
+        .onChange(of: recordingFocus) { _, _ in
+            reconcileRecordingState()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) {
             _ in
@@ -155,6 +150,20 @@ struct SettingsShortcutsView: View {
             .font(.system(size: 11))
             .foregroundStyle(.red)
             .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Recording stays active only while the row matching `recordingAction` holds focus.
+    private func reconcileRecordingState() {
+        guard let action = model.recordingAction else {
+            recordingFocus = nil
+            updateKeyMonitor(isRecording: false)
+            return
+        }
+        guard recordingFocus == action else {
+            model.cancelRecording()
+            return
+        }
+        updateKeyMonitor(isRecording: true)
     }
 
     private func updateKeyMonitor(isRecording: Bool) {

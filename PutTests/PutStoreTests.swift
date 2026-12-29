@@ -101,11 +101,11 @@ struct PutStoreTests {
         #expect(try store.register(id: firstID)?.entryTime == updated.entryTime)
     }
 
-    @Test func remoteUpsertPreservesLocalOnlyFields() throws {
+    @Test func remoteUpsertPreservesLocalFields() throws {
         let store = try StorageFixtures.makeStore()
         try store.savePutboard(.clipboardHistory())
         let id = UUID()
-        let payload = Data([1, 2, 3])
+        let payload = try JSONEncoder().encode(PasteboardSnapshot.plainText("local text"))
         let metadata = Data([4, 5, 6])
         try store.saveRegister(
             RegisterSnapshot(
@@ -140,9 +140,11 @@ struct PutStoreTests {
         #expect(stored.text == "remote text")
         #expect(stored.sourceAppBundleID == "com.example.App")
         #expect(stored.sourceAppName == "Example")
-        #expect(stored.snapshotPayload == payload)
+        #expect(stored.snapshotPayload == nil)
         #expect(stored.localMetadataPayload == metadata)
         #expect(stored.isSyncEligible == true)
+        let plan = try #require(CommitPlanner.plan(for: stored))
+        #expect(plan.pasteboardSnapshot == .plainText("remote text"))
     }
 
     @Test func richTextAndLinkPayloadsProjectAndSurviveRemoteUpsert() throws {

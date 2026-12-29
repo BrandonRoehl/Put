@@ -152,9 +152,8 @@ final class SwiftDataPutStore: PutStore {
         target.putboardID = register.putboardID ?? PutboardIdentifiers.clipboardHistory
         target.kindRawValue = register.kind.rawValue
         target.text = register.text
-        if let payloadData = register.payloadData {
-            target.snapshotPayload = payloadData
-        }
+        // Synced payloads are remote-authoritative; Source app and local payloads stay local.
+        target.snapshotPayload = register.payloadData
         target.isSyncEligible = true
         target.captureTime = register.captureTime
         target.entryTime = register.entryTime
