@@ -71,13 +71,6 @@ final class AppMenuController: NSObject {
         var options: [NSApplication.AboutPanelOptionKey: Any] = [
             .applicationName: "Put"
         ]
-        if let icon = AppSymbols.image(
-            named: AppSymbols.appSymbolName,
-            pointSize: 96,
-            template: false
-        ) {
-            options[.applicationIcon] = icon
-        }
         let info = Bundle.main.infoDictionary
         if let shortVersion = info?["CFBundleShortVersionString"] as? String {
             options[.applicationVersion] = shortVersion

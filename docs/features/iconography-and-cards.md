@@ -1,12 +1,12 @@
 # Iconography and cards
 
-All iconography uses SF Symbols. No custom "P" logo for now.
+App branding uses the layered Register Stack Icon Composer icon and its matching titlebar template. Register, Putboard, and control iconography uses SF Symbols.
 
 ## Symbol mapping
 
 | Meaning | Symbol | Notes |
 | --- | --- | --- |
-| Put / the app | `document.on.clipboard.fill` | Hierarchical rendering; menu bar status item, About, app references everywhere |
+| Put / the app | `AppIcon.icon` / `AppTitlebar` | Layered Register Stack app icon; matching vector template for the menu bar and empty state |
 | Putboard | `clipboard.fill` | Tinted with the Putboard color on tabs; menus, dialogs, empty custom Putboard |
 | Text Register | `text.page` | |
 | Rich-text Register | `richtext.page` | Used when no higher-priority Files or Link classification applies |
@@ -57,7 +57,7 @@ For the snapshot card, any missing referenced file overrides the icon with `ques
   - Left: Quick Paste badge (`⌘1`…`⌘9`) on first nine cards, shown only while the configured Quick Paste modifier is held.
   - Center: "N characters" (grapheme count of plain projection) for single-item text/rich/link; "1 file"/"N files" for files; "1 image"/"N images" for images; "N items" for other multi-item snapshots.
   - Right: configured Plain Text Mode modifier glyph while that modifier is held; otherwise empty.
-- Selection: blue focus ring around the selected card; first card selected on open.
+- Selection: accent-purple focus ring (`#8055E9`) around the selected card; first card selected on open.
 - Hover: click affordance only, does not change selection.
 
 ## Overlay chrome
@@ -65,6 +65,6 @@ For the snapshot card, any missing referenced file overrides the icon with `ques
 - Background: Liquid Glass, Exposé-style, bottom-anchored full-width panel with rounded top corners.
 - Top bar: search icon, horizontally scrollable Putboard tab strip (edge fades when overflowing, centered when fitting), `+`, and ellipsis at right.
 - Empty states:
-  - Clipboard History: `document.on.clipboard.fill` + "Copy something and it will appear here."
+  - Clipboard History: `AppTitlebar` + "Copy something and it will appear here."
   - Custom Putboard: `clipboard.fill` + "Move Registers here to keep them."
   - Search: `magnifyingglass` + "No matching Registers."

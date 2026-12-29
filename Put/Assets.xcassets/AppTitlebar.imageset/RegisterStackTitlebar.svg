@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 64 64" role="img" aria-labelledby="title desc">
+<title id="title">Put — Register Stack Titlebar</title>
+<desc id="desc">Monochrome template variant using the same angled card geometry as the Register Stack app icon.</desc>
+<defs>
+<mask id="front-card-cutout" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+<rect width="1024" height="1024" fill="#FFF"/>
+<rect x="242" y="220" width="532" height="548" rx="82" fill="#000"/>
+</mask>
+</defs>
+<g transform="translate(-3 -1) scale(0.075)">
+<g mask="url(#front-card-cutout)">
+<rect x="184" y="314" width="506" height="456" rx="76" fill="none" stroke="#000" stroke-width="28" transform="rotate(-8 437 542)"/>
+<rect x="292" y="270" width="506" height="476" rx="76" fill="none" stroke="#000" stroke-width="28" transform="rotate(7 545 508)"/>
+</g>
+<rect x="242" y="220" width="532" height="548" rx="82" fill="none" stroke="#000" stroke-width="48"/>
+<rect x="394" y="174" width="228" height="112" rx="56" fill="#000"/>
+<rect x="330" y="364" width="356" height="38" rx="19" fill="#000"/>
+<rect x="330" y="458" width="302" height="38" rx="19" fill="#000"/>
+<rect x="330" y="552" width="246" height="38" rx="19" fill="#000"/>
+<circle cx="350" cy="666" r="24" fill="#000"/>
+<rect x="394" y="646" width="188" height="38" rx="19" fill="#000"/>
+</g>
+</svg>

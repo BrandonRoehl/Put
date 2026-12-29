@@ -4,9 +4,10 @@ import SwiftUI
 struct EmptyClipboardHistoryView: View {
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: "document.on.clipboard.fill")
-                .font(.system(size: 38, weight: .regular))
-                .symbolRenderingMode(.hierarchical)
+            Image(AppSymbols.appTitlebarImageName)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 42, height: 42)
                 .foregroundStyle(.white.opacity(0.88))
                 .accessibilityHidden(true)
             Text("Copy something and it will appear here.")

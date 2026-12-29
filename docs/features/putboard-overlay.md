@@ -10,7 +10,7 @@ The **Putboard overlay** is the borderless panel opened by Activate Put, the men
 - Appears with fade/slide; slide is suppressed when Reduce Motion is enabled.
 - Esc or clicking outside dismisses; pressing Activate Put or the menu bar icon while open toggles it closed.
 - Closing resets search, clears selection, and resets scroll. Reopening shows the last viewed Putboard, scrolled to the left with the first card selected.
-- Selection outline: blue focus ring around the selected card.
+- Selection outline: accent-purple focus ring (`#8055E9`) around the selected card.
 
 ## Top bar
 
@@ -48,6 +48,6 @@ The **Putboard overlay** is the borderless panel opened by Activate Put, the men
 
 ## Empty states
 
-- Empty Clipboard History: `document.on.clipboard.fill` + "Copy something and it will appear here."
+- Empty Clipboard History: `AppTitlebar` + "Copy something and it will appear here."
 - Empty custom Putboard: `clipboard.fill` + "Move Registers here to keep them."
 - No search results: `magnifyingglass` + "No matching Registers."

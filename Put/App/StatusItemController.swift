@@ -17,11 +17,7 @@ final class StatusItemController: NSObject {
 
     private func configureButton() {
         guard let button = statusItem.button else { return }
-        button.image = AppSymbols.image(
-            named: AppSymbols.appSymbolName,
-            pointSize: 15,
-            template: true
-        )
+        button.image = AppSymbols.appTitlebarImage(pointSize: 18)
         button.imageScaling = .scaleProportionallyDown
         button.toolTip = "Put"
         button.setAccessibilityLabel("Put")

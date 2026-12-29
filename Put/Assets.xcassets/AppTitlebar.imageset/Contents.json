@@ -1,0 +1,16 @@
+{
+  "images" : [
+    {
+      "filename" : "RegisterStackTitlebar.svg",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  },
+  "properties" : {
+    "preserves-vector-representations" : true,
+    "template-rendering-intent" : "template"
+  }
+}

@@ -4,7 +4,7 @@ Put runs as a menu-bar agent (`LSUIElement`, no Dock icon).
 
 ## Status item
 
-- Icon: `document.on.clipboard.fill` with hierarchical rendering, template-styled for the menu bar.
+- Icon: `AppTitlebar`, the Register Stack vector template matched to the app icon.
 - Left-click toggles the Putboard overlay (same as Activate Put: ⇧⌘V).
 - Right-click / control-click shows the app menu.
 - Unchecking "Show Put icon in the menu bar" hides the status item; the global hotkeys keep working and no Dock icon appears.

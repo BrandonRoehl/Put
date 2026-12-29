@@ -50,6 +50,34 @@ struct SourceAppAppearanceTests {
     }
 }
 
+@MainActor
+struct AppBrandingTests {
+    @Test func registerStackAppIconIsBundled() throws {
+        let info = try #require(Bundle.main.infoDictionary)
+        #expect(info["CFBundleIconFile"] as? String == "AppIcon")
+        #expect(info["CFBundleIconName"] as? String == "AppIcon")
+        #expect(Bundle.main.path(forResource: "AppIcon", ofType: "icns") != nil)
+    }
+
+    @Test func registerStackTitlebarUsesCustomTemplateAsset() throws {
+        let image = try #require(AppSymbols.appTitlebarImage(pointSize: 18))
+        #expect(AppSymbols.appTitlebarImageName == "AppTitlebar")
+        #expect(image.isTemplate)
+        #expect(image.size.width == 18)
+        #expect(image.size.height == 18)
+        #expect(image.accessibilityDescription == "Put")
+    }
+
+    @Test func accentMatchesRegisterStackPurple() throws {
+        let accent = try #require(NSColor(named: "AccentColor"))
+        let color = try #require(accent.usingColorSpace(.sRGB))
+        #expect(abs(color.redComponent - 128.0 / 255.0) < 0.002)
+        #expect(abs(color.greenComponent - 85.0 / 255.0) < 0.002)
+        #expect(abs(color.blueComponent - 233.0 / 255.0) < 0.002)
+        #expect(color.alphaComponent == 1)
+    }
+}
+
 struct ToastPresentationTests {
     @Test func copyOnlyToastTimingAndKeycapMatchSpec() {
         let toast = ToastSpec.copyOnly

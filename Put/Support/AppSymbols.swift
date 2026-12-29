@@ -1,24 +1,20 @@
 import AppKit
 
-/// Shared SF Symbol helpers for app chrome.
+/// Shared app-branding image helpers. Content and Putboard iconography uses SF Symbols.
 enum AppSymbols {
-    static let appSymbolName = "document.on.clipboard.fill"
+    static let appTitlebarImageName = "AppTitlebar"
 
-    static func image(
-        named name: String,
-        pointSize: CGFloat,
-        weight: NSFont.Weight = .regular,
-        template: Bool
-    ) -> NSImage? {
-        let base = NSImage.SymbolConfiguration(pointSize: pointSize, weight: weight)
-        let hierarchical = NSImage.SymbolConfiguration(hierarchicalColor: .labelColor)
+    static func appTitlebarImage(pointSize: CGFloat, template: Bool = true) -> NSImage? {
         guard
-            let image = NSImage(systemSymbolName: name, accessibilityDescription: "Put")?
-                .withSymbolConfiguration(base.applying(hierarchical))
+            let source = NSImage(named: appTitlebarImageName),
+            let image = source.copy() as? NSImage
         else {
             return nil
         }
+        let aspectRatio = source.size.height / source.size.width
+        image.size = NSSize(width: pointSize, height: pointSize * aspectRatio)
         image.isTemplate = template
+        image.accessibilityDescription = "Put"
         return image
     }
 }

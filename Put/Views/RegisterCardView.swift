@@ -42,7 +42,7 @@ struct RegisterCardView: View {
         .clipShape(cardShape)
         .overlay {
             cardShape.strokeBorder(
-                isSelected ? Color.blue : Color.clear,
+                isSelected ? Color.accentColor : Color.clear,
                 lineWidth: 3
             )
         }
