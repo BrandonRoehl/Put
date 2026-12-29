@@ -4,12 +4,18 @@ import SwiftUI
 /// Owns the single fixed 660×500 Settings window and presents it from the app menu.
 @MainActor
 final class SettingsWindowController: NSObject, NSWindowDelegate {
-    private let model: GeneralSettingsModel
+    private let generalModel: GeneralSettingsModel
+    private let shortcutsModel: ShortcutsSettingsModel
     private let rulesModel: CaptureRulesModel
     private var window: NSWindow?
 
-    init(model: GeneralSettingsModel, rulesModel: CaptureRulesModel) {
-        self.model = model
+    init(
+        generalModel: GeneralSettingsModel,
+        shortcutsModel: ShortcutsSettingsModel,
+        rulesModel: CaptureRulesModel
+    ) {
+        self.generalModel = generalModel
+        self.shortcutsModel = shortcutsModel
         self.rulesModel = rulesModel
         super.init()
     }
@@ -54,7 +60,11 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
     private func makeContent() -> NSView {
         NSHostingView(
-            rootView: SettingsRootView(model: model, rulesModel: rulesModel)
+            rootView: SettingsRootView(
+                generalModel: generalModel,
+                shortcutsModel: shortcutsModel,
+                rulesModel: rulesModel
+            )
         )
     }
 }

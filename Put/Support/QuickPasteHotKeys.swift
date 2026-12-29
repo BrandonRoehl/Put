@@ -2,6 +2,8 @@ import Carbon
 import Foundation
 
 /// Registration seam shared by production Carbon hotkeys and test fakes.
+/// `register` replaces any existing registration for `id`; if the new binding fails,
+/// the previous registration for `id` stays active. A successful replacement removes the old one.
 @MainActor
 protocol HotKeyRegistering: AnyObject {
     @discardableResult

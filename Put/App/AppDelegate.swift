@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var directPaste: DirectPasteCoordinator?
     private var generalSettingsModel: GeneralSettingsModel?
     private var captureRulesModel: CaptureRulesModel?
+    private var shortcutsSettingsModel: ShortcutsSettingsModel?
     private var settingsWindowController: SettingsWindowController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -117,6 +118,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             commitExecutor: commitExecutor,
             directPaste: directPaste,
             accessController: accessController,
+            plainTextModifier: (try? store.plainTextModifier()) ?? .shift,
+            quickPasteModifier: (try? store.quickPasteModifier()) ?? .command,
             quickPasteRegistrar: hotKeyCenter
         )
         self.overlayController = overlayController
@@ -148,12 +151,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         )
         self.generalSettingsModel = settingsModel
+        let shortcutsModel = ShortcutsSettingsModel(
+            store: store,
+            registrar: hotKeyCenter,
+            onHotKeyAction: { [weak overlayController] action in
+                switch action {
+                case .activatePut:
+                    overlayController?.toggle()
+                case .showNextPutboard:
+                    overlayController?.showNextPutboard()
+                case .showPreviousPutboard:
+                    overlayController?.showPreviousPutboard()
+                }
+            },
+            onQuickPasteModifierChange: { [weak overlayController] modifier in
+                overlayController?.quickPasteModifier = modifier
+            },
+            onPlainTextModifierChange: { [weak overlayController] modifier in
+                overlayController?.plainTextModifier = modifier
+            }
+        )
+        self.shortcutsSettingsModel = shortcutsModel
         self.settingsWindowController = SettingsWindowController(
-            model: settingsModel,
+            generalModel: settingsModel,
+            shortcutsModel: shortcutsModel,
             rulesModel: rulesModel
         )
-
-        registerGlobalHotKeys(store: store, center: hotKeyCenter, controller: overlayController)
 
         accessController.start()
         monitor.start()
@@ -174,41 +197,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showSettings() {
         settingsWindowController?.show()
-    }
-
-    private func registerGlobalHotKeys(
-        store: any PutStore,
-        center: GlobalHotKeyCenter,
-        controller: OverlayController
-    ) {
-        let registrations: [(HotKeyAction, UInt32, () -> Void)] = [
-            (
-                .activatePut,
-                GlobalHotKeyID.activatePut,
-                { [weak controller] in controller?.toggle() }
-            ),
-            (
-                .showNextPutboard,
-                GlobalHotKeyID.showNextPutboard,
-                { [weak controller] in controller?.showNextPutboard() }
-            ),
-            (
-                .showPreviousPutboard,
-                GlobalHotKeyID.showPreviousPutboard,
-                { [weak controller] in controller?.showPreviousPutboard() }
-            ),
-        ]
-        for (action, id, handler) in registrations {
-            let binding: HotKeyBinding?
-            do {
-                binding = try store.hotKeyBinding(for: action)
-            } catch {
-                binding = action.defaultBinding
-            }
-            if let binding {
-                center.register(binding: binding, id: id, action: handler)
-            }
-        }
     }
 
     private static func managedFilesRoot() -> URL {
