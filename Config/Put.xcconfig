@@ -1,0 +1,25 @@
+// Shared build configuration values, tracked in git.
+//
+// Local overrides belong in Local.xcconfig, which is gitignored and included
+// below. Because the include comes last, any values defined there win.
+//
+// To override locally, copy Local.xcconfig.example to Local.xcconfig and edit
+// the bundle identifier and/or development team.
+//
+// Distribution mode (App Sandbox) and Direct Paste support are set per target
+// in the project so the Put, Put Copy-Only, and Put MAS schemes can share the
+// Debug and Release build configurations.
+
+PRODUCT_BUNDLE_IDENTIFIER = com.brandonroehl.Put
+DEVELOPMENT_TEAM = V7JGZY6Z4Z
+
+MARKETING_VERSION = 1.0
+CURRENT_PROJECT_VERSION = 1
+
+MACOSX_DEPLOYMENT_TARGET = 27.3
+ENABLE_HARDENED_RUNTIME = YES
+
+INFOPLIST_KEY_LSUIElement = YES
+INFOPLIST_KEY_NSHumanReadableCopyright = Copyright © 2026 Brandon Roehl. All rights reserved.
+
+#include? "Local.xcconfig"

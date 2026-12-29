@@ -1,0 +1,8 @@
+// Copy this file to Local.xcconfig to override build settings on this Mac
+// without changing the values tracked in git. Local.xcconfig is gitignored.
+//
+// Only the settings you list here are overridden; everything else continues to
+// come from Put.xcconfig.
+
+PRODUCT_BUNDLE_IDENTIFIER = com.yourname.put
+DEVELOPMENT_TEAM = YOURTEAMID
