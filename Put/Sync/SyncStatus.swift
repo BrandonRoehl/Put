@@ -76,7 +76,7 @@ final class SyncSettingsModel {
 
         let availability = await accountChecker.checkAvailability()
         guard availability == .available else {
-            fail(with: .iCloudUnavailable)
+            fail(with: availability == .missingEntitlement ? .setupFailed : .iCloudUnavailable)
             return
         }
         do {

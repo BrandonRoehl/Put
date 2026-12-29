@@ -9,6 +9,45 @@ struct SyncEntitlementsTests {
             .deletingLastPathComponent()
     }
 
+    @Test func cloudKitEntitlementRequiresCloudKitServiceAndContainer() {
+        let container = PutStoreConfiguration.cloudKitContainerIdentifier
+        #expect(
+            CloudKitEntitlements.hasCloudKitAccess(
+                services: ["CloudKit"],
+                containers: [container],
+                containerIdentifier: container
+            )
+        )
+        #expect(
+            !CloudKitEntitlements.hasCloudKitAccess(
+                services: ["CloudKit"],
+                containers: [],
+                containerIdentifier: container
+            )
+        )
+        #expect(
+            !CloudKitEntitlements.hasCloudKitAccess(
+                services: [],
+                containers: [container],
+                containerIdentifier: container
+            )
+        )
+        #expect(
+            !CloudKitEntitlements.hasCloudKitAccess(
+                services: ["CloudKit"],
+                containers: ["iCloud.com.example.Other"],
+                containerIdentifier: container
+            )
+        )
+        #expect(
+            !CloudKitEntitlements.hasCloudKitAccess(
+                services: nil,
+                containers: nil,
+                containerIdentifier: container
+            )
+        )
+    }
+
     @Test func entitlementsFileConfiguresCloudKitAndNetworkForAllTargets() throws {
         let root = Self.repositoryRoot
         let entitlementsURL = root.appendingPathComponent("Config/Put.entitlements")

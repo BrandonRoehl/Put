@@ -134,6 +134,34 @@ struct SyncModelTests {
         #expect(try uploadStore.historyCapacity() == 100)
     }
 
+    @Test func missingCloudKitEntitlementRevertsOffWithSetupFailureStatus() async throws {
+        let store = try StorageFixtures.makeStore()
+        try StorageFixtures.seed(store)
+        let factory = SyncTestTransportFactory()
+        let checker = FakeCloudAccountChecker(availability: .missingEntitlement)
+        let (model, _) = SyncTestFixtures.makeModel(
+            store: store,
+            factory: factory,
+            checker: checker
+        )
+
+        await model.setEnabled(true)
+        #expect(!model.isEnabled)
+        #expect(model.status == .setupFailed)
+        #expect(factory.transports.isEmpty)
+        #expect(try !store.iCloudSyncEnabled())
+    }
+
+    @Test func cloudAccountCheckerSkipsCloudKitProbeWithoutEntitlement() async {
+        var checkCount = 0
+        let checker = SystemCloudAccountChecker {
+            checkCount += 1
+            return false
+        }
+        #expect(await checker.checkAvailability() == .missingEntitlement)
+        #expect(checkCount == 1)
+    }
+
     @Test func statusLabelsAndPresentationExposeOnlyTruthfulAutomaticStates() {
         #expect(SyncStatus.off.label == "Off")
         #expect(SyncStatus.on.label == "On")
