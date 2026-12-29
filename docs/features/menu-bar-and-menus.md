@@ -1,0 +1,30 @@
+# Menu bar and menus
+
+Put runs as a menu-bar agent (`LSUIElement`, no Dock icon).
+
+## Status item
+
+- Icon: `document.on.clipboard.fill` with hierarchical rendering, template-styled for the menu bar.
+- Left-click toggles the Putboard overlay (same as Activate Put: ⇧⌘V).
+- Right-click / control-click shows the app menu.
+- Unchecking "Show Put icon in the menu bar" hides the status item; the global hotkeys keep working and no Dock icon appears.
+
+## App menu
+
+Presented from the status-item right-click and the overlay's ellipsis button:
+
+- Preferences… (⌘,): opens the Settings window (General by default).
+- About Put: standard About panel (app symbol, name Put, version/build, copyright).
+- Help ▸: "Put Help" opens the repository README/docs in the default browser.
+- Quit Put (⌘Q).
+
+## Launch behavior
+
+- Manual launch (Finder, Spotlight, Launchpad, Xcode run): Put starts, adds the menu bar item, and opens the Putboard overlay once so the user sees it launch.
+- Background/login launch (Launch Put on system startup via `SMAppService.mainApp`): Put only adds the menu bar item and does not open the Putboard overlay.
+- Launch reason is captured at `applicationDidFinishLaunching` from the Apple event (`kAEOpenApplication` with `keyAELaunchedAsLogInItem`).
+- There is no first-launch onboarding screen and no automatic overlay on background launch.
+
+## Status item visibility edge
+
+If the menu bar icon is hidden and the user has no global shortcut bound, Put remains a background agent; Preferences remains reachable via the app menu while the overlay is open or by reopening the app manually.

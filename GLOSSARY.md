@@ -1,0 +1,49 @@
+# Put
+
+A macOS clipboard history and Putboard app. It captures what you copy as Registers, keeps them in Clipboard History, and lets you organize them into Putboards.
+
+## Language
+
+### Capture and navigation
+
+**Register**:
+One captured pasteboard snapshot: the complete clipboard state produced by a single copy event, including every item and representation (e.g. copying seven files at once is one Register). A Register belongs to exactly one **Putboard** at a time.
+_Avoid_: Clip, entry, item, card
+
+**Putboard**:
+A named, colored collection of **Registers**, shown as a tab in the Putboard overlay. Every **Register** belongs to exactly one Putboard.
+_Avoid_: Pinboard, board, tab
+
+**Clipboard History**:
+The built-in, undeletable **Putboard** that captures arrive in automatically. It is the only Putboard bound by **history capacity**.
+_Avoid_: History, clipboard list
+
+**History capacity**:
+The maximum number of **Registers** held by **Clipboard History** (100, 1,000, 10,000, or 100,000; default 1,000). Custom **Putboards** are not capped.
+_Avoid_: History limit, retention
+
+**Putboard overlay**:
+The borderless panel opened by Activate Put that shows the Putboard tab bar and the active **Putboard**'s **Registers**.
+_Avoid_: Paste window, clipboard window, popup
+
+**Source app**:
+The frontmost application when a **Register** was captured.
+_Avoid_: Origin app, source
+
+**Register kind**:
+The classification of a **Register** for card rendering and iconography (text, rich text, link, image, or files).
+_Avoid_: Type, category, content type
+
+**Referenced file**:
+A file on disk that a **Register** points to by reference instead of storing its bytes.
+_Avoid_: Linked file, external file
+
+**Local-only Register**:
+A **Register** containing image or file data (including embedded attachments) that never leaves the device.
+_Avoid_: Unsynced clip, local clip
+
+### Pasting
+
+**Direct Paste**:
+An optional action that inserts a **Register** into the previous app by simulating a paste. It requires Accessibility permission and is unavailable in the Mac App Store build.
+_Avoid_: Auto-paste

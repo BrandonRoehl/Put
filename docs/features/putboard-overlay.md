@@ -1,0 +1,53 @@
+# Putboard overlay
+
+The **Putboard overlay** is the borderless panel opened by Activate Put, the menu bar icon, or a manual app launch.
+
+## Presentation
+
+- Bottom-anchored, full-width, non-activating panel on the screen containing the mouse, above other apps and on the active Space.
+- Background uses Liquid Glass (Exposé-style); rounded top corners; fixed height `clamp(screenHeight / 3, 300, 420)` pt.
+- The previously active app stays frontmost/focused; the overlay becomes key for keyboard input without activating Put in the Dock (Put is a menu-bar agent, no Dock icon).
+- Appears with fade/slide; slide is suppressed when Reduce Motion is enabled.
+- Esc or clicking outside dismisses; pressing Activate Put or the menu bar icon while open toggles it closed.
+- Closing resets search, clears selection, and resets scroll. Reopening shows the last viewed Putboard, scrolled to the left with the first card selected.
+- Selection outline: blue focus ring around the selected card.
+
+## Top bar
+
+- Center cluster: search icon (`magnifyingglass`), Putboard tab strip, `+` button.
+- Right: ellipsis (`ellipsis`) button opening the app menu (Preferences…, About Put, Help ▸, Quit Put).
+- Tabs are horizontally scrollable with edge fades when overflowing; centered when they fit.
+- Clicking search icon or pressing ⌘F expands/focuses the search field in the top bar.
+
+## Cards
+
+- Horizontal strip of Register cards with the next card peeking at the right edge.
+- Header: Source app tint (pastel from the Source app icon's dominant color, neutral gray fallback), Register-kind icon + kind label + relative capture time on the left; Source app icon at top right. White text.
+- Body template by Register kind:
+  - Text: ruled-paper body with monospaced preview.
+  - Rich text: clean white body rendering the attributed preview.
+  - Link: clean white body showing the URL text.
+  - Image: thumbnail crop.
+  - Files: filename rows with file icons.
+  - Missing reference: filename row with warning styling.
+  - Mixed snapshot: stacked preview of the first few items.
+- Footer:
+  - Left: Quick Paste badge (`⌘1`…`⌘9`) on the first nine cards, visible only while the Quick Paste modifier is held.
+  - Center: `N characters` for text/rich text/link (grapheme count of the plain projection), `1 file`/`N files` for files (zips count as files), `1 image`/`N images` for images, `N items` for mixed snapshots.
+  - Right: Plain Text Mode modifier glyph (e.g. `⇧`) visible only while that modifier is held; otherwise empty.
+- Selection: first card selected on open; left/right arrows move selection and scroll into view; hover shows only click affordance and does not move selection; Enter commits selection; single click commits the clicked card.
+- Quick Paste: ⌘1…⌘9 (or configured modifier) commits the matching card immediately while the overlay is open, even if search is focused; combines with the Plain Text Mode modifier.
+
+## Search
+
+- Scope: current Putboard only; live, case- and diacritic-insensitive substring match.
+- Searched fields: Register plain/rich-text content, link URLs, referenced file names, Source app name. No OCR for images.
+- Filtered cards keep order and Quick Paste slots renumber 1–9 over the filtered list.
+- Switching Putboard clears the query. Esc with a non-empty query clears it first; next Esc closes the overlay. Closing clears search.
+- Clicking the search icon again closes/clears search.
+
+## Empty states
+
+- Empty Clipboard History: `document.on.clipboard.fill` + "Copy something and it will appear here."
+- Empty custom Putboard: `clipboard.fill` + "Move Registers here to keep them."
+- No search results: `magnifyingglass` + "No matching Registers."
