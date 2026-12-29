@@ -36,6 +36,7 @@ final class ProjectedRegister {
     var putboardID: UUID?
     var kindRawValue: String = "text"
     var text: String?
+    var payloadData: Data?
     var captureTime: Date?
     var entryTime: Date?
     var updatedAt: Date?
@@ -45,6 +46,7 @@ final class ProjectedRegister {
         putboardID: UUID? = nil,
         kindRawValue: String = RegisterKind.text.rawValue,
         text: String? = nil,
+        payloadData: Data? = nil,
         captureTime: Date? = nil,
         entryTime: Date? = nil,
         updatedAt: Date? = nil
@@ -53,6 +55,7 @@ final class ProjectedRegister {
         self.putboardID = putboardID
         self.kindRawValue = kindRawValue
         self.text = text
+        self.payloadData = payloadData
         self.captureTime = captureTime
         self.entryTime = entryTime
         self.updatedAt = updatedAt

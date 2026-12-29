@@ -83,6 +83,9 @@ extension AppDelegate {
         self.directPaste = directPaste
 
         let overlayStore = OverlayStore(store: store, fileReferences: fileReferences)
+        overlayStore.onNotice = { [weak toastController] spec in
+            toastController?.show(spec)
+        }
         overlayStore.alwaysPastePlainText =
             (try? store.alwaysPastePlainText()) ?? GeneralSettingDefaults.alwaysPastePlainText
         self.overlayStore = overlayStore

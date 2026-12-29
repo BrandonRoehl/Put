@@ -34,6 +34,9 @@ final class OverlayStore {
     @ObservationIgnored
     var onStoreMutated: (() -> Void)?
 
+    @ObservationIgnored
+    var onNotice: ((ToastSpec) -> Void)?
+
     init(
         store: (any PutStore)? = nil,
         fileReferences: (any FileReferenceServicing)? = nil,
@@ -203,6 +206,10 @@ final class OverlayStore {
 
     func storeDidMutate() {
         onStoreMutated?()
+    }
+
+    func showNotice(_ message: String) {
+        onNotice?(.notice(message: message))
     }
 
     func setActivePutboardID(_ id: UUID) {

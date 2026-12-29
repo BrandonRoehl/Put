@@ -92,6 +92,16 @@ struct RegisterSnapshot: Equatable, Sendable {
         return try? JSONDecoder().decode(PasteboardSnapshot.self, from: snapshotPayload)
     }
 
+    /// Sanitized snapshot containing only sync-safe representations, encoded for projection.
+    var syncSafeSnapshotPayload: Data? {
+        guard let safe = capturedSnapshot?.syncSafe,
+            let encoded = try? JSONEncoder().encode(safe)
+        else {
+            return nil
+        }
+        return encoded
+    }
+
     var persistedByteCount: Int {
         RegisterByteAccounting.persistedBytes(for: self)
     }
@@ -103,6 +113,7 @@ struct ProjectedRegisterSnapshot: Equatable, Sendable {
     var putboardID: UUID?
     var kind: RegisterKind
     var text: String?
+    var payloadData: Data?
     var captureTime: Date?
     var entryTime: Date?
     var updatedAt: Date?
@@ -112,6 +123,7 @@ struct ProjectedRegisterSnapshot: Equatable, Sendable {
         putboardID: UUID?,
         kind: RegisterKind,
         text: String? = nil,
+        payloadData: Data? = nil,
         captureTime: Date? = nil,
         entryTime: Date? = nil,
         updatedAt: Date? = nil
@@ -120,6 +132,7 @@ struct ProjectedRegisterSnapshot: Equatable, Sendable {
         self.putboardID = putboardID
         self.kind = kind
         self.text = text
+        self.payloadData = payloadData
         self.captureTime = captureTime
         self.entryTime = entryTime
         self.updatedAt = updatedAt

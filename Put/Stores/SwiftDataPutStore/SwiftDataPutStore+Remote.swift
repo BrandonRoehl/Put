@@ -89,11 +89,8 @@ private extension SwiftDataPutStore {
         target.putboardID = ownerID
         target.kindRawValue = register.kind.rawValue
         target.text = register.text
-        target.sourceAppBundleID = nil
-        target.sourceAppName = nil
-        target.snapshotPayload = nil
-        target.localPayload = nil
-        target.localMetadataPayload = nil
+        // Synced payloads are remote-authoritative; Source app and local payloads stay local.
+        target.snapshotPayload = register.payloadData
         target.isSyncEligible = true
         target.captureTime = register.captureTime
         target.entryTime = register.entryTime

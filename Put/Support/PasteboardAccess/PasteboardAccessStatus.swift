@@ -64,7 +64,8 @@ struct PasteboardAccessSettings: Equatable, Sendable {
     static let openSystemSettingsTitle = "Open System Settings…"
     static let systemSettingsURL = URL(
         string:
-            "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Pasteboard"
+            "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension"
+            + "?Privacy_Pasteboard"
     )!
     static let legacySystemSettingsURL = URL(
         string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Pasteboard"

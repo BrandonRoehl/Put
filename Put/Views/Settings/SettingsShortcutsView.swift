@@ -5,6 +5,8 @@ import SwiftUI
 struct SettingsShortcutsView: View {
     let model: ShortcutsSettingsModel
     @State private var keyMonitor: Any?
+    @State private var hostWindowNumber: Int?
+    @FocusState private var recordingFocus: HotKeyAction?
 
     var body: some View {
         Form {
@@ -19,7 +21,8 @@ struct SettingsShortcutsView: View {
                 Text(ShortcutsPresentation.globalSectionTitle)
             } footer: {
                 Text(
-                    "Global shortcuts use Carbon and work without Accessibility or Input Monitoring."
+                    "Global shortcuts use Carbon and work without Accessibility "
+                        + "or Input Monitoring."
                 )
             }
             Section {
@@ -57,8 +60,24 @@ struct SettingsShortcutsView: View {
             }
         }
         .formStyle(.grouped)
-        .onChange(of: model.recordingAction) { _, action in
-            updateKeyMonitor(isRecording: action != nil)
+        .background(WindowNumberReader { hostWindowNumber = $0 })
+        .onChange(of: model.recordingAction) { _, _ in
+            reconcileRecordingState()
+        }
+        .onChange(of: recordingFocus) { _, _ in
+            reconcileRecordingState()
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)
+        ) { notification in
+            guard let window = notification.object as? NSWindow,
+                window.windowNumber == hostWindowNumber
+            else {
+                return
+            }
+            if model.recordingAction != nil {
+                model.cancelRecording()
+            }
         }
         .onDisappear {
             removeKeyMonitor()
@@ -72,6 +91,7 @@ struct SettingsShortcutsView: View {
             Spacer(minLength: 12)
             Button {
                 model.beginRecording(for: row.action)
+                recordingFocus = row.action
             } label: {
                 Text(row.value)
                     .font(.system(size: 12, weight: row.isRecording ? .semibold : .regular))
@@ -99,6 +119,8 @@ struct SettingsShortcutsView: View {
                     }
             }
             .buttonStyle(.plain)
+            .focusable()
+            .focused($recordingFocus, equals: row.action)
             .accessibilityLabel("\(row.title) shortcut")
             .accessibilityValue(row.value)
             Button(ShortcutsPresentation.clearButtonTitle) {
@@ -138,11 +160,29 @@ struct SettingsShortcutsView: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
+    /// Recording stays active only while the row matching `recordingAction` holds focus.
+    private func reconcileRecordingState() {
+        guard let action = model.recordingAction else {
+            recordingFocus = nil
+            updateKeyMonitor(isRecording: false)
+            return
+        }
+        guard recordingFocus == action else {
+            model.cancelRecording()
+            return
+        }
+        updateKeyMonitor(isRecording: true)
+    }
+
     private func updateKeyMonitor(isRecording: Bool) {
         removeKeyMonitor()
         guard isRecording else { return }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            guard model.recordingAction != nil else { return event }
+            guard let recordingAction = model.recordingAction,
+                model.recordingState.acceptsKey(isFieldFocused: recordingFocus == recordingAction)
+            else {
+                return event
+            }
             model.handleRecordedKey(keyCode: event.keyCode, modifierFlags: event.modifierFlags)
             return nil
         }
@@ -153,5 +193,28 @@ struct SettingsShortcutsView: View {
             NSEvent.removeMonitor(keyMonitor)
             self.keyMonitor = nil
         }
+    }
+}
+
+private struct WindowNumberReader: NSViewRepresentable {
+    let onWindowNumber: (Int?) -> Void
+
+    func makeNSView(context: Context) -> WindowNumberReportingView {
+        let view = WindowNumberReportingView()
+        view.onWindowNumber = onWindowNumber
+        return view
+    }
+
+    func updateNSView(_ nsView: WindowNumberReportingView, context: Context) {
+        nsView.onWindowNumber = onWindowNumber
+    }
+}
+
+private final class WindowNumberReportingView: NSView {
+    var onWindowNumber: ((Int?) -> Void)?
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        onWindowNumber?(window?.windowNumber)
     }
 }

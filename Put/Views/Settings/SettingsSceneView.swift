@@ -97,7 +97,7 @@ private final class SettingsWindowConfiguratorView: NSView {
 
         styleMaskObservation = window.observe(\.styleMask, options: [.new]) {
             [weak self, weak window] _, _ in
-            DispatchQueue.main.async {
+            Task { @MainActor [weak self, weak window] in
                 guard let self, let window else { return }
                 self.ensureResizable(window)
             }

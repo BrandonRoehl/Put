@@ -101,6 +101,246 @@ struct PutStoreTests {
         #expect(try store.register(id: firstID)?.entryTime == updated.entryTime)
     }
 
+    @Test func remoteUpsertPreservesLocalFields() throws {
+        let store = try StorageFixtures.makeStore()
+        try store.savePutboard(.clipboardHistory())
+        let eligibleID = UUID()
+        let localOnlyID = UUID()
+        let payload = try JSONEncoder().encode(PasteboardSnapshot.plainText("local text"))
+        let metadata = Data([4, 5, 6])
+        try store.saveRegister(
+            RegisterSnapshot(
+                id: eligibleID,
+                putboardID: PutboardIdentifiers.clipboardHistory,
+                kind: .text,
+                text: "local text",
+                sourceAppBundleID: "com.example.App",
+                sourceAppName: "Example",
+                snapshotPayload: payload,
+                isSyncEligible: true,
+                captureTime: StorageFixtures.timestamp,
+                entryTime: StorageFixtures.timestamp,
+                updatedAt: StorageFixtures.timestamp
+            )
+        )
+        try store.saveRegister(
+            RegisterSnapshot(
+                id: localOnlyID,
+                putboardID: PutboardIdentifiers.clipboardHistory,
+                kind: .text,
+                text: "local-only text",
+                sourceAppBundleID: "com.example.Local",
+                sourceAppName: "Local",
+                snapshotPayload: payload,
+                localPayload: payload,
+                localMetadataPayload: metadata,
+                isSyncEligible: true,
+                captureTime: StorageFixtures.timestamp,
+                entryTime: StorageFixtures.timestamp,
+                updatedAt: StorageFixtures.timestamp
+            )
+        )
+
+        let remoteSnapshot = PasteboardSnapshot.plainText("remote text")
+        let remote = ProjectedRegisterSnapshot(
+            id: eligibleID,
+            putboardID: PutboardIdentifiers.clipboardHistory,
+            kind: .text,
+            text: "remote text",
+            payloadData: try JSONEncoder().encode(remoteSnapshot),
+            captureTime: StorageFixtures.timestamp,
+            entryTime: StorageFixtures.timestamp,
+            updatedAt: StorageFixtures.timestamp.addingTimeInterval(60)
+        )
+        try store.applyRemoteRegister(remote)
+
+        let stored = try #require(try store.register(id: eligibleID))
+        #expect(stored.text == "remote text")
+        #expect(stored.sourceAppBundleID == "com.example.App")
+        #expect(stored.sourceAppName == "Example")
+        #expect(stored.capturedSnapshot == remoteSnapshot)
+        #expect(stored.localPayload == nil)
+        #expect(stored.isSyncEligible == true)
+        let plan = try #require(CommitPlanner.plan(for: stored))
+        #expect(plan.pasteboardSnapshot == remoteSnapshot)
+
+        let collision = ProjectedRegisterSnapshot(
+            id: localOnlyID,
+            putboardID: PutboardIdentifiers.clipboardHistory,
+            kind: .text,
+            text: "remote collision",
+            captureTime: StorageFixtures.timestamp,
+            entryTime: StorageFixtures.timestamp,
+            updatedAt: StorageFixtures.timestamp.addingTimeInterval(60)
+        )
+        try store.applyRemoteRegister(collision)
+        let unchanged = try #require(try store.register(id: localOnlyID))
+        #expect(unchanged.text == "local-only text")
+        #expect(unchanged.sourceAppBundleID == "com.example.Local")
+        #expect(unchanged.sourceAppName == "Local")
+        #expect(unchanged.snapshotPayload == payload)
+        #expect(unchanged.localPayload == payload)
+        #expect(unchanged.localMetadataPayload == metadata)
+    }
+
+    @Test func linkPayloadProjectsAndSurvivesRemoteUpsert() throws {
+        let store = try StorageFixtures.makeStore()
+        try store.savePutboard(.clipboardHistory())
+        let id = UUID()
+        let localSnapshot = PasteboardSnapshot(
+            items: [
+                PasteboardItemSnapshot(
+                    representations: [
+                        PasteboardRepresentationSnapshot(
+                            type: PasteboardTypeName.url,
+                            data: Data("https://example.com/one".utf8)
+                        ),
+                        PasteboardRepresentationSnapshot(
+                            type: PasteboardTypeName.utf8PlainText,
+                            data: Data("https://example.com/one".utf8)
+                        ),
+                    ]
+                )
+            ]
+        )
+        try store.saveRegister(
+            RegisterSnapshot(
+                id: id,
+                putboardID: PutboardIdentifiers.clipboardHistory,
+                kind: .link,
+                text: "https://example.com/one",
+                sourceAppBundleID: "com.example.Browser",
+                sourceAppName: "Browser",
+                snapshotPayload: try JSONEncoder().encode(localSnapshot),
+                isSyncEligible: true,
+                captureTime: StorageFixtures.timestamp,
+                entryTime: StorageFixtures.timestamp,
+                updatedAt: StorageFixtures.timestamp
+            )
+        )
+
+        let projected = try #require(store.projectionSnapshot().registers.first)
+        #expect(projected.payloadData != nil)
+        #expect(
+            projected.payloadData.flatMap {
+                try? JSONDecoder().decode(PasteboardSnapshot.self, from: $0)
+            } == localSnapshot)
+
+        let remoteSnapshot = PasteboardSnapshot(
+            items: [
+                PasteboardItemSnapshot(
+                    representations: [
+                        PasteboardRepresentationSnapshot(
+                            type: PasteboardTypeName.url,
+                            data: Data("https://example.com/two".utf8)
+                        ),
+                        PasteboardRepresentationSnapshot(
+                            type: PasteboardTypeName.utf8PlainText,
+                            data: Data("https://example.com/two".utf8)
+                        ),
+                    ]
+                )
+            ]
+        )
+        let remote = ProjectedRegisterSnapshot(
+            id: id,
+            putboardID: PutboardIdentifiers.clipboardHistory,
+            kind: .link,
+            text: "https://example.com/two",
+            payloadData: try JSONEncoder().encode(remoteSnapshot),
+            captureTime: StorageFixtures.timestamp,
+            entryTime: StorageFixtures.timestamp,
+            updatedAt: StorageFixtures.timestamp.addingTimeInterval(60)
+        )
+        try store.applyRemoteRegister(remote)
+
+        let fetched = try store.register(id: id)
+        let stored = try #require(fetched)
+        #expect(stored.kind == .link)
+        #expect(stored.sourceAppBundleID == "com.example.Browser")
+        #expect(stored.capturedSnapshot == remoteSnapshot)
+        let plan = try #require(CommitPlanner.plan(for: stored))
+        #expect(plan.pasteboardSnapshot == remoteSnapshot)
+    }
+
+    @Test func richTextPayloadProjectsAndSurvivesRemoteUpsert() throws {
+        let store = try StorageFixtures.makeStore()
+        try store.savePutboard(.clipboardHistory())
+        let id = UUID()
+        let localSnapshot = PasteboardSnapshot(
+            items: [
+                PasteboardItemSnapshot(representations: [
+                    PasteboardRepresentationSnapshot(
+                        type: PasteboardTypeName.rtf,
+                        data: Data("{\\rtf1\\ansi Local}".utf8)
+                    ),
+                    PasteboardRepresentationSnapshot(
+                        type: PasteboardTypeName.html,
+                        data: Data("<b>Local</b>".utf8)
+                    ),
+                    PasteboardRepresentationSnapshot(
+                        type: PasteboardTypeName.utf8PlainText,
+                        data: Data("Local".utf8)
+                    ),
+                ])
+            ]
+        )
+        try store.saveRegister(
+            RegisterSnapshot(
+                id: id,
+                putboardID: PutboardIdentifiers.clipboardHistory,
+                kind: .richText,
+                text: "Local",
+                snapshotPayload: try JSONEncoder().encode(localSnapshot),
+                isSyncEligible: true,
+                captureTime: StorageFixtures.timestamp,
+                entryTime: StorageFixtures.timestamp,
+                updatedAt: StorageFixtures.timestamp
+            )
+        )
+
+        let projected = try #require(store.projectionSnapshot().registers.first)
+        let projectedPayload = try #require(projected.payloadData)
+        #expect(
+            try JSONDecoder().decode(PasteboardSnapshot.self, from: projectedPayload)
+                == localSnapshot)
+
+        let remoteSnapshot = PasteboardSnapshot(
+            items: [
+                PasteboardItemSnapshot(representations: [
+                    PasteboardRepresentationSnapshot(
+                        type: PasteboardTypeName.rtf,
+                        data: Data("{\\rtf1\\ansi Remote}".utf8)
+                    ),
+                    PasteboardRepresentationSnapshot(
+                        type: PasteboardTypeName.html,
+                        data: Data("<b>Remote</b>".utf8)
+                    ),
+                    PasteboardRepresentationSnapshot(
+                        type: PasteboardTypeName.utf8PlainText,
+                        data: Data("Remote".utf8)
+                    ),
+                ])
+            ]
+        )
+        let remote = ProjectedRegisterSnapshot(
+            id: id,
+            putboardID: PutboardIdentifiers.clipboardHistory,
+            kind: .richText,
+            text: "Remote",
+            payloadData: try JSONEncoder().encode(remoteSnapshot),
+            captureTime: StorageFixtures.timestamp,
+            entryTime: StorageFixtures.timestamp,
+            updatedAt: StorageFixtures.timestamp.addingTimeInterval(60)
+        )
+        try store.applyRemoteRegister(remote)
+
+        let stored = try #require(try store.register(id: id))
+        #expect(stored.capturedSnapshot == remoteSnapshot)
+        let plan = try #require(CommitPlanner.plan(for: stored))
+        #expect(plan.pasteboardSnapshot == remoteSnapshot)
+    }
+
     @Test func remoteBoardsAndHistoryCapacityApplyIdempotently() throws {
         let store = try StorageFixtures.makeStore()
         let board = PutboardSnapshot(

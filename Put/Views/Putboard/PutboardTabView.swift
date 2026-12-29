@@ -30,15 +30,11 @@ struct PutboardTabView: View {
                             store.beginRenamingPutboard(id: board.id)
                         }
                         Menu("Change Color") {
-                            ForEach(PutboardPalette.allCases, id: \.self) { color in
-                                Button {
-                                    try? store.recolorPutboard(id: board.id, color: color)
-                                } label: {
-                                    if board.color == color {
-                                        Label(color.displayName, systemImage: "checkmark")
-                                    } else {
-                                        Text(color.displayName)
-                                    }
+                            colorOptions { color in
+                                if board.color == color {
+                                    Label(color.displayName, systemImage: "checkmark")
+                                } else {
+                                    Text(color.displayName)
                                 }
                             }
                         }
@@ -65,6 +61,7 @@ struct PutboardTabView: View {
                 .foregroundStyle(tint)
             if isEditing {
                 nameField
+                colorChoices
             } else {
                 Text(board.name)
                     .font(.system(size: 13, weight: .medium))
@@ -80,8 +77,66 @@ struct PutboardTabView: View {
             guard !isEditing else { return }
             store.selectPutboard(id: board.id)
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: isEditing ? .contain : .combine)
         .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private var colorChoices: some View {
+        HStack(spacing: 4) {
+            colorOptions(inline: true) { color in
+                Circle()
+                    .fill(color.color)
+                    .frame(width: 11, height: 11)
+                    .overlay {
+                        if board.color == color {
+                            Circle().strokeBorder(.white, lineWidth: 1.5)
+                        }
+                    }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func colorOptions<Label: View>(
+        inline: Bool = false,
+        @ViewBuilder label: @escaping (PutboardPalette) -> Label
+    ) -> some View {
+        ForEach(PutboardPalette.allCases, id: \.self) { color in
+            colorButton(for: color, inline: inline, label: { label(color) })
+        }
+    }
+
+    @ViewBuilder
+    private func colorButton<Label: View>(
+        for color: PutboardPalette,
+        inline: Bool,
+        @ViewBuilder label: () -> Label
+    ) -> some View {
+        if inline {
+            Button {
+                recolor(color)
+            } label: {
+                label()
+            }
+            .buttonStyle(.plain)
+            .focusable(false)
+            .accessibilityLabel(color.displayName)
+            .help(color.displayName)
+        } else {
+            Button {
+                recolor(color)
+            } label: {
+                label()
+            }
+        }
+    }
+
+    private func recolor(_ color: PutboardPalette) {
+        do {
+            try store.recolorPutboard(id: board.id, color: color)
+        } catch {
+            store.showNotice("Could not change Putboard color.")
+        }
     }
 
     private var nameField: some View {
