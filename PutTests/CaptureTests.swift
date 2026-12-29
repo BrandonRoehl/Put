@@ -83,7 +83,7 @@ struct CaptureTests {
                     PasteboardItemSnapshot(
                         representations: [
                             PasteboardRepresentationSnapshot(
-                                type: "public.png",
+                                type: "com.example.unsupported-color",
                                 data: Data([0x89, 0x50])
                             )
                         ]

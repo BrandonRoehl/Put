@@ -27,12 +27,21 @@ enum RegisterByteAccounting {
         snapshotPayloadBytes + localPayloadBytes + textBytes + additionalManagedBytes
     }
 
-    static func persistedBytes(for register: RegisterSnapshot) -> Int {
+    static func persistedBytes(
+        for register: RegisterSnapshot,
+        additionalManagedBytes: Int = 0
+    ) -> Int {
         persistedBytes(
             snapshotPayload: register.snapshotPayload,
             localPayload: register.localPayload,
             text: register.text
-        )
+        ) + persistedFieldBytes(for: register) + additionalManagedBytes
+    }
+
+    static func persistedFieldBytes(for register: RegisterSnapshot) -> Int {
+        register.kind.rawValue.utf8.count
+            + (register.sourceAppBundleID?.utf8.count ?? 0)
+            + (register.sourceAppName?.utf8.count ?? 0)
     }
 
     static func exceedsLimit(

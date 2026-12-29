@@ -8,6 +8,10 @@ final class OverlayController: NSObject {
     private let store: OverlayStore
     private let menuController: AppMenuController
     private let commitExecutor: CommitExecutor
+    var plainTextModifier: PlainTextModifier {
+        didSet { store.plainTextModifier = plainTextModifier }
+    }
+    var modifierFlagsProvider: () -> NSEvent.ModifierFlags
     private var panel: OverlayPanel?
     private var globalMouseMonitor: Any?
     private var localKeyMonitor: Any?
@@ -17,12 +21,17 @@ final class OverlayController: NSObject {
     init(
         store: OverlayStore,
         menuController: AppMenuController,
-        commitExecutor: CommitExecutor
+        commitExecutor: CommitExecutor,
+        plainTextModifier: PlainTextModifier = .shift,
+        modifierFlagsProvider: @escaping () -> NSEvent.ModifierFlags = { NSEvent.modifierFlags }
     ) {
         self.store = store
         self.menuController = menuController
         self.commitExecutor = commitExecutor
+        self.plainTextModifier = plainTextModifier
+        self.modifierFlagsProvider = modifierFlagsProvider
         super.init()
+        store.plainTextModifier = plainTextModifier
     }
 
     var isOpen: Bool {
@@ -44,6 +53,7 @@ final class OverlayController: NSObject {
             previousApplication = frontmost
         }
         store.markPresented()
+        store.updateModifierFlags(modifierFlagsProvider())
 
         let screen = ActiveScreen.containingMouse()
         let targetFrame = OverlayLayout.frame(forScreenFrame: screen.frame)
@@ -81,7 +91,10 @@ final class OverlayController: NSObject {
     }
 
     func commit(_ register: RegisterSnapshot) {
-        guard let plan = CommitPlanner.plan(for: register) else { return }
+        let plainTextOnly = plainTextModifier.isHeld(in: modifierFlagsProvider())
+        guard let plan = CommitPlanner.plan(for: register, plainTextOnly: plainTextOnly) else {
+            return
+        }
         do {
             try commitExecutor.execute(plan) { [weak self] in
                 self?.dismiss()
@@ -133,9 +146,14 @@ final class OverlayController: NSObject {
         ) { [weak self] _ in
             Task { @MainActor in self?.dismiss() }
         }
-        localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) {
-            [weak self] event in
+        localKeyMonitor = NSEvent.addLocalMonitorForEvents(
+            matching: [.keyDown, .flagsChanged]
+        ) { [weak self] event in
             guard let self else { return event }
+            if event.type == .flagsChanged {
+                self.store.updateModifierFlags(event.modifierFlags)
+                return event
+            }
             switch event.keyCode {
             case 53:
                 self.dismiss()
