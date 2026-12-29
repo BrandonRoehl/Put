@@ -1,15 +1,9 @@
+import AppKit
 import SwiftUI
 
 /// Content of the native SwiftUI Settings scene with the four settings tabs.
 struct SettingsSceneView: View {
     let model: SettingsSceneModel
-
-    private enum Layout {
-        static let minWidth: CGFloat = 280
-        static let idealWidth: CGFloat = 330
-        static let minHeight: CGFloat = 420
-        static let idealHeight: CGFloat = 500
-    }
 
     var body: some View {
         if let content = model.content {
@@ -28,18 +22,19 @@ struct SettingsSceneView: View {
                 }
             }
             .frame(
-                minWidth: Layout.minWidth,
-                idealWidth: Layout.idealWidth,
-                minHeight: Layout.minHeight,
-                idealHeight: Layout.idealHeight
+                minWidth: SettingsWindowMetrics.minWidth,
+                maxWidth: .infinity,
+                minHeight: SettingsWindowMetrics.minHeight,
+                maxHeight: .infinity
             )
+            .background(SettingsWindowConfigurator())
         } else {
             ProgressView()
                 .frame(
-                    minWidth: Layout.minWidth,
-                    idealWidth: Layout.idealWidth,
-                    minHeight: Layout.minHeight,
-                    idealHeight: Layout.idealHeight
+                    minWidth: SettingsWindowMetrics.minWidth,
+                    maxWidth: .infinity,
+                    minHeight: SettingsWindowMetrics.minHeight,
+                    maxHeight: .infinity
                 )
         }
     }
@@ -52,5 +47,66 @@ struct SettingsSceneView: View {
             .tabItem {
                 Label(tab.title, systemImage: tab.symbolName)
             }
+    }
+}
+
+private enum SettingsWindowMetrics {
+    static let minWidth: CGFloat = 280
+    static let initialWidth: CGFloat = 330
+    static let minHeight: CGFloat = 420
+    static let initialHeight: CGFloat = 500
+    static let minSize = NSSize(width: minWidth, height: minHeight)
+    static let initialSize = NSSize(width: initialWidth, height: initialHeight)
+    static let initialWidthAppliedKey = "PutSettingsInitialWidthApplied"
+}
+
+/// Makes SwiftUI's standard Settings window resizable and sets its initial compact width.
+private struct SettingsWindowConfigurator: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        SettingsWindowConfiguratorView()
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {}
+}
+
+private final class SettingsWindowConfiguratorView: NSView {
+    private var styleMaskObservation: NSKeyValueObservation?
+    private weak var configuredWindow: NSWindow?
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard let window else {
+            styleMaskObservation = nil
+            configuredWindow = nil
+            return
+        }
+        guard configuredWindow !== window else { return }
+        configuredWindow = window
+
+        window.contentMinSize = SettingsWindowMetrics.minSize
+        if !UserDefaults.standard.bool(
+            forKey: SettingsWindowMetrics.initialWidthAppliedKey
+        ) {
+            window.setContentSize(SettingsWindowMetrics.initialSize)
+            UserDefaults.standard.set(
+                true,
+                forKey: SettingsWindowMetrics.initialWidthAppliedKey
+            )
+        }
+        ensureResizable(window)
+
+        styleMaskObservation = window.observe(\.styleMask, options: [.new]) {
+            [weak self, weak window] _, _ in
+            DispatchQueue.main.async {
+                guard let self, let window else { return }
+                self.ensureResizable(window)
+            }
+        }
+    }
+
+    private func ensureResizable(_ window: NSWindow) {
+        guard !window.styleMask.contains(.resizable) else { return }
+        window.styleMask.insert(.resizable)
+        window.contentMinSize = SettingsWindowMetrics.minSize
     }
 }
