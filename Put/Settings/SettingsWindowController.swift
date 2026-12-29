@@ -5,10 +5,12 @@ import SwiftUI
 @MainActor
 final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let model: GeneralSettingsModel
+    private let rulesModel: CaptureRulesModel
     private var window: NSWindow?
 
-    init(model: GeneralSettingsModel) {
+    init(model: GeneralSettingsModel, rulesModel: CaptureRulesModel) {
         self.model = model
+        self.rulesModel = rulesModel
         super.init()
     }
 
@@ -51,6 +53,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     }
 
     private func makeContent() -> NSView {
-        NSHostingView(rootView: SettingsRootView(model: model))
+        NSHostingView(
+            rootView: SettingsRootView(model: model, rulesModel: rulesModel)
+        )
     }
 }

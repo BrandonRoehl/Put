@@ -3,6 +3,7 @@ import SwiftUI
 /// Shared Settings chrome header, tab bar, footer, and help popover.
 struct SettingsRootView: View {
     let model: GeneralSettingsModel
+    let rulesModel: CaptureRulesModel
     @State private var selectedTab: SettingsTab = SettingsChrome.defaultTab
     @State private var showsHelp = false
 
@@ -52,10 +53,7 @@ struct SettingsRootView: View {
                 message: "Shortcut settings are coming soon."
             )
         case .rules:
-            SettingsPlaceholderView(
-                title: "Rules",
-                message: "Capture rule settings are coming soon."
-            )
+            SettingsRulesView(model: rulesModel)
         case .sync:
             SettingsSyncView()
         }

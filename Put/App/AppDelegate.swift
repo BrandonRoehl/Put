@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotKeyCenter: GlobalHotKeyCenter?
     private var directPaste: DirectPasteCoordinator?
     private var generalSettingsModel: GeneralSettingsModel?
+    private var captureRulesModel: CaptureRulesModel?
     private var settingsWindowController: SettingsWindowController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -46,6 +47,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 (try? store.fileStorageMode()) ?? .reference
             }
         )
+        let rulesModel = CaptureRulesModel(
+            store: store,
+            onRulesChange: { [weak processor] rules in
+                processor?.rules = rules
+            }
+        )
+        processor.rules = rulesModel.captureRules
+        self.captureRulesModel = rulesModel
         let accessProvider = SystemPasteboardAccessProvider()
         let accessController = PasteboardAccessController(
             provider: accessProvider,
@@ -139,7 +148,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         )
         self.generalSettingsModel = settingsModel
-        self.settingsWindowController = SettingsWindowController(model: settingsModel)
+        self.settingsWindowController = SettingsWindowController(
+            model: settingsModel,
+            rulesModel: rulesModel
+        )
 
         registerGlobalHotKeys(store: store, center: hotKeyCenter, controller: overlayController)
 
