@@ -1,0 +1,63 @@
+import Foundation
+
+enum StorageSnapshotSorting {
+    static func boards(_ lhs: PutboardSnapshot, _ rhs: PutboardSnapshot) -> Bool {
+        if lhs.isClipboardHistory != rhs.isClipboardHistory { return lhs.isClipboardHistory }
+        if lhs.orderIndex != rhs.orderIndex { return lhs.orderIndex < rhs.orderIndex }
+        return lhs.id.uuidString < rhs.id.uuidString
+    }
+
+    static func registers(_ lhs: RegisterSnapshot, _ rhs: RegisterSnapshot) -> Bool {
+        lhs.id.uuidString < rhs.id.uuidString
+    }
+
+    static func projectedRegisters(
+        _ lhs: ProjectedRegisterSnapshot,
+        _ rhs: ProjectedRegisterSnapshot
+    ) -> Bool {
+        lhs.id.uuidString < rhs.id.uuidString
+    }
+}
+
+extension PutboardSnapshot {
+    init(model: Putboard) {
+        self.init(
+            id: model.id,
+            isClipboardHistory: model.isClipboardHistory,
+            name: model.name,
+            colorHex: model.colorHex,
+            orderIndex: model.orderIndex,
+            updatedAt: model.updatedAt
+        )
+    }
+}
+
+extension RegisterSnapshot {
+    init(model: Register) {
+        self.init(
+            id: model.id,
+            putboardID: model.putboardID,
+            kind: RegisterKind(rawValue: model.kindRawValue) ?? .text,
+            text: model.text,
+            localPayload: model.localPayload,
+            isSyncEligible: model.isSyncEligible,
+            captureTime: model.captureTime,
+            entryTime: model.entryTime,
+            updatedAt: model.updatedAt
+        )
+    }
+}
+
+extension ProjectedRegisterSnapshot {
+    init(canonical register: RegisterSnapshot) {
+        self.init(
+            id: register.id,
+            putboardID: register.putboardID,
+            kind: register.kind,
+            text: register.text,
+            captureTime: register.captureTime,
+            entryTime: register.entryTime,
+            updatedAt: register.updatedAt
+        )
+    }
+}

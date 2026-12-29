@@ -1,0 +1,128 @@
+import Foundation
+import SwiftData
+import Testing
+@testable import Put
+
+@MainActor
+struct PutStoreTests {
+    @Test func projectionSnapshotContainsOnlyEligibleRecordsAndHistoryCapacity() throws {
+        let store = try StorageFixtures.makeStore()
+        try StorageFixtures.seed(store)
+
+        let snapshot = try store.projectionSnapshot()
+        #expect(
+            snapshot.putboards.map(\.id) == [
+                PutboardIdentifiers.clipboardHistory,
+                StorageFixtures.customBoardID,
+            ])
+        #expect(
+            snapshot.registers.map(\.id)
+                == [
+                    StorageFixtures.historyRegisterID,
+                    StorageFixtures.customRegisterID,
+                ].sorted()
+        )
+        #expect(snapshot.historyCapacity == 100)
+        #expect(snapshot.registers.allSatisfy { $0.putboardID != nil })
+    }
+
+    @Test func payloadBearingRegisterNeverProjects() throws {
+        let store = try StorageFixtures.makeStore()
+        try store.savePutboard(.clipboardHistory())
+        let payloadID = UUID()
+        try store.saveRegister(
+            RegisterSnapshot(
+                id: payloadID,
+                putboardID: PutboardIdentifiers.clipboardHistory,
+                kind: .text,
+                text: "has local bytes",
+                localPayload: Data([1, 2, 3]),
+                isSyncEligible: true
+            )
+        )
+
+        let snapshot = try store.projectionSnapshot()
+        #expect(snapshot.registers.isEmpty)
+    }
+
+    @Test func remoteApplicationIsIdempotentByStableIDWithoutContentDedupe() throws {
+        let store = try StorageFixtures.makeStore()
+        try store.savePutboard(.clipboardHistory())
+        let firstID = UUID()
+        let secondID = UUID()
+        let first = ProjectedRegisterSnapshot(
+            id: firstID,
+            putboardID: PutboardIdentifiers.clipboardHistory,
+            kind: .text,
+            text: "identical content",
+            captureTime: StorageFixtures.timestamp,
+            entryTime: StorageFixtures.timestamp,
+            updatedAt: StorageFixtures.timestamp
+        )
+        let second = ProjectedRegisterSnapshot(
+            id: secondID,
+            putboardID: PutboardIdentifiers.clipboardHistory,
+            kind: .text,
+            text: "identical content",
+            captureTime: StorageFixtures.timestamp,
+            entryTime: StorageFixtures.timestamp,
+            updatedAt: StorageFixtures.timestamp
+        )
+
+        try store.applyRemoteRegister(first)
+        try store.applyRemoteRegister(first)
+        var registers = try store.registers()
+        #expect(registers.count == 1)
+        #expect(registers.first?.id == firstID)
+        #expect(registers.first?.isSyncEligible == true)
+        #expect(registers.first?.localPayload == nil)
+        #expect(registers.first?.captureTime == StorageFixtures.timestamp)
+
+        try store.applyRemoteRegister(second)
+        registers = try store.registers()
+        #expect(registers.count == 2)
+        #expect(Set(registers.map(\.id)) == [firstID, secondID])
+        #expect(registers.allSatisfy { $0.text == "identical content" })
+
+        let updated = ProjectedRegisterSnapshot(
+            id: firstID,
+            putboardID: PutboardIdentifiers.clipboardHistory,
+            kind: .text,
+            text: "updated by ID",
+            captureTime: StorageFixtures.timestamp,
+            entryTime: StorageFixtures.timestamp.addingTimeInterval(60),
+            updatedAt: StorageFixtures.timestamp.addingTimeInterval(60)
+        )
+        try store.applyRemoteRegister(updated)
+        try store.applyRemoteRegister(updated)
+        registers = try store.registers()
+        #expect(registers.count == 2)
+        #expect(try store.register(id: firstID)?.text == "updated by ID")
+        #expect(try store.register(id: secondID)?.text == "identical content")
+        #expect(try store.register(id: firstID)?.entryTime == updated.entryTime)
+    }
+
+    @Test func remoteBoardsAndHistoryCapacityApplyIdempotently() throws {
+        let store = try StorageFixtures.makeStore()
+        let board = PutboardSnapshot(
+            id: StorageFixtures.customBoardID,
+            name: "Remote Board",
+            colorHex: "#AA5500",
+            orderIndex: 2,
+            updatedAt: StorageFixtures.timestamp
+        )
+        try store.applyRemotePutboard(board)
+        try store.applyRemotePutboard(board)
+        #expect(try store.putboards().count == 1)
+        #expect(try store.putboard(id: board.id) == board)
+
+        try store.applyRemoteHistoryCapacity(10_000, updatedAt: StorageFixtures.timestamp)
+        try store.applyRemoteHistoryCapacity(10_000, updatedAt: StorageFixtures.timestamp)
+        #expect(try store.historyCapacity() == 10_000)
+        let settingCount = try ModelContext(store.container)
+            .fetch(FetchDescriptor<AppSetting>())
+            .filter { $0.key == HistoryCapacity.settingKey }
+            .count
+        #expect(settingCount == 1)
+    }
+}
