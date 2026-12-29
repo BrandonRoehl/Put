@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var clipboardMonitor: ClipboardMonitor?
     private var toastController: ToastController?
     private var hotKeyCenter: GlobalHotKeyCenter?
+    private var directPaste: DirectPasteCoordinator?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let launchReason = LaunchReason.current()
@@ -62,6 +63,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         )
 
+        let directPaste = DirectPasteCoordinator(
+            commitExecutor: commitExecutor,
+            store: store,
+            isSupported: DirectPasteSupport.isSupported,
+            accessibility: SystemAccessibilityTrustProvider(),
+            pasteKeystroke: SystemPasteKeystrokePoster(),
+            clock: clock
+        )
+        self.directPaste = directPaste
+
         let overlayStore = OverlayStore(store: store, fileReferences: fileReferences)
         self.overlayStore = overlayStore
         monitor.onOutcome = { [weak overlayStore] outcome in
@@ -79,6 +90,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             store: overlayStore,
             menuController: menuController,
             commitExecutor: commitExecutor,
+            directPaste: directPaste,
             quickPasteRegistrar: hotKeyCenter
         )
         self.overlayController = overlayController

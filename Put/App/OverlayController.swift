@@ -20,7 +20,7 @@ final class OverlayController: NSObject {
 
     private let store: OverlayStore
     private let menuController: AppMenuController
-    private let commitExecutor: CommitExecutor
+    private let directPaste: DirectPasteCoordinator
     private var quickPasteHotKeys: QuickPasteHotKeyManager?
     var plainTextModifier: PlainTextModifier {
         didSet {
@@ -46,6 +46,7 @@ final class OverlayController: NSObject {
         store: OverlayStore,
         menuController: AppMenuController,
         commitExecutor: CommitExecutor,
+        directPaste: DirectPasteCoordinator? = nil,
         plainTextModifier: PlainTextModifier = .shift,
         quickPasteModifier: PlainTextModifier = .command,
         modifierFlagsProvider: @escaping () -> NSEvent.ModifierFlags = {
@@ -55,7 +56,8 @@ final class OverlayController: NSObject {
     ) {
         self.store = store
         self.menuController = menuController
-        self.commitExecutor = commitExecutor
+        self.directPaste =
+            directPaste ?? DirectPasteCoordinator.clipboardOnly(executor: commitExecutor)
         self.plainTextModifier = plainTextModifier
         self.quickPasteModifier = quickPasteModifier
         self.modifierFlagsProvider = modifierFlagsProvider
@@ -166,27 +168,18 @@ final class OverlayController: NSObject {
         let flags = modifierFlagsProvider()
         store.updateModifierFlags(flags)
         let plainTextOnly = store.alwaysPastePlainText || plainTextModifier.isHeld(in: flags)
-        guard
-            let plan = CommitPlanner.plan(
-                for: register,
-                plainTextOnly: plainTextOnly,
-                fileReferences: store.fileReferences
-            )
-        else {
-            return
+        let previousApp = previousApplication.map { application in
+            PreviousAppTarget(RunningApplicationPreviousApp(application))
         }
-        do {
-            try commitExecutor.execute(plan) { [weak self] in
+        directPaste.commit(
+            register,
+            plainTextOnly: plainTextOnly,
+            fileReferences: store.fileReferences,
+            previousApp: previousApp,
+            beforeCompletion: { [weak self] in
                 self?.dismiss()
-                self?.reactivatePreviousApplication()
             }
-        } catch {
-            // Writing failed; leave the overlay open so the user can retry.
-        }
-    }
-
-    private func reactivatePreviousApplication() {
-        previousApplication?.activate(options: [])
+        )
     }
 
     private func makePanel() -> OverlayPanel {
