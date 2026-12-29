@@ -42,6 +42,9 @@ struct RegisterSnapshot: Equatable, Sendable {
     var putboardID: UUID?
     var kind: RegisterKind
     var text: String?
+    var sourceAppBundleID: String?
+    var sourceAppName: String?
+    var snapshotPayload: Data?
     var localPayload: Data?
     var isSyncEligible: Bool
     var captureTime: Date?
@@ -53,6 +56,9 @@ struct RegisterSnapshot: Equatable, Sendable {
         putboardID: UUID?,
         kind: RegisterKind,
         text: String? = nil,
+        sourceAppBundleID: String? = nil,
+        sourceAppName: String? = nil,
+        snapshotPayload: Data? = nil,
         localPayload: Data? = nil,
         isSyncEligible: Bool = false,
         captureTime: Date? = nil,
@@ -63,6 +69,9 @@ struct RegisterSnapshot: Equatable, Sendable {
         self.putboardID = putboardID
         self.kind = kind
         self.text = text
+        self.sourceAppBundleID = sourceAppBundleID
+        self.sourceAppName = sourceAppName
+        self.snapshotPayload = snapshotPayload
         self.localPayload = localPayload
         self.isSyncEligible = isSyncEligible
         self.captureTime = captureTime
@@ -72,6 +81,15 @@ struct RegisterSnapshot: Equatable, Sendable {
 
     var isProjectionEligible: Bool {
         isSyncEligible && kind.supportsSync && localPayload == nil
+    }
+
+    var capturedSnapshot: PasteboardSnapshot? {
+        guard let snapshotPayload else { return nil }
+        return try? JSONDecoder().decode(PasteboardSnapshot.self, from: snapshotPayload)
+    }
+
+    var persistedByteCount: Int {
+        RegisterByteAccounting.persistedBytes(for: self)
     }
 }
 

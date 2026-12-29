@@ -8,14 +8,20 @@ enum StorageSnapshotSorting {
     }
 
     static func registers(_ lhs: RegisterSnapshot, _ rhs: RegisterSnapshot) -> Bool {
-        lhs.id.uuidString < rhs.id.uuidString
+        let lhsEntry = lhs.entryTime ?? .distantPast
+        let rhsEntry = rhs.entryTime ?? .distantPast
+        if lhsEntry != rhsEntry { return lhsEntry > rhsEntry }
+        return lhs.id.uuidString < rhs.id.uuidString
     }
 
     static func projectedRegisters(
         _ lhs: ProjectedRegisterSnapshot,
         _ rhs: ProjectedRegisterSnapshot
     ) -> Bool {
-        lhs.id.uuidString < rhs.id.uuidString
+        let lhsEntry = lhs.entryTime ?? .distantPast
+        let rhsEntry = rhs.entryTime ?? .distantPast
+        if lhsEntry != rhsEntry { return lhsEntry > rhsEntry }
+        return lhs.id.uuidString < rhs.id.uuidString
     }
 }
 
@@ -39,6 +45,9 @@ extension RegisterSnapshot {
             putboardID: model.putboardID,
             kind: RegisterKind(rawValue: model.kindRawValue) ?? .text,
             text: model.text,
+            sourceAppBundleID: model.sourceAppBundleID,
+            sourceAppName: model.sourceAppName,
+            snapshotPayload: model.snapshotPayload,
             localPayload: model.localPayload,
             isSyncEligible: model.isSyncEligible,
             captureTime: model.captureTime,

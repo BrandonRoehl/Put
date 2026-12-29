@@ -2,19 +2,26 @@ import AppKit
 import QuartzCore
 import SwiftUI
 
-/// Owns the Putboard overlay panel, its placement, and its dismissal behavior.
+/// Owns the Putboard overlay panel, placement, keyboard handling, and commit flow.
 @MainActor
 final class OverlayController: NSObject {
     private let store: OverlayStore
     private let menuController: AppMenuController
+    private let commitExecutor: CommitExecutor
     private var panel: OverlayPanel?
     private var globalMouseMonitor: Any?
     private var localKeyMonitor: Any?
     private var observesAppActivation = false
+    private var previousApplication: NSRunningApplication?
 
-    init(store: OverlayStore, menuController: AppMenuController) {
+    init(
+        store: OverlayStore,
+        menuController: AppMenuController,
+        commitExecutor: CommitExecutor
+    ) {
         self.store = store
         self.menuController = menuController
+        self.commitExecutor = commitExecutor
         super.init()
     }
 
@@ -31,7 +38,14 @@ final class OverlayController: NSObject {
     }
 
     func present() {
-        let screen = Self.screenContainingMouse()
+        if let frontmost = NSWorkspace.shared.frontmostApplication,
+            frontmost.processIdentifier != ProcessInfo.processInfo.processIdentifier
+        {
+            previousApplication = frontmost
+        }
+        store.markPresented()
+
+        let screen = ActiveScreen.containingMouse()
         let targetFrame = OverlayLayout.frame(forScreenFrame: screen.frame)
         let panel = panel ?? makePanel()
         self.panel = panel
@@ -53,8 +67,6 @@ final class OverlayController: NSObject {
                 panel.animator().setFrame(targetFrame, display: true)
             }
         }
-
-        store.markPresented()
         installDismissMonitors()
     }
 
@@ -66,6 +78,22 @@ final class OverlayController: NSObject {
         removeDismissMonitors()
         panel.orderOut(nil)
         store.markDismissed()
+    }
+
+    func commit(_ register: RegisterSnapshot) {
+        guard let plan = CommitPlanner.plan(for: register) else { return }
+        do {
+            try commitExecutor.execute(plan) { [weak self] in
+                self?.dismiss()
+                self?.reactivatePreviousApplication()
+            }
+        } catch {
+            // Writing failed; leave the overlay open so the user can retry.
+        }
+    }
+
+    private func reactivatePreviousApplication() {
+        previousApplication?.activate(options: [])
     }
 
     private func makePanel() -> OverlayPanel {
@@ -90,7 +118,7 @@ final class OverlayController: NSObject {
         panel.becomesKeyOnlyIfNeeded = false
         panel.onEscape = { [weak self] in self?.dismiss() }
         panel.contentView = NSHostingView(
-            rootView: OverlayRootView { [weak self] in
+            rootView: OverlayRootView(store: store) { [weak self] in
                 guard let self else { return }
                 self.menuController.popUp(atScreenPoint: NSEvent.mouseLocation)
             }
@@ -107,9 +135,23 @@ final class OverlayController: NSObject {
         }
         localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) {
             [weak self] event in
-            guard event.keyCode == 53 else { return event }
-            self?.dismiss()
-            return nil
+            guard let self else { return event }
+            switch event.keyCode {
+            case 53:
+                self.dismiss()
+                return nil
+            case 123:
+                self.store.selectPrevious()
+                return nil
+            case 124:
+                self.store.selectNext()
+                return nil
+            case 36, 76:
+                self.store.commitSelected()
+                return nil
+            default:
+                return event
+            }
         }
         NSWorkspace.shared.notificationCenter.addObserver(
             self,
@@ -149,13 +191,5 @@ final class OverlayController: NSObject {
         if application.processIdentifier != ProcessInfo.processInfo.processIdentifier {
             dismiss()
         }
-    }
-
-    private static func screenContainingMouse() -> NSScreen {
-        let mouseLocation = NSEvent.mouseLocation
-        if let screen = NSScreen.screens.first(where: { $0.frame.contains(mouseLocation) }) {
-            return screen
-        }
-        return NSScreen.main ?? NSScreen.screens[0]
     }
 }
