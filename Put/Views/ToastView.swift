@@ -9,6 +9,21 @@ struct ToastView: View {
     }
 
     var body: some View {
+        content
+            .padding(.horizontal, 20)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipShape(shape)
+            .background {
+                shape
+                    .fill(.clear)
+                    .glassEffect(.regular, in: shape)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(Text(spec.accessibilityAnnouncement))
+    }
+
+    private var content: some View {
         VStack(spacing: 7) {
             Text(spec.message)
                 .font(.system(size: 14, weight: .semibold))
@@ -30,12 +45,5 @@ struct ToastView: View {
                     )
             }
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .glassEffect(.regular, in: shape)
-        .clipShape(shape)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(spec.accessibilityAnnouncement))
     }
 }
