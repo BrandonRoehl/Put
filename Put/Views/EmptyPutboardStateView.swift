@@ -30,6 +30,9 @@ struct EmptyPutboardStateView: View {
             Image(systemName: "clipboard.fill")
                 .font(.system(size: 38, weight: .regular))
                 .symbolRenderingMode(.hierarchical)
+        case .noSearchResults:
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 34, weight: .regular))
         }
     }
 }

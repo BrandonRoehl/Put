@@ -81,11 +81,13 @@ extension PutboardSnapshot {
 enum PutboardEmptyState: Equatable, Sendable {
     case clipboardHistory
     case customPutboard
+    case noSearchResults
 
     var symbolName: String {
         switch self {
         case .clipboardHistory: "document.on.clipboard.fill"
         case .customPutboard: "clipboard.fill"
+        case .noSearchResults: "magnifyingglass"
         }
     }
 
@@ -93,6 +95,7 @@ enum PutboardEmptyState: Equatable, Sendable {
         switch self {
         case .clipboardHistory: "Copy something and it will appear here."
         case .customPutboard: "Move Registers here to keep them."
+        case .noSearchResults: "No matching Registers."
         }
     }
 }

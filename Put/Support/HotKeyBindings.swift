@@ -33,6 +33,11 @@ enum GlobalHotKeyID {
     static let activatePut: UInt32 = 1
     static let showNextPutboard: UInt32 = 2
     static let showPreviousPutboard: UInt32 = 3
+    static let quickPasteBase: UInt32 = 100
+
+    static func quickPaste(slot: Int) -> UInt32 {
+        quickPasteBase + UInt32(slot - 1)
+    }
 }
 
 extension HotKeyBinding {

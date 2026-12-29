@@ -4,7 +4,7 @@ import Foundation
 extension OverlayStore {
     var selectedRegister: RegisterSnapshot? {
         guard let selectedRegisterID else { return nil }
-        return registers.first { $0.id == selectedRegisterID }
+        return visibleRegisters.first { $0.id == selectedRegisterID }
     }
 
     func missingReferences(for registerID: UUID) -> [MissingFileReference] {
@@ -24,12 +24,31 @@ extension OverlayStore {
     }
 
     func commit(registerID: UUID) {
-        guard let register = registers.first(where: { $0.id == registerID }),
+        guard let register = visibleRegisters.first(where: { $0.id == registerID }),
             canCommit(register)
         else {
             return
         }
         onCommit?(register)
+    }
+
+    func visibleRegister(atQuickPasteSlot slot: Int) -> RegisterSnapshot? {
+        guard slot >= 1, slot <= 9 else { return nil }
+        let visible = visibleRegisters
+        guard slot <= visible.count else { return nil }
+        return visible[slot - 1]
+    }
+
+    @discardableResult
+    func quickPaste(slot: Int) -> RegisterSnapshot? {
+        guard isPresented,
+            let register = visibleRegister(atQuickPasteSlot: slot),
+            canCommit(register)
+        else {
+            return nil
+        }
+        onCommit?(register)
+        return register
     }
 
     /// Relinks exactly one missing reference and reloads the overlay.

@@ -12,11 +12,16 @@ final class OverlayStore {
     private(set) var registers: [RegisterSnapshot] = []
     private(set) var selectedRegisterID: UUID?
     var plainTextModifier: PlainTextModifier = .shift
+    var quickPasteModifier: PlainTextModifier = .command
+    var alwaysPastePlainText = false
     private(set) var isPlainTextModifierHeld = false
+    private(set) var isQuickPasteModifierHeld = false
+    private(set) var isSearchExpanded = false
     private(set) var missingReferencesByRegisterID: [UUID: [MissingFileReference]] = [:]
     private(set) var editingPutboardID: UUID?
     private(set) var searchResetToken = 0
     private(set) var scrollToStartToken = 0
+    private var searchQueryStorage = ""
 
     @ObservationIgnored
     let store: (any PutStore)?
@@ -41,11 +46,34 @@ final class OverlayStore {
         putboards.first { $0.id == activePutboardID } ?? .clipboardHistory()
     }
 
+    var searchQuery: String {
+        get { searchQueryStorage }
+        set { updateSearchQuery(newValue) }
+    }
+
+    /// Registers in the active Putboard matching the current query, in order.
+    var visibleRegisters: [RegisterSnapshot] {
+        let query = searchQueryStorage
+        guard !query.isEmpty else { return registers }
+        return registers.filter { $0.matchesSearch(query) }
+    }
+
+    var filteredRegisters: [RegisterSnapshot] {
+        visibleRegisters
+    }
+
     var isEditingPutboardName: Bool {
         editingPutboardID != nil
     }
 
+    var activePlainTextGlyph: String? {
+        isPlainTextModifierHeld ? plainTextModifier.displayGlyph : nil
+    }
+
     var emptyState: PutboardEmptyState? {
+        if !searchQueryStorage.isEmpty && visibleRegisters.isEmpty {
+            return .noSearchResults
+        }
         guard registers.isEmpty else { return nil }
         return activePutboard.isClipboardHistory ? .clipboardHistory : .customPutboard
     }
@@ -67,6 +95,9 @@ final class OverlayStore {
         isPresented = false
         selectedRegisterID = nil
         isPlainTextModifierHeld = false
+        isQuickPasteModifierHeld = false
+        isSearchExpanded = false
+        searchQueryStorage = ""
         editingPutboardID = nil
         searchResetToken += 1
         scrollToStartToken += 1
@@ -74,17 +105,70 @@ final class OverlayStore {
 
     func updateModifierFlags(_ flags: NSEvent.ModifierFlags) {
         isPlainTextModifierHeld = plainTextModifier.isHeld(in: flags)
+        isQuickPasteModifierHeld = quickPasteModifier.isHeld(in: flags)
+    }
+
+    func toggleSearch() {
+        if isSearchExpanded {
+            collapseSearch()
+        } else {
+            expandSearch()
+        }
+    }
+
+    func expandSearch() {
+        isSearchExpanded = true
+    }
+
+    func collapseSearch() {
+        isSearchExpanded = false
+        if !searchQueryStorage.isEmpty {
+            searchQueryStorage = ""
+            refreshSelectionForSearchChange()
+        }
+        searchResetToken += 1
+    }
+
+    func updateSearchQuery(_ newValue: String) {
+        guard newValue != searchQueryStorage else { return }
+        searchQueryStorage = newValue
+        refreshSelectionForSearchChange()
+    }
+
+    @discardableResult
+    func clearSearchQueryForEscape() -> Bool {
+        guard !searchQueryStorage.isEmpty else { return false }
+        updateSearchQuery("")
+        return true
+    }
+
+    /// Quick Paste badge for a 1-based visible slot, only while its modifier is held.
+    func quickPasteBadge(for slot: Int) -> String? {
+        guard isQuickPasteModifierHeld,
+            slot >= 1,
+            slot <= 9,
+            slot <= visibleRegisters.count
+        else {
+            return nil
+        }
+        return "\(quickPasteModifier.displayGlyph)\(slot)"
+    }
+
+    private func refreshSelectionForSearchChange() {
+        scrollToStartToken += 1
+        selectedRegisterID = visibleRegisters.first?.id
     }
 
     /// Reloads the active Putboard while keeping selection when it still exists.
     func reloadRegisters() {
         loadRegisters()
+        let visible = visibleRegisters
         if let selectedRegisterID,
-            registers.contains(where: { $0.id == selectedRegisterID })
+            visible.contains(where: { $0.id == selectedRegisterID })
         {
             return
         }
-        selectedRegisterID = registers.first?.id
+        selectedRegisterID = visible.first?.id
     }
 
     func selectPrevious() {
@@ -96,16 +180,17 @@ final class OverlayStore {
     }
 
     func moveSelection(by delta: Int) {
-        guard !registers.isEmpty else {
+        let visible = visibleRegisters
+        guard !visible.isEmpty else {
             selectedRegisterID = nil
             return
         }
         let currentIndex =
             selectedRegisterID.flatMap { id in
-                registers.firstIndex { $0.id == id }
+                visible.firstIndex { $0.id == id }
             } ?? 0
-        let targetIndex = min(max(currentIndex + delta, 0), registers.count - 1)
-        selectedRegisterID = registers[targetIndex].id
+        let targetIndex = min(max(currentIndex + delta, 0), visible.count - 1)
+        selectedRegisterID = visible[targetIndex].id
     }
 
     // MARK: - Internal state updates for extensions
@@ -127,18 +212,20 @@ final class OverlayStore {
     }
 
     func resetBoardPresentation() {
+        searchQueryStorage = ""
         searchResetToken += 1
         scrollToStartToken += 1
-        selectedRegisterID = registers.first?.id
+        selectedRegisterID = visibleRegisters.first?.id
     }
 
     func selectNeighbor(around index: Int?) {
-        guard !registers.isEmpty else {
+        let visible = visibleRegisters
+        guard !visible.isEmpty else {
             selectedRegisterID = nil
             return
         }
-        let target = min(max(index ?? 0, 0), registers.count - 1)
-        selectedRegisterID = registers[target].id
+        let target = min(max(index ?? 0, 0), visible.count - 1)
+        selectedRegisterID = visible[target].id
     }
 
     func loadRegisters() {

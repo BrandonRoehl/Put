@@ -125,18 +125,6 @@ extension RegisterSnapshot {
         return capturedSnapshot?.fileOccurrences.map { Self.displayName(for: $0.url) } ?? []
     }
 
-    /// Searchable text keeps `text` semantics untouched while adding file display names.
-    var searchableText: String {
-        var parts: [String] = []
-        if let text, !text.isEmpty {
-            parts.append(text)
-        }
-        for name in fileDisplayNames where !name.isEmpty && !parts.contains(name) {
-            parts.append(name)
-        }
-        return parts.joined(separator: "\n")
-    }
-
     private static func displayName(for url: URL) -> String {
         let name = url.lastPathComponent
         return name.isEmpty || name == "/" ? (url.path.isEmpty ? "File" : url.path) : name

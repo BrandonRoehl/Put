@@ -30,6 +30,7 @@ struct RegisterCardMetadata: Equatable, Sendable {
     var symbolName: String
     var footerText: String
     var items: [RegisterCardPreviewItem]
+    var quickPasteBadge: String?
     var plainTextModifierGlyph: String?
     var plainProjectionCharacterCount: Int?
     var accessibilityLabel: String
@@ -39,6 +40,7 @@ struct RegisterCardMetadata: Equatable, Sendable {
 
     static func make(
         for register: RegisterSnapshot,
+        quickPasteBadge: String? = nil,
         plainTextModifierGlyph: String? = nil,
         missingFileNames: [String] = [],
         missingReferences: [MissingFileReference] = []
@@ -127,6 +129,7 @@ struct RegisterCardMetadata: Equatable, Sendable {
             symbolName: symbolName,
             footerText: footerText,
             items: items,
+            quickPasteBadge: quickPasteBadge,
             plainTextModifierGlyph: plainTextModifierGlyph,
             plainProjectionCharacterCount: characterCount,
             accessibilityLabel: "\(kindLabel), \(footerText), \(appName)",

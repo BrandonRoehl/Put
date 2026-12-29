@@ -5,6 +5,7 @@ import SwiftUI
 struct RegisterCardView: View {
     let register: RegisterSnapshot
     let isSelected: Bool
+    var quickPasteBadge: String? = nil
     var plainTextModifierGlyph: String? = nil
     var missingReferences: [MissingFileReference] = []
     var onLocate: ((Int) -> Void)? = nil
@@ -19,6 +20,7 @@ struct RegisterCardView: View {
     private var metadata: RegisterCardMetadata {
         RegisterCardMetadata.make(
             for: register,
+            quickPasteBadge: quickPasteBadge,
             plainTextModifierGlyph: plainTextModifierGlyph,
             missingReferences: missingReferences
         )
@@ -104,22 +106,28 @@ struct RegisterCardView: View {
     }
 
     private var footer: some View {
-        HStack(spacing: 0) {
-            Spacer()
+        ZStack {
             Text(metadata.footerText)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Color.secondary)
-            Spacer()
-        }
-        .overlay(alignment: .trailing) {
-            if let glyph = metadata.plainTextModifierGlyph {
-                Text(glyph)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Color.secondary)
-                    .padding(.trailing, 10)
-                    .accessibilityHidden(true)
+            HStack(spacing: 0) {
+                if let badge = metadata.quickPasteBadge {
+                    Text(badge)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Color.secondary)
+                        .accessibilityHidden(true)
+                }
+                Spacer(minLength: 0)
+                if let glyph = metadata.plainTextModifierGlyph {
+                    Text(glyph)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Color.secondary)
+                        .accessibilityHidden(true)
+                }
             }
+            .padding(.horizontal, 10)
         }
+        .frame(maxWidth: .infinity)
         .frame(height: 28)
         .background(Color.white)
     }
