@@ -97,13 +97,20 @@ final class SwiftDataPutStore: PutStore {
     // MARK: - Settings
 
     func setSetting(_ value: String, forKey key: String) throws {
-        if let model = try fetchSetting(key: key) {
-            model.value = value
-            model.updatedAt = Date()
-        } else {
-            context.insert(AppSetting(key: key, value: value, updatedAt: Date()))
+        try setSettings([key: value])
+    }
+
+    func setSettings(_ values: [String: String]) throws {
+        let now = Date()
+        for (key, value) in values {
+            if let model = try fetchSetting(key: key) {
+                model.value = value
+                model.updatedAt = now
+            } else {
+                context.insert(AppSetting(key: key, value: value, updatedAt: now))
+            }
         }
-        try context.save()
+        try saveOrRollback()
     }
 
     func setting(forKey key: String) throws -> String? {
@@ -200,10 +207,10 @@ final class SwiftDataPutStore: PutStore {
     }
 
     func applyRemote(_ snapshot: ProjectionSnapshot) throws {
-        for board in snapshot.putboards {
+        for board in ProjectionSnapshotDeduplication.uniquePutboards(snapshot.putboards) {
             try applyRemotePutboard(board)
         }
-        for register in snapshot.registers {
+        for register in ProjectionSnapshotDeduplication.uniqueRegisters(snapshot.registers) {
             try applyRemoteRegister(register)
         }
         try applyRemoteHistoryCapacity(

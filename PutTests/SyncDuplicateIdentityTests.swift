@@ -99,6 +99,32 @@ struct SyncDuplicateIdentityTests {
         #expect(uploaded.putboards.filter { $0.id == datedFirstBoardID }.count == 1)
     }
 
+    @Test func applyRemoteDeduplicatesDuplicateRowsNewestWins() throws {
+        let store = try StorageFixtures.makeStore()
+        try StorageFixtures.seed(store)
+        let earlier = StorageFixtures.timestamp.addingTimeInterval(10)
+        let later = StorageFixtures.timestamp.addingTimeInterval(20)
+        let boardID = UUID()
+        let registerID = UUID()
+        let snapshot = ProjectionSnapshot(
+            putboards: [
+                makeBoard(id: boardID, name: "Newer", updatedAt: later),
+                makeBoard(id: boardID, name: "Older", updatedAt: earlier),
+            ],
+            registers: [
+                makeRegister(id: registerID, text: "newer", updatedAt: later),
+                makeRegister(id: registerID, text: "older", updatedAt: earlier),
+            ],
+            historyCapacity: HistoryCapacity.defaultCount,
+            historyCapacityUpdatedAt: StorageFixtures.timestamp
+        )
+
+        try store.applyRemote(snapshot)
+
+        #expect(try store.register(id: registerID)?.text == "newer")
+        #expect(try store.putboard(id: boardID)?.name == "Newer")
+    }
+
     @Test func currentSnapshotCollapsesDuplicateProjectionRows() throws {
         let container = try ModelContainer(
             for: ProjectionSchema.schema,

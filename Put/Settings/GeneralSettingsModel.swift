@@ -131,41 +131,39 @@ extension GeneralSettingsModel {
     }
 
     func setAlwaysPastePlainText(_ enabled: Bool) {
-        do {
-            try store.setAlwaysPastePlainText(enabled)
-        } catch {
-            return
+        persist({ try store.setAlwaysPastePlainText(enabled) }) {
+            alwaysPastePlainText = enabled
+            onAlwaysPastePlainTextChange(enabled)
         }
-        alwaysPastePlainText = enabled
-        onAlwaysPastePlainTextChange(enabled)
     }
 
     func setFileStorageMode(_ mode: FileStorageMode) {
-        do {
-            try store.setFileStorageMode(mode)
-        } catch {
-            return
+        persist({ try store.setFileStorageMode(mode) }) {
+            fileStorageMode = mode
         }
-        fileStorageMode = mode
     }
 
     func setSoundEffectsEnabled(_ enabled: Bool) {
-        do {
-            try store.setSoundEffectsEnabled(enabled)
-        } catch {
-            return
+        persist({ try store.setSoundEffectsEnabled(enabled) }) {
+            soundEffectsEnabled = enabled
         }
-        soundEffectsEnabled = enabled
     }
 
     func setShowMenuBarIcon(_ visible: Bool) {
+        persist({ try store.setShowMenuBarIcon(visible) }) {
+            showMenuBarIcon = visible
+            onMenuBarVisibilityChange(visible)
+        }
+    }
+
+    /// Runs the store write first; publishes local state and side effects only on success.
+    private func persist(_ write: () throws -> Void, then publish: () -> Void) {
         do {
-            try store.setShowMenuBarIcon(visible)
+            try write()
         } catch {
             return
         }
-        showMenuBarIcon = visible
-        onMenuBarVisibilityChange(visible)
+        publish()
     }
 
     func setHistoryCapacityIndex(_ index: Int) {

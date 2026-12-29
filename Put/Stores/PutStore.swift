@@ -48,6 +48,8 @@ protocol PutStore: AnyObject {
     ) throws -> [RegisterSnapshot]
 
     func setSetting(_ value: String, forKey key: String) throws
+    /// Writes a batch of settings; stores should persist them atomically.
+    func setSettings(_ values: [String: String]) throws
     func setting(forKey key: String) throws -> String?
     func setHistoryCapacity(_ count: Int) throws
     func historyCapacity() throws -> Int
@@ -76,6 +78,13 @@ protocol PutStore: AnyObject {
 }
 
 extension PutStore {
+    /// Default for stores without batch support; each key saves separately.
+    func setSettings(_ values: [String: String]) throws {
+        for (key, value) in values {
+            try setSetting(value, forKey: key)
+        }
+    }
+
     func clipboardHistoryRegisters() throws -> [RegisterSnapshot] {
         try registers(onPutboard: PutboardIdentifiers.clipboardHistory)
     }

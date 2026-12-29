@@ -19,6 +19,14 @@ struct DirectPasteStatus: Equatable, Sendable {
     var accessibilityStatusText: String? {
         needsAccessibilityPermission ? DirectPasteSettings.accessibilityNeededText : nil
     }
+
+    var isRowDisabled: Bool {
+        !isSupported
+    }
+
+    var canToggle: Bool {
+        isSupported
+    }
 }
 
 /// Settings copy, defaults, and status-derived UI data for the General tab (#10).
@@ -60,11 +68,11 @@ struct DirectPasteSettings: Equatable, Sendable {
     }
 
     var isRowDisabled: Bool {
-        !status.isSupported
+        status.isRowDisabled
     }
 
     var canToggle: Bool {
-        status.isSupported
+        status.canToggle
     }
 
     var needsAccessibilityPermission: Bool {

@@ -1,5 +1,4 @@
 import AppKit
-import Carbon
 import Foundation
 import Testing
 
@@ -70,6 +69,12 @@ private final class FailingRulesSettingsStore: PutStore {
         }
         try base.setSetting(value, forKey: key)
     }
+    func setSettings(_ values: [String: String]) throws {
+        if failRuleWrites, values.keys.contains(where: { $0.hasPrefix("rules.") }) {
+            throw FailingRulesWriteError.failed
+        }
+        try base.setSettings(values)
+    }
     func setting(forKey key: String) throws -> String? { try base.setting(forKey: key) }
     func setHistoryCapacity(_ count: Int) throws { try base.setHistoryCapacity(count) }
     func historyCapacity() throws -> Int { try base.historyCapacity() }
@@ -135,63 +140,30 @@ struct CaptureRulesModelFailureTests {
         #expect(model.lastUpdatedAt == clock.nowDate)
         #expect(notifications.map(\.ignoreConfidentialData) == [false])
     }
-}
 
-@MainActor
-struct TD04ConsolidationTests {
-    @Test func carbonModifierMaskSharesShortcutValidationMapping() {
-        let cases: [(NSEvent.ModifierFlags, UInt32)] = [
-            ([], 0),
-            (.control, UInt32(controlKey)),
-            (.option, UInt32(optionKey)),
-            (.shift, UInt32(shiftKey)),
-            (.command, UInt32(cmdKey)),
-            (
-                [.command, .option, .control, .shift],
-                UInt32(cmdKey | optionKey | controlKey | shiftKey)
-            ),
-        ]
-        for (flags, expected) in cases {
-            #expect(ShortcutValidation.carbonModifiers(for: flags) == expected)
-        }
-        for modifier in PlainTextModifier.pickerOptions {
-            #expect(
-                modifier.carbonModifierMask
-                    == ShortcutValidation.carbonModifiers(for: modifier.flags))
-        }
-    }
-
-    @Test func fileDisplayNamePreservesFallbackModes() {
-        let file = URL(string: "file:///tmp/doc.txt")!
-        let root = URL(string: "file:///")!
-
-        #expect(FileDisplayName.displayName(for: file) == "doc.txt")
-        #expect(FileDisplayName.displayName(for: file, usePathWhenUnnamed: true) == "doc.txt")
-        #expect(FileDisplayName.displayName(for: root) == "File")
-        #expect(FileDisplayName.displayName(for: root, usePathWhenUnnamed: true) == "/")
-        let noURL: URL? = nil
-        #expect(FileDisplayName.displayName(for: noURL) == "File")
-        #expect(FileDisplayName.displayName(for: Optional(file)) == "doc.txt")
-    }
-
-    @Test func directPasteSettingsForwardsToSingleStatusValue() {
-        let status = DirectPasteStatus(
-            isSupported: true,
-            isEnabled: true,
-            isAccessibilityGranted: false
+    @Test func partialRuleWriteFailurePersistsNothing() throws {
+        let base = try StorageFixtures.makeStore()
+        try base.savePutboard(.clipboardHistory(updatedAt: CaptureTestSupport.baseTime))
+        let store = ConfigurablePutStore(base: base)
+        var notifications: [CaptureRules] = []
+        let model = CaptureRulesModel(
+            store: store,
+            appChooser: FakeAppChooser(),
+            iconProvider: FakeAppIconProvider(),
+            clock: FakeClipboardClock(),
+            onRulesChange: { notifications.append($0) }
         )
-        var settings = DirectPasteSettings(status: status)
-        #expect(settings.status == status)
-        #expect(settings.isSupported)
-        #expect(settings.isEnabled)
-        #expect(!settings.isAccessibilityGranted)
-        #expect(settings.needsAccessibilityPermission)
-        #expect(settings.accessibilityStatusText == DirectPasteSettings.accessibilityNeededText)
-        #expect(settings.openSystemSettingsButtonTitle == DirectPasteSettings.openSystemSettingsTitle)
+        store.failingSettingKeys = [RulesSettingKeys.excludedApps]
 
-        settings.status.isAccessibilityGranted = true
-        #expect(!settings.needsAccessibilityPermission)
-        #expect(settings.accessibilityStatusText == nil)
-        #expect(settings.openSystemSettingsButtonTitle == nil)
+        model.setIgnoreConfidentialData(false)
+
+        #expect(model.ignoreConfidentialData)
+        #expect(try base.rulesSettings().ignoreConfidentialData)
+        #expect(notifications.isEmpty)
+        #expect(
+            try base.rulesSettings().excludedApps.map(\.bundleID) == [
+                "com.apple.keychainaccess",
+                "com.1password.1password",
+            ])
     }
 }

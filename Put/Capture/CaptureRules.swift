@@ -72,10 +72,6 @@ struct RulesSettings: Equatable, Sendable {
 
     nonisolated static let standard = RulesSettings()
 
-    var captureRules: CaptureRules {
-        self
-    }
-
     func isExcluded(bundleID: String?) -> Bool {
         guard let bundleID else { return false }
         return excludedApps.contains { $0.bundleID == bundleID }

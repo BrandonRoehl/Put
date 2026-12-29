@@ -118,4 +118,26 @@ struct ShortcutValidationTests {
             ) == nil
         )
     }
+
+    @Test func carbonModifierMaskSharesShortcutValidationMapping() {
+        let cases: [(NSEvent.ModifierFlags, UInt32)] = [
+            ([], 0),
+            (.control, UInt32(controlKey)),
+            (.option, UInt32(optionKey)),
+            (.shift, UInt32(shiftKey)),
+            (.command, UInt32(cmdKey)),
+            (
+                [.command, .option, .control, .shift],
+                UInt32(cmdKey | optionKey | controlKey | shiftKey)
+            ),
+        ]
+        for (flags, expected) in cases {
+            #expect(ShortcutValidation.carbonModifiers(for: flags) == expected)
+        }
+        for modifier in PlainTextModifier.pickerOptions {
+            #expect(
+                modifier.carbonModifierMask
+                    == ShortcutValidation.carbonModifiers(for: modifier.flags))
+        }
+    }
 }

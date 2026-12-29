@@ -85,6 +85,13 @@ final class ConfigurablePutStore: PutStore {
         try base.setSetting(value, forKey: key)
     }
 
+    func setSettings(_ values: [String: String]) throws {
+        if values.keys.contains(where: { failingSettingKeys.contains($0) }) {
+            throw PutStoreTestDoubleError.failed
+        }
+        try base.setSettings(values)
+    }
+
     func setting(forKey key: String) throws -> String? {
         try base.setting(forKey: key)
     }

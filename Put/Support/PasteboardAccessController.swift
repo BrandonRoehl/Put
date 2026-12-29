@@ -86,7 +86,7 @@ final class PasteboardAccessController {
     }
 
     var showsPrivacyBanner: Bool {
-        banner.isVisible
+        isRestricted
     }
 
     var banner: PasteboardAccessBanner {

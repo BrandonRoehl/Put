@@ -150,7 +150,7 @@ private struct LiveRulesHarness {
                 processor?.rules = rules
             }
         )
-        processor.rules = created.captureRules
+        processor.rules = created.rules
         model = created
     }
 }

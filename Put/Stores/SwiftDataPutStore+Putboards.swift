@@ -84,16 +84,17 @@ extension SwiftDataPutStore {
         guard let board = try fetchPutboard(id: id), !isHistoryBoard(board) else {
             return
         }
-        let allRegisters = try context.fetch(FetchDescriptor<Register>())
-        let modelsByID = Dictionary(uniqueKeysWithValues: allRegisters.map { ($0.id, $0) })
+        let boardModels = try fetchRegisterModels(onPutboard: id)
+        let modelsByID = Dictionary(
+            boardModels.map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
         let boardRegisters =
-            allRegisters
-            .filter { $0.putboardID == id }
+            boardModels
             .map(RegisterSnapshot.init(model:))
             .sorted(by: StorageSnapshotSorting.registers)
         let historyLatest =
-            allRegisters
-            .filter { $0.putboardID == PutboardIdentifiers.clipboardHistory }
+            try fetchRegisterModels(onPutboard: PutboardIdentifiers.clipboardHistory)
             .compactMap(\.entryTime)
             .max()
         let base = freshEntryBase(after: historyLatest, now: date)

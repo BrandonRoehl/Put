@@ -55,7 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 processor?.rules = rules
             }
         )
-        processor.rules = rulesModel.captureRules
+        processor.rules = rulesModel.rules
         self.captureRulesModel = rulesModel
         let accessProvider = SystemPasteboardAccessProvider()
         let accessController = PasteboardAccessController(
