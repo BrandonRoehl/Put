@@ -1,0 +1,38 @@
+import Foundation
+import SwiftData
+
+extension SwiftDataPutStore {
+    func fetchPutboard(id: UUID) throws -> Putboard? {
+        let descriptor = FetchDescriptor<Putboard>(predicate: #Predicate { $0.id == id })
+        return try context.fetch(descriptor).first
+    }
+
+    func fetchRegister(id: UUID) throws -> Register? {
+        let descriptor = FetchDescriptor<Register>(predicate: #Predicate { $0.id == id })
+        return try context.fetch(descriptor).first
+    }
+
+    func fetchSetting(key: String) throws -> AppSetting? {
+        let descriptor = FetchDescriptor<AppSetting>(predicate: #Predicate { $0.key == key })
+        return try context.fetch(descriptor).first
+    }
+
+    func apply(_ board: PutboardSnapshot, to model: Putboard) {
+        model.isClipboardHistory = board.isClipboardHistory
+        model.name = board.name
+        model.colorHex = board.colorHex
+        model.orderIndex = board.orderIndex
+        model.updatedAt = board.updatedAt
+    }
+
+    func apply(_ register: RegisterSnapshot, to model: Register) {
+        model.putboardID = register.putboardID
+        model.kindRawValue = register.kind.rawValue
+        model.text = register.text
+        model.localPayload = register.localPayload
+        model.isSyncEligible = register.isSyncEligible
+        model.captureTime = register.captureTime
+        model.entryTime = register.entryTime
+        model.updatedAt = register.updatedAt
+    }
+}
