@@ -30,7 +30,19 @@ enum HistoryCapacity {
     static let settingKey = "historyCapacity"
     static let defaultCount = 1_000
     static let allowedCounts = [100, 1_000, 10_000, 100_000]
+    static let labels = ["100", "1,000", "10,000", "100,000"]
     static let projectedRecordID = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
+
+    static func label(for count: Int) -> String {
+        guard let index = allowedCounts.firstIndex(of: count) else {
+            return String(count)
+        }
+        return labels[index]
+    }
+
+    static func index(for count: Int) -> Int {
+        allowedCounts.firstIndex(of: count) ?? allowedCounts.firstIndex(of: defaultCount) ?? 0
+    }
 }
 
 /// Canonical local Putboard: Clipboard History or a custom Putboard.

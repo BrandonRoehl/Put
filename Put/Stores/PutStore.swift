@@ -66,6 +66,12 @@ protocol PutStore: AnyObject {
     func trimClipboardHistory() throws
     @discardableResult
     func trimClipboardHistory(at date: Date) throws -> [UUID]
+
+    /// Deletes every Register in Clipboard History while leaving custom Putboards untouched.
+    /// Canonical deletions are the seam for #13 to propagate sync-eligible removals; local-only
+    /// Registers on other devices stay untouched until sync merges remote state.
+    @discardableResult
+    func clearClipboardHistory() throws -> Int
 }
 
 extension PutStore {
@@ -86,6 +92,16 @@ extension PutStore {
             try deleteRegister(id: register.id)
         }
         return evicted.map(\.id)
+    }
+
+    /// Default implementation for stores that do not provide a bulk delete.
+    @discardableResult
+    func clearClipboardHistory() throws -> Int {
+        let history = try clipboardHistoryRegisters()
+        for register in history {
+            try deleteRegister(id: register.id)
+        }
+        return history.count
     }
 
     func renamePutboard(id: UUID, to name: String) throws -> PutboardSnapshot? {

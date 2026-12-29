@@ -4,6 +4,12 @@ import AppKit
 @MainActor
 final class AppMenuController: NSObject {
     static let helpURL = URL(string: "https://github.com/BrandonRoehl/Put#readme")!
+    private let onOpenSettings: () -> Void
+
+    init(onOpenSettings: @escaping () -> Void = {}) {
+        self.onOpenSettings = onOpenSettings
+        super.init()
+    }
 
     func makeMenu() -> NSMenu {
         let menu = NSMenu(title: "Put")
@@ -11,11 +17,12 @@ final class AppMenuController: NSObject {
 
         let preferences = NSMenuItem(
             title: "Preferences…",
-            action: nil,
+            action: #selector(openPreferences(_:)),
             keyEquivalent: ","
         )
         preferences.keyEquivalentModifierMask = [.command]
-        preferences.isEnabled = false
+        preferences.target = self
+        preferences.isEnabled = true
         menu.addItem(preferences)
 
         menu.addItem(.separator())
@@ -64,6 +71,10 @@ final class AppMenuController: NSObject {
     func popUp(atScreenPoint point: NSPoint) {
         let menu = makeMenu()
         menu.popUp(positioning: nil, at: point, in: nil)
+    }
+
+    @objc func openPreferences(_ sender: Any?) {
+        onOpenSettings()
     }
 
     @objc private func showAbout(_ sender: Any?) {

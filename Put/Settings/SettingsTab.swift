@@ -1,0 +1,75 @@
+import CoreGraphics
+import Foundation
+
+/// The four Settings tabs; titles mirror the centered window title.
+enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
+    case general
+    case shortcuts
+    case rules
+    case sync
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .general: "General"
+        case .shortcuts: "Shortcuts"
+        case .rules: "Rules"
+        case .sync: "Sync"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .general: "gearshape"
+        case .shortcuts: "keyboard"
+        case .rules: "checklist"
+        case .sync: "icloud"
+        }
+    }
+
+    var helpText: String {
+        switch self {
+        case .general:
+            "Configure startup, Direct Paste, file storage, sound effects, menu bar visibility, "
+                + "history capacity, Clear Clipboard History, and privacy."
+        case .shortcuts:
+            "Customize global shortcuts and Plain Text Mode. Shortcut editing is coming soon."
+        case .rules:
+            "Control capture rules for excluded apps and confidential content. "
+                + "Rule editing is coming soon."
+        case .sync:
+            "iCloud Sync is not available in this build. When available, Clipboard History, "
+                + "custom Putboards, sync-eligible Registers, and History capacity will sync."
+        }
+    }
+}
+
+/// Shared Settings window chrome constants.
+enum SettingsChrome {
+    static let contentSize = CGSize(width: 660, height: 500)
+    static let defaultTab = SettingsTab.general
+    static let helpButtonAccessibilityLabel = "About this tab"
+}
+
+/// Sync tab presentation for the local-only slice; toggle is greyed and unwired.
+struct SyncSettingsPresentation: Equatable, Sendable {
+    static let title = "Enable iCloud Sync"
+    static let unavailableCaption = "iCloud Sync is not available in this build"
+    static let isToggleEnabled = false
+    static let isEnabled = false
+    static let showsAutomaticStatus = false
+    static let showsSynchronizeNow = false
+    static let showsLastSync = false
+}
+
+/// Copy and confirmation constants for Clear Clipboard History.
+enum ClearClipboardHistoryCopy {
+    static let buttonTitle = "Clear Clipboard History"
+    static let title = "Clear Clipboard History?"
+    static let message =
+        "Only this device's Clipboard History Registers will be removed. "
+        + "Custom Putboards are untouched."
+    static let confirmTitle = "Clear Clipboard History"
+    static let cancelTitle = "Cancel"
+}

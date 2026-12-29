@@ -101,6 +101,7 @@ final class SwiftDataPutStore: PutStore {
             throw PutStoreError.invalidHistoryCapacity(count)
         }
         try setSetting(String(count), forKey: HistoryCapacity.settingKey)
+        _ = try trimClipboardHistory(at: Date())
     }
 
     func historyCapacity() throws -> Int {
@@ -178,6 +179,7 @@ final class SwiftDataPutStore: PutStore {
             )
         }
         try context.save()
+        _ = try trimClipboardHistory(at: Date())
     }
 
     func applyRemote(_ snapshot: ProjectionSnapshot) throws {
@@ -191,5 +193,6 @@ final class SwiftDataPutStore: PutStore {
             snapshot.historyCapacity,
             updatedAt: snapshot.historyCapacityUpdatedAt
         )
+        _ = try trimClipboardHistory(at: Date())
     }
 }

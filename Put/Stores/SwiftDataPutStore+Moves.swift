@@ -61,6 +61,19 @@ extension SwiftDataPutStore {
         try saveOrRollback()
         return evicted
     }
+
+    /// Deletes canonical Clipboard History Registers in one save; custom Putboards stay intact.
+    @discardableResult
+    func clearClipboardHistory() throws -> Int {
+        let all = try context.fetch(FetchDescriptor<Register>())
+        let history = all.filter { $0.putboardID == PutboardIdentifiers.clipboardHistory }
+        guard !history.isEmpty else { return 0 }
+        for model in history {
+            context.delete(model)
+        }
+        try saveOrRollback()
+        return history.count
+    }
 }
 
 extension SwiftDataPutStore {
