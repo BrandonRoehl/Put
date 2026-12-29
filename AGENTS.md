@@ -13,3 +13,7 @@ The tracker uses the five canonical labels: `needs-triage`, `needs-info`, `ready
 ### Domain docs
 
 Single-context: `GLOSSARY.md` at the repo root and ADRs in `docs/adr/`. See `docs/agents/domain.md`.
+
+### Implementation workflow
+
+Ticket claiming, interim UI staging, verification commands, and completion requirements live in `docs/agents/implementation.md`.

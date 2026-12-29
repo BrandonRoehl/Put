@@ -9,8 +9,8 @@ All iconography uses SF Symbols. No custom "P" logo for now.
 | Put / the app | `document.on.clipboard.fill` | Hierarchical rendering; menu bar status item, About, app references everywhere |
 | Putboard | `clipboard.fill` | Tinted with the Putboard color on tabs; menus, dialogs, empty custom Putboard |
 | Text Register | `text.page` | |
-| Rich-text Register | `richtext.page` | Used whenever the snapshot carries a rich-text representation |
-| Link Register | `link` | URL pasteboard type, or entire trimmed text is one URL |
+| Rich-text Register | `richtext.page` | Used when no higher-priority Files or Link classification applies |
+| Link Register | `link` | Non-file URL pasteboard type, or entire trimmed text is one absolute URL |
 | Image Register | `photo` | |
 | Single file Register | `text.rectangle.page` | |
 | Single zip file Register | `zipper.page` | `.zip` archive |
@@ -21,16 +21,19 @@ All iconography uses SF Symbols. No custom "P" logo for now.
 | Overflow menu | `ellipsis` | Overlay top bar |
 | Help | `questionmark.circle` | Settings help buttons |
 
-Icon priority for a Register snapshot:
+Classify each item with this priority:
 
-1. Any missing referenced file → `questionmark.text.page`.
-2. Snapshot kind is files: one plain file → `text.rectangle.page`; one zip → `zipper.page`; two or more files → `book.pages`.
-3. Rich text → `richtext.page`; text → `text.page`; link → `link`; image → `photo`.
-4. Mixed snapshot uses the first item's kind (with file-count/missing overrides applied).
+1. Files (including directories and packages).
+2. Link; Link wins when URL and rich-text representations coexist.
+3. Rich text.
+4. Image.
+5. Text.
+
+For the snapshot card, any missing referenced file overrides the icon with `questionmark.text.page`. A Files kind uses `text.rectangle.page` for one plain file, `zipper.page` for one zip, and `book.pages` for two or more files. A mixed multi-item snapshot uses the first item's kind with those file-count/missing overrides applied.
 
 ## Putboard tabs
 
-- Each tab shows `clipboard.fill` tinted with the Putboard's color followed by its name.
+- Each tab shows `clipboard.fill` tinted with the Putboard color followed by its name.
 - Clipboard History uses a neutral graphite tint.
 - Fixed palette: red, orange, yellow, green, blue, purple, pink, gray.
 - Active tab sits on the light pill background; inactive tabs are unfilled.
@@ -52,7 +55,7 @@ Icon priority for a Register snapshot:
   - Mixed → stacked preview of first items.
 - Footer:
   - Left: Quick Paste badge (`⌘1`…`⌘9`) on first nine cards, shown only while the configured Quick Paste modifier is held.
-  - Center: "N characters" (grapheme count of plain projection) for text/rich/link; "1 file"/"N files" for files; "1 image"/"N images" for images; "N items" for mixed snapshots.
+  - Center: "N characters" (grapheme count of plain projection) for single-item text/rich/link; "1 file"/"N files" for files; "1 image"/"N images" for images; "N items" for other multi-item snapshots.
   - Right: configured Plain Text Mode modifier glyph while that modifier is held; otherwise empty.
 - Selection: blue focus ring around the selected card; first card selected on open.
 - Hover: click affordance only, does not change selection.

@@ -15,14 +15,16 @@
 ## Pasteboard access (privacy) flow
 
 - Put does not force a clipboard read at launch and shows no onboarding.
-- `accessBehavior == .default` (never prompted): no warning UI; macOS asks naturally on the first programmatic read (next copy). General shows "Not requested yet".
-- When access is Allowed (`.alwaysAllow`): capture runs normally.
-- When access is Ask each time (`.ask`) or Denied (`.alwaysDeny`):
-  - Capture is paused; existing Registers remain browsable.
-  - General → Privacy shows "Pasteboard access" status and "Open System Settings…" when Put is listed there.
+- `.default` (never prompted): no warning UI and General shows "Not requested yet". The first background snapshot read may naturally trigger the system prompt; the state then normally becomes `.ask`.
+- `.alwaysAllow`: background capture runs normally and General shows "Allowed".
+- `.ask`: General shows "Asks each time". Put pauses background capture instead of prompting on every poll; the user must choose Always Allow in System Settings for automatic history capture.
+- `.alwaysDeny`: General shows "Denied" and background capture remains paused.
+- While `.ask` or `.alwaysDeny` applies:
+  - Existing Registers remain browsable.
+  - General → Privacy shows "Open System Settings…" when Put is listed there.
   - The Putboard overlay shows a slim Liquid Glass banner between the top bar and cards: "Put can't read the clipboard. Allow Pasteboard access in System Settings." with an Open System Settings button.
-  - Put never clears or alters the pasteboard when denied.
-  - When access returns to Allowed, capture resumes automatically and the banner disappears.
+  - Put never reads or modifies the pasteboard for background monitoring. An explicit user commit may still write its chosen payload and show the normal copy-only toast or perform Direct Paste; this user-originated action is not background capture.
+- When access returns to `.alwaysAllow`, capture resumes automatically and the banner disappears. Put does not clear or alter the pasteboard as part of denial handling or permission recovery.
 
 ## Direct Paste Accessibility flow
 

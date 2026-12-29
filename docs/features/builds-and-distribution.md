@@ -22,7 +22,7 @@ The distribution mode is controlled by the App Sandbox build setting; Direct Pas
 - Target platform: macOS only; drop the template's iOS/visionOS platform settings.
 - Keep the existing bundle identifier (`com.brandonroehl.Put`) and the macOS 27.3 deployment target unless changed deliberately.
 - Concurrency: Swift async/await over main-actor-isolated UI and stores; no Grand Central Dispatch queues.
-- Datastore: SwiftData; local-only in the first slice (see ADR-0005).
+- Datastore: canonical local SwiftData plus a separate automatic CloudKit projection for sync-eligible data (see ADR-0005). The storage spike (#14) validates the projection before capture schema work; the later sync ticket completes it.
 - Sources mirror the Noxis layout (`App/`, `Models/`, `Stores/`, `Support/`, `Views/`), formatting is 4 spaces / 100 columns (`swift-format`), and Swift files aim to stay at or under 200 lines.
 
 ## Out of scope

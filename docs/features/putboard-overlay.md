@@ -33,7 +33,7 @@ The **Putboard overlay** is the borderless panel opened by Activate Put, the men
   - Mixed snapshot: stacked preview of the first few items.
 - Footer:
   - Left: Quick Paste badge (`⌘1`…`⌘9`) on the first nine cards, visible only while the Quick Paste modifier is held.
-  - Center: `N characters` for text/rich text/link (grapheme count of the plain projection), `1 file`/`N files` for files (zips count as files), `1 image`/`N images` for images, `N items` for mixed snapshots.
+  - Center: `N characters` for single-item text/rich text/link (grapheme count of the plain projection), `1 file`/`N files` for files (zips count as files), `1 image`/`N images` for images, `N items` for other multi-item snapshots.
   - Right: Plain Text Mode modifier glyph (e.g. `⇧`) visible only while that modifier is held; otherwise empty.
 - Selection: first card selected on open; left/right arrows move selection and scroll into view; hover shows only click affordance and does not move selection; Enter commits selection; single click commits the clicked card.
 - Quick Paste: ⌘1…⌘9 (or configured modifier) commits the matching card immediately while the overlay is open, even if search is focused; combines with the Plain Text Mode modifier.
@@ -41,8 +41,8 @@ The **Putboard overlay** is the borderless panel opened by Activate Put, the men
 ## Search
 
 - Scope: current Putboard only; live, case- and diacritic-insensitive substring match.
-- Searched fields: Register plain/rich-text content, link URLs, referenced file names, Source app name. No OCR for images.
-- Filtered cards keep order and Quick Paste slots renumber 1–9 over the filtered list.
+- Searched fields: Register plain/rich-text content, link URLs, referenced and copied file display names, Source app name. No OCR for images.
+- Filtered cards keep order and Quick Paste slots renumber 1–9 over the filtered list. Every query change scrolls to the start and selects the first filtered Register (or clears selection when there are no results).
 - Switching Putboard clears the query. Esc with a non-empty query clears it first; next Esc closes the overlay. Closing clears search.
 - Clicking the search icon again closes/clears search.
 

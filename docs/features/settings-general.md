@@ -14,11 +14,11 @@ Shared Settings chrome: a fixed 660×500 pt window whose centered title mirrors 
 - **Other**:
   - "Enable sound effects" checkbox, default OFF. When on, one subtle system sound plays on a successful commit only (no sound on capture or overlay open).
   - "Show Put icon in the menu bar" checkbox, default ON (details in `menu-bar-and-menus.md`).
-- **History capacity**: slider with four snap stops labelled 100 / 1,000 / 10,000 / 100,000, default 1,000; impacts Clipboard History only (see `clipboard-history.md`).
-- **Clear Clipboard History** button: confirmation before deleting every Register in Clipboard History; custom Putboards untouched.
+- **History capacity**: slider with four snap stops labelled 100 / 1,000 / 10,000 / 100,000, default 1,000; impacts Clipboard History only. While iCloud Sync is enabled, this is the one synchronized app setting and changes apply on every device (see `clipboard-history.md`).
+- **Clear Clipboard History** button: confirmation before deleting every Register in the current device's Clipboard History; custom Putboards untouched. Sync-eligible deletions propagate; Local-only Registers on other devices remain.
 - **Privacy**:
   - "Pasteboard access" status row: Allowed / Not requested yet / Asks each time / Denied; "Open System Settings…" button when system settings list Put.
-  - Status updates automatically with `accessBehavior`; capture pauses and banner appears when not Allowed (see `permissions-and-status.md`).
+  - Status updates automatically with `accessBehavior`; background capture pauses and the banner appears under `.ask` or `.alwaysDeny` (see `permissions-and-status.md`). Explicit commits remain available.
 
 ## Defaults summary
 
@@ -30,4 +30,6 @@ Shared Settings chrome: a fixed 660×500 pt window whose centered title mirrors 
 | File and image storage | Reference files on disk |
 | Enable sound effects | OFF |
 | Show Put icon in the menu bar | ON |
-| History capacity | 1,000 |
+| History capacity | 1,000 (synchronized while iCloud Sync is enabled) |
+
+Every setting except History capacity remains device-local when sync is enabled.

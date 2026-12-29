@@ -14,7 +14,7 @@
 
 - Clicking a hotkey field enters recording state showing "Press shortcut…".
 - Pressing a modifier + key combo records it; Esc cancels and restores the previous binding.
-- Duplicate in-app bindings and unavailable/system-rejected combos are rejected inline with a short message; the previous binding is restored.
+- Duplicate in-app bindings and unavailable/system-rejected combos are rejected inline with a short message; the previous binding and displayed value are restored.
 - Recording only captures keys while the field is active in the Settings window.
 
 ## Modifier pickers
@@ -25,6 +25,8 @@
 
 ## Registration and storage
 
-- Global hotkeys use Carbon `RegisterEventHotKey`/`UnregisterEventHotKey` through a small wrapper; no Accessibility or Input Monitoring permissions are needed and the mechanism is App Sandbox–safe.
-- Bindings are persisted in device-local settings (not synced) and restored at launch. If registration fails, the field shows an unavailable state and the previous working binding is kept.
+- Activate Put and Show next/previous Putboard use Carbon `RegisterEventHotKey`/`UnregisterEventHotKey` through a small wrapper and re-register at launch; no Accessibility or Input Monitoring permissions are needed and the mechanism is App Sandbox–safe.
+- Quick Paste digit bindings use the same wrapper but register only while the Putboard overlay is open and unregister on close. They do not intercept number shortcuts in other apps while closed.
+- Plain Text Mode is a held commit modifier, not an independently registered hotkey.
+- Bindings are persisted in device-local settings (not synced). If registration fails, the previous working binding and displayed value remain active and an inline unavailable message explains the rejection.
 - Missing/unbound hotkey does not block the app; only the affected shortcut does nothing.

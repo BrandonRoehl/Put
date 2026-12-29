@@ -19,8 +19,16 @@ The built-in, undeletable **Putboard** that captures arrive in automatically. It
 _Avoid_: History, clipboard list
 
 **History capacity**:
-The maximum number of **Registers** held by **Clipboard History** (100, 1,000, 10,000, or 100,000; default 1,000). Custom **Putboards** are not capped.
+The maximum number of **Registers** held by **Clipboard History** (100, 1,000, 10,000, or 100,000; default 1,000). Custom **Putboards** are not capped. While iCloud Sync is enabled, this capacity is shared across devices; eviction of sync-eligible Registers applies everywhere.
 _Avoid_: History limit, retention
+
+**Putboard order**:
+Newest-entered first within a **Putboard**. A new capture enters when it is captured; consecutive duplicate coalescing and moving a **Register** refresh its entry time. Moving preserves the original capture time shown to the user.
+_Avoid_: Capture order, insertion order
+
+**Duplicate coalescing**:
+When a new snapshot exactly matches the newest **Register** currently in **Clipboard History**, refreshing that Register's capture time, entry time, and **Source app** instead of adding another Register. Nonconsecutive matches and remote sync imports are never deduplicated by content.
+_Avoid_: Global deduplication, cross-device deduplication
 
 **Putboard overlay**:
 The borderless panel opened by Activate Put that shows the Putboard tab bar and the active **Putboard**'s **Registers**.

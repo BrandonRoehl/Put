@@ -7,14 +7,16 @@
 - "Always paste as Plain Text" in General makes every commit plain regardless of modifier.
 - Plain-text commit shows no extra badge; behavior is otherwise identical.
 - Esc and click-outside dismiss without committing.
+- An explicit commit may write its payload while background pasteboard capture is paused by privacy settings (see `permissions-and-status.md`).
 
 ## Direct Paste (supported builds, permission granted)
 
-- Hide the overlay, reactivate the previous app, write the chosen payload to the general pasteboard, and synthesize ⌘V.
-- Put leaves the chosen payload on the system pasteboard afterward (subsequent ⌘V repeats it) and ignores its own pasteboard writes so no new Register is created.
+- Hide the overlay, reactivate the previous app, and write the chosen payload to the general pasteboard.
+- Wait up to 2 seconds for the previous app to become frontmost before synthesizing ⌘V. If activation fails or times out, do not post the keystroke; leave the payload on the pasteboard and show the copy-only toast.
+- After a successful synthesized paste, Put leaves the chosen payload on the system pasteboard so a subsequent ⌘V repeats it and ignores its own pasteboard write by exact change count so no new Register is created.
 - Empty/supported-only rules apply as in capture.
 
-## Copy-only path (Direct Paste unavailable, disabled, or Accessibility denied)
+## Copy-only path (Direct Paste unavailable, disabled, denied, or activation failed)
 
 - Write the chosen payload to the general pasteboard, close the overlay, reactivate the previous app; the user presses ⌘V.
 - Show a transient Liquid Glass toast on the active screen: top-center just below the menu bar, sentence-case "Snippet put on system clipboard" with a `⌘V` keycap hint beneath it.
@@ -30,7 +32,7 @@
 
 ## Global shortcuts
 
-Registered with Carbon `RegisterEventHotKey` so no Input Monitoring or Accessibility permission is needed and the app works sandboxed in the Mac App Store build. Defaults:
+Activate Put and Show next/previous Putboard are registered with Carbon `RegisterEventHotKey` at launch, so no Input Monitoring or Accessibility permission is needed and they work sandboxed in the Mac App Store build. Defaults:
 
 | Action | Default |
 | --- | --- |
@@ -41,4 +43,6 @@ Registered with Carbon `RegisterEventHotKey` so no Input Monitoring or Accessibi
 | Plain Text Mode | ⇧ (held while committing) |
 
 - Activate Put toggles the Putboard overlay from any app.
+- Quick Paste digit hotkeys register only while the Putboard overlay is open and unregister when it closes. They never consume ⌘1…⌘9 (or configured equivalents) in another app while the overlay is closed.
+- Plain Text Mode is read from the held modifier during a commit; it is not a standalone global hotkey.
 - All bindings live in Settings → Shortcuts and are rebindable; clearing hotkeys removes the global binding (menu bar icon still opens the overlay).

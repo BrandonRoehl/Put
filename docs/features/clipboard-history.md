@@ -3,11 +3,13 @@
 **Clipboard History** is the built-in Putboard.
 
 - Always the first tab; undeletable, unrenameable, unrecolorable, and not reorderable.
-- Every accepted capture lands here automatically; it is the only Putboard that receives Registers automatically.
+- Every accepted local capture lands here automatically; it is the only Putboard that receives Registers automatically.
+- Its sync-eligible Registers participate in iCloud Sync along with custom Putboards. Remote imports are matched by stable identity only, never content-deduplicated.
 - It is the only Putboard bound by **history capacity**: 100 / 1,000 / 10,000 / 100,000 Registers, default 1,000.
-- Ordered newest-captured first.
-- When capacity is exceeded (via capture or lowering the setting), the oldest Registers in Clipboard History are evicted until within capacity.
+- Ordered newest-entered first. New captures enter at capture time, consecutive duplicate coalescing refreshes entry time, and a moved-back Register enters at move time while retaining its original capture timestamp.
+- When capacity is exceeded (via capture, remote import, move-back, or lowering the setting), the oldest-entered Registers in Clipboard History are evicted until within capacity.
+- While iCloud Sync is enabled, history capacity is the one synchronized app setting. Eviction of a sync-eligible Register propagates everywhere; eviction of a Local-only Register stays on the device holding it.
 - Moving a Register out of Clipboard History to a custom Putboard removes it from Clipboard History (1:1 ownership, see ADR-0002). Moving it back re-enters Clipboard History and may trigger capacity eviction.
-- Deleting a non-empty custom Putboard moves its Registers back into Clipboard History (oldest-first eviction applies if needed).
-- "Clear Clipboard History" (General) asks for confirmation and removes every Register currently in Clipboard History; Registers on other Putboards are untouched.
-- Capturing is never blocked by history capacity; overflow simply evicts oldest.
+- Deleting a non-empty custom Putboard moves its Registers back into Clipboard History (oldest-entered eviction applies if needed).
+- "Clear Clipboard History" (General) asks for confirmation and removes every Register currently in that device's Clipboard History; Registers on custom Putboards are untouched. Sync-eligible deletions propagate, while Local-only Registers on other devices remain there.
+- Capturing is never blocked by history capacity; overflow simply evicts oldest-entered Registers.
