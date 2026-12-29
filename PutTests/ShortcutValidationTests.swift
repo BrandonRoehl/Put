@@ -63,6 +63,15 @@ struct ShortcutValidationTests {
         #expect(state.finish() == nil)
     }
 
+    @Test func recordingStateAcceptsKeysOnlyWhileFocusedAndRecording() {
+        var state = ShortcutRecordingState()
+        state.begin(for: .activatePut)
+        #expect(state.acceptsKey(isFieldFocused: true))
+        #expect(!state.acceptsKey(isFieldFocused: false))
+        state.cancel()
+        #expect(!state.acceptsKey(isFieldFocused: true))
+    }
+
     @Test func validationRequiresModifierAndDetectsDuplicates() throws {
         let candidate = try ShortcutValidation.candidate(
             keyCode: UInt16(kVK_ANSI_N),

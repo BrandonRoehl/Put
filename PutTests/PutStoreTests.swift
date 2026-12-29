@@ -116,6 +116,7 @@ struct PutStoreTests {
                 sourceAppBundleID: "com.example.App",
                 sourceAppName: "Example",
                 snapshotPayload: payload,
+                localPayload: payload,
                 localMetadataPayload: metadata,
                 isSyncEligible: true,
                 captureTime: StorageFixtures.timestamp,
@@ -141,6 +142,7 @@ struct PutStoreTests {
         #expect(stored.sourceAppBundleID == "com.example.App")
         #expect(stored.sourceAppName == "Example")
         #expect(stored.snapshotPayload == nil)
+        #expect(stored.localPayload == payload)
         #expect(stored.localMetadataPayload == metadata)
         #expect(stored.isSyncEligible == true)
         let plan = try #require(CommitPlanner.plan(for: stored))

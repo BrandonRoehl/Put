@@ -71,6 +71,11 @@ struct ShortcutRecordingState: Equatable, Sendable {
         recordingAction != nil
     }
 
+    /// True only while recording and the focused field matches the recording row.
+    func acceptsKey(isFieldFocused: Bool) -> Bool {
+        isRecording && isFieldFocused
+    }
+
     mutating func begin(for action: HotKeyAction) {
         recordingAction = action
     }

@@ -171,7 +171,7 @@ struct SettingsShortcutsView: View {
         guard isRecording else { return }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard let recordingAction = model.recordingAction,
-                recordingFocus == recordingAction
+                model.recordingState.acceptsKey(isFieldFocused: recordingFocus == recordingAction)
             else {
                 return event
             }
