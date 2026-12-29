@@ -17,6 +17,22 @@ extension SwiftDataPutStore {
         return try context.fetch(descriptor).first
     }
 
+    /// Stages the canonical history-capacity setting without saving.
+    func stageHistoryCapacity(_ count: Int, updatedAt: Date?) throws {
+        if let model = try fetchSetting(key: HistoryCapacity.settingKey) {
+            model.value = String(count)
+            model.updatedAt = updatedAt
+        } else {
+            context.insert(
+                AppSetting(
+                    key: HistoryCapacity.settingKey,
+                    value: String(count),
+                    updatedAt: updatedAt
+                )
+            )
+        }
+    }
+
     func apply(_ board: PutboardSnapshot, to model: Putboard) {
         model.isClipboardHistory = board.isClipboardHistory
         model.name = board.name

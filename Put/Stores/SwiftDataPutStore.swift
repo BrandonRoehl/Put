@@ -86,8 +86,15 @@ final class SwiftDataPutStore: PutStore {
         guard HistoryCapacity.allowedCounts.contains(count) else {
             throw PutStoreError.invalidHistoryCapacity(count)
         }
-        try setSetting(String(count), forKey: HistoryCapacity.settingKey)
-        _ = try trimClipboardHistory(at: Date())
+        let now = Date()
+        do {
+            try stageHistoryCapacity(count, updatedAt: now)
+            _ = try evictOverflowingHistory(at: now, capacity: count)
+        } catch {
+            context.rollback()
+            throw error
+        }
+        try saveOrRollback()
     }
 
     func historyCapacity() throws -> Int {

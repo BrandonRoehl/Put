@@ -161,13 +161,12 @@ extension GeneralSettingsModel {
         guard HistoryCapacity.allowedCounts.contains(count) else { return }
         do {
             try store.setHistoryCapacity(count)
-            try store.trimClipboardHistory()
             historyCapacity = count
+            onDataChange()
         } catch {
-            // Capacity is best-effort; keep showing the stored value after a failed save.
+            // Capacity is best-effort; keep showing the canonical stored value after a failed save.
             historyCapacity = (try? store.historyCapacity()) ?? historyCapacity
         }
-        onDataChange()
     }
 
     @discardableResult
