@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import Put
 
-@MainActor
 struct SyncEligibilityTests {
     @Test func putboardsAndEligibleRegisterKindsProjectWithOwnershipAndTimestamps() throws {
         let store = try StorageFixtures.makeStore()

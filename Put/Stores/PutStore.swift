@@ -8,7 +8,6 @@ enum PutStoreError: Error, Equatable {
 }
 
 /// Canonical local store seam. Capture and UI code write here, never to the projection.
-@MainActor
 protocol PutStore: AnyObject {
     func savePutboard(_ board: PutboardSnapshot) throws
     /// Deletes a custom Putboard safely, moving its Registers back to Clipboard History.

@@ -4,7 +4,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct GeneralSettingsModelTests {
     @Test func defaultsPersistDeviceLocallyAndOnlyHistoryCapacityProjects() throws {
         let store = try StorageFixtures.makeStore()
@@ -418,11 +417,8 @@ struct GeneralSettingsModelTests {
         )
     }
 
-    @Test func settingsChromeTabsAndSyncPresentationMatchSpec() {
-        #expect(SettingsChrome.contentSize == CGSize(width: 660, height: 500))
-        #expect(SettingsChrome.defaultTab == .general)
+    @Test func settingsTabsAndSyncPresentationMatchSpec() {
         #expect(SettingsTab.allCases.map(\.title) == ["General", "Shortcuts", "Rules", "Sync"])
-        #expect(SettingsTab.allCases.allSatisfy { !$0.helpText.isEmpty })
         #expect(SettingsTab.allCases.allSatisfy { !$0.symbolName.isEmpty })
         #expect(SyncSettingsPresentation.title == "Enable iCloud Sync")
         #expect(SyncSettingsPresentation.statusTitle == "Status")

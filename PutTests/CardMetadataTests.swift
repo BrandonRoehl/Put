@@ -3,7 +3,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct CardMetadataTests {
     private func rep(_ type: String, _ string: String) -> PasteboardRepresentationSnapshot {
         PasteboardRepresentationSnapshot(type: type, data: Data(string.utf8))

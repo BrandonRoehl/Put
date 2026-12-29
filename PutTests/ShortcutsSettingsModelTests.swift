@@ -5,7 +5,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct ShortcutsSettingsModelTests {
     @Test func recordingCaptureEscAndClearUpdateUIStoreAndRegistration() throws {
         let store = try ShortcutFixtures.makeStore()

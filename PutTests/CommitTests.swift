@@ -3,7 +3,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct CommitTests {
     private func makeRegister(snapshot: PasteboardSnapshot?, text: String?) throws
         -> RegisterSnapshot

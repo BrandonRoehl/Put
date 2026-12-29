@@ -107,7 +107,7 @@ struct PutboardTabView: View {
 
     private func startEditing() {
         draftName = board.name
-        Task { @MainActor in
+        Task {
             isNameFocused = true
         }
     }

@@ -1,7 +1,6 @@
 import AppKit
 import Foundation
 
-@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var overlayStore: OverlayStore?
     private var menuController: AppMenuController?
@@ -16,7 +15,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var captureRulesModel: CaptureRulesModel?
     private var shortcutsSettingsModel: ShortcutsSettingsModel?
     private var syncSettingsModel: SyncSettingsModel?
-    private var settingsWindowController: SettingsWindowController?
+    let settingsSceneModel = SettingsSceneModel()
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        NSApplication.shared.setActivationPolicy(.accessory)
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let launchReason = LaunchReason.current()
@@ -184,12 +187,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         )
         self.shortcutsSettingsModel = shortcutsModel
-        self.settingsWindowController = SettingsWindowController(
-            generalModel: settingsModel,
-            shortcutsModel: shortcutsModel,
-            rulesModel: rulesModel,
-            syncModel: syncModel
-        )
+        settingsSceneModel.generalModel = settingsModel
+        settingsSceneModel.shortcutsModel = shortcutsModel
+        settingsSceneModel.rulesModel = rulesModel
+        settingsSceneModel.syncModel = syncModel
 
         accessController.start()
         monitor.start()
@@ -197,7 +198,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if launchReason == .manual {
             overlayController.present(preferClipboardHistory: true)
         }
-        Task { @MainActor [weak syncModel] in
+        Task { [weak syncModel] in
             await syncModel?.restoreIfNeeded()
         }
     }
@@ -216,7 +217,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showSettings() {
-        settingsWindowController?.show()
+        NSApp.activate(ignoringOtherApps: true)
+        if let settingsItem = Self.swiftUISettingsMenuItem(),
+            let action = settingsItem.action,
+            NSApp.sendAction(action, to: settingsItem.target, from: settingsItem)
+        {
+            return
+        }
+        NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+    }
+
+    private static func swiftUISettingsMenuItem() -> NSMenuItem? {
+        let items =
+            NSApp.mainMenu?.items.flatMap { item in
+                item.submenu?.items ?? [item]
+            } ?? []
+        return items.first { item in
+            item.keyEquivalent == ","
+                && item.keyEquivalentModifierMask.contains(.command)
+        }
     }
 
     private static func managedFilesRoot() -> URL {

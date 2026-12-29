@@ -3,7 +3,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct FileReferenceHealthTests {
     @Test func missingReferencesRelinkOneAtATimeBlockCommitAndPersist() async throws {
         let root = try FileTestFixtures.makeTempDirectory()

@@ -1,7 +1,6 @@
 import Foundation
 
 /// File capture, health, relink, and restore service seam.
-@MainActor
 protocol FileReferenceServicing: AnyObject {
     func prepareCapture(
         snapshot: PasteboardSnapshot,
@@ -20,7 +19,6 @@ protocol FileReferenceServicing: AnyObject {
 }
 
 /// Prepared file metadata plus transactional managed-copy cleanup.
-@MainActor
 final class PreparedFileCapture {
     let metadata: LocalRegisterMetadata?
     private let commitAction: () throws -> Void
@@ -60,7 +58,6 @@ final class PreparedFileCapture {
 }
 
 /// Stores file references or managed copies and resolves them for restore.
-@MainActor
 final class LocalFileReferenceService: FileReferenceServicing {
     let bookmarks: any BookmarkProviding
     let managed: ManagedFileStore

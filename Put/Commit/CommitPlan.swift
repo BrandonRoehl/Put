@@ -116,13 +116,11 @@ struct CommitOutcome: Equatable, Sendable {
     var changeCount: Int
 }
 
-@MainActor
 protocol ToastPresenting: AnyObject {
     func show(_ spec: ToastSpec)
 }
 
 /// Executes a commit write, records the exact resulting change count, and presents toast specs.
-@MainActor
 final class CommitExecutor {
     private let pasteboard: any PasteboardAdapter
     private let toastPresenter: any ToastPresenting

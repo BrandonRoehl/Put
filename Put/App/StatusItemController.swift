@@ -1,7 +1,6 @@
 import AppKit
 
 /// Owns the menu bar status item and its left/right click behavior.
-@MainActor
 final class StatusItemController: NSObject {
     private let menuController: AppMenuController
     private let onToggleOverlay: () -> Void

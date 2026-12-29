@@ -3,7 +3,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 final class FakeAccessibilityTrustProvider: AccessibilityTrustProviding {
     var trusted = false
     var promptResult: Bool?
@@ -24,7 +23,6 @@ final class FakeAccessibilityTrustProvider: AccessibilityTrustProviding {
     }
 }
 
-@MainActor
 final class FakePasteKeystrokePoster: PasteKeystrokePosting {
     var result = true
     private(set) var postCount = 0
@@ -36,7 +34,6 @@ final class FakePasteKeystrokePoster: PasteKeystrokePosting {
     }
 }
 
-@MainActor
 final class FakePasteClock: ClipboardClock {
     var nowDate = CaptureTestSupport.baseTime
     private(set) var sleeps: [Duration] = []
@@ -55,7 +52,6 @@ final class FakePasteClock: ClipboardClock {
     }
 }
 
-@MainActor
 final class FakePreviousApp: PreviousAppActivating, FrontmostAppChecking {
     var activationResult = true
     var frontmost = false
@@ -80,7 +76,6 @@ final class FakePreviousApp: PreviousAppActivating, FrontmostAppChecking {
     }
 }
 
-@MainActor
 final class OwnWriteRecorder {
     private(set) var changeCounts: [Int] = []
 
@@ -89,7 +84,6 @@ final class OwnWriteRecorder {
     }
 }
 
-@MainActor
 final class ActionRecorder {
     private(set) var callCount = 0
 
@@ -98,7 +92,6 @@ final class ActionRecorder {
     }
 }
 
-@MainActor
 enum DirectPasteFixture {
     static let base = CaptureTestSupport.baseTime
 
@@ -121,7 +114,6 @@ enum DirectPasteFixture {
     }
 }
 
-@MainActor
 final class DirectPasteHarness {
     let store: SwiftDataPutStore
     let pasteboard: FakePasteboard

@@ -3,7 +3,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct SnapshotFidelityTests {
     private func opaqueSnapshot(
         _ byteCount: Int = 32,

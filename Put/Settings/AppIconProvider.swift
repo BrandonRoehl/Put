@@ -1,13 +1,11 @@
 import AppKit
 
 /// Injectable icon seam for excluded application rows.
-@MainActor
 protocol AppIconProviding: AnyObject {
     func icon(for app: ExcludedApp) -> NSImage
 }
 
 /// Resolves an app icon from a stored path or installed bundle ID, with a generic fallback.
-@MainActor
 final class AppIconProvider: AppIconProviding {
     private let fileExists: (String) -> Bool
     private let loadIcon: (String) -> NSImage?

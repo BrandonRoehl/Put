@@ -5,7 +5,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct ShortcutsIntegrationTests {
     @Test func quickPasteModifierSettingsFollowClosedAndOpenLifecycle() throws {
         let store = try ShortcutFixtures.makeStore()

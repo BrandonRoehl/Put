@@ -16,7 +16,6 @@ enum RulesCopy {
 }
 
 /// Testable model driving the Settings → Rules tab and live capture policy updates.
-@MainActor
 @Observable
 final class CaptureRulesModel {
     private(set) var ignoreConfidentialData: Bool

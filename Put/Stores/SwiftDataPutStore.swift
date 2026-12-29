@@ -2,7 +2,6 @@ import Foundation
 import SwiftData
 
 /// Canonical local SwiftData store. Never configured with CloudKit.
-@MainActor
 final class SwiftDataPutStore: PutStore {
     let container: ModelContainer
     let context: ModelContext
@@ -38,13 +37,13 @@ final class SwiftDataPutStore: PutStore {
     }
 
     func putboard(id: UUID) throws -> PutboardSnapshot? {
-        try fetchPutboard(id: id).map(PutboardSnapshot.init(model:))
+        try fetchPutboard(id: id).map { PutboardSnapshot(model: $0) }
     }
 
     func putboards() throws -> [PutboardSnapshot] {
         try context.fetch(FetchDescriptor<Putboard>())
-            .map(PutboardSnapshot.init(model:))
-            .sorted(by: StorageSnapshotSorting.boards)
+            .map { PutboardSnapshot(model: $0) }
+            .sorted { StorageSnapshotSorting.boards($0, $1) }
     }
 
     // MARK: - Registers
@@ -71,13 +70,13 @@ final class SwiftDataPutStore: PutStore {
     }
 
     func register(id: UUID) throws -> RegisterSnapshot? {
-        try fetchRegister(id: id).map(RegisterSnapshot.init(model:))
+        try fetchRegister(id: id).map { RegisterSnapshot(model: $0) }
     }
 
     func registers() throws -> [RegisterSnapshot] {
         try context.fetch(FetchDescriptor<Register>())
-            .map(RegisterSnapshot.init(model:))
-            .sorted(by: StorageSnapshotSorting.registers)
+            .map { RegisterSnapshot(model: $0) }
+            .sorted { StorageSnapshotSorting.registers($0, $1) }
     }
 
     // MARK: - Settings
@@ -117,8 +116,8 @@ final class SwiftDataPutStore: PutStore {
         let boards = try putboards()
         let registers = try registers()
             .filter(\.isProjectionEligible)
-            .map(ProjectedRegisterSnapshot.init(canonical:))
-            .sorted(by: StorageSnapshotSorting.projectedRegisters)
+            .map { ProjectedRegisterSnapshot(canonical: $0) }
+            .sorted { StorageSnapshotSorting.projectedRegisters($0, $1) }
         let capacity = try historyCapacity()
         let capacityUpdatedAt = try fetchSetting(key: HistoryCapacity.settingKey)?.updatedAt
         return ProjectionSnapshot(

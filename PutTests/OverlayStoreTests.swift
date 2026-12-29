@@ -3,7 +3,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct OverlayStoreTests {
     private func makeStoreWithRegisters() throws -> SwiftDataPutStore {
         let store = try StorageFixtures.makeStore()

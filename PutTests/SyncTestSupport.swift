@@ -6,7 +6,6 @@ enum SyncTestError: Error, Equatable {
     case uploadFailed
 }
 
-@MainActor
 final class SyncTestTransport: ProjectionTransport {
     var remoteSnapshot: ProjectionSnapshot
     private(set) var uploads: [ProjectionSnapshot] = []
@@ -34,7 +33,6 @@ final class SyncTestTransport: ProjectionTransport {
     }
 }
 
-@MainActor
 final class SyncTestTransportFactory {
     private(set) var transports: [SyncTestTransport] = []
     var failSetup = false
@@ -52,7 +50,6 @@ final class SyncTestTransportFactory {
     }
 }
 
-@MainActor
 final class FakeCloudAccountChecker: CloudAccountChecking {
     var availability: CloudAccountAvailability
     private(set) var checkCount = 0
@@ -67,7 +64,6 @@ final class FakeCloudAccountChecker: CloudAccountChecking {
     }
 }
 
-@MainActor
 enum SyncTestFixtures {
     static func makeModel(
         store: any PutStore,

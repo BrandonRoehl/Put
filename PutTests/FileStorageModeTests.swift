@@ -3,7 +3,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct FileStorageModeTests {
     @Test func storeCopiesCopiesFilesAndDirectoriesRecursivelyAndRestoresManagedURLs()
         async throws

@@ -4,7 +4,7 @@ The **Putboard overlay** is the borderless panel opened by Activate Put, the men
 
 ## Presentation
 
-- Bottom-anchored, full-width, non-activating panel on the screen containing the mouse, above other apps and on the active Space.
+- Bottom-anchored, full-width, non-activating panel on the screen containing the mouse, above other apps and the Dock on the active Space.
 - Background uses Liquid Glass (Exposé-style); rounded top corners; fixed height `clamp(screenHeight / 3, 300, 420)` pt.
 - The previously active app stays frontmost/focused; the overlay becomes key for keyboard input without activating Put in the Dock (Put is a menu-bar agent, no Dock icon).
 - Appears with fade/slide; slide is suppressed when Reduce Motion is enabled.

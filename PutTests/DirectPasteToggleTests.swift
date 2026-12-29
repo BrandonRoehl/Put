@@ -3,7 +3,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct DirectPasteToggleTests {
     @Test func togglingOffStopsAccessibilityChecksAndTogglingOnRequestsImmediately() async throws {
         let harness = try DirectPasteHarness()

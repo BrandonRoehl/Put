@@ -4,7 +4,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct PasteboardAccessCaptureTests {
     @Test func defaultAllowsCaptureAndPausingTransitionsResumeOnlyWhenAllowed()
         async throws

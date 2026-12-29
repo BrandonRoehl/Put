@@ -1,7 +1,6 @@
 import AppKit
 
 /// Builds and presents the app menu shared by the status item and overlay ellipsis.
-@MainActor
 final class AppMenuController: NSObject {
     static let helpURL = URL(string: "https://github.com/BrandonRoehl/Put#readme")!
     private let onOpenSettings: () -> Void

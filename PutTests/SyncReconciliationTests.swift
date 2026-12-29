@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import Put
 
-@MainActor
 struct SyncReconciliationTests {
     @Test func remoteChangesApplyByIdWithoutReplacingCanonicalOrLocalOnlyData() async throws {
         let store = try StorageFixtures.makeStore()

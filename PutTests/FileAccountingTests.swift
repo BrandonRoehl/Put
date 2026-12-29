@@ -3,7 +3,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct FileAccountingTests {
     @Test func accountingIncludesLocalPayloadMetadataAndManagedBytes() throws {
         let snapshot = PasteboardSnapshot.plainText("x")

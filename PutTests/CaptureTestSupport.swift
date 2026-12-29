@@ -1,7 +1,6 @@
 import Foundation
 @testable import Put
 
-@MainActor
 final class FakePasteboard: PasteboardAdapter {
     var changeCount: Int = 0
     var snapshot: PasteboardSnapshot?
@@ -34,7 +33,6 @@ final class FakePasteboard: PasteboardAdapter {
     }
 }
 
-@MainActor
 final class FakeClipboardClock: ClipboardClock {
     var nowDate = CaptureTestSupport.baseTime
     private(set) var sleeps: [Duration] = []
@@ -48,7 +46,6 @@ final class FakeClipboardClock: ClipboardClock {
     }
 }
 
-@MainActor
 final class FakeFrontmostAppProvider: FrontmostAppProviding {
     var app: SourceApp?
     private(set) var requests = 0
@@ -59,12 +56,10 @@ final class FakeFrontmostAppProvider: FrontmostAppProviding {
     }
 }
 
-@MainActor
 final class FakeSecureInputProvider: SecureInputProviding {
     var isSecureInputEnabled = false
 }
 
-@MainActor
 final class FakeToastPresenter: ToastPresenting {
     private(set) var specs: [ToastSpec] = []
     var onShow: ((ToastSpec) -> Void)?
@@ -75,7 +70,6 @@ final class FakeToastPresenter: ToastPresenting {
     }
 }
 
-@MainActor
 final class NoticeRecorder {
     private(set) var specs: [ToastSpec] = []
 
@@ -118,7 +112,6 @@ enum CaptureTestSupport {
     }
 }
 
-@MainActor
 final class CaptureHarness {
     let store: SwiftDataPutStore
     let pasteboard: FakePasteboard
@@ -185,7 +178,6 @@ final class CaptureHarness {
     }
 }
 
-@MainActor
 final class OneShotClipboardClock: ClipboardClock {
     var nowDate = CaptureTestSupport.baseTime
     private(set) var sleeps: [Duration] = []

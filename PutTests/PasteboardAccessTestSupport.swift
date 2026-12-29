@@ -2,7 +2,6 @@ import Foundation
 
 @testable import Put
 
-@MainActor
 final class FakePasteboardAccessProvider: PasteboardAccessProviding {
     var status: PasteboardAccessStatus
     private(set) var reads = 0
@@ -17,7 +16,6 @@ final class FakePasteboardAccessProvider: PasteboardAccessProviding {
     }
 }
 
-@MainActor
 final class YieldingClipboardClock: ClipboardClock {
     var nowDate = CaptureTestSupport.baseTime
     private(set) var sleeps: [Duration] = []
@@ -32,7 +30,6 @@ final class YieldingClipboardClock: ClipboardClock {
     }
 }
 
-@MainActor
 final class PasteboardSettingsOpenRecorder {
     private(set) var callCount = 0
 

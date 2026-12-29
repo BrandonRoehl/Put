@@ -7,7 +7,6 @@ enum FakeBookmarkError: Error {
     case resolutionFailed
 }
 
-@MainActor
 final class FakeBookmarkProvider: BookmarkProviding {
     struct Entry {
         var url: URL
@@ -54,7 +53,6 @@ final class FakeBookmarkProvider: BookmarkProviding {
     }
 }
 
-@MainActor
 final class StorageModeBox {
     var mode: FileStorageMode
     init(_ mode: FileStorageMode) {
@@ -62,7 +60,6 @@ final class StorageModeBox {
     }
 }
 
-@MainActor
 final class FileCaptureHarness {
     let store: any PutStore
     let pasteboard: FakePasteboard

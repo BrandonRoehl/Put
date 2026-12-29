@@ -6,7 +6,6 @@ struct BookmarkResolution: Equatable, Sendable {
 }
 
 /// Injectable security-scoped bookmark seam; tests use an in-memory fake.
-@MainActor
 protocol BookmarkProviding: AnyObject {
     func createBookmark(for url: URL) throws -> Data
     func resolve(_ data: Data) throws -> BookmarkResolution
@@ -15,7 +14,6 @@ protocol BookmarkProviding: AnyObject {
 }
 
 /// Production provider using security-scoped bookmark APIs.
-@MainActor
 final class SystemSecurityScopedBookmarkProvider: BookmarkProviding {
     func createBookmark(for url: URL) throws -> Data {
         try url.bookmarkData(

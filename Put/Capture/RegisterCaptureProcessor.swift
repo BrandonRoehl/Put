@@ -1,7 +1,6 @@
 import Foundation
 
 /// Turns accepted pasteboard snapshots into canonical Registers through `PutStore`.
-@MainActor
 final class RegisterCaptureProcessor {
     let store: any PutStore
     var rules: CaptureRules

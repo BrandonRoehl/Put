@@ -19,7 +19,6 @@
 - `−` removes the selected row.
 - Matching is by bundle identifier of the **Source app** at capture time; if that app is on the list, the copy is ignored entirely.
 - Default seed: `Keychain Access.app` and `1Password.app`, stored even if not currently installed (generic icon fallback when missing).
-- Help `?` button bottom-right opens an inline explanation popover.
 
 ## Scope notes
 

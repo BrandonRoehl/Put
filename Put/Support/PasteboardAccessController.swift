@@ -3,13 +3,11 @@ import Foundation
 import Observation
 
 /// Injectable source for pasteboard access behavior; reading it never reads clipboard contents.
-@MainActor
 protocol PasteboardAccessProviding: AnyObject {
     var accessStatus: PasteboardAccessStatus { get }
 }
 
 /// Real access-behavior source backed by `NSPasteboard.accessBehavior`.
-@MainActor
 final class SystemPasteboardAccessProvider: PasteboardAccessProviding {
     private let pasteboard: NSPasteboard
 
@@ -26,7 +24,6 @@ final class SystemPasteboardAccessProvider: PasteboardAccessProviding {
 }
 
 /// Observes pasteboard access behavior without touching clipboard contents.
-@MainActor
 @Observable
 final class PasteboardAccessController {
     private(set) var status: PasteboardAccessStatus

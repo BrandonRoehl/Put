@@ -4,7 +4,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct KindClassificationTests {
     private func item(_ representations: [(String, Data)]) -> PasteboardItemSnapshot {
         PasteboardItemSnapshot(

@@ -1,7 +1,6 @@
 import AppKit
 
 /// Accessibility permission seam. Fakes are injected in tests; real calls compile only in Direct.
-@MainActor
 protocol AccessibilityTrustProviding: AnyObject {
     func isTrusted() -> Bool
     @discardableResult
@@ -9,27 +8,23 @@ protocol AccessibilityTrustProviding: AnyObject {
 }
 
 /// Asks the previous application to become active again.
-@MainActor
 protocol PreviousAppActivating: AnyObject {
     @discardableResult
     func activate() -> Bool
 }
 
 /// Reports whether the previous application has actually become frontmost.
-@MainActor
 protocol FrontmostAppChecking: AnyObject {
     func isFrontmost() -> Bool
 }
 
 /// Synthesizes the Command-V paste keystroke.
-@MainActor
 protocol PasteKeystrokePosting: AnyObject {
     @discardableResult
     func postCommandV() -> Bool
 }
 
 /// Paired activation and frontmost checks for one previous application target.
-@MainActor
 struct PreviousAppTarget {
     let activator: any PreviousAppActivating
     let frontmost: any FrontmostAppChecking
@@ -49,7 +44,6 @@ struct PreviousAppTarget {
 }
 
 /// Real previous-app target backed by `NSRunningApplication`.
-@MainActor
 final class RunningApplicationPreviousApp: PreviousAppActivating, FrontmostAppChecking {
     private let application: NSRunningApplication
 
@@ -68,7 +62,6 @@ final class RunningApplicationPreviousApp: PreviousAppActivating, FrontmostAppCh
 }
 
 #if PUT_DIRECT_PASTE_SUPPORTED
-    @MainActor
     final class SystemAccessibilityTrustProvider: AccessibilityTrustProviding {
         func isTrusted() -> Bool {
             DirectPasteAccess.isAccessibilityTrusted
@@ -80,7 +73,6 @@ final class RunningApplicationPreviousApp: PreviousAppActivating, FrontmostAppCh
         }
     }
 
-    @MainActor
     final class SystemPasteKeystrokePoster: PasteKeystrokePosting {
         @discardableResult
         func postCommandV() -> Bool {
@@ -88,7 +80,6 @@ final class RunningApplicationPreviousApp: PreviousAppActivating, FrontmostAppCh
         }
     }
 #else
-    @MainActor
     final class SystemAccessibilityTrustProvider: AccessibilityTrustProviding {
         func isTrusted() -> Bool {
             false
@@ -100,7 +91,6 @@ final class RunningApplicationPreviousApp: PreviousAppActivating, FrontmostAppCh
         }
     }
 
-    @MainActor
     final class SystemPasteKeystrokePoster: PasteKeystrokePosting {
         @discardableResult
         func postCommandV() -> Bool {
@@ -110,7 +100,6 @@ final class RunningApplicationPreviousApp: PreviousAppActivating, FrontmostAppCh
 #endif
 
 /// Polls frontmost state with an injectable clock until the activation deadline.
-@MainActor
 struct DirectPasteActivationWaiter {
     static let timeoutSeconds: TimeInterval = 2.0
     static let pollInterval: Duration = .milliseconds(50)
@@ -137,7 +126,6 @@ struct DirectPasteActivationWaiter {
 }
 
 /// Test/fallback providers that never touch system APIs.
-@MainActor
 final class DisabledAccessibilityTrustProvider: AccessibilityTrustProviding {
     func isTrusted() -> Bool {
         false
@@ -149,7 +137,6 @@ final class DisabledAccessibilityTrustProvider: AccessibilityTrustProviding {
     }
 }
 
-@MainActor
 final class DisabledPasteKeystrokePoster: PasteKeystrokePosting {
     @discardableResult
     func postCommandV() -> Bool {

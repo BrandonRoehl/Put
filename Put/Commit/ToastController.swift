@@ -20,7 +20,6 @@ enum ToastLayout {
 }
 
 /// Owns the click-through, non-focusing Liquid Glass toast window.
-@MainActor
 final class ToastController: NSObject, ToastPresenting {
     private var panel: ToastPanel?
     private var dismissTask: Task<Void, Never>?

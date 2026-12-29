@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import Put
 
-@MainActor
 struct SyncModelTests {
     @Test func defaultOffAndAvailableEnableTogglesOnAndOffPersisted() async throws {
         let store = try StorageFixtures.makeStore()
@@ -154,8 +153,6 @@ struct SyncModelTests {
         #expect(!SyncSettingsPresentation.showsLastSync)
         #expect(!SyncSettingsPresentation.showsTransferProgress)
         #expect(!SyncSettingsPresentation.showsConflictPrompt)
-        #expect(SettingsTab.sync.helpText.contains("Clipboard History"))
-        #expect(SettingsTab.sync.helpText.contains("Images, files, and other settings stay"))
     }
 
     @Test func disableStopsTransportAndRecordsChangesForNextEnable() async throws {

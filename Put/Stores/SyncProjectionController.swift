@@ -1,7 +1,6 @@
 import Foundation
 
 /// Owns the optional CloudKit projection lifecycle without replacing the canonical store.
-@MainActor
 final class SyncProjectionController {
     private let store: any PutStore
     private let makeTransport: () throws -> any ProjectionTransport

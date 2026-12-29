@@ -19,7 +19,6 @@ App branding uses the layered Register Stack Icon Composer icon and its matching
 | Search | `magnifyingglass` | Overlay top bar, no-results empty state |
 | Add Putboard | `plus` | Overlay top bar |
 | Overflow menu | `ellipsis` | Overlay top bar |
-| Help | `questionmark.circle` | Settings help buttons |
 
 Classify each item with this priority:
 

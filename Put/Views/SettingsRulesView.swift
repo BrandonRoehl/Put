@@ -5,8 +5,8 @@ struct SettingsRulesView: View {
     let model: CaptureRulesModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SettingsSection("Capture rules") {
+        Form {
+            Section("Capture rules") {
                 Toggle(
                     RulesCopy.ignoreConfidentialDataTitle,
                     isOn: Binding(
@@ -24,39 +24,37 @@ struct SettingsRulesView: View {
                 )
                 .toggleStyle(.checkbox)
             }
-            excludedAppsSection
-        }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 14)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
+            Section {
+                excludedAppsList
+                HStack(spacing: 6) {
+                    Button(action: model.addApplicationsFromChooser) {
+                        Image(systemName: "plus")
+                            .frame(width: 22, height: 20)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .accessibilityLabel(RulesCopy.addAppLabel)
 
-    private var excludedAppsSection: some View {
-        SettingsSection(RulesCopy.excludedAppsSectionTitle) {
-            excludedAppsList
-            HStack(spacing: 6) {
-                Button(action: model.addApplicationsFromChooser) {
-                    Image(systemName: "plus")
-                        .frame(width: 22, height: 20)
+                    Button(action: model.removeSelectedApplication) {
+                        Image(systemName: "minus")
+                            .frame(width: 22, height: 20)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(!model.canRemoveSelectedApp)
+                    .accessibilityLabel(RulesCopy.removeAppLabel)
+                    Spacer()
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .accessibilityLabel(RulesCopy.addAppLabel)
-
-                Button(action: model.removeSelectedApplication) {
-                    Image(systemName: "minus")
-                        .frame(width: 22, height: 20)
+                if model.excludedApps.isEmpty {
+                    Text(RulesCopy.emptyListCaption)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .disabled(!model.canRemoveSelectedApp)
-                .accessibilityLabel(RulesCopy.removeAppLabel)
-                Spacer()
-            }
-            if model.excludedApps.isEmpty {
-                SettingsCaption(RulesCopy.emptyListCaption)
+            } header: {
+                Text(RulesCopy.excludedAppsSectionTitle)
             }
         }
+        .formStyle(.grouped)
     }
 
     private var excludedAppsList: some View {

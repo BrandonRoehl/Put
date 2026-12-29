@@ -6,7 +6,6 @@ import Testing
 @testable import Put
 
 /// Fake registrar that models atomic registration replacement and system rejection.
-@MainActor
 final class FakeShortcutRegistrar: HotKeyRegistering {
     private(set) var activeBindings: [UInt32: HotKeyBinding] = [:]
     private(set) var actions: [UInt32: () -> Void] = [:]
@@ -44,7 +43,6 @@ final class FakeShortcutRegistrar: HotKeyRegistering {
     }
 }
 
-@MainActor
 enum ShortcutFixtures {
     static let base = CaptureTestSupport.baseTime
 

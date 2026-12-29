@@ -4,7 +4,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct RichTextCaptureTests {
     private func styledAttributedString(_ text: String) -> NSAttributedString {
         NSAttributedString(

@@ -3,7 +3,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct CaptureCoalescingTests {
     @Test func selfWriteSuppressionUsesExactChangeCountWithoutTimeWindow() async throws {
         let harness = try CaptureHarness()

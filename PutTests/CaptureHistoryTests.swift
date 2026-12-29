@@ -3,7 +3,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct CaptureHistoryTests {
     @Test func capacityEvictsOldestEnteredAndDefaultsToOneThousand() async throws {
         let harness = try CaptureHarness()

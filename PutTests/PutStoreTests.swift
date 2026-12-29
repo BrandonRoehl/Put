@@ -3,7 +3,6 @@ import SwiftData
 import Testing
 @testable import Put
 
-@MainActor
 struct PutStoreTests {
     @Test func projectionSnapshotContainsOnlyEligibleRecordsAndHistoryCapacity() throws {
         let store = try StorageFixtures.makeStore()

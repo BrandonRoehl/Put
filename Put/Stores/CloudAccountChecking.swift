@@ -12,13 +12,11 @@ enum CloudAccountAvailability: Equatable, Sendable {
     static var signedOut: Self { .noAccount }
 }
 
-@MainActor
 protocol CloudAccountChecking {
     func checkAvailability() async -> CloudAccountAvailability
 }
 
 /// Real iCloud account check isolated behind CloudKit availability.
-@MainActor
 struct SystemCloudAccountChecker: CloudAccountChecking {
     let containerIdentifier: String
 

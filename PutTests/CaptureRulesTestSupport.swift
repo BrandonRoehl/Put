@@ -3,7 +3,6 @@ import Foundation
 
 @testable import Put
 
-@MainActor
 final class FakeAppChooser: AppChoosing {
     var result: [ExcludedApp] = []
     private(set) var calls = 0
@@ -14,7 +13,6 @@ final class FakeAppChooser: AppChoosing {
     }
 }
 
-@MainActor
 final class FakeAppIconProvider: AppIconProviding {
     let fallback = NSImage(size: NSSize(width: 18, height: 18))
     var icons: [String: NSImage] = [:]

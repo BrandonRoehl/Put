@@ -3,7 +3,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 private struct SoundCommitHarness {
     let store: SwiftDataPutStore
     let sound: FakeSoundPlayer
@@ -62,7 +61,6 @@ private struct SoundCommitHarness {
     }
 }
 
-@MainActor
 struct GeneralSettingsSoundTests {
     @Test func soundPlaysOnceOnCopyOnlyAndDirectPasteSuccessOnlyWhenEnabled() async throws {
         let enabledCopy = try SoundCommitHarness(soundEnabled: true)

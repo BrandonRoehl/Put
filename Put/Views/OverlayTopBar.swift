@@ -114,7 +114,7 @@ struct OverlayTopBar: View {
     }
 
     private func focusSearchField() {
-        Task { @MainActor in
+        Task {
             isSearchFocused = true
         }
     }

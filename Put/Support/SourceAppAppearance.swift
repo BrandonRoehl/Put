@@ -14,7 +14,6 @@ struct SourceAppTint: Equatable, Sendable {
 }
 
 /// Resolves real app icons from installed bundles with a generic fallback.
-@MainActor
 enum SourceAppIconResolver {
     static func icon(forBundleID bundleID: String?) -> NSImage {
         iconIfInstalled(forBundleID: bundleID) ?? fallbackIcon()
@@ -41,7 +40,6 @@ enum SourceAppIconResolver {
 }
 
 /// Extracts a dominant icon color and converts it to a pastel header tint.
-@MainActor
 enum SourceAppTintResolver {
     static let fallback = SourceAppTint.neutralGray
 

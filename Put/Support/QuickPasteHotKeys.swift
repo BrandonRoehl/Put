@@ -4,7 +4,6 @@ import Foundation
 /// Registration seam shared by production Carbon hotkeys and test fakes.
 /// `register` replaces any existing registration for `id`; if the new binding fails,
 /// the previous registration for `id` stays active. A successful replacement removes the old one.
-@MainActor
 protocol HotKeyRegistering: AnyObject {
     @discardableResult
     func register(
@@ -19,7 +18,6 @@ protocol HotKeyRegistering: AnyObject {
 extension GlobalHotKeyCenter: HotKeyRegistering {}
 
 /// Registers Quick Paste digit hotkeys only while the Putboard overlay is open.
-@MainActor
 final class QuickPasteHotKeyManager {
     static let slotCount = 9
     private static let digitKeyCodes: [Int] = [

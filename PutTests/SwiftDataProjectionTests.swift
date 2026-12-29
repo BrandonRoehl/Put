@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import Put
 
-@MainActor
 struct SwiftDataProjectionTests {
     @Test func inMemoryProjectionContainsOnlyEligibleRecords() throws {
         let store = try StorageFixtures.makeStore()

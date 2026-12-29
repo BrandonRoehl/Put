@@ -7,7 +7,6 @@ enum FakeLaunchAtLoginError: Error {
     case failed
 }
 
-@MainActor
 final class FakeLaunchAtLoginService: LaunchAtLoginServicing {
     var isEnabled: Bool
     var failsSet = false
@@ -24,7 +23,6 @@ final class FakeLaunchAtLoginService: LaunchAtLoginServicing {
     }
 }
 
-@MainActor
 final class FakeSoundPlayer: SoundPlaying {
     private(set) var playCount = 0
 
@@ -33,7 +31,6 @@ final class FakeSoundPlayer: SoundPlaying {
     }
 }
 
-@MainActor
 final class VisibilityRecorder {
     private(set) var values: [Bool] = []
 
@@ -42,7 +39,6 @@ final class VisibilityRecorder {
     }
 }
 
-@MainActor
 enum GeneralSettingsFixtures {
     static let base = CaptureTestSupport.baseTime
 

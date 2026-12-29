@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import Put
 
-@MainActor
 struct SyncCapacityAndClearTests {
     @Test func localCapacityChangeUploadsTrimsAndLeavesCustomPutboardsUntouched() async throws {
         let store = try StorageFixtures.makeStore()

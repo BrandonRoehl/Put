@@ -3,7 +3,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct AppMenuTests {
     @Test func preferencesIsEnabledWiredAndOpensSettings() throws {
         var opened = 0

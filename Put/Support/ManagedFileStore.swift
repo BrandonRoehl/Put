@@ -1,7 +1,6 @@
 import Foundation
 
 /// Local managed-copy storage root for Store Copies mode and relinked files.
-@MainActor
 final class ManagedFileStore {
     let rootURL: URL
     let fileManager: FileManager

@@ -6,10 +6,8 @@ struct SettingsHistorySectionView: View {
     @State private var showsClearConfirmation = false
 
     var body: some View {
-        SettingsSection("History capacity") {
-            HStack {
-                Text("Clipboard History limit")
-                Spacer()
+        Section {
+            LabeledContent("Clipboard History limit") {
                 Text(HistoryCapacity.label(for: model.historyCapacity))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
@@ -25,11 +23,14 @@ struct SettingsHistorySectionView: View {
             .accessibilityLabel("History capacity")
             .accessibilityValue(HistoryCapacity.label(for: model.historyCapacity))
             capacityLabels
-            SettingsCaption("Applies to Clipboard History only.")
             Button(ClearClipboardHistoryCopy.buttonTitle) {
                 showsClearConfirmation = true
             }
             .controlSize(.small)
+        } header: {
+            Text("History capacity")
+        } footer: {
+            Text("Applies to Clipboard History only.")
         }
         .alert(ClearClipboardHistoryCopy.title, isPresented: $showsClearConfirmation) {
             Button(ClearClipboardHistoryCopy.confirmTitle, role: .destructive) {
@@ -72,10 +73,8 @@ struct SettingsPrivacySectionView: View {
     let model: GeneralSettingsModel
 
     var body: some View {
-        SettingsSection("Privacy") {
-            HStack {
-                Text(PasteboardAccessSettings.title)
-                Spacer()
+        Section {
+            LabeledContent(PasteboardAccessSettings.title) {
                 Text(model.pasteboardAccessSettings.statusLabel)
                     .foregroundStyle(.secondary)
             }
@@ -85,9 +84,10 @@ struct SettingsPrivacySectionView: View {
                 }
                 .controlSize(.small)
             }
-            SettingsCaption(
-                "Explicit commits remain available while background capture is paused."
-            )
+        } header: {
+            Text("Privacy")
+        } footer: {
+            Text("Explicit commits remain available while background capture is paused.")
         }
     }
 }

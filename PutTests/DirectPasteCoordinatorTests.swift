@@ -3,7 +3,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct DirectPasteCoordinatorTests {
     @Test func noAccessibilityCheckUntilFirstCommitAndDenialFallsBackCopyOnly() async throws {
         let harness = try DirectPasteHarness()

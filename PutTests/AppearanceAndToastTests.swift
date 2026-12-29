@@ -5,7 +5,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct SourceAppAppearanceTests {
     private func solidImage(_ color: NSColor) -> NSImage {
         let image = NSImage(size: NSSize(width: 32, height: 32))
@@ -50,7 +49,6 @@ struct SourceAppAppearanceTests {
     }
 }
 
-@MainActor
 struct AppBrandingTests {
     @Test func registerStackAppIconIsBundled() throws {
         let info = try #require(Bundle.main.infoDictionary)

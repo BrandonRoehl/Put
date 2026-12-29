@@ -5,7 +5,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 final class FakeHotKeyRegistrar: HotKeyRegistering {
     struct Registration: Equatable {
         var id: UInt32
@@ -38,7 +37,6 @@ final class FakeHotKeyRegistrar: HotKeyRegistering {
     }
 }
 
-@MainActor
 struct QuickPasteTests {
     private let base = CaptureTestSupport.baseTime
     private let historyID = PutboardIdentifiers.clipboardHistory

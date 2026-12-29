@@ -1,7 +1,6 @@
-import CoreGraphics
 import Foundation
 
-/// The four Settings tabs; titles mirror the centered window title.
+/// The four Settings tabs; titles and symbols label the native Settings tabs.
 enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
     case general
     case shortcuts
@@ -27,31 +26,6 @@ enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
         case .sync: "icloud"
         }
     }
-
-    var helpText: String {
-        switch self {
-        case .general:
-            "Configure startup, Direct Paste, file storage, sound effects, menu bar visibility, "
-                + "history capacity, Clear Clipboard History, and privacy."
-        case .shortcuts:
-            "Record global shortcuts for Activate Put and Putboard cycling, clear bindings, and "
-                + "choose the Quick Paste and Plain Text Mode modifiers."
-        case .rules:
-            "Control capture rules for confidential data, automatically generated content, "
-                + "and excluded applications."
-        case .sync:
-            "Enable iCloud Sync to sync Clipboard History, custom Putboards, sync-eligible "
-                + "Registers, and History capacity across your Macs. Images, files, and other "
-                + "settings stay on this device."
-        }
-    }
-}
-
-/// Shared Settings window chrome constants.
-enum SettingsChrome {
-    static let contentSize = CGSize(width: 660, height: 500)
-    static let defaultTab = SettingsTab.general
-    static let helpButtonAccessibilityLabel = "About this tab"
 }
 
 /// Active Sync tab presentation constants; only truthful automatic status is shown.

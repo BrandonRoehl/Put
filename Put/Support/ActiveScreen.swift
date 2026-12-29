@@ -1,7 +1,6 @@
 import AppKit
 
 /// Picks the screen containing the mouse, falling back to the main screen.
-@MainActor
 enum ActiveScreen {
     static func containingMouse() -> NSScreen {
         let mouseLocation = NSEvent.mouseLocation

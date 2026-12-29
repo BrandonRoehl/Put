@@ -2,7 +2,6 @@ import AppKit
 import Foundation
 
 /// Coordinates Direct Paste planning, Accessibility prompting, activation waits, and fallback.
-@MainActor
 final class DirectPasteCoordinator {
     let isSupported: Bool
     private let commitExecutor: CommitExecutor
@@ -153,7 +152,7 @@ final class DirectPasteCoordinator {
             commitExecutor.show(.copyOnly)
             return nil
         }
-        return Task { @MainActor in
+        return Task {
             let becameFrontmost = await activationWaiter.wait(for: previousApp.frontmost)
             guard becameFrontmost, !Task.isCancelled else {
                 commitExecutor.show(.copyOnly)

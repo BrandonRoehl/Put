@@ -4,7 +4,6 @@ import QuartzCore
 import SwiftUI
 
 /// Owns the Putboard overlay panel, placement, keyboard handling, and commit flow.
-@MainActor
 final class OverlayController: NSObject {
     private static let quickPasteKeyCodes: [UInt16: Int] = [
         UInt16(kVK_ANSI_1): 1,
@@ -188,25 +187,7 @@ final class OverlayController: NSObject {
     }
 
     private func makePanel() -> OverlayPanel {
-        let panel = OverlayPanel(
-            contentRect: .zero,
-            styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered,
-            defer: false
-        )
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = true
-        panel.level = .statusBar
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.hidesOnDeactivate = false
-        panel.isMovable = false
-        panel.isMovableByWindowBackground = false
-        panel.isReleasedWhenClosed = false
-        panel.tabbingMode = .disallowed
-        panel.animationBehavior = .none
-        panel.isFloatingPanel = true
-        panel.becomesKeyOnlyIfNeeded = false
+        let panel = OverlayPanel.makeOverlayPanel()
         panel.onEscape = { [weak self] in self?.handleEscape() }
         panel.contentView = NSHostingView(
             rootView: OverlayRootView(
@@ -226,7 +207,7 @@ final class OverlayController: NSObject {
         globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         ) { [weak self] _ in
-            Task { @MainActor in self?.dismiss() }
+            Task { self?.dismiss() }
         }
         localKeyMonitor = NSEvent.addLocalMonitorForEvents(
             matching: [.keyDown, .keyUp, .flagsChanged, .leftMouseDown, .rightMouseDown]

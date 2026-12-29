@@ -7,35 +7,62 @@ struct SettingsShortcutsView: View {
     @State private var keyMonitor: Any?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                globalSection
-                modifiersSection
+        Form {
+            Section {
+                ForEach(model.rows, id: \.action) { row in
+                    hotKeyRow(row)
+                }
+                if let message = model.hotKeyMessage {
+                    inlineMessage(message)
+                }
+            } header: {
+                Text(ShortcutsPresentation.globalSectionTitle)
+            } footer: {
+                Text(
+                    "Global shortcuts use Carbon and work without Accessibility or Input Monitoring."
+                )
             }
-            .padding(.horizontal, 22)
-            .padding(.vertical, 14)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            Section {
+                HStack(spacing: 8) {
+                    Text(ShortcutsPresentation.quickPasteSectionTitle)
+                    Spacer(minLength: 12)
+                    modifierPicker(
+                        label: ShortcutsPresentation.quickPasteSectionTitle,
+                        selection: model.quickPasteModifier,
+                        set: { model.setQuickPasteModifier($0) }
+                    )
+                    Text(ShortcutsPresentation.quickPasteDigits)
+                        .font(.system(size: 12, weight: .medium, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 32, alignment: .leading)
+                }
+                HStack(spacing: 8) {
+                    Text(ShortcutsPresentation.plainTextSectionTitle)
+                    Spacer(minLength: 12)
+                    modifierPicker(
+                        label: ShortcutsPresentation.plainTextSectionTitle,
+                        selection: model.plainTextModifier,
+                        set: { model.setPlainTextModifier($0) }
+                    )
+                    Text("")
+                        .frame(width: 32)
+                }
+                if let message = model.modifierMessage {
+                    inlineMessage(message)
+                }
+            } header: {
+                Text(ShortcutsPresentation.modifiersSectionTitle)
+            } footer: {
+                Text("Hold the Plain Text Mode modifier while committing to paste plain text only.")
+            }
         }
+        .formStyle(.grouped)
         .onChange(of: model.recordingAction) { _, action in
             updateKeyMonitor(isRecording: action != nil)
         }
         .onDisappear {
             removeKeyMonitor()
             model.cancelRecording()
-        }
-    }
-
-    private var globalSection: some View {
-        SettingsSection(ShortcutsPresentation.globalSectionTitle) {
-            ForEach(model.rows, id: \.action) { row in
-                hotKeyRow(row)
-            }
-            if let message = model.hotKeyMessage {
-                inlineMessage(message)
-            }
-            SettingsCaption(
-                "Global shortcuts use Carbon and work without Accessibility or Input Monitoring."
-            )
         }
     }
 
@@ -82,41 +109,6 @@ struct SettingsShortcutsView: View {
             .frame(width: 22, height: 22)
             .disabled(!row.isBound)
             .accessibilityLabel("Clear \(row.title)")
-        }
-    }
-
-    private var modifiersSection: some View {
-        SettingsSection(ShortcutsPresentation.modifiersSectionTitle) {
-            HStack(spacing: 8) {
-                Text(ShortcutsPresentation.quickPasteSectionTitle)
-                Spacer(minLength: 12)
-                modifierPicker(
-                    label: ShortcutsPresentation.quickPasteSectionTitle,
-                    selection: model.quickPasteModifier,
-                    set: { model.setQuickPasteModifier($0) }
-                )
-                Text(ShortcutsPresentation.quickPasteDigits)
-                    .font(.system(size: 12, weight: .medium, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 32, alignment: .leading)
-            }
-            HStack(spacing: 8) {
-                Text(ShortcutsPresentation.plainTextSectionTitle)
-                Spacer(minLength: 12)
-                modifierPicker(
-                    label: ShortcutsPresentation.plainTextSectionTitle,
-                    selection: model.plainTextModifier,
-                    set: { model.setPlainTextModifier($0) }
-                )
-                Text("")
-                    .frame(width: 32)
-            }
-            if let message = model.modifierMessage {
-                inlineMessage(message)
-            }
-            SettingsCaption(
-                "Hold the Plain Text Mode modifier while committing to paste plain text only."
-            )
         }
     }
 

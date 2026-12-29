@@ -3,7 +3,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct OverlayPutboardTests {
     private let base = CaptureTestSupport.baseTime
     private let historyID = PutboardIdentifiers.clipboardHistory

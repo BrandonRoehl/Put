@@ -2,7 +2,6 @@ import Foundation
 
 /// Registers the three global shortcut actions and keeps registration in sync with persisted
 /// bindings. A failed replacement keeps the previous registration active.
-@MainActor
 final class ShortcutHotKeyRegistrar {
     private let registrar: any HotKeyRegistering
     private let store: any PutStore

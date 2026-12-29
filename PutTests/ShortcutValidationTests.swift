@@ -5,7 +5,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct ShortcutValidationTests {
     @Test func defaultsRowsAndModifierOptionsMatchShortcutsSpec() throws {
         let store = try ShortcutFixtures.makeStore()
@@ -45,8 +44,6 @@ struct ShortcutValidationTests {
             Set(SettingsTab.allCases.map(\.title))
                 == ["General", "Shortcuts", "Rules", "Sync"]
         )
-        #expect(SettingsTab.shortcuts.helpText.contains("Record global shortcuts"))
-        #expect(!SettingsTab.shortcuts.helpText.contains("coming soon"))
     }
 
     @Test func recordingStateTransitionsArePure() {

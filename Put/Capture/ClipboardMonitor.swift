@@ -1,7 +1,6 @@
 import Foundation
 
 /// Polls pasteboard change counts on a Swift concurrency loop and captures snapshots.
-@MainActor
 final class ClipboardMonitor {
     static let maxReadAttempts = 5
 

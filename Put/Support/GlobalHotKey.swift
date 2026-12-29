@@ -76,7 +76,6 @@ struct HotKeyBinding: Equatable, Hashable, Sendable {
 }
 
 /// Registers global shortcuts with Carbon `RegisterEventHotKey`; no TCC permission needed.
-@MainActor
 final class GlobalHotKeyCenter {
     private static let signature: OSType = 0x5055_5448  // 'PUTH'
 
@@ -176,7 +175,7 @@ final class GlobalHotKeyCenter {
                 let carbonID = hotKeyID.id
                 let center = Unmanaged<GlobalHotKeyCenter>.fromOpaque(userData)
                     .takeUnretainedValue()
-                Task { @MainActor in
+                Task {
                     center.handle(carbonID: carbonID)
                 }
                 return noErr

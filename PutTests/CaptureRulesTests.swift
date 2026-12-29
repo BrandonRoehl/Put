@@ -3,7 +3,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct CaptureRulesTests {
     @Test func transientSnapshotsAreAlwaysSkipped() async throws {
         for ignores in [true, false] {

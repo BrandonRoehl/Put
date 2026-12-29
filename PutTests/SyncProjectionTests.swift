@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import Put
 
-@MainActor
 private final class FakeProjectionTransport: ProjectionTransport {
     var uploads: [ProjectionSnapshot] = []
     var stopCount = 0
@@ -26,7 +25,6 @@ private enum FakeProjectionError: Error {
     case uploadFailed
 }
 
-@MainActor
 private final class FakeTransportFactory {
     var transports: [FakeProjectionTransport] = []
 
@@ -37,7 +35,6 @@ private final class FakeTransportFactory {
     }
 }
 
-@MainActor
 struct SyncProjectionTests {
     @Test func lifecycleUploadsEligibleDataAndSurvivesToggles() throws {
         let store = try StorageFixtures.makeStore()

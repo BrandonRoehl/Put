@@ -2,7 +2,6 @@ import Foundation
 import SwiftData
 
 /// SwiftData-backed projection store. Production opens it with CloudKit `.automatic`.
-@MainActor
 final class SwiftDataProjectionTransport: ProjectionTransport {
     private var container: ModelContainer?
     private var context: ModelContext?
@@ -35,11 +34,11 @@ final class SwiftDataProjectionTransport: ProjectionTransport {
     func currentSnapshot() throws -> ProjectionSnapshot {
         let context = try requireContext()
         let boards = try context.fetch(FetchDescriptor<ProjectedPutboard>())
-            .map(PutboardSnapshot.init(projected:))
-            .sorted(by: StorageSnapshotSorting.boards)
+            .map { PutboardSnapshot(projected: $0) }
+            .sorted { StorageSnapshotSorting.boards($0, $1) }
         let registers = try context.fetch(FetchDescriptor<ProjectedRegister>())
-            .map(ProjectedRegisterSnapshot.init(projected:))
-            .sorted(by: StorageSnapshotSorting.projectedRegisters)
+            .map { ProjectedRegisterSnapshot(projected: $0) }
+            .sorted { StorageSnapshotSorting.projectedRegisters($0, $1) }
         let capacity = try context.fetch(FetchDescriptor<ProjectedHistoryCapacity>())
             .first { $0.id == HistoryCapacity.projectedRecordID }
         return ProjectionSnapshot(

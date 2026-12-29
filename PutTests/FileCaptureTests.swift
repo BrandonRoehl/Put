@@ -3,7 +3,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct FileCaptureTests {
     @Test func clipboardImagesCaptureLocallyAndRestoreDataInOrder() async throws {
         let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A])

@@ -12,7 +12,6 @@ enum PasteboardWriteError: Error, Equatable {
 }
 
 /// Injectable pasteboard seam wrapping `NSPasteboard` in production.
-@MainActor
 protocol PasteboardAdapter: AnyObject {
     var changeCount: Int { get }
     func readSnapshot() throws -> PasteboardSnapshot?
@@ -21,7 +20,6 @@ protocol PasteboardAdapter: AnyObject {
 }
 
 /// Real general-pasteboard adapter. Reads and writes complete all-or-nothing snapshots.
-@MainActor
 final class SystemPasteboardAdapter: PasteboardAdapter {
     private let pasteboard: NSPasteboard
 

@@ -3,7 +3,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct DirectPastePlanningTests {
     @Test func plannerChoosesDirectPasteOnlyWhenAvailable() throws {
         let register = try DirectPasteFixture.register()

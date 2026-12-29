@@ -4,7 +4,6 @@ import Foundation
 import Observation
 
 /// Testable model driving the Settings → Shortcuts tab and live global shortcut registration.
-@MainActor
 @Observable
 final class ShortcutsSettingsModel {
     private(set) var bindings: [HotKeyAction: HotKeyBinding] = [:]

@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import Put
 
-@MainActor
 struct SyncOverlayWiringTests {
     @Test func overlayPutboardAndRegisterActionsRefreshProjectionWhileEnabled() async throws {
         let store = try StorageFixtures.makeStore()

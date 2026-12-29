@@ -27,7 +27,6 @@ enum SyncStatus: Equatable, Sendable {
 }
 
 /// Drives the active Sync tab toggle, persistence, availability check, and status.
-@MainActor
 @Observable
 final class SyncSettingsModel {
     private(set) var isEnabled = false

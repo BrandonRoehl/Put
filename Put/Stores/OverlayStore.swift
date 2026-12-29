@@ -3,7 +3,6 @@ import Foundation
 import Observation
 
 /// Presentation, Putboard, and selection state for the Putboard overlay.
-@MainActor
 @Observable
 final class OverlayStore {
     private(set) var isPresented = false

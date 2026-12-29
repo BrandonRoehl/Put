@@ -5,7 +5,6 @@
 - **Enable iCloud Sync** checkbox, default OFF.
 - Automatic status/error text limited to states Put can report truthfully: Off, On, iCloud unavailable, or CloudKit container/setup failure.
 - There is no **Synchronize Now** button, **Last sync** timestamp, transfer-progress indicator, or custom conflict prompt. Automatic SwiftData/CloudKit does not expose honest controls or telemetry for them.
-- Help `?` button bottom-right opens an inline explanation popover.
 
 ## What syncs
 

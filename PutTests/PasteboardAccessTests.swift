@@ -4,7 +4,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct PasteboardAccessTests {
     @Test func classifiesStatesLabelsRestrictionsAndSettingsAvailability() {
         #expect(PasteboardAccessStatus.allCases.count == 4)

@@ -4,7 +4,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct PutboardStoreTests {
     private func makeStoreWithHistory() throws -> SwiftDataPutStore {
         let store = try StorageFixtures.makeStore()

@@ -5,7 +5,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct ShortcutsPersistenceTests {
 
     @Test func modifierPickersRejectConflictsAndPersistValidSelections() throws {

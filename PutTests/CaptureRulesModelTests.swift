@@ -4,7 +4,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct CaptureRulesModelTests {
     @Test func defaultsSeedExactBundleIDsPersistAndRemovalsDoNotReseed() throws {
         let store = try StorageFixtures.makeStore()

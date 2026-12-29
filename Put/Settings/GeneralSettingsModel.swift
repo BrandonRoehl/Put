@@ -2,7 +2,6 @@ import Foundation
 import Observation
 
 /// Testable model driving the Settings → General tab.
-@MainActor
 @Observable
 final class GeneralSettingsModel {
     private(set) var launchAtLoginEnabled: Bool

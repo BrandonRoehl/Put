@@ -2,7 +2,6 @@ import Foundation
 import SwiftData
 @testable import Put
 
-@MainActor
 enum StorageFixtures {
     static let customBoardID = UUID(uuidString: "10000000-0000-0000-0000-000000000001")!
     static let historyRegisterID = UUID(uuidString: "20000000-0000-0000-0000-000000000001")!

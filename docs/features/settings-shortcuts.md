@@ -8,7 +8,6 @@
 - **Quick Paste**: modifier picker (default ⌘ Command) + literal `1…9`.
 - **Plain Text Mode**: modifier picker (default ⇧ Shift).
 - Hotkey rows have a clear `×` button to unbind the shortcut; unbinding is allowed (menu bar icon still opens the overlay; Quick Paste/Plain Text modifier pickers remain set to a modifier).
-- Help `?` button bottom-right opens an inline explanation popover.
 
 ## Shortcut recorder
 

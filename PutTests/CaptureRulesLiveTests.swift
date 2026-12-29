@@ -3,7 +3,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct CaptureRulesLiveTests {
     @Test func confidentialToggleUpdatesCaptureLiveAndPreservesConcealedMarkers() async throws {
         let live = try LiveRulesHarness()
@@ -131,7 +130,6 @@ struct CaptureRulesLiveTests {
     }
 }
 
-@MainActor
 private struct LiveRulesHarness {
     let harness: CaptureHarness
     let chooser: FakeAppChooser

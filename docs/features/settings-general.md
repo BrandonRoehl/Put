@@ -1,6 +1,6 @@
 # Settings — General
 
-Shared Settings chrome: a fixed 660×500 pt window whose centered title mirrors the active tab ("General" / "Shortcuts" / "Rules" / "Sync"), a centered icon tab bar below the title (selected tab in a white rounded tile with accent label), content below a divider, and a circular `?` help button at bottom right. Each tab's `?` opens a small inline popover explaining the tab.
+Shared Settings uses the native SwiftUI `Settings` scene with standard macOS Settings tabs ("General" / "Shortcuts" / "Rules" / "Sync"), native window sizing, and grouped `Form` sections with inline captions.
 
 ## General tab rows
 

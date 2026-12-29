@@ -89,8 +89,8 @@ extension SwiftDataPutStore {
         let boardRegisters =
             allRegisters
             .filter { $0.putboardID == id }
-            .map(RegisterSnapshot.init(model:))
-            .sorted(by: StorageSnapshotSorting.registers)
+            .map { RegisterSnapshot(model: $0) }
+            .sorted { StorageSnapshotSorting.registers($0, $1) }
         let historyLatest =
             allRegisters
             .filter { $0.putboardID == PutboardIdentifiers.clipboardHistory }

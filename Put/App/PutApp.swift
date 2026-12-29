@@ -1,13 +1,12 @@
-import AppKit
+import SwiftUI
 
 @main
-enum PutApp {
-    private static let appDelegate = AppDelegate()
+struct PutApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
-    static func main() {
-        let application = NSApplication.shared
-        application.setActivationPolicy(.accessory)
-        application.delegate = appDelegate
-        application.run()
+    var body: some Scene {
+        Settings {
+            SettingsSceneView(model: appDelegate.settingsSceneModel)
+        }
     }
 }

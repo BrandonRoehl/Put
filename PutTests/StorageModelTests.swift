@@ -3,7 +3,6 @@ import SwiftData
 import Testing
 @testable import Put
 
-@MainActor
 struct StorageModelTests {
     @Test func schemasAreCloudKitCompatibleAndRelationshipFree() {
         for schema in [CanonicalSchema.schema, ProjectionSchema.schema] {

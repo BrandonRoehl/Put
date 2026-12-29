@@ -2,7 +2,6 @@ import Foundation
 
 /// Merges canonical local state with the projection store before uploading.
 /// Local-only data stays canonical; remote changes apply by stable ID.
-@MainActor
 struct SyncProjectionReconciler {
     let store: any PutStore
     let transport: any ProjectionTransport

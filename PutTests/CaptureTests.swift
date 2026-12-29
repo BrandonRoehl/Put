@@ -3,7 +3,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct CaptureTests {
     @Test func monitorUsesInjectedClockOnPollingLoop() async throws {
         let store = try StorageFixtures.makeStore()

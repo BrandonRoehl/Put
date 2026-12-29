@@ -7,7 +7,6 @@ private enum FailingSaveError: Error {
     case failed
 }
 
-@MainActor
 private final class FailingSaveStore: PutStore {
     let base: any PutStore
 
@@ -83,7 +82,6 @@ private final class FailingSaveStore: PutStore {
     func applyRemote(_ snapshot: ProjectionSnapshot) throws { try base.applyRemote(snapshot) }
 }
 
-@MainActor
 struct FileCapTests {
     @Test func referenceModeCountsMetadataButNotTargetFileContents() async throws {
         let root = try FileTestFixtures.makeTempDirectory()

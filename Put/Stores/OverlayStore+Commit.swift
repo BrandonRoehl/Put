@@ -79,7 +79,7 @@ extension OverlayStore {
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = false
         panel.begin { [weak self] response in
-            Task { @MainActor [weak self] in
+            Task { [weak self] in
                 guard response == .OK, let url = panel.url else { return }
                 try? self?.relinkMissingReference(
                     registerID: registerID,

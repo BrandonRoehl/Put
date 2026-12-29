@@ -21,7 +21,7 @@ extension SwiftDataPutStore {
         }
         let moving = models.filter { $0.putboardID != destinationID }
         guard !moving.isEmpty else {
-            return models.map(RegisterSnapshot.init(model:))
+            return models.map { RegisterSnapshot(model: $0) }
         }
         let movingIDs = Set(moving.map(\.id))
         let destinationLatest = try context.fetch(FetchDescriptor<Register>())
@@ -37,7 +37,7 @@ extension SwiftDataPutStore {
         if destinationID == PutboardIdentifiers.clipboardHistory {
             _ = try evictOverflowingHistory(at: date)
         }
-        let snapshots = moving.map(RegisterSnapshot.init(model:))
+        let snapshots = moving.map { RegisterSnapshot(model: $0) }
         try saveOrRollback()
         return snapshots
     }
@@ -108,8 +108,8 @@ extension SwiftDataPutStore {
         let history =
             all
             .filter { $0.putboardID == PutboardIdentifiers.clipboardHistory }
-            .map(RegisterSnapshot.init(model:))
-            .sorted(by: StorageSnapshotSorting.registers)
+            .map { RegisterSnapshot(model: $0) }
+            .sorted { StorageSnapshotSorting.registers($0, $1) }
         guard history.count > capacity else { return [] }
         let evicted = Array(history.dropFirst(capacity))
         let modelsByID = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })

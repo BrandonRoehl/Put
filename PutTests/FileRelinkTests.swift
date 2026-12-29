@@ -3,7 +3,6 @@ import Testing
 
 @testable import Put
 
-@MainActor
 struct FileRelinkTests {
     @Test func missingManagedCopyIsReportedAndRelinkedToNewManagedCopy() async throws {
         let root = try FileTestFixtures.makeTempDirectory()
