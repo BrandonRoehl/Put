@@ -32,6 +32,9 @@ final class OverlayStore {
     @ObservationIgnored
     var onCommit: ((RegisterSnapshot) -> Void)?
 
+    @ObservationIgnored
+    var onStoreMutated: (() -> Void)?
+
     init(
         store: (any PutStore)? = nil,
         fileReferences: (any FileReferenceServicing)? = nil,
@@ -197,6 +200,10 @@ final class OverlayStore {
 
     func setPutboards(_ boards: [PutboardSnapshot]) {
         putboards = boards
+    }
+
+    func storeDidMutate() {
+        onStoreMutated?()
     }
 
     func setActivePutboardID(_ id: UUID) {

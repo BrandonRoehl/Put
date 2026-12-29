@@ -40,8 +40,9 @@ enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
             "Control capture rules for confidential data, automatically generated content, "
                 + "and excluded applications."
         case .sync:
-            "iCloud Sync is not available in this build. When available, Clipboard History, "
-                + "custom Putboards, sync-eligible Registers, and History capacity will sync."
+            "Enable iCloud Sync to sync Clipboard History, custom Putboards, sync-eligible "
+                + "Registers, and History capacity across your Macs. Images, files, and other "
+                + "settings stay on this device."
         }
     }
 }
@@ -53,15 +54,20 @@ enum SettingsChrome {
     static let helpButtonAccessibilityLabel = "About this tab"
 }
 
-/// Sync tab presentation for the local-only slice; toggle is greyed and unwired.
+/// Active Sync tab presentation constants; only truthful automatic status is shown.
 struct SyncSettingsPresentation: Equatable, Sendable {
     static let title = "Enable iCloud Sync"
-    static let unavailableCaption = "iCloud Sync is not available in this build"
-    static let isToggleEnabled = false
-    static let isEnabled = false
-    static let showsAutomaticStatus = false
+    static let statusTitle = "Status"
+    static let caption =
+        "Clipboard History, custom Putboards, text, rich text, and link Registers, and "
+        + "History capacity sync with iCloud. Images, files, and other settings stay on "
+        + "this device."
+    static let defaultIsEnabled = false
+    static let showsAutomaticStatus = true
     static let showsSynchronizeNow = false
     static let showsLastSync = false
+    static let showsTransferProgress = false
+    static let showsConflictPrompt = false
 }
 
 /// Copy and confirmation constants for Clear Clipboard History.

@@ -19,6 +19,13 @@ CURRENT_PROJECT_VERSION = 1
 MACOSX_DEPLOYMENT_TARGET = 27.3
 ENABLE_HARDENED_RUNTIME = YES
 
+// Debug local builds carry CloudKit entitlements (Config/Put.entitlements), which
+// require a matched development provisioning profile when signed. Keep Debug
+// building without a profile; provide one or use -allowProvisioningUpdates for
+// signed local runs, and keep Release/archive signing Automatic with the team.
+CODE_SIGNING_ALLOWED[config=Debug] = NO
+CODE_SIGNING_REQUIRED[config=Debug] = NO
+
 INFOPLIST_KEY_LSUIElement = YES
 INFOPLIST_KEY_NSHumanReadableCopyright = Copyright © 2026 Brandon Roehl. All rights reserved.
 

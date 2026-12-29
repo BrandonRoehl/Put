@@ -30,10 +30,10 @@ final class SyncProjectionController {
         }
     }
 
-    /// Projects canonical changes made while enabled. No-op while disabled.
+    /// Reconciles remote projection changes into canonical, then uploads local state.
     func refreshFromStore() throws {
         guard isEnabled, let transport else { return }
-        try transport.upload(try store.projectionSnapshot())
+        try SyncProjectionReconciler(store: store, transport: transport).sync()
     }
 
     /// Active projection state, or nil while sync is disabled.
@@ -51,7 +51,7 @@ final class SyncProjectionController {
         let transport = try makeTransport()
         self.transport = transport
         do {
-            try transport.upload(try store.projectionSnapshot())
+            try SyncProjectionReconciler(store: store, transport: transport).sync()
             isEnabled = true
         } catch {
             transport.stop()

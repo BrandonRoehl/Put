@@ -11,6 +11,7 @@ extension OverlayStore {
         let wasSelected = selectedRegisterID == id
         _ = try store.moveRegister(id: id, toPutboard: destinationID, at: date)
         loadRegisters()
+        storeDidMutate()
         if wasSelected {
             selectNeighbor(around: previousIndex)
         } else if let selectedRegisterID,
@@ -34,6 +35,7 @@ extension OverlayStore {
         let selectionMoved = selectedRegisterID.map(ids.contains) ?? false
         _ = try store.moveRegisters(ids: ids, toPutboard: destinationID, at: date)
         loadRegisters()
+        storeDidMutate()
         if selectionMoved {
             selectNeighbor(around: previousIndex)
         } else if let selectedRegisterID,
@@ -51,6 +53,7 @@ extension OverlayStore {
         let wasSelected = selectedRegisterID == id
         try store.deleteRegister(id: id)
         loadRegisters()
+        storeDidMutate()
         if wasSelected {
             selectNeighbor(around: previousIndex)
         } else if let selectedRegisterID,

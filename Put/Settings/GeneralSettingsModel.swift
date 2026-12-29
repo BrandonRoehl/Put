@@ -94,6 +94,15 @@ final class GeneralSettingsModel {
     var pasteboardAccessSettings: PasteboardAccessSettings {
         PasteboardAccessSettings(status: accessController?.status ?? .notRequestedYet)
     }
+
+    /// Reloads synchronized values changed by remote projection application.
+    func refreshFromStore() {
+        let loadedCapacity = (try? store.historyCapacity()) ?? HistoryCapacity.defaultCount
+        historyCapacity =
+            HistoryCapacity.allowedCounts.contains(loadedCapacity)
+            ? loadedCapacity
+            : HistoryCapacity.defaultCount
+    }
 }
 
 extension GeneralSettingsModel {
