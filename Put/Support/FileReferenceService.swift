@@ -94,8 +94,7 @@ final class LocalFileReferenceService: FileReferenceServicing {
     }
 
     func displayName(for url: URL) -> String {
-        let name = url.lastPathComponent
-        return name.isEmpty || name == "/" ? "File" : name
+        FileDisplayName.displayName(for: url)
     }
 }
 

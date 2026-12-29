@@ -47,10 +47,7 @@ final class GeneralSettingsModel {
             (try? store.showMenuBarIcon()) ?? GeneralSettingDefaults.showMenuBarIcon
 
         let loadedCapacity = (try? store.historyCapacity()) ?? HistoryCapacity.defaultCount
-        self.historyCapacity =
-            HistoryCapacity.allowedCounts.contains(loadedCapacity)
-            ? loadedCapacity
-            : HistoryCapacity.defaultCount
+        self.historyCapacity = HistoryCapacity.validated(loadedCapacity)
 
         let supported = directPasteCoordinator?.isSupported ?? DirectPasteSupport.isSupported
         if supported {
@@ -98,10 +95,7 @@ final class GeneralSettingsModel {
     /// Reloads synchronized values changed by remote projection application.
     func refreshFromStore() {
         let loadedCapacity = (try? store.historyCapacity()) ?? HistoryCapacity.defaultCount
-        historyCapacity =
-            HistoryCapacity.allowedCounts.contains(loadedCapacity)
-            ? loadedCapacity
-            : HistoryCapacity.defaultCount
+        historyCapacity = HistoryCapacity.validated(loadedCapacity)
     }
 }
 
@@ -112,8 +106,13 @@ extension GeneralSettingsModel {
         } catch {
             // Reflect the actual system state instead of throwing from the UI toggle.
         }
-        launchAtLoginEnabled = launchAtLoginService.isEnabled
-        try? store.setLaunchAtLogin(launchAtLoginEnabled)
+        let actual = launchAtLoginService.isEnabled
+        do {
+            try store.setLaunchAtLogin(actual)
+        } catch {
+            // The service remains authoritative; the model still reflects actual state.
+        }
+        launchAtLoginEnabled = actual
     }
 
     /// Re-reads Direct Paste status without requesting Accessibility permission.
@@ -132,24 +131,40 @@ extension GeneralSettingsModel {
     }
 
     func setAlwaysPastePlainText(_ enabled: Bool) {
+        do {
+            try store.setAlwaysPastePlainText(enabled)
+        } catch {
+            return
+        }
         alwaysPastePlainText = enabled
-        try? store.setAlwaysPastePlainText(enabled)
         onAlwaysPastePlainTextChange(enabled)
     }
 
     func setFileStorageMode(_ mode: FileStorageMode) {
+        do {
+            try store.setFileStorageMode(mode)
+        } catch {
+            return
+        }
         fileStorageMode = mode
-        try? store.setFileStorageMode(mode)
     }
 
     func setSoundEffectsEnabled(_ enabled: Bool) {
+        do {
+            try store.setSoundEffectsEnabled(enabled)
+        } catch {
+            return
+        }
         soundEffectsEnabled = enabled
-        try? store.setSoundEffectsEnabled(enabled)
     }
 
     func setShowMenuBarIcon(_ visible: Bool) {
+        do {
+            try store.setShowMenuBarIcon(visible)
+        } catch {
+            return
+        }
         showMenuBarIcon = visible
-        try? store.setShowMenuBarIcon(visible)
         onMenuBarVisibilityChange(visible)
     }
 
@@ -159,23 +174,33 @@ extension GeneralSettingsModel {
     }
 
     func setHistoryCapacity(_ count: Int) {
-        guard HistoryCapacity.allowedCounts.contains(count) else { return }
+        guard HistoryCapacity.isAllowed(count) else { return }
         do {
             try store.setHistoryCapacity(count)
-            try store.trimClipboardHistory()
-            historyCapacity = count
         } catch {
-            // Capacity is best-effort; keep showing the stored value after a failed save.
-            historyCapacity = (try? store.historyCapacity()) ?? historyCapacity
+            historyCapacity = HistoryCapacity.validated(
+                (try? store.historyCapacity()) ?? historyCapacity
+            )
+            return
+        }
+        historyCapacity = count
+        do {
+            try store.trimClipboardHistory()
+        } catch {
+            // Capacity persisted; the stored setting still matches published state.
         }
         onDataChange()
     }
 
     @discardableResult
     func clearClipboardHistory() -> Int {
-        let removed = (try? store.clearClipboardHistory()) ?? 0
-        onDataChange()
-        return removed
+        do {
+            let removed = try store.clearClipboardHistory()
+            onDataChange()
+            return removed
+        } catch {
+            return 0
+        }
     }
 
     func openPasteboardSystemSettings() {

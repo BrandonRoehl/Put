@@ -61,6 +61,7 @@ extension PutStore {
         try setSetting(enabled ? "true" : "false", forKey: DirectPasteSettings.settingKey)
     }
 
+    /// Default for test doubles. SwiftDataPutStore overrides this with a putboard predicate.
     func registers(onPutboard boardID: UUID) throws -> [RegisterSnapshot] {
         try registers().filter { $0.putboardID == boardID }
     }

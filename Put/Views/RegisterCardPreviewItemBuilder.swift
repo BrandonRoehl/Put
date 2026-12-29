@@ -109,9 +109,7 @@ enum RegisterCardPreviewItemBuilder {
     }
 
     private static func displayName(for url: URL?) -> String {
-        guard let url else { return "File" }
-        let name = url.lastPathComponent
-        return name.isEmpty || name == "/" ? "File" : name
+        FileDisplayName.displayName(for: url)
     }
 
     private static func isZip(_ name: String) -> Bool {

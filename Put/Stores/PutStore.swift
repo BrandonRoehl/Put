@@ -35,6 +35,7 @@ protocol PutStore: AnyObject {
     func deleteRegister(id: UUID) throws
     func register(id: UUID) throws -> RegisterSnapshot?
     func registers() throws -> [RegisterSnapshot]
+    func registers(onPutboard boardID: UUID) throws -> [RegisterSnapshot]
     func moveRegister(
         id: UUID,
         toPutboard destinationID: UUID,

@@ -5,57 +5,97 @@ import Testing
 
 @MainActor
 struct CaptureHistoryTests {
+    private func saveSeed(
+        _ text: String,
+        at time: Date,
+        in store: SwiftDataPutStore
+    ) throws {
+        try store.saveRegister(
+            RegisterSnapshot(
+                id: UUID(),
+                putboardID: PutboardIdentifiers.clipboardHistory,
+                kind: .text,
+                text: text,
+                isSyncEligible: true,
+                captureTime: time,
+                entryTime: time,
+                updatedAt: time
+            )
+        )
+    }
+
     @Test func capacityEvictsOldestEnteredAndDefaultsToOneThousand() async throws {
         let harness = try CaptureHarness()
         #expect(try harness.store.historyCapacity() == 1_000)
-        try harness.store.setSetting("2", forKey: HistoryCapacity.settingKey)
+        try harness.store.setHistoryCapacity(100)
 
         let base = CaptureTestSupport.baseTime
-        _ = await harness.copy("A", at: base)
-        _ = await harness.copy("B", at: base.addingTimeInterval(1))
-        _ = await harness.copy("C", at: base.addingTimeInterval(2))
-        #expect(try harness.store.clipboardHistoryRegisters().map(\.text) == ["C", "B"])
+        for index in 0..<99 {
+            try saveSeed(
+                "seed \(index)",
+                at: base.addingTimeInterval(Double(index)),
+                in: harness.store
+            )
+        }
+        _ = await harness.copy("A", at: base.addingTimeInterval(100))
+        _ = await harness.copy("B", at: base.addingTimeInterval(101))
+        _ = await harness.copy("C", at: base.addingTimeInterval(102))
+        var history = try harness.store.clipboardHistoryRegisters()
+        #expect(history.count == 100)
+        #expect(history.prefix(3).map(\.text) == ["C", "B", "A"])
+        #expect(history.last?.text == "seed 2")
 
-        _ = await harness.copy("B", at: base.addingTimeInterval(3))
-        #expect(try harness.store.clipboardHistoryRegisters().map(\.text) == ["B", "C"])
-        _ = await harness.copy("D", at: base.addingTimeInterval(4))
-        #expect(try harness.store.clipboardHistoryRegisters().map(\.text) == ["D", "B"])
+        _ = await harness.copy("B", at: base.addingTimeInterval(103))
+        history = try harness.store.clipboardHistoryRegisters()
+        #expect(history.count == 100)
+        #expect(history.prefix(2).map(\.text) == ["B", "C"])
+        #expect(history.last?.text == "seed 3")
+        _ = await harness.copy("D", at: base.addingTimeInterval(104))
+        history = try harness.store.clipboardHistoryRegisters()
+        #expect(history.count == 100)
+        #expect(history.prefix(2).map(\.text) == ["D", "B"])
+        #expect(history.last?.text == "seed 4")
     }
 
     @Test func coalescingRefreshesEntryOrderBeforeCapacityEviction() async throws {
         let harness = try CaptureHarness()
-        try harness.store.setSetting("2", forKey: HistoryCapacity.settingKey)
+        try harness.store.setHistoryCapacity(100)
         let base = CaptureTestSupport.baseTime
         _ = await harness.copy("A", at: base)
         _ = await harness.copy("B", at: base.addingTimeInterval(1))
-        _ = await harness.copy("A", at: base.addingTimeInterval(2))
-        #expect(try harness.store.clipboardHistoryRegisters().map(\.text) == ["A", "B"])
+        for index in 0..<98 {
+            try saveSeed(
+                "seed \(index)",
+                at: base.addingTimeInterval(2 + Double(index) * 0.01),
+                in: harness.store
+            )
+        }
+        _ = await harness.copy("A", at: base.addingTimeInterval(100))
+        var history = try harness.store.clipboardHistoryRegisters()
+        #expect(history.count == 100)
+        #expect(history.first?.text == "A")
+        #expect(history.last?.text == "B")
 
-        _ = await harness.copy("C", at: base.addingTimeInterval(3))
-        #expect(try harness.store.clipboardHistoryRegisters().map(\.text) == ["C", "A"])
+        _ = await harness.copy("C", at: base.addingTimeInterval(101))
+        history = try harness.store.clipboardHistoryRegisters()
+        #expect(history.count == 100)
+        #expect(history.prefix(2).map(\.text) == ["C", "A"])
+        #expect(!history.contains { $0.text == "B" })
     }
 
     @Test func explicitTrimEvictsOldestEnteredRegisters() throws {
         let store = try StorageFixtures.makeStore()
         try store.savePutboard(.clipboardHistory(updatedAt: CaptureTestSupport.baseTime))
-        try store.setSetting("1", forKey: HistoryCapacity.settingKey)
-        for index in 0..<3 {
+        try store.setHistoryCapacity(100)
+        for index in 0..<103 {
             let time = CaptureTestSupport.baseTime.addingTimeInterval(Double(index))
-            try store.saveRegister(
-                RegisterSnapshot(
-                    id: UUID(),
-                    putboardID: PutboardIdentifiers.clipboardHistory,
-                    kind: .text,
-                    text: "item \(index)",
-                    isSyncEligible: true,
-                    captureTime: time,
-                    entryTime: time,
-                    updatedAt: time
-                )
-            )
+            try saveSeed("item \(index)", at: time, in: store)
         }
         try store.trimClipboardHistory()
-        #expect(try store.clipboardHistoryRegisters().map(\.text) == ["item 2"])
+        #expect(
+            try store.clipboardHistoryRegisters().map(\.text)
+                == (3..<103).reversed().map { "item \($0)" }
+        )
     }
 
     @Test func persistedByteCapSkipsWithoutPartialPersistAndShowsNotice() async throws {

@@ -43,6 +43,16 @@ enum HistoryCapacity {
     static func index(for count: Int) -> Int {
         allowedCounts.firstIndex(of: count) ?? allowedCounts.firstIndex(of: defaultCount) ?? 0
     }
+
+    /// Single source of truth for whether a stored or remote count is valid.
+    static func isAllowed(_ count: Int) -> Bool {
+        allowedCounts.contains(count)
+    }
+
+    /// Returns the count unchanged when allowed, otherwise the default capacity.
+    static func validated(_ count: Int) -> Int {
+        isAllowed(count) ? count : defaultCount
+    }
 }
 
 /// Canonical local Putboard: Clipboard History or a custom Putboard.

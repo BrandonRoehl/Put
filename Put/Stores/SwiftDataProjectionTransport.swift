@@ -34,12 +34,14 @@ final class SwiftDataProjectionTransport: ProjectionTransport {
 
     func currentSnapshot() throws -> ProjectionSnapshot {
         let context = try requireContext()
-        let boards = try context.fetch(FetchDescriptor<ProjectedPutboard>())
-            .map(PutboardSnapshot.init(projected:))
-            .sorted(by: StorageSnapshotSorting.boards)
-        let registers = try context.fetch(FetchDescriptor<ProjectedRegister>())
-            .map(ProjectedRegisterSnapshot.init(projected:))
-            .sorted(by: StorageSnapshotSorting.projectedRegisters)
+        let boards = ProjectionSnapshotDeduplication.uniquePutboards(
+            try context.fetch(FetchDescriptor<ProjectedPutboard>())
+                .map(PutboardSnapshot.init(projected:))
+        ).sorted(by: StorageSnapshotSorting.boards)
+        let registers = ProjectionSnapshotDeduplication.uniqueRegisters(
+            try context.fetch(FetchDescriptor<ProjectedRegister>())
+                .map(ProjectedRegisterSnapshot.init(projected:))
+        ).sorted(by: StorageSnapshotSorting.projectedRegisters)
         let capacity = try context.fetch(FetchDescriptor<ProjectedHistoryCapacity>())
             .first { $0.id == HistoryCapacity.projectedRecordID }
         return ProjectionSnapshot(

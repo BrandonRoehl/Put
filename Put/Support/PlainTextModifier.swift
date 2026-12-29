@@ -26,12 +26,7 @@ struct PlainTextModifier: Equatable, Hashable, Sendable {
     }
 
     var carbonModifierMask: UInt32 {
-        var mask: UInt32 = 0
-        if flags.contains(.control) { mask |= UInt32(controlKey) }
-        if flags.contains(.option) { mask |= UInt32(optionKey) }
-        if flags.contains(.shift) { mask |= UInt32(shiftKey) }
-        if flags.contains(.command) { mask |= UInt32(cmdKey) }
-        return mask
+        ShortcutValidation.carbonModifiers(for: flags)
     }
 
     var displayName: String {

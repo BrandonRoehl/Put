@@ -66,27 +66,27 @@ final class PasteboardAccessController {
     }
 
     var isRestricted: Bool {
-        status.isRestricted
+        settings().isRestricted
     }
 
     var statusLabel: String {
-        status.displayLabel
+        settings().statusLabel
     }
 
     var canOpenSystemSettings: Bool {
-        status.isOpenSystemSettingsAvailable
+        settings().isOpenSystemSettingsAvailable
     }
 
     var isOpenSystemSettingsAvailable: Bool {
-        status.isOpenSystemSettingsAvailable
+        settings().isOpenSystemSettingsAvailable
     }
 
     var isBackgroundCapturePaused: Bool {
-        status.isRestricted
+        settings().isRestricted
     }
 
     var showsPrivacyBanner: Bool {
-        status.isRestricted
+        banner.isVisible
     }
 
     var banner: PasteboardAccessBanner {

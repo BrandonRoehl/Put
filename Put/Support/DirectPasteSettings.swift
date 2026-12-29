@@ -33,46 +33,46 @@ struct DirectPasteSettings: Equatable, Sendable {
         string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
     )!
 
-    var isSupported: Bool
-    var isEnabled: Bool
-    var isAccessibilityGranted: Bool
+    var status: DirectPasteStatus
 
     init(isSupported: Bool, isEnabled: Bool, isAccessibilityGranted: Bool) {
-        self.isSupported = isSupported
-        self.isEnabled = isEnabled
-        self.isAccessibilityGranted = isAccessibilityGranted
-    }
-
-    init(status: DirectPasteStatus) {
-        self.init(
-            isSupported: status.isSupported,
-            isEnabled: status.isEnabled,
-            isAccessibilityGranted: status.isAccessibilityGranted
-        )
-    }
-
-    var status: DirectPasteStatus {
-        DirectPasteStatus(
+        self.status = DirectPasteStatus(
             isSupported: isSupported,
             isEnabled: isEnabled,
             isAccessibilityGranted: isAccessibilityGranted
         )
     }
 
+    init(status: DirectPasteStatus) {
+        self.status = status
+    }
+
+    var isSupported: Bool {
+        status.isSupported
+    }
+
+    var isEnabled: Bool {
+        status.isEnabled
+    }
+
+    var isAccessibilityGranted: Bool {
+        status.isAccessibilityGranted
+    }
+
     var isRowDisabled: Bool {
-        !isSupported
+        !status.isSupported
     }
 
     var canToggle: Bool {
-        isSupported
+        status.isSupported
     }
 
     var needsAccessibilityPermission: Bool {
-        isSupported && isEnabled && !isAccessibilityGranted
+        status.needsAccessibilityPermission
     }
 
     var accessibilityStatusText: String? {
-        needsAccessibilityPermission ? Self.accessibilityNeededText : nil
+        status.accessibilityStatusText
     }
 
     var openSystemSettingsButtonTitle: String? {

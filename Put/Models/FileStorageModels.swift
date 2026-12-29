@@ -112,6 +112,21 @@ extension PutStore {
     }
 }
 
+/// Single source for file display-name fallbacks across metadata, relinking, and card previews.
+enum FileDisplayName {
+    static func displayName(for url: URL, usePathWhenUnnamed: Bool = false) -> String {
+        let name = url.lastPathComponent
+        guard name.isEmpty || name == "/" else { return name }
+        if usePathWhenUnnamed, !url.path.isEmpty { return url.path }
+        return "File"
+    }
+
+    static func displayName(for url: URL?) -> String {
+        guard let url else { return "File" }
+        return displayName(for: url)
+    }
+}
+
 extension RegisterSnapshot {
     var localMetadata: LocalRegisterMetadata? {
         guard let localMetadataPayload else { return nil }
@@ -131,11 +146,8 @@ extension RegisterSnapshot {
         if let metadata = localMetadata, !metadata.files.isEmpty {
             return metadata.fileDisplayNames
         }
-        return capturedSnapshot?.fileOccurrences.map { Self.displayName(for: $0.url) } ?? []
-    }
-
-    private static func displayName(for url: URL) -> String {
-        let name = url.lastPathComponent
-        return name.isEmpty || name == "/" ? (url.path.isEmpty ? "File" : url.path) : name
+        return capturedSnapshot?.fileOccurrences.map {
+            FileDisplayName.displayName(for: $0.url, usePathWhenUnnamed: true)
+        } ?? []
     }
 }

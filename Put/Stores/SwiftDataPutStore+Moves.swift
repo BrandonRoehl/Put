@@ -24,8 +24,8 @@ extension SwiftDataPutStore {
             return models.map(RegisterSnapshot.init(model:))
         }
         let movingIDs = Set(moving.map(\.id))
-        let destinationLatest = try context.fetch(FetchDescriptor<Register>())
-            .filter { $0.putboardID == destinationID && !movingIDs.contains($0.id) }
+        let destinationLatest = try fetchRegisterModels(onPutboard: destinationID)
+            .filter { !movingIDs.contains($0.id) }
             .compactMap(\.entryTime)
             .max()
         let base = freshEntryBase(after: destinationLatest, now: date)
@@ -65,8 +65,7 @@ extension SwiftDataPutStore {
     /// Deletes canonical Clipboard History Registers in one save; custom Putboards stay intact.
     @discardableResult
     func clearClipboardHistory() throws -> Int {
-        let all = try context.fetch(FetchDescriptor<Register>())
-        let history = all.filter { $0.putboardID == PutboardIdentifiers.clipboardHistory }
+        let history = try fetchRegisterModels(onPutboard: PutboardIdentifiers.clipboardHistory)
         guard !history.isEmpty else { return 0 }
         for model in history {
             context.delete(model)
@@ -104,15 +103,14 @@ extension SwiftDataPutStore {
 
     func evictOverflowingHistory(at date: Date) throws -> [UUID] {
         let capacity = max(0, try historyCapacity())
-        let all = try context.fetch(FetchDescriptor<Register>())
+        let models = try fetchRegisterModels(onPutboard: PutboardIdentifiers.clipboardHistory)
         let history =
-            all
-            .filter { $0.putboardID == PutboardIdentifiers.clipboardHistory }
+            models
             .map(RegisterSnapshot.init(model:))
             .sorted(by: StorageSnapshotSorting.registers)
         guard history.count > capacity else { return [] }
         let evicted = Array(history.dropFirst(capacity))
-        let modelsByID = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
+        let modelsByID = Dictionary(uniqueKeysWithValues: models.map { ($0.id, $0) })
         for snapshot in evicted {
             if let model = modelsByID[snapshot.id] {
                 context.delete(model)

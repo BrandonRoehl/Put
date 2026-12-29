@@ -125,13 +125,22 @@ struct PutboardStoreTests {
                 in: store
             )
         }
-        try store.setSetting("1", forKey: HistoryCapacity.settingKey)
+        try store.setHistoryCapacity(100)
+        for index in 0..<99 {
+            _ = try saveText(
+                "seed \(index)",
+                on: historyID,
+                entry: base.addingTimeInterval(Double(index)),
+                in: store
+            )
+        }
 
-        _ = await harness.copy("A", at: base.addingTimeInterval(10))
-        _ = await harness.copy("B", at: base.addingTimeInterval(11))
+        _ = await harness.copy("A", at: base.addingTimeInterval(100))
+        _ = await harness.copy("B", at: base.addingTimeInterval(101))
 
         let history = try store.clipboardHistoryRegisters()
-        #expect(history.map(\.text) == ["B"])
+        #expect(history.count == 100)
+        #expect(history.prefix(2).map(\.text) == ["B", "A"])
         #expect(history.allSatisfy { $0.putboardID == historyID })
         let customRegisters = try store.registers(onPutboard: custom.id)
         #expect(customRegisters.count == 3)
@@ -248,15 +257,24 @@ struct PutboardStoreTests {
         let base = CaptureTestSupport.baseTime
         let historyID = PutboardIdentifiers.clipboardHistory
         let custom = try store.createPutboard(name: "Custom", color: .blue, at: base)
-        try store.setSetting("1", forKey: HistoryCapacity.settingKey)
+        try store.setHistoryCapacity(100)
         let history = try saveText("History", on: historyID, entry: base, in: store)
+        for index in 0..<99 {
+            _ = try saveText(
+                "Filler \(index)",
+                on: historyID,
+                entry: base.addingTimeInterval(2 + Double(index) * 0.01),
+                in: store
+            )
+        }
         let moving = try saveText(
             "Moving", on: custom.id, entry: base.addingTimeInterval(1), in: store
         )
-        let moveTime = base.addingTimeInterval(10)
+        let moveTime = base.addingTimeInterval(200)
         _ = try store.moveRegister(id: moving.id, toPutboard: historyID, at: moveTime)
         let historyAfter = try store.clipboardHistoryRegisters()
-        #expect(historyAfter.map(\.id) == [moving.id])
+        #expect(historyAfter.count == 100)
+        #expect(historyAfter.first?.id == moving.id)
         #expect(try store.register(id: history.id) == nil)
         #expect(historyAfter.first?.captureTime == moving.captureTime)
         #expect(historyAfter.first?.entryTime == moveTime)
@@ -290,11 +308,19 @@ struct PutboardStoreTests {
         let base = CaptureTestSupport.baseTime
         let historyID = PutboardIdentifiers.clipboardHistory
         let custom = try store.createPutboard(name: "Custom", color: .pink, at: base)
-        try store.setSetting("2", forKey: HistoryCapacity.settingKey)
+        try store.setHistoryCapacity(100)
         let old = try saveText("Old", on: historyID, entry: base, in: store)
         let newer = try saveText(
             "Newer", on: historyID, entry: base.addingTimeInterval(1), in: store
         )
+        for index in 0..<98 {
+            _ = try saveText(
+                "Filler \(index)",
+                on: historyID,
+                entry: base.addingTimeInterval(2 + Double(index) * 0.01),
+                in: store
+            )
+        }
         let keptNewest = try saveText(
             "Kept Newest",
             on: custom.id,
@@ -316,7 +342,9 @@ struct PutboardStoreTests {
         #expect(try store.putboard(id: custom.id) == nil)
         #expect(try store.putboards().map(\.id) == [historyID])
         let history = try store.clipboardHistoryRegisters()
-        #expect(history.map(\.id) == [keptNewest.id, keptOlder.id])
+        #expect(history.count == 100)
+        #expect(history[0].id == keptNewest.id)
+        #expect(history[1].id == keptOlder.id)
         #expect(history[0].captureTime == keptNewest.captureTime)
         #expect(history[1].captureTime == keptOlder.captureTime)
         #expect(history[0].entryTime == deleteTime)
@@ -324,7 +352,7 @@ struct PutboardStoreTests {
         #expect(history[1].entryTime! > newer.entryTime!)
         #expect(try store.register(id: old.id) == nil)
         #expect(try store.register(id: newer.id) == nil)
-        #expect(try store.registers().count == 2)
+        #expect(try store.registers().count == 100)
 
         let emptyBoard = try store.createPutboard(name: "Empty", color: .gray, at: base)
         let countBefore = try store.registers().count

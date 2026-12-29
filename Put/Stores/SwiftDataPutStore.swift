@@ -80,6 +80,20 @@ final class SwiftDataPutStore: PutStore {
             .sorted(by: StorageSnapshotSorting.registers)
     }
 
+    func registers(onPutboard boardID: UUID) throws -> [RegisterSnapshot] {
+        try fetchRegisterModels(onPutboard: boardID)
+            .map(RegisterSnapshot.init(model:))
+            .sorted(by: StorageSnapshotSorting.registers)
+    }
+
+    func fetchRegisterModels(onPutboard boardID: UUID) throws -> [Register] {
+        let target: UUID? = boardID
+        let descriptor = FetchDescriptor<Register>(
+            predicate: #Predicate { $0.putboardID == target }
+        )
+        return try context.fetch(descriptor)
+    }
+
     // MARK: - Settings
 
     func setSetting(_ value: String, forKey key: String) throws {
@@ -97,7 +111,7 @@ final class SwiftDataPutStore: PutStore {
     }
 
     func setHistoryCapacity(_ count: Int) throws {
-        guard HistoryCapacity.allowedCounts.contains(count) else {
+        guard HistoryCapacity.isAllowed(count) else {
             throw PutStoreError.invalidHistoryCapacity(count)
         }
         try setSetting(String(count), forKey: HistoryCapacity.settingKey)
@@ -108,7 +122,7 @@ final class SwiftDataPutStore: PutStore {
         guard let raw = try setting(forKey: HistoryCapacity.settingKey), let count = Int(raw) else {
             return HistoryCapacity.defaultCount
         }
-        return count
+        return HistoryCapacity.validated(count)
     }
 
     // MARK: - Projection source
@@ -166,6 +180,9 @@ final class SwiftDataPutStore: PutStore {
     }
 
     func applyRemoteHistoryCapacity(_ count: Int, updatedAt: Date?) throws {
+        // Remote values come from another device or store; ignore disallowed counts
+        // instead of persisting garbage or resetting the user's local choice.
+        guard HistoryCapacity.isAllowed(count) else { return }
         if let model = try fetchSetting(key: HistoryCapacity.settingKey) {
             model.value = String(count)
             model.updatedAt = updatedAt

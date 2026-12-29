@@ -95,7 +95,7 @@ struct SyncCapacityAndClearTests {
     @Test func evictionPropagatesSyncEligibleAndKeepsLocalOnlyOutOfProjection() async throws {
         let store = try StorageFixtures.makeStore()
         try store.savePutboard(.clipboardHistory(updatedAt: StorageFixtures.timestamp))
-        try store.setSetting("3", forKey: HistoryCapacity.settingKey)
+        try store.setHistoryCapacity(100)
         let old = SyncTestFixtures.textRegister(
             text: "old",
             at: StorageFixtures.timestamp
@@ -104,27 +104,44 @@ struct SyncCapacityAndClearTests {
             text: "keep",
             at: StorageFixtures.timestamp.addingTimeInterval(1)
         )
+        try store.saveRegister(old)
+        try store.saveRegister(keep)
+        for index in 0..<97 {
+            try store.saveRegister(
+                SyncTestFixtures.textRegister(
+                    text: "filler \(index)",
+                    at: StorageFixtures.timestamp.addingTimeInterval(
+                        2 + Double(index) * 0.01
+                    )
+                )
+            )
+        }
         let localOnly = RegisterSnapshot(
             id: UUID(),
             putboardID: PutboardIdentifiers.clipboardHistory,
             kind: .image,
             localPayload: Data([1, 2, 3]),
             isSyncEligible: false,
-            captureTime: StorageFixtures.timestamp.addingTimeInterval(2),
-            entryTime: StorageFixtures.timestamp.addingTimeInterval(2),
-            updatedAt: StorageFixtures.timestamp.addingTimeInterval(2)
+            captureTime: StorageFixtures.timestamp.addingTimeInterval(10),
+            entryTime: StorageFixtures.timestamp.addingTimeInterval(10),
+            updatedAt: StorageFixtures.timestamp.addingTimeInterval(10)
         )
-        try store.saveRegister(old)
-        try store.saveRegister(keep)
         try store.saveRegister(localOnly)
         let factory = SyncTestTransportFactory()
         let (model, _) = SyncTestFixtures.makeModel(store: store, factory: factory)
         await model.setEnabled(true)
         let transport = try #require(factory.transports.first)
         let uploadedIDs = Set(transport.remoteSnapshot.registers.map(\.id))
-        #expect(uploadedIDs == [old.id, keep.id])
+        #expect(uploadedIDs.count == 99)
+        #expect(uploadedIDs.contains(old.id))
+        #expect(uploadedIDs.contains(keep.id))
+        #expect(!uploadedIDs.contains(localOnly.id))
 
-        try store.setSetting("2", forKey: HistoryCapacity.settingKey)
+        let afterOld = SyncTestFixtures.textRegister(
+            text: "after old",
+            at: StorageFixtures.timestamp.addingTimeInterval(200)
+        )
+        try store.saveRegister(afterOld)
         _ = try store.trimClipboardHistory()
         model.refreshNow()
 
@@ -135,7 +152,11 @@ struct SyncCapacityAndClearTests {
         #expect(transport.remoteSnapshot.registers.contains { $0.id == keep.id })
         #expect(!transport.remoteSnapshot.registers.contains { $0.id == localOnly.id })
 
-        try store.setSetting("1", forKey: HistoryCapacity.settingKey)
+        let afterKeep = SyncTestFixtures.textRegister(
+            text: "after keep",
+            at: StorageFixtures.timestamp.addingTimeInterval(201)
+        )
+        try store.saveRegister(afterKeep)
         _ = try store.trimClipboardHistory()
         model.refreshNow()
         #expect(try store.register(id: localOnly.id) != nil)

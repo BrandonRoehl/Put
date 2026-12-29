@@ -93,7 +93,7 @@ struct PasteboardAccessSettings: Equatable, Sendable {
     }
 
     var showsPrivacyBanner: Bool {
-        status.isRestricted
+        isRestricted
     }
 }
 
