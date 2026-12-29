@@ -74,7 +74,6 @@ final class RegisterCaptureProcessor {
                 return .skipped(.tooLarge)
             }
             try store.saveRegister(refreshed)
-            try store.trimClipboardHistory()
             return .coalesced(newest.id)
         }
 
@@ -138,7 +137,6 @@ final class RegisterCaptureProcessor {
             prepared?.cleanupAfterFailedSave()
             throw error
         }
-        try store.trimClipboardHistory()
         return .captured(register.id)
     }
 }

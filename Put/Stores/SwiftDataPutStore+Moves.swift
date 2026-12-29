@@ -8,9 +8,7 @@ extension SwiftDataPutStore {
         toPutboard destinationID: UUID,
         at date: Date
     ) throws -> [RegisterSnapshot] {
-        guard try fetchPutboard(id: destinationID) != nil else {
-            throw PutStoreError.putboardNotFound(destinationID)
-        }
+        try requirePutboardExists(destinationID)
         var seen = Set<UUID>()
         var models: [Register] = []
         for id in ids where seen.insert(id).inserted {
@@ -81,6 +79,10 @@ extension SwiftDataPutStore {
 
     func saveOrRollback() throws {
         do {
+            if let injectedSaveFailure {
+                self.injectedSaveFailure = nil
+                throw injectedSaveFailure
+            }
             try context.save()
         } catch {
             context.rollback()

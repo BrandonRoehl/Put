@@ -7,81 +7,6 @@ private enum FailingSaveError: Error {
     case failed
 }
 
-private final class FailingSaveStore: PutStore {
-    let base: any PutStore
-
-    init(base: any PutStore) {
-        self.base = base
-    }
-
-    func savePutboard(_ board: PutboardSnapshot) throws { try base.savePutboard(board) }
-    func deletePutboard(id: UUID) throws { try base.deletePutboard(id: id) }
-    func putboard(id: UUID) throws -> PutboardSnapshot? { try base.putboard(id: id) }
-    func putboards() throws -> [PutboardSnapshot] { try base.putboards() }
-    func createPutboard(
-        name: String,
-        color: PutboardPalette,
-        at date: Date
-    ) throws -> PutboardSnapshot {
-        try base.createPutboard(name: name, color: color, at: date)
-    }
-    func renamePutboard(id: UUID, to name: String, at date: Date) throws -> PutboardSnapshot? {
-        try base.renamePutboard(id: id, to: name, at: date)
-    }
-    func recolorPutboard(
-        id: UUID,
-        color: PutboardPalette,
-        at date: Date
-    ) throws -> PutboardSnapshot? {
-        try base.recolorPutboard(id: id, color: color, at: date)
-    }
-    func reorderPutboards(_ orderedCustomIDs: [UUID], at date: Date) throws {
-        try base.reorderPutboards(orderedCustomIDs, at: date)
-    }
-    func deleteCustomPutboard(id: UUID, at date: Date) throws {
-        try base.deleteCustomPutboard(id: id, at: date)
-    }
-    func saveRegister(_ register: RegisterSnapshot) throws { throw FailingSaveError.failed }
-    func deleteRegister(id: UUID) throws { try base.deleteRegister(id: id) }
-    func register(id: UUID) throws -> RegisterSnapshot? { try base.register(id: id) }
-    func registers() throws -> [RegisterSnapshot] { try base.registers() }
-    func moveRegister(
-        id: UUID,
-        toPutboard destinationID: UUID,
-        at date: Date
-    ) throws -> RegisterSnapshot? {
-        try base.moveRegister(id: id, toPutboard: destinationID, at: date)
-    }
-    func moveRegisters(
-        ids: [UUID],
-        toPutboard destinationID: UUID,
-        at date: Date
-    ) throws -> [RegisterSnapshot] {
-        try base.moveRegisters(ids: ids, toPutboard: destinationID, at: date)
-    }
-    func trimClipboardHistory() throws { try base.trimClipboardHistory() }
-    func trimClipboardHistory(at date: Date) throws -> [UUID] {
-        try base.trimClipboardHistory(at: date)
-    }
-    func setSetting(_ value: String, forKey key: String) throws {
-        try base.setSetting(value, forKey: key)
-    }
-    func setting(forKey key: String) throws -> String? { try base.setting(forKey: key) }
-    func setHistoryCapacity(_ count: Int) throws { try base.setHistoryCapacity(count) }
-    func historyCapacity() throws -> Int { try base.historyCapacity() }
-    func projectionSnapshot() throws -> ProjectionSnapshot { try base.projectionSnapshot() }
-    func applyRemotePutboard(_ board: PutboardSnapshot) throws {
-        try base.applyRemotePutboard(board)
-    }
-    func applyRemoteRegister(_ register: ProjectedRegisterSnapshot) throws {
-        try base.applyRemoteRegister(register)
-    }
-    func applyRemoteHistoryCapacity(_ count: Int, updatedAt: Date?) throws {
-        try base.applyRemoteHistoryCapacity(count, updatedAt: updatedAt)
-    }
-    func applyRemote(_ snapshot: ProjectionSnapshot) throws { try base.applyRemote(snapshot) }
-}
-
 struct FileCapTests {
     @Test func referenceModeCountsMetadataButNotTargetFileContents() async throws {
         let root = try FileTestFixtures.makeTempDirectory()
@@ -151,17 +76,19 @@ struct FileCapTests {
     @Test func failedSaveCleansUpCommittedManagedCopies() async throws {
         let root = try FileTestFixtures.makeTempDirectory()
         let file = try FileTestFixtures.writeFile("doc.txt", in: root)
-        let base = try StorageFixtures.makeStore()
-        try base.savePutboard(.clipboardHistory(updatedAt: CaptureTestSupport.baseTime))
+        let store = try StorageFixtures.makeStore()
+        try store.savePutboard(.clipboardHistory(updatedAt: CaptureTestSupport.baseTime))
         let harness = try FileCaptureHarness(
             storageMode: .storeCopies,
-            store: FailingSaveStore(base: base)
+            store: store
         )
+        store.injectedSaveFailure = FailingSaveError.failed
         let outcome = await harness.copySnapshot(
             FileTestFixtures.snapshot(files: [file])
         )
         #expect(outcome == .skipped(.storageFailed))
-        #expect(try base.registers().isEmpty)
+        #expect(try store.registers().isEmpty)
+        #expect(try StorageFixtures.persistedRegisters(of: store).isEmpty)
         #expect(harness.managedChildren.isEmpty)
     }
 
