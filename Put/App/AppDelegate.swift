@@ -92,14 +92,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let hotKeyCenter = GlobalHotKeyCenter()
         self.hotKeyCenter = hotKeyCenter
-        hotKeyCenter.register(binding: .activatePutDefault, id: 1) { [weak overlayController] in
-            overlayController?.toggle()
-        }
+        registerGlobalHotKeys(store: store, center: hotKeyCenter, controller: overlayController)
 
         monitor.start()
 
         if launchReason == .manual {
-            overlayController.present()
+            overlayController.present(preferClipboardHistory: true)
         }
     }
 
@@ -109,6 +107,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
+    }
+
+    private func registerGlobalHotKeys(
+        store: any PutStore,
+        center: GlobalHotKeyCenter,
+        controller: OverlayController
+    ) {
+        let registrations: [(HotKeyAction, UInt32, () -> Void)] = [
+            (
+                .activatePut,
+                GlobalHotKeyID.activatePut,
+                { [weak controller] in controller?.toggle() }
+            ),
+            (
+                .showNextPutboard,
+                GlobalHotKeyID.showNextPutboard,
+                { [weak controller] in controller?.showNextPutboard() }
+            ),
+            (
+                .showPreviousPutboard,
+                GlobalHotKeyID.showPreviousPutboard,
+                { [weak controller] in controller?.showPreviousPutboard() }
+            ),
+        ]
+        for (action, id, handler) in registrations {
+            let binding: HotKeyBinding?
+            do {
+                binding = try store.hotKeyBinding(for: action)
+            } catch {
+                binding = action.defaultBinding
+            }
+            if let binding {
+                center.register(binding: binding, id: id, action: handler)
+            }
+        }
     }
 
     private static func managedFilesRoot() -> URL {

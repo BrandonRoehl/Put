@@ -3,20 +3,48 @@ import SwiftData
 
 enum PutStoreError: Error, Equatable {
     case invalidHistoryCapacity(Int)
+    case putboardNotFound(UUID)
+    case registerNotFound(UUID)
 }
 
 /// Canonical local store seam. Capture and UI code write here, never to the projection.
 @MainActor
 protocol PutStore: AnyObject {
     func savePutboard(_ board: PutboardSnapshot) throws
+    /// Deletes a custom Putboard safely, moving its Registers back to Clipboard History.
     func deletePutboard(id: UUID) throws
     func putboard(id: UUID) throws -> PutboardSnapshot?
     func putboards() throws -> [PutboardSnapshot]
+
+    @discardableResult
+    func createPutboard(
+        name: String,
+        color: PutboardColor,
+        at date: Date
+    ) throws -> PutboardSnapshot
+    func renamePutboard(id: UUID, to name: String, at date: Date) throws -> PutboardSnapshot?
+    func recolorPutboard(
+        id: UUID,
+        color: PutboardColor,
+        at date: Date
+    ) throws -> PutboardSnapshot?
+    func reorderPutboards(_ orderedCustomIDs: [UUID], at date: Date) throws
+    func deleteCustomPutboard(id: UUID, at date: Date) throws
 
     func saveRegister(_ register: RegisterSnapshot) throws
     func deleteRegister(id: UUID) throws
     func register(id: UUID) throws -> RegisterSnapshot?
     func registers() throws -> [RegisterSnapshot]
+    func moveRegister(
+        id: UUID,
+        toPutboard destinationID: UUID,
+        at date: Date
+    ) throws -> RegisterSnapshot?
+    func moveRegisters(
+        ids: [UUID],
+        toPutboard destinationID: UUID,
+        at date: Date
+    ) throws -> [RegisterSnapshot]
 
     func setSetting(_ value: String, forKey key: String) throws
     func setting(forKey key: String) throws -> String?
@@ -36,20 +64,54 @@ protocol PutStore: AnyObject {
     func clipboardHistoryRegisters() throws -> [RegisterSnapshot]
     /// Evicts oldest-entered Clipboard History Registers beyond history capacity.
     func trimClipboardHistory() throws
+    @discardableResult
+    func trimClipboardHistory(at date: Date) throws -> [UUID]
 }
 
 extension PutStore {
     func clipboardHistoryRegisters() throws -> [RegisterSnapshot] {
-        try registers().filter { $0.putboardID == PutboardIdentifiers.clipboardHistory }
+        try registers(onPutboard: PutboardIdentifiers.clipboardHistory)
     }
 
     func trimClipboardHistory() throws {
+        _ = try trimClipboardHistory(at: Date())
+    }
+
+    func trimClipboardHistory(at date: Date) throws -> [UUID] {
         let capacity = max(0, try historyCapacity())
         let history = try clipboardHistoryRegisters()
-        guard history.count > capacity else { return }
-        for register in history.dropFirst(capacity) {
+        guard history.count > capacity else { return [] }
+        let evicted = Array(history.dropFirst(capacity))
+        for register in evicted {
             try deleteRegister(id: register.id)
         }
+        return evicted.map(\.id)
+    }
+
+    func renamePutboard(id: UUID, to name: String) throws -> PutboardSnapshot? {
+        try renamePutboard(id: id, to: name, at: Date())
+    }
+
+    func recolorPutboard(id: UUID, color: PutboardColor) throws -> PutboardSnapshot? {
+        try recolorPutboard(id: id, color: color, at: Date())
+    }
+
+    func deleteCustomPutboard(id: UUID) throws {
+        try deleteCustomPutboard(id: id, at: Date())
+    }
+
+    func moveRegister(
+        id: UUID,
+        toPutboard destinationID: UUID
+    ) throws -> RegisterSnapshot? {
+        try moveRegister(id: id, toPutboard: destinationID, at: Date())
+    }
+
+    func moveRegisters(
+        ids: [UUID],
+        toPutboard destinationID: UUID
+    ) throws -> [RegisterSnapshot] {
+        try moveRegisters(ids: ids, toPutboard: destinationID, at: Date())
     }
 }
 

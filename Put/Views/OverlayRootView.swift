@@ -17,9 +17,9 @@ struct OverlayRootView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            OverlayTopBar(onShowMenu: onShowMenu)
-            if store.registers.isEmpty {
-                EmptyClipboardHistoryView()
+            OverlayTopBar(store: store, onShowMenu: onShowMenu)
+            if let emptyState = store.emptyState {
+                EmptyPutboardStateView(state: emptyState)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ClipboardHistoryStrip(store: store)

@@ -11,6 +11,16 @@ struct HotKeyBinding: Equatable, Sendable {
         modifiers: UInt32(cmdKey | shiftKey)
     )
 
+    static let showNextPutboardDefault = HotKeyBinding(
+        keyCode: UInt32(kVK_ANSI_RightBracket),
+        modifiers: UInt32(cmdKey)
+    )
+
+    static let showPreviousPutboardDefault = HotKeyBinding(
+        keyCode: UInt32(kVK_ANSI_LeftBracket),
+        modifiers: UInt32(cmdKey)
+    )
+
     var displayString: String {
         var result = ""
         if modifiers & UInt32(controlKey) != 0 { result += "⌃" }
@@ -58,6 +68,8 @@ struct HotKeyBinding: Equatable, Sendable {
         case kVK_ANSI_8: return "8"
         case kVK_ANSI_9: return "9"
         case kVK_ANSI_0: return "0"
+        case kVK_ANSI_LeftBracket: return "["
+        case kVK_ANSI_RightBracket: return "]"
         default: return "Key \(keyCode)"
         }
     }

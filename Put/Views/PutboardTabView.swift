@@ -1,0 +1,135 @@
+import SwiftUI
+
+/// One Putboard tab with tinted glyph, active pill, inline rename, and context menu.
+struct PutboardTabView: View {
+    let board: PutboardSnapshot
+    let isActive: Bool
+    let isEditing: Bool
+    let store: OverlayStore
+    let onRequestDelete: (PutboardSnapshot) -> Void
+
+    @State private var draftName = ""
+    @FocusState private var isNameFocused: Bool
+
+    private var isCustom: Bool {
+        board.isCustom
+    }
+
+    private var tint: Color {
+        board.isClipboardHistory ? Color(white: 0.68) : Color(nsColor: board.color.nsColor)
+    }
+
+    var body: some View {
+        Group {
+            if isCustom {
+                tabBody
+                    .contextMenu {
+                        Button("Rename") {
+                            store.beginRenamingPutboard(id: board.id)
+                        }
+                        Menu("Change Color") {
+                            ForEach(PutboardColor.allCases, id: \.self) { color in
+                                Button {
+                                    try? store.recolorPutboard(id: board.id, color: color)
+                                } label: {
+                                    if board.color == color {
+                                        Label(color.displayName, systemImage: "checkmark")
+                                    } else {
+                                        Text(color.displayName)
+                                    }
+                                }
+                            }
+                        }
+                        Divider()
+                        Button("Delete", role: .destructive) {
+                            onRequestDelete(board)
+                        }
+                    }
+                    .draggable(PutDragPayload.putboardTab(board.id))
+            } else {
+                tabBody
+            }
+        }
+        .dropDestination(for: PutDragPayload.self) { items, _ in
+            return handleDrop(items)
+        }
+    }
+
+    private var tabBody: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "clipboard.fill")
+                .font(.system(size: 12, weight: .medium))
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(tint)
+            if isEditing {
+                nameField
+            } else {
+                Text(board.name)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.95))
+                    .lineLimit(1)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(Color.white.opacity(isActive ? 0.20 : 0), in: Capsule())
+        .contentShape(Capsule())
+        .onTapGesture {
+            guard !isEditing else { return }
+            store.selectPutboard(id: board.id)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private var nameField: some View {
+        TextField("", text: $draftName)
+            .textFieldStyle(.plain)
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(.white)
+            .frame(width: 120)
+            .focused($isNameFocused)
+            .onSubmit {
+                commitName()
+            }
+            .onAppear {
+                startEditing()
+            }
+            .onChange(of: isEditing) { _, editing in
+                if editing { startEditing() }
+            }
+            .onChange(of: isNameFocused) { _, focused in
+                if !focused && isEditing {
+                    commitName()
+                }
+            }
+    }
+
+    private func startEditing() {
+        draftName = board.name
+        Task { @MainActor in
+            isNameFocused = true
+        }
+    }
+
+    private func commitName() {
+        guard isEditing, store.editingPutboardID == board.id else { return }
+        store.commitRename(of: board.id, to: draftName)
+    }
+
+    private func handleDrop(_ items: [PutDragPayload]) -> Bool {
+        guard let payload = items.first else { return false }
+        switch payload.kind {
+        case .register(let registerID):
+            try? store.moveRegister(id: registerID, to: board.id)
+            return true
+        case .registers(let registerIDs):
+            try? store.moveRegisters(ids: registerIDs, to: board.id)
+            return true
+        case .putboardTab(let draggedID):
+            guard isCustom else { return false }
+            store.movePutboardTab(id: draggedID, to: board.id)
+            return true
+        }
+    }
+}
