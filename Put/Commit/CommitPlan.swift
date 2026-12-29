@@ -44,6 +44,7 @@ struct CommitPlan: Equatable, Sendable {
     var pasteboardSnapshot: PasteboardSnapshot
     var isPlainTextOnly: Bool
     var action: CommitAction
+    var backgroundCapturePaused: Bool = false
 
     var toast: ToastSpec? {
         if case .copyOnly(let spec) = action {
@@ -66,7 +67,6 @@ enum CommitPlanner {
         directPaste: DirectPasteAvailability = .unavailable,
         backgroundCapturePaused: Bool = false
     ) -> CommitPlan? {
-        _ = backgroundCapturePaused
         let storedSnapshot = register.capturedSnapshot.flatMap { $0.isEmpty ? nil : $0 }
         let fullSnapshot: PasteboardSnapshot
         if let storedSnapshot {
@@ -105,7 +105,8 @@ enum CommitPlanner {
             registerID: register.id,
             pasteboardSnapshot: snapshot,
             isPlainTextOnly: appliedPlainText,
-            action: action(for: directPaste)
+            action: action(for: directPaste),
+            backgroundCapturePaused: backgroundCapturePaused
         )
     }
 }
