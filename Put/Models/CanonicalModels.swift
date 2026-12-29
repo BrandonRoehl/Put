@@ -67,6 +67,9 @@ final class Register {
     var putboardID: UUID?
     var kindRawValue: String = "text"
     var text: String?
+    var sourceAppBundleID: String?
+    var sourceAppName: String?
+    var snapshotPayload: Data?
     var localPayload: Data?
     var isSyncEligible: Bool = false
     var captureTime: Date?
@@ -78,6 +81,9 @@ final class Register {
         putboardID: UUID? = nil,
         kindRawValue: String = RegisterKind.text.rawValue,
         text: String? = nil,
+        sourceAppBundleID: String? = nil,
+        sourceAppName: String? = nil,
+        snapshotPayload: Data? = nil,
         localPayload: Data? = nil,
         isSyncEligible: Bool = false,
         captureTime: Date? = nil,
@@ -88,6 +94,9 @@ final class Register {
         self.putboardID = putboardID
         self.kindRawValue = kindRawValue
         self.text = text
+        self.sourceAppBundleID = sourceAppBundleID
+        self.sourceAppName = sourceAppName
+        self.snapshotPayload = snapshotPayload
         self.localPayload = localPayload
         self.isSyncEligible = isSyncEligible
         self.captureTime = captureTime

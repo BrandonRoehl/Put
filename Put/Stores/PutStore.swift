@@ -31,6 +31,26 @@ protocol PutStore: AnyObject {
     func applyRemoteRegister(_ register: ProjectedRegisterSnapshot) throws
     func applyRemoteHistoryCapacity(_ count: Int, updatedAt: Date?) throws
     func applyRemote(_ snapshot: ProjectionSnapshot) throws
+
+    /// Clipboard History Registers ordered newest-entered first.
+    func clipboardHistoryRegisters() throws -> [RegisterSnapshot]
+    /// Evicts oldest-entered Clipboard History Registers beyond history capacity.
+    func trimClipboardHistory() throws
+}
+
+extension PutStore {
+    func clipboardHistoryRegisters() throws -> [RegisterSnapshot] {
+        try registers().filter { $0.putboardID == PutboardIdentifiers.clipboardHistory }
+    }
+
+    func trimClipboardHistory() throws {
+        let capacity = max(0, try historyCapacity())
+        let history = try clipboardHistoryRegisters()
+        guard history.count > capacity else { return }
+        for register in history.dropFirst(capacity) {
+            try deleteRegister(id: register.id)
+        }
+    }
 }
 
 /// Store configurations. The canonical store always disables CloudKit.

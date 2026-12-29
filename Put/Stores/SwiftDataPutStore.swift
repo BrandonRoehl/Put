@@ -150,6 +150,9 @@ final class SwiftDataPutStore: PutStore {
         target.putboardID = register.putboardID
         target.kindRawValue = register.kind.rawValue
         target.text = register.text
+        target.sourceAppBundleID = nil
+        target.sourceAppName = nil
+        target.snapshotPayload = nil
         target.localPayload = nil
         target.isSyncEligible = true
         target.captureTime = register.captureTime

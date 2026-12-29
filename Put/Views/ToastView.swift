@@ -1,0 +1,41 @@
+import SwiftUI
+
+/// Liquid Glass toast with a sentence-case message and optional keycap hint.
+struct ToastView: View {
+    let spec: ToastSpec
+
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: 16, style: .continuous)
+    }
+
+    var body: some View {
+        VStack(spacing: 7) {
+            Text(spec.message)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+            if let keycap = spec.keycap {
+                Text(keycap)
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.95))
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 3)
+                    .background(
+                        .white.opacity(0.18),
+                        in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .strokeBorder(.white.opacity(0.5), lineWidth: 1)
+                    )
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .glassEffect(.regular, in: shape)
+        .clipShape(shape)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(spec.accessibilityAnnouncement))
+    }
+}

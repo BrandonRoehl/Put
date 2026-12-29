@@ -35,7 +35,17 @@ struct StorageModelTests {
         )
         #expect(register.attributesByName["localPayload"] == nil)
         #expect(register.attributesByName["isSyncEligible"] == nil)
+        #expect(register.attributesByName["sourceAppBundleID"] == nil)
+        #expect(register.attributesByName["sourceAppName"] == nil)
+        #expect(register.attributesByName["snapshotPayload"] == nil)
         #expect(register.attributesByName["putboardID"] != nil)
+
+        let canonicalRegister = try #require(
+            CanonicalSchema.schema.entities.first { $0.name == "Register" }
+        )
+        #expect(canonicalRegister.attributesByName["sourceAppBundleID"] != nil)
+        #expect(canonicalRegister.attributesByName["sourceAppName"] != nil)
+        #expect(canonicalRegister.attributesByName["snapshotPayload"] != nil)
     }
 
     @Test func canonicalConfigurationAlwaysDisablesCloudKit() {
@@ -90,6 +100,9 @@ struct StorageModelTests {
                     putboardID: PutboardIdentifiers.clipboardHistory,
                     kind: .text,
                     text: "Persisted",
+                    sourceAppBundleID: "com.apple.Safari",
+                    sourceAppName: "Safari",
+                    snapshotPayload: Data("snapshot-bytes".utf8),
                     isSyncEligible: true,
                     captureTime: StorageFixtures.timestamp,
                     entryTime: StorageFixtures.timestamp
@@ -102,7 +115,11 @@ struct StorageModelTests {
             configuration: PutStoreConfiguration.canonical(url: url)
         )
         #expect(try reopened.putboard(id: PutboardIdentifiers.clipboardHistory) != nil)
-        #expect(try reopened.register(id: StorageFixtures.historyRegisterID)?.text == "Persisted")
+        let persisted = try #require(try reopened.register(id: StorageFixtures.historyRegisterID))
+        #expect(persisted.text == "Persisted")
+        #expect(persisted.sourceAppBundleID == "com.apple.Safari")
+        #expect(persisted.sourceAppName == "Safari")
+        #expect(persisted.snapshotPayload == Data("snapshot-bytes".utf8))
         #expect(try reopened.historyCapacity() == 100)
     }
 }

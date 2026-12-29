@@ -1,0 +1,128 @@
+import Foundation
+
+/// Presentation and timing instructions for a Liquid Glass toast.
+struct ToastSpec: Equatable, Sendable {
+    var message: String
+    var keycap: String?
+    var fadeIn: Double
+    var hold: Double
+    var fadeOut: Double
+
+    static let copyOnlyMessage = "Snippet put on system clipboard"
+    static let copyOnly = ToastSpec(
+        message: copyOnlyMessage,
+        keycap: "⌘V",
+        fadeIn: 0.15,
+        hold: 2.0,
+        fadeOut: 0.3
+    )
+
+    static func notice(message: String) -> ToastSpec {
+        ToastSpec(message: message, keycap: nil, fadeIn: 0.15, hold: 2.0, fadeOut: 0.3)
+    }
+
+    var totalDuration: Double {
+        fadeIn + hold + fadeOut
+    }
+
+    var accessibilityAnnouncement: String {
+        if keycap == "⌘V" {
+            return message + ". Press Command V to paste."
+        }
+        return message
+    }
+}
+
+enum CommitAction: Equatable, Sendable {
+    case copyOnly(ToastSpec)
+}
+
+/// Pure plan for committing a Register back to the system pasteboard.
+struct CommitPlan: Equatable, Sendable {
+    var registerID: UUID
+    var pasteboardSnapshot: PasteboardSnapshot
+    var isPlainTextOnly: Bool
+    var action: CommitAction
+
+    var toast: ToastSpec? {
+        if case .copyOnly(let spec) = action {
+            return spec
+        }
+        return nil
+    }
+}
+
+/// Plans commits without touching the pasteboard or UI.
+enum CommitPlanner {
+    static func plan(
+        for register: RegisterSnapshot,
+        plainTextOnly: Bool = false
+    ) -> CommitPlan? {
+        let storedSnapshot: PasteboardSnapshot?
+        if let capturedSnapshot = register.capturedSnapshot {
+            storedSnapshot = capturedSnapshot
+        } else if let text = register.text {
+            storedSnapshot = PasteboardSnapshot.plainText(text)
+        } else {
+            storedSnapshot = nil
+        }
+        let snapshot: PasteboardSnapshot
+        if plainTextOnly, let text = storedSnapshot?.plainTextProjection ?? register.text {
+            snapshot = .plainText(text)
+        } else if let storedSnapshot, !storedSnapshot.isEmpty {
+            snapshot = storedSnapshot
+        } else if let text = register.text {
+            snapshot = .plainText(text)
+        } else {
+            return nil
+        }
+        return CommitPlan(
+            registerID: register.id,
+            pasteboardSnapshot: snapshot,
+            isPlainTextOnly: plainTextOnly,
+            action: .copyOnly(.copyOnly)
+        )
+    }
+}
+
+struct CommitOutcome: Equatable, Sendable {
+    var plan: CommitPlan
+    var changeCount: Int
+}
+
+@MainActor
+protocol ToastPresenting: AnyObject {
+    func show(_ spec: ToastSpec)
+}
+
+/// Executes a copy-only commit and records the exact resulting pasteboard change count.
+@MainActor
+final class CommitExecutor {
+    private let pasteboard: any PasteboardAdapter
+    private let toastPresenter: any ToastPresenting
+    private let recordOwnWrite: (Int) -> Void
+
+    init(
+        pasteboard: any PasteboardAdapter,
+        toastPresenter: any ToastPresenting,
+        recordOwnWrite: @escaping (Int) -> Void
+    ) {
+        self.pasteboard = pasteboard
+        self.toastPresenter = toastPresenter
+        self.recordOwnWrite = recordOwnWrite
+    }
+
+    @discardableResult
+    func execute(
+        _ plan: CommitPlan,
+        beforeToast: (() -> Void)? = nil
+    ) throws -> CommitOutcome {
+        let changeCount = try pasteboard.write(plan.pasteboardSnapshot)
+        recordOwnWrite(changeCount)
+        beforeToast?()
+        if case .copyOnly(let toast) = plan.action {
+            toastPresenter.show(toast)
+        }
+        return CommitOutcome(plan: plan, changeCount: changeCount)
+    }
+}

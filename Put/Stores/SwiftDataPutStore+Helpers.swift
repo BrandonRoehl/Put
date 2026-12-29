@@ -29,6 +29,9 @@ extension SwiftDataPutStore {
         model.putboardID = register.putboardID
         model.kindRawValue = register.kind.rawValue
         model.text = register.text
+        model.sourceAppBundleID = register.sourceAppBundleID
+        model.sourceAppName = register.sourceAppName
+        model.snapshotPayload = register.snapshotPayload
         model.localPayload = register.localPayload
         model.isSyncEligible = register.isSyncEligible
         model.captureTime = register.captureTime
