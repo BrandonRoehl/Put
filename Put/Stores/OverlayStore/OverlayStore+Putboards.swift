@@ -1,0 +1,159 @@
+import Foundation
+
+extension OverlayStore {
+    func selectPutboard(id: UUID) {
+        guard putboards.contains(where: { $0.id == id }), activePutboardID != id else { return }
+        activatePutboard(id)
+    }
+
+    func showNextPutboard() {
+        if !isPresented {
+            markPresented()
+        }
+        cyclePutboard(by: 1)
+    }
+
+    func showPreviousPutboard() {
+        if !isPresented {
+            markPresented()
+        }
+        cyclePutboard(by: -1)
+    }
+
+    func cyclePutboard(by offset: Int) {
+        guard !putboards.isEmpty else { return }
+        let current = putboards.firstIndex { $0.id == activePutboardID } ?? 0
+        let count = putboards.count
+        let target = ((current + offset) % count + count) % count
+        activatePutboard(putboards[target].id)
+    }
+
+    @discardableResult
+    func addPutboard(at date: Date = Date()) -> PutboardSnapshot? {
+        guard let store else { return nil }
+        guard
+            let board = try? store.createPutboard(
+                name: PutboardRules.defaultName,
+                color: PutboardRules.defaultColor,
+                at: date
+            )
+        else {
+            return nil
+        }
+        loadPutboards()
+        setActivePutboardID(board.id)
+        persistLastViewedPutboard(board.id)
+        loadRegisters()
+        resetBoardPresentation()
+        setEditingPutboardID(board.id)
+        storeDidMutate()
+        return board
+    }
+
+    func beginRenamingPutboard(id: UUID) {
+        guard putboards.contains(where: { $0.id == id && $0.isCustom }) else { return }
+        setEditingPutboardID(id)
+    }
+
+    func commitRename(of id: UUID, to name: String, at date: Date = Date()) {
+        setEditingPutboardID(nil)
+        guard let store else { return }
+        _ = try? store.renamePutboard(id: id, to: name, at: date)
+        loadPutboards()
+        storeDidMutate()
+    }
+
+    func cancelRename() {
+        setEditingPutboardID(nil)
+    }
+
+    func renamePutboard(id: UUID, to name: String, at date: Date = Date()) throws {
+        guard let store else { return }
+        _ = try store.renamePutboard(id: id, to: name, at: date)
+        loadPutboards()
+        storeDidMutate()
+    }
+
+    func recolorPutboard(id: UUID, color: PutboardPalette, at date: Date = Date()) throws {
+        guard let store else { return }
+        _ = try store.recolorPutboard(id: id, color: color, at: date)
+        loadPutboards()
+        storeDidMutate()
+    }
+
+    func deletePutboard(id: UUID, at date: Date = Date()) throws {
+        guard let store else { return }
+        let wasActive = activePutboardID == id
+        try store.deleteCustomPutboard(id: id, at: date)
+        if editingPutboardID == id {
+            setEditingPutboardID(nil)
+        }
+        loadPutboards()
+        if wasActive || !putboards.contains(where: { $0.id == activePutboardID }) {
+            setActivePutboardID(PutboardIdentifiers.clipboardHistory)
+            persistLastViewedPutboard(activePutboardID)
+            loadRegisters()
+            resetBoardPresentation()
+        }
+        storeDidMutate()
+    }
+
+    func reorderPutboards(_ orderedCustomIDs: [UUID], at date: Date = Date()) throws {
+        guard let store else { return }
+        try store.reorderPutboards(orderedCustomIDs, at: date)
+        loadPutboards()
+        storeDidMutate()
+    }
+
+    func movePutboardTab(id: UUID, to targetID: UUID, at date: Date = Date()) {
+        guard id != targetID else { return }
+        var ids = putboards.filter(\.isCustom).map(\.id)
+        guard let sourceIndex = ids.firstIndex(of: id),
+            let targetIndex = ids.firstIndex(of: targetID)
+        else {
+            return
+        }
+        let moved = ids.remove(at: sourceIndex)
+        ids.insert(moved, at: min(targetIndex, ids.count))
+        try? reorderPutboards(ids, at: date)
+    }
+
+    func otherPutboards(for register: RegisterSnapshot) -> [PutboardSnapshot] {
+        putboards.filter { $0.id != register.putboardID }
+    }
+
+    func loadPutboards() {
+        guard let store else {
+            setPutboards([.clipboardHistory()])
+            return
+        }
+        var loaded = (try? store.putboards()) ?? []
+        if !loaded.contains(where: { $0.id == PutboardIdentifiers.clipboardHistory }) {
+            loaded.insert(.clipboardHistory(), at: 0)
+        }
+        setPutboards(loaded)
+    }
+
+    func activatePutboard(_ id: UUID) {
+        setActivePutboardID(id)
+        persistLastViewedPutboard(id)
+        loadRegisters()
+        resetBoardPresentation()
+    }
+
+    func restoreLastViewedPutboard() {
+        var stored: UUID?
+        if let store, let id = try? store.lastViewedPutboardID() {
+            stored = id
+        }
+        if let stored, putboards.contains(where: { $0.id == stored }) {
+            setActivePutboardID(stored)
+        } else {
+            setActivePutboardID(PutboardIdentifiers.clipboardHistory)
+        }
+    }
+
+    func persistLastViewedPutboard(_ id: UUID) {
+        try? store?.setLastViewedPutboardID(id)
+    }
+}

@@ -3,6 +3,7 @@ import AppKit
 /// Owns the menu bar status item and its left/right click behavior.
 final class StatusItemController: NSObject {
     private let menuController: AppMenuController
+    private let onDismissOverlay: () -> Void
     private let onToggleOverlay: () -> Void
     private var statusItem: NSStatusItem?
     private(set) var isVisible: Bool
@@ -10,9 +11,11 @@ final class StatusItemController: NSObject {
     init(
         menuController: AppMenuController,
         isVisible: Bool = true,
+        onDismissOverlay: @escaping () -> Void = {},
         onToggleOverlay: @escaping () -> Void
     ) {
         self.menuController = menuController
+        self.onDismissOverlay = onDismissOverlay
         self.onToggleOverlay = onToggleOverlay
         self.isVisible = isVisible
         super.init()
@@ -65,6 +68,7 @@ final class StatusItemController: NSObject {
     }
 
     private func showMenu() {
+        onDismissOverlay()
         guard let statusItem else { return }
         let menu = menuController.makeMenu()
         statusItem.menu = menu

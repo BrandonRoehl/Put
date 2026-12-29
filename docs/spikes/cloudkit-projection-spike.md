@@ -24,19 +24,19 @@ ADR decision was changed.
 
 ### Models
 
-Canonical schema (`CanonicalSchema` in `Put/Models/CanonicalModels.swift`):
+Canonical schema (`CanonicalSchema` in `Put/Models/Storage/CanonicalModels.swift`):
 
 | Model | Purpose | Key fields |
 | --- | --- | --- |
-| `Putboard` | Clipboard History and custom Putboards | `id: UUID` (Clipboard History fixed to `00000000-0000-0000-0000-000000000001`), `isClipboardHistory`, `name`, `colorHex`, `orderIndex`, `updatedAt` |
+| `Putboard` | Clipboard History and custom Putboards | `id: UUID` (Clipboard History fixed to `00000000-0000-0000-0000-000000000001`), `isClipboardHistory`, `name`, `colorName`, `orderIndex`, `updatedAt` |
 | `Register` | Canonical snapshot record | `id: UUID`, `putboardID: UUID?` (stable-ID ownership), `kindRawValue`, `text`, `localPayload: Data?`, `isSyncEligible`, `captureTime`, `entryTime`, `updatedAt` |
 | `AppSetting` | Local settings, including history capacity | `key`, `value`, `updatedAt` |
 
-Projection schema (`ProjectionSchema` in `Put/Models/ProjectedModels.swift`):
+Projection schema (`ProjectionSchema` in `Put/Models/Storage/ProjectedModels.swift`):
 
 | Model | Purpose | Key fields |
 | --- | --- | --- |
-| `ProjectedPutboard` | CloudKit Putboard projection | `id: UUID`, `isClipboardHistory`, `name`, `colorHex`, `orderIndex`, `updatedAt` |
+| `ProjectedPutboard` | CloudKit Putboard projection | `id: UUID`, `isClipboardHistory`, `name`, `colorName`, `orderIndex`, `updatedAt` |
 | `ProjectedRegister` | CloudKit Register projection | `id: UUID`, `putboardID: UUID?`, `kindRawValue`, `text`, `captureTime`, `entryTime`, `updatedAt` |
 | `ProjectedHistoryCapacity` | Shared history capacity singleton | fixed `id: UUID` (`...0002`), `capacity: Int`, `updatedAt` |
 
@@ -44,12 +44,12 @@ All stored attributes are optional or have defaults; there are no relationships 
 constraints. `ProjectedRegister` structurally has no local payload, Source-app, or eligibility
 flag, and `ProjectionSchema` has no generic setting model, so local-only payloads and non-capacity
 settings cannot enter the projection. Future tickets can extend the snapshot DTOs in
-`Put/Models/Snapshots.swift` and both schemas with additional optional/defaulted attributes
+`Put/Models/Snapshots/Snapshots.swift` and both schemas with additional optional/defaulted attributes
 without changing the container topology.
 
 ### Seams
 
-- `PutStore` (`Put/Stores/PutStore.swift`) is the canonical-store protocol for capture/UI code:
+- `PutStore` (`Put/Stores/PutStore/PutStore.swift`) is the canonical-store protocol for capture/UI code:
   Putboard/Register CRUD by stable ID, setting read/write, history capacity, `projectionSnapshot()`,
   and idempotent `applyRemote*` methods. `SwiftDataPutStore` is the SwiftData implementation.
 - `PutStoreConfiguration.canonical(...)` always passes `cloudKitDatabase: .none`.
@@ -154,8 +154,10 @@ xcodebuild -project Put.xcodeproj -scheme Put -configuration Debug -destination 
 xcrun swift-format lint -r Put PutTests
 ```
 
-Tests added in `PutTests/StorageModelTests.swift`, `PutTests/PutStoreTests.swift`,
-`PutTests/SyncProjectionTests.swift`, and `PutTests/SwiftDataProjectionTests.swift` verify:
+Tests added in `PutTests/Models/Storage/StorageModelTests.swift`,
+`PutTests/Stores/PutStore/PutStoreTests.swift`,
+`PutTests/Stores/Projection/SyncProjectionTests.swift`, and
+`PutTests/Stores/Projection/SwiftDataProjectionTests.swift` verify:
 
 - Model schemas have no unique constraints, no relationships, and only optional/defaulted
   attributes; projection schema excludes local-only fields and generic settings.

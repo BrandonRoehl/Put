@@ -1,0 +1,160 @@
+import Foundation
+
+/// Stable-ID snapshot of a canonical Putboard, safe to project.
+struct PutboardSnapshot: Equatable, Sendable {
+    var id: UUID
+    var isClipboardHistory: Bool
+    var name: String
+    var colorName: String?
+    var orderIndex: Int
+    var updatedAt: Date?
+
+    init(
+        id: UUID,
+        isClipboardHistory: Bool = false,
+        name: String,
+        colorName: String? = nil,
+        orderIndex: Int = 0,
+        updatedAt: Date? = nil
+    ) {
+        self.id = id
+        self.isClipboardHistory = isClipboardHistory
+        self.name = name
+        self.colorName = colorName
+        self.orderIndex = orderIndex
+        self.updatedAt = updatedAt
+    }
+
+    static func clipboardHistory(updatedAt: Date? = nil) -> PutboardSnapshot {
+        PutboardSnapshot(
+            id: PutboardIdentifiers.clipboardHistory,
+            isClipboardHistory: true,
+            name: "Clipboard History",
+            orderIndex: 0,
+            updatedAt: updatedAt
+        )
+    }
+}
+
+/// Canonical Register snapshot, including local-only fields that never project.
+struct RegisterSnapshot: Equatable, Sendable {
+    var id: UUID
+    var putboardID: UUID?
+    var kind: RegisterKind
+    var text: String?
+    var sourceAppBundleID: String?
+    var sourceAppName: String?
+    var snapshotPayload: Data?
+    var localPayload: Data?
+    var localMetadataPayload: Data?
+    var isSyncEligible: Bool
+    var captureTime: Date?
+    var entryTime: Date?
+    var updatedAt: Date?
+
+    init(
+        id: UUID,
+        putboardID: UUID?,
+        kind: RegisterKind,
+        text: String? = nil,
+        sourceAppBundleID: String? = nil,
+        sourceAppName: String? = nil,
+        snapshotPayload: Data? = nil,
+        localPayload: Data? = nil,
+        localMetadataPayload: Data? = nil,
+        isSyncEligible: Bool = false,
+        captureTime: Date? = nil,
+        entryTime: Date? = nil,
+        updatedAt: Date? = nil
+    ) {
+        self.id = id
+        self.putboardID = putboardID
+        self.kind = kind
+        self.text = text
+        self.sourceAppBundleID = sourceAppBundleID
+        self.sourceAppName = sourceAppName
+        self.snapshotPayload = snapshotPayload
+        self.localPayload = localPayload
+        self.localMetadataPayload = localMetadataPayload
+        self.isSyncEligible = isSyncEligible
+        self.captureTime = captureTime
+        self.entryTime = entryTime
+        self.updatedAt = updatedAt
+    }
+
+    var isProjectionEligible: Bool {
+        isSyncEligible && kind.supportsSync && localPayload == nil
+            && localMetadataPayload == nil
+    }
+
+    var capturedSnapshot: PasteboardSnapshot? {
+        guard let snapshotPayload else { return nil }
+        return try? JSONDecoder().decode(PasteboardSnapshot.self, from: snapshotPayload)
+    }
+
+    /// Sanitized snapshot containing only sync-safe representations, encoded for projection.
+    var syncSafeSnapshotPayload: Data? {
+        guard let safe = capturedSnapshot?.syncSafe,
+            let encoded = try? JSONEncoder().encode(safe)
+        else {
+            return nil
+        }
+        return encoded
+    }
+
+    var persistedByteCount: Int {
+        RegisterByteAccounting.persistedBytes(for: self)
+    }
+}
+
+/// Snapshot of a sync-eligible Register; carries no local-only payload.
+struct ProjectedRegisterSnapshot: Equatable, Sendable {
+    var id: UUID
+    var putboardID: UUID?
+    var kind: RegisterKind
+    var text: String?
+    var payloadData: Data?
+    var captureTime: Date?
+    var entryTime: Date?
+    var updatedAt: Date?
+
+    init(
+        id: UUID,
+        putboardID: UUID?,
+        kind: RegisterKind,
+        text: String? = nil,
+        payloadData: Data? = nil,
+        captureTime: Date? = nil,
+        entryTime: Date? = nil,
+        updatedAt: Date? = nil
+    ) {
+        self.id = id
+        self.putboardID = putboardID
+        self.kind = kind
+        self.text = text
+        self.payloadData = payloadData
+        self.captureTime = captureTime
+        self.entryTime = entryTime
+        self.updatedAt = updatedAt
+    }
+}
+
+/// Complete projection payload: eligible Putboards, Registers, and history capacity.
+struct ProjectionSnapshot: Equatable, Sendable {
+    var putboards: [PutboardSnapshot]
+    var registers: [ProjectedRegisterSnapshot]
+    var historyCapacity: Int
+    var historyCapacityUpdatedAt: Date?
+
+    init(
+        putboards: [PutboardSnapshot],
+        registers: [ProjectedRegisterSnapshot],
+        historyCapacity: Int = HistoryCapacity.defaultCount,
+        historyCapacityUpdatedAt: Date? = nil
+    ) {
+        self.putboards = putboards
+        self.registers = registers
+        self.historyCapacity = historyCapacity
+        self.historyCapacityUpdatedAt = historyCapacityUpdatedAt
+    }
+}

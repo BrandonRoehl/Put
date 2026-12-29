@@ -27,21 +27,21 @@ struct ToastView: View {
         VStack(spacing: 7) {
             Text(spec.message)
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(.primary)
                 .multilineTextAlignment(.center)
             if let keycap = spec.keycap {
                 Text(keycap)
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.95))
+                    .foregroundStyle(.primary)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 3)
                     .background(
-                        .white.opacity(0.18),
+                        Color.primary.opacity(0.15),
                         in: RoundedRectangle(cornerRadius: 6, style: .continuous)
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .strokeBorder(.white.opacity(0.5), lineWidth: 1)
+                            .strokeBorder(Color.primary.opacity(0.4), lineWidth: 1)
                     )
             }
         }

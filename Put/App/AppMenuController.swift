@@ -4,6 +4,7 @@ import AppKit
 final class AppMenuController: NSObject {
     static let helpURL = URL(string: "https://github.com/BrandonRoehl/Put#readme")!
     private let onOpenSettings: () -> Void
+    var onMenuAction: (() -> Void)?
 
     init(onOpenSettings: @escaping () -> Void = {}) {
         self.onOpenSettings = onOpenSettings
@@ -73,10 +74,12 @@ final class AppMenuController: NSObject {
     }
 
     @objc func openPreferences(_ sender: Any?) {
+        onMenuAction?()
         onOpenSettings()
     }
 
     @objc private func showAbout(_ sender: Any?) {
+        onMenuAction?()
         NSApp.activate()
         var options: [NSApplication.AboutPanelOptionKey: Any] = [
             .applicationName: "Put"
@@ -95,6 +98,7 @@ final class AppMenuController: NSObject {
     }
 
     @objc private func openHelp(_ sender: Any?) {
+        onMenuAction?()
         NSWorkspace.shared.open(Self.helpURL)
     }
 

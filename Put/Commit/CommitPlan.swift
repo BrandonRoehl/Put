@@ -1,38 +1,5 @@
 import Foundation
 
-/// Presentation and timing instructions for a Liquid Glass toast.
-struct ToastSpec: Equatable, Sendable {
-    var message: String
-    var keycap: String?
-    var fadeIn: Double
-    var hold: Double
-    var fadeOut: Double
-
-    static let copyOnlyMessage = "Snippet put on system clipboard"
-    static let copyOnly = ToastSpec(
-        message: copyOnlyMessage,
-        keycap: "⌘V",
-        fadeIn: 0.15,
-        hold: 2.0,
-        fadeOut: 0.3
-    )
-
-    static func notice(message: String) -> ToastSpec {
-        ToastSpec(message: message, keycap: nil, fadeIn: 0.15, hold: 2.0, fadeOut: 0.3)
-    }
-
-    var totalDuration: Double {
-        fadeIn + hold + fadeOut
-    }
-
-    var accessibilityAnnouncement: String {
-        if keycap == "⌘V" {
-            return message + ". Press Command V to paste."
-        }
-        return message
-    }
-}
-
 enum CommitAction: Equatable, Sendable {
     case copyOnly(ToastSpec)
     case directPaste
@@ -108,64 +75,5 @@ enum CommitPlanner {
             action: action(for: directPaste),
             backgroundCapturePaused: backgroundCapturePaused
         )
-    }
-}
-
-struct CommitOutcome: Equatable, Sendable {
-    var plan: CommitPlan
-    var changeCount: Int
-}
-
-protocol ToastPresenting: AnyObject {
-    func show(_ spec: ToastSpec)
-}
-
-/// Executes a commit write, records the exact resulting change count, and presents toast specs.
-final class CommitExecutor {
-    private let pasteboard: any PasteboardAdapter
-    private let toastPresenter: any ToastPresenting
-    private let recordOwnWrite: (Int) -> Void
-    private let soundPlayer: (any SoundPlaying)?
-
-    init(
-        pasteboard: any PasteboardAdapter,
-        toastPresenter: any ToastPresenting,
-        recordOwnWrite: @escaping (Int) -> Void,
-        soundPlayer: (any SoundPlaying)? = nil
-    ) {
-        self.pasteboard = pasteboard
-        self.toastPresenter = toastPresenter
-        self.recordOwnWrite = recordOwnWrite
-        self.soundPlayer = soundPlayer
-    }
-
-    /// Writes the planned payload and records its exact change count without presenting a toast.
-    @discardableResult
-    func write(
-        _ plan: CommitPlan,
-        beforeCompletion: (() -> Void)? = nil
-    ) throws -> CommitOutcome {
-        let changeCount = try pasteboard.write(plan.pasteboardSnapshot)
-        recordOwnWrite(changeCount)
-        soundPlayer?.playCommitSound()
-        beforeCompletion?()
-        return CommitOutcome(plan: plan, changeCount: changeCount)
-    }
-
-    func show(_ spec: ToastSpec) {
-        toastPresenter.show(spec)
-    }
-
-    /// Writes and presents the copy-only toast; Direct Paste commits present no toast here.
-    @discardableResult
-    func execute(
-        _ plan: CommitPlan,
-        beforeToast: (() -> Void)? = nil
-    ) throws -> CommitOutcome {
-        let outcome = try write(plan, beforeCompletion: beforeToast)
-        if case .copyOnly(let toast) = plan.action {
-            toastPresenter.show(toast)
-        }
-        return outcome
     }
 }
