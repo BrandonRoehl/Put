@@ -138,9 +138,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             quickPasteRegistrar: hotKeyCenter
         )
         self.overlayController = overlayController
-        menuController.onMenuAction = { [weak overlayController] in
+        let dismissOverlay: () -> Void = { [weak overlayController] in
             overlayController?.dismiss()
         }
+        menuController.onMenuAction = dismissOverlay
         overlayStore.onCommit = { [weak overlayController] register in
             overlayController?.commit(register)
         }
@@ -148,9 +149,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let statusItemController = StatusItemController(
             menuController: menuController,
             isVisible: (try? store.showMenuBarIcon()) ?? GeneralSettingDefaults.showMenuBarIcon,
-            onDismissOverlay: { [weak overlayController] in
-                overlayController?.dismiss()
-            }
+            onDismissOverlay: dismissOverlay
         ) { [weak overlayController] in
             overlayController?.handleStatusItemClick()
         }

@@ -27,6 +27,8 @@ final class OverlayController: NSObject {
     private static let mouseDownEventMask: NSEvent.EventTypeMask = [
         .leftMouseDown, .rightMouseDown, .otherMouseDown,
     ]
+    private static let continuationLocationTolerance: CGFloat = 6
+    private static let minimumPendingDismissalLifetime: TimeInterval = 0.5
     private static let quickPasteKeyCodes: [UInt16: Int] = [
         UInt16(kVK_ANSI_1): 1,
         UInt16(kVK_ANSI_2): 2,
@@ -116,11 +118,14 @@ final class OverlayController: NSObject {
     }
 
     func handleReopen() {
-        if consumePendingOutsideDismissal() { return }
-        toggle()
+        toggleFromUserGesture()
     }
 
     func handleStatusItemClick() {
+        toggleFromUserGesture()
+    }
+
+    private func toggleFromUserGesture() {
         if consumePendingOutsideDismissal() { return }
         toggle()
     }
@@ -207,7 +212,10 @@ final class OverlayController: NSObject {
 
     private func consumePendingOutsideDismissal() -> Bool {
         guard let pendingOutsideDismissal else { return false }
-        let lifetime = max(NSEvent.doubleClickInterval * 2, 2)
+        let lifetime = max(
+            NSEvent.doubleClickInterval,
+            Self.minimumPendingDismissalLifetime
+        )
         guard now() - pendingOutsideDismissal.timestamp <= lifetime else {
             clearOutsideInteraction()
             return false
@@ -229,7 +237,7 @@ final class OverlayController: NSObject {
             next.location.x - previous.location.x,
             next.location.y - previous.location.y
         )
-        return distance <= 6
+        return distance <= Self.continuationLocationTolerance
     }
 
     private func installOutsideGestureMonitors() {

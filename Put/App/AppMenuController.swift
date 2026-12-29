@@ -100,7 +100,6 @@ final class AppMenuController: NSObject {
     }
 
     @objc private func quitPut(_ sender: Any?) {
-        onMenuAction?()
         NSApp.terminate(nil)
     }
 }

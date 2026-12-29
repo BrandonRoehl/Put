@@ -90,6 +90,37 @@ struct OverlayToggleTests {
         #expect(controller.isOpen)
     }
 
+    @Test func keyboardReopenAfterUnrelatedDismissalOpens() {
+        var clock = 10.0
+        let controller = makeController(now: { clock })
+        defer { controller.dismiss() }
+
+        controller.toggle()
+        controller.handleOutsideMouseDown(mouseDown(at: 10, x: 240))
+
+        clock = 10.75
+        controller.handleReopen()
+        #expect(controller.isOpen)
+    }
+
+    @Test func rapidSecondStatusItemClickReopens() {
+        var clock = 10.0
+        let controller = makeController(now: { clock })
+        defer { controller.dismiss() }
+
+        controller.toggle()
+        controller.handleOutsideMouseDown(mouseDown(at: 10, x: 20))
+        clock = 10.1
+        controller.handleStatusItemClick()
+        #expect(!controller.isOpen)
+
+        clock = 10.2
+        controller.handleOutsideMouseDown(mouseDown(at: 10.2, x: 20))
+        clock = 10.25
+        controller.handleStatusItemClick()
+        #expect(controller.isOpen)
+    }
+
     @Test func hotkeyToggleOpensAfterOutsideDismissal() {
         var clock = 10.0
         let controller = makeController(now: { clock })
