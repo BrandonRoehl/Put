@@ -50,7 +50,7 @@ struct SettingsGeneralView: View {
                     }
                     .labelsHidden()
                     .pickerStyle(.menu)
-                    .frame(width: 210)
+                    .frame(width: 140)
                 }
             } header: {
                 Text("Files & Images")

@@ -5,8 +5,8 @@ struct SettingsSceneView: View {
     let model: SettingsSceneModel
 
     private enum Layout {
-        static let minWidth: CGFloat = 560
-        static let idealWidth: CGFloat = 660
+        static let minWidth: CGFloat = 280
+        static let idealWidth: CGFloat = 330
         static let minHeight: CGFloat = 420
         static let idealHeight: CGFloat = 500
     }
