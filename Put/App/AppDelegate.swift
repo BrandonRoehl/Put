@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import SwiftUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -16,10 +17,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var captureRulesModel: CaptureRulesModel?
     private var shortcutsSettingsModel: ShortcutsSettingsModel?
     private var syncSettingsModel: SyncSettingsModel?
-    private var settingsWindowController: SettingsWindowController?
+    private var openSettingsAction: (@MainActor () -> Void)?
+    private var launchReason: LaunchReason = .manual
 
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        let launchReason = LaunchReason.current()
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        launchReason = LaunchReason.current()
         let store = Self.makeCanonicalStore()
         do {
             if try store.putboard(id: PutboardIdentifiers.clipboardHistory) == nil {
@@ -184,21 +186,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         )
         self.shortcutsSettingsModel = shortcutsModel
-        self.settingsWindowController = SettingsWindowController(
-            generalModel: settingsModel,
-            shortcutsModel: shortcutsModel,
-            rulesModel: rulesModel,
-            syncModel: syncModel
-        )
+
+        let settingsScene = NSHostingSceneRepresentation {
+            Settings {
+                SettingsRootView(
+                    generalModel: settingsModel,
+                    shortcutsModel: shortcutsModel,
+                    rulesModel: rulesModel,
+                    syncModel: syncModel
+                )
+            }
+            .windowStyle(.hiddenTitleBar)
+        }
+        NSApplication.shared.addSceneRepresentation(settingsScene)
+        openSettingsAction = { settingsScene.environment.openSettings() }
 
         accessController.start()
         monitor.start()
+    }
 
+    func applicationDidFinishLaunching(_ notification: Notification) {
         if launchReason == .manual {
-            overlayController.present(preferClipboardHistory: true)
+            overlayController?.present(preferClipboardHistory: true)
         }
-        Task { @MainActor [weak syncModel] in
-            await syncModel?.restoreIfNeeded()
+        Task { @MainActor [weak self] in
+            await self?.syncSettingsModel?.restoreIfNeeded()
         }
     }
 
@@ -216,7 +228,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showSettings() {
-        settingsWindowController?.show()
+        NSApp.activate(ignoringOtherApps: true)
+        openSettingsAction?()
     }
 
     private static func managedFilesRoot() -> URL {
