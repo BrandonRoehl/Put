@@ -23,7 +23,7 @@ struct SettingsSyncView: View {
                         .foregroundStyle(model.status.isError ? Color.red : Color.secondary)
                 }
             } header: {
-                Text("iCloud Sync")
+                Text(SyncSettingsPresentation.sectionTitle)
             } footer: {
                 Text(SyncSettingsPresentation.caption)
             }

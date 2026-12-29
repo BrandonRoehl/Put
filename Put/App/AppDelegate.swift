@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var shortcutsSettingsModel: ShortcutsSettingsModel?
     private var syncSettingsModel: SyncSettingsModel?
     let settingsSceneModel = SettingsSceneModel()
+    private lazy var settingsSceneOpener = SettingsSceneOpener()
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSApplication.shared.setActivationPolicy(.accessory)
@@ -187,10 +188,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         )
         self.shortcutsSettingsModel = shortcutsModel
-        settingsSceneModel.generalModel = settingsModel
-        settingsSceneModel.shortcutsModel = shortcutsModel
-        settingsSceneModel.rulesModel = rulesModel
-        settingsSceneModel.syncModel = syncModel
+        settingsSceneModel.content = SettingsSceneContent(
+            generalModel: settingsModel,
+            shortcutsModel: shortcutsModel,
+            rulesModel: rulesModel,
+            syncModel: syncModel
+        )
 
         accessController.start()
         monitor.start()
@@ -217,25 +220,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showSettings() {
-        NSApp.activate(ignoringOtherApps: true)
-        if let settingsItem = Self.swiftUISettingsMenuItem(),
-            let action = settingsItem.action,
-            NSApp.sendAction(action, to: settingsItem.target, from: settingsItem)
-        {
-            return
-        }
-        NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
-    }
-
-    private static func swiftUISettingsMenuItem() -> NSMenuItem? {
-        let items =
-            NSApp.mainMenu?.items.flatMap { item in
-                item.submenu?.items ?? [item]
-            } ?? []
-        return items.first { item in
-            item.keyEquivalent == ","
-                && item.keyEquivalentModifierMask.contains(.command)
-        }
+        settingsSceneOpener.open()
     }
 
     private static func managedFilesRoot() -> URL {

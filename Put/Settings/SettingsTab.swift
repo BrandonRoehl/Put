@@ -30,6 +30,7 @@ enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
 
 /// Active Sync tab presentation constants; only truthful automatic status is shown.
 struct SyncSettingsPresentation: Equatable, Sendable {
+    static let sectionTitle = "iCloud Sync"
     static let title = "Enable iCloud Sync"
     static let statusTitle = "Status"
     static let caption =
