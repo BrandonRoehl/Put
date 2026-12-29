@@ -14,10 +14,11 @@ in-memory Swift Testing tests:
   without touching the network.
 
 Real CloudKit transport could not be verified on the implementation Mac because no iCloud account
-is signed in. CloudKit entitlements are deliberately not added to the targets yet so all three
-schemes keep building without iCloud provisioning; #13 completes entitlement wiring and activates
-the toggle. ADR-0005 and the feature docs already describe this topology, so no ADR decision was
-changed.
+is signed in and no matching development provisioning profile is installed. Ticket #13 now wires
+`Config/Put.entitlements` (CloudKit service, `iCloud.com.brandonroehl.Put` container, and sandboxed
+network client) into all three app targets and activates the Sync toggle, availability checker, and
+baseline-based reconciliation. ADR-0005 and the feature docs already describe this topology, so no
+ADR decision was changed.
 
 ## Architecture
 
@@ -75,10 +76,11 @@ without changing the container topology.
 SwiftData/CloudKit's standard automatic merging is the only conflict behavior. Put does not
 present Keep iCloud / Keep Local prompts and does not expose Synchronize Now, Last sync, or
 transfer progress. The projection contract is stable-ID upsert and `putboardID` ownership;
-remote imports never content-deduplicate. One spike limitation for #13: projection upload is a
-full-snapshot upsert plus prune, so #13 must apply imported remote projection changes to canonical
-storage before reconciling/pruning local snapshots (or distinguish local deletions from remote
-records in its sync plan).
+remote imports never content-deduplicate. #13 resolves the spike's full-snapshot prune limitation
+with a device-local projection baseline (`ProjectionSyncBaseline`): before each upload,
+`SyncProjectionReconciler` merges remote additions/updates/deletions into canonical storage by
+stable ID while preserving local-only Registers, pending local changes, and canonical deletion
+intent. The baseline is stored as a device-local `AppSetting` and never enters the projection.
 
 ## CloudKit container and manual setup for #13
 
@@ -88,17 +90,17 @@ Chosen/placeholder values (from `Config/Put.xcconfig` and `PutStoreConfiguration
 - Bundle ID: `com.brandonroehl.Put`
 - Development team: `V7JGZY6Z4Z`
 
-Steps for the human/Apple Developer account:
+Configuration completed in #13 and human prerequisites:
 
 1. In Apple Developer portal → Identifiers → iCloud Containers, create
    `iCloud.com.brandonroehl.Put`.
 2. In Identifiers → App IDs, select/create `com.brandonroehl.Put`, enable iCloud with CloudKit,
    and assign the container. If `Local.xcconfig` overrides the bundle ID, create matching App ID
-   and container and update `PutStoreConfiguration.cloudKitContainerIdentifier` and the
-   entitlement below.
-3. Add `Config/Put.entitlements` and set `CODE_SIGN_ENTITLEMENTS = Config/Put.entitlements` on all
-   three app targets (`Put`, `Put Copy-Only`, `Put MAS`) in `Put.xcodeproj/project.xcproj`.
-   Minimum entitlement contents:
+   and container and update `PutStoreConfiguration.cloudKitContainerIdentifier` and
+   `Config/Put.entitlements`.
+3. `Config/Put.entitlements` is present and `CODE_SIGN_ENTITLEMENTS =
+   Config/Put.entitlements` is set on all three app targets (`Put`, `Put Copy-Only`, `Put MAS`).
+   Contents:
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -114,20 +116,31 @@ Steps for the human/Apple Developer account:
     <array>
         <string>iCloud.com.brandonroehl.Put</string>
     </array>
+    <key>com.apple.security.network.client</key>
+    <true/>
 </dict>
 </plist>
 ```
 
-4. Keep the distribution matrix unchanged: `Put` and `Put Copy-Only` have App Sandbox off;
-   `Put MAS` has App Sandbox on. For the sandboxed MAS target add
-   `com.apple.security.network.client` if provisioning/network access requires it, and enable
-   Push Notifications/remote notifications capability if CloudKit change delivery needs it.
-   Automatic signing must provision all three targets with the iCloud container; allow Xcode to
-   add/refresh the `com.apple.developer.icloud-container-environment` value from the profile.
-5. Use `PutStoreConfiguration.projection(cloudKitEnabled: true)` only in #13's enabled path.
-   Confirm all three schemes still build without a signed-in iCloud account and check embedded
-   entitlements with `codesign -d --entitlements :- <built Put.app>`. Do not enable network in
-   unit tests.
+4. Distribution matrix is unchanged: `Put` and `Put Copy-Only` have App Sandbox off; `Put MAS`
+   has App Sandbox on. `com.apple.security.network.client` is present for the sandboxed MAS
+   target. Push Notifications/remote notifications capability is still a human step if CloudKit
+   change delivery requires it once the container/App ID is provisioned. Automatic signing must
+   provision all three targets with the iCloud container; allow Xcode to add/refresh the
+   `com.apple.developer.icloud-container-environment` value from the profile.
+5. The enabled path uses `PutStoreConfiguration.projection(cloudKitEnabled: true)` with the
+   persistent `PutProjection.store` file. Unit tests use in-memory/fake transports and never touch
+   the network.
+6. Local Debug builds in `Config/Put.xcconfig` set `CODE_SIGNING_ALLOWED[config=Debug] = NO` and
+   `CODE_SIGNING_REQUIRED[config=Debug] = NO` because the installed machine has no provisioning
+   profile matching the iCloud entitlement (`xcodebuild` reports `No profiles for
+   'com.brandonroehl.Put' were found` and `"Put" requires a provisioning profile` with automatic
+   or manual/ad-hoc signing). Entitlements remain configured for signed Release/archive builds;
+   signed Debug runs require a matching Development profile (or `-allowProvisioningUpdates`).
+   Embedded entitlements were verified by ad-hoc signing a copy of the built app with
+   `codesign --force --sign - --entitlements Config/Put.entitlements` and inspecting
+   `codesign -d --entitlements :-`: CloudKit service, container identifier, and network client
+   are embedded.
 
 ## In-memory verification performed
 
@@ -160,27 +173,53 @@ Tests added in `PutTests/StorageModelTests.swift`, `PutTests/PutStoreTests.swift
 - Failed enable reverts to off and leaves canonical storage intact; stopped transports reject
   uploads.
 
+## Ticket #13 verification performed (in-memory)
+
+Commands run on `ticket-13`:
+
+```sh
+xcodebuild -project Put.xcodeproj -scheme Put -configuration Debug -destination 'platform=macOS' build
+xcodebuild -project Put.xcodeproj -scheme 'Put Copy-Only' -configuration Debug -destination 'platform=macOS' build
+xcodebuild -project Put.xcodeproj -scheme 'Put MAS' -configuration Debug -destination 'platform=macOS' build
+xcodebuild -project Put.xcodeproj -scheme Put -configuration Debug -destination 'platform=macOS' test
+xcrun swift-format lint -r Put PutTests
+```
+
+All three Debug builds succeed unsigned under the local Debug signing setting, and the full test
+suite passes. Tests in `SyncEligibilityTests`, `SyncModelTests`, `SyncReconciliationTests`,
+`SyncCapacityAndClearTests`, `SyncOverlayWiringTests`, `SyncEntitlementsTests`, and
+`SyncProjectionTests` cover eligibility/exclusion, stable-ID idempotent upserts, remote imports
+without content coalescing, enable/disable and while-disabled changes, availability/setup/upload
+failure states, baseline reconciliation of remote updates/deletions without replacing canonical
+or local-only records, synchronized capacity/eviction, Clear Clipboard History, overlay/General
+callback wiring, presentation/status labels, and entitlement/project configuration.
+
 ## Remaining manual CloudKit steps (human prerequisite)
 
-Real CloudKit verification needs a signed-in developer account, container/entitlements, and a
-signed-in iCloud account; #13 wires the app's toggle/status UI to the projection seam.
+Real CloudKit verification needs a signed-in developer account, container/App ID/provisioning
+profiles, and a signed-in iCloud account; #13 wires the app's toggle/status UI and entitlements.
 
-1. Complete the portal container/App ID setup and add entitlements/capability for all three
-   targets as above; verify builds and embedded entitlements.
-2. Sign in to iCloud on two Macs (or two user accounts/devices) and run the app build with
-   #13's toggle (or a temporary signed harness using `SyncProjectionController` and
-   `PutStoreConfiguration.projection(cloudKitEnabled: true)`).
+1. Complete the portal container/App ID setup and create/refresh provisioning profiles that
+   include the iCloud container for `com.brandonroehl.Put`. Sign all three targets (for local
+   Debug, provide a matching Development profile or use `-allowProvisioningUpdates`; enable Push
+   Notifications/remote notifications capability if CloudKit change delivery needs it). Verify
+   signed builds and embedded entitlements with `codesign -d --entitlements :- <built Put.app>`.
+2. Sign in to iCloud on two Macs (or two user accounts/devices) and run the signed app build.
+   Check the Sync tab reports Off by default, On after enabling with an available account, and
+   iCloud unavailable when signed out.
 3. Seed canonical data on Mac A: Clipboard History, a custom Putboard, an eligible text/link
    Register, a Local-only image/file Register, a non-capacity setting, and a changed history
    capacity. Enable sync and confirm in CloudKit Dashboard that only eligible Putboards,
    Registers with ownership, and the capacity record appear after initial upload; local-only
    and other settings must be absent.
 4. Disable sync on Mac A, add/update/delete eligible data and change capacity while disabled,
-   confirm canonical data remains, then re-enable and verify the changes appear remotely.
+   confirm canonical data remains, then re-enable and verify the changes appear remotely and
+   are not overwritten by stale remote records.
 5. On Mac B, confirm remote records import into canonical storage once per stable ID without
    capture rules or content coalescing; create two distinct IDs with identical content and
    confirm both survive; confirm Local-only Registers and non-capacity settings are absent.
 6. On both signed-in Macs, edit the same eligible record while offline/connected and confirm
    standard automatic SwiftData/CloudKit merging occurs with no custom conflict UI, Synchronize
-   Now, Last sync, or transfer progress. Record pass/fail in #14; close #14 and unblock #3 only
-   after these checks pass or the human explicitly accepts the remaining limitation.
+   Now, Last sync, or transfer progress. Also exercise remote deletion/eviction of a
+   sync-eligible History Register, local-only eviction, and Clear Clipboard History across
+   devices. Record pass/fail in issue #13 (and #14 if revalidating the topology).

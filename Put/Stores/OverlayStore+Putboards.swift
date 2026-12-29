@@ -46,6 +46,7 @@ extension OverlayStore {
         loadRegisters()
         resetBoardPresentation()
         setEditingPutboardID(board.id)
+        storeDidMutate()
         return board
     }
 
@@ -59,6 +60,7 @@ extension OverlayStore {
         guard let store else { return }
         _ = try? store.renamePutboard(id: id, to: name, at: date)
         loadPutboards()
+        storeDidMutate()
     }
 
     func cancelRename() {
@@ -69,12 +71,14 @@ extension OverlayStore {
         guard let store else { return }
         _ = try store.renamePutboard(id: id, to: name, at: date)
         loadPutboards()
+        storeDidMutate()
     }
 
     func recolorPutboard(id: UUID, color: PutboardColor, at date: Date = Date()) throws {
         guard let store else { return }
         _ = try store.recolorPutboard(id: id, color: color, at: date)
         loadPutboards()
+        storeDidMutate()
     }
 
     func deletePutboard(id: UUID, at date: Date = Date()) throws {
@@ -91,12 +95,14 @@ extension OverlayStore {
             loadRegisters()
             resetBoardPresentation()
         }
+        storeDidMutate()
     }
 
     func reorderPutboards(_ orderedCustomIDs: [UUID], at date: Date = Date()) throws {
         guard let store else { return }
         try store.reorderPutboards(orderedCustomIDs, at: date)
         loadPutboards()
+        storeDidMutate()
     }
 
     func movePutboardTab(id: UUID, to targetID: UUID, at date: Date = Date()) {

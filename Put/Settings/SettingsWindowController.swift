@@ -7,16 +7,19 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let generalModel: GeneralSettingsModel
     private let shortcutsModel: ShortcutsSettingsModel
     private let rulesModel: CaptureRulesModel
+    private let syncModel: SyncSettingsModel
     private var window: NSWindow?
 
     init(
         generalModel: GeneralSettingsModel,
         shortcutsModel: ShortcutsSettingsModel,
-        rulesModel: CaptureRulesModel
+        rulesModel: CaptureRulesModel,
+        syncModel: SyncSettingsModel
     ) {
         self.generalModel = generalModel
         self.shortcutsModel = shortcutsModel
         self.rulesModel = rulesModel
+        self.syncModel = syncModel
         super.init()
     }
 
@@ -63,7 +66,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             rootView: SettingsRootView(
                 generalModel: generalModel,
                 shortcutsModel: shortcutsModel,
-                rulesModel: rulesModel
+                rulesModel: rulesModel,
+                syncModel: syncModel
             )
         )
     }

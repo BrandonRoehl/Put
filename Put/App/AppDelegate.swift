@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var generalSettingsModel: GeneralSettingsModel?
     private var captureRulesModel: CaptureRulesModel?
     private var shortcutsSettingsModel: ShortcutsSettingsModel?
+    private var syncSettingsModel: SyncSettingsModel?
     private var settingsWindowController: SettingsWindowController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -101,10 +102,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         overlayStore.alwaysPastePlainText =
             (try? store.alwaysPastePlainText()) ?? GeneralSettingDefaults.alwaysPastePlainText
         self.overlayStore = overlayStore
-        monitor.onOutcome = { [weak overlayStore] outcome in
+
+        let syncModel = Self.makeSyncModel(store: store) { [weak self] in
+            self?.overlayStore?.reloadRegisters()
+            self?.generalSettingsModel?.refreshFromStore()
+        }
+        self.syncSettingsModel = syncModel
+        overlayStore.onStoreMutated = { [weak self] in
+            self?.syncSettingsModel?.refreshNow()
+        }
+        monitor.onOutcome = { [weak self, weak overlayStore] outcome in
             switch outcome {
             case .captured, .coalesced:
                 overlayStore?.reloadRegisters()
+                self?.syncSettingsModel?.refreshNow()
             default:
                 break
             }
@@ -146,8 +157,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onMenuBarVisibilityChange: { [weak statusItemController] visible in
                 statusItemController?.setVisible(visible)
             },
-            onDataChange: { [weak overlayStore] in
+            onDataChange: { [weak self, weak overlayStore] in
                 overlayStore?.reloadRegisters()
+                self?.syncSettingsModel?.refreshNow()
             }
         )
         self.generalSettingsModel = settingsModel
@@ -175,7 +187,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.settingsWindowController = SettingsWindowController(
             generalModel: settingsModel,
             shortcutsModel: shortcutsModel,
-            rulesModel: rulesModel
+            rulesModel: rulesModel,
+            syncModel: syncModel
         )
 
         accessController.start()
@@ -184,11 +197,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if launchReason == .manual {
             overlayController.present(preferClipboardHistory: true)
         }
+        Task { @MainActor [weak syncModel] in
+            await syncModel?.restoreIfNeeded()
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         pasteboardAccessController?.stop()
         clipboardMonitor?.stop()
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        syncSettingsModel?.refreshNow()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

@@ -425,14 +425,12 @@ struct GeneralSettingsModelTests {
         #expect(SettingsTab.allCases.allSatisfy { !$0.helpText.isEmpty })
         #expect(SettingsTab.allCases.allSatisfy { !$0.symbolName.isEmpty })
         #expect(SyncSettingsPresentation.title == "Enable iCloud Sync")
-        #expect(
-            SyncSettingsPresentation.unavailableCaption
-                == "iCloud Sync is not available in this build"
-        )
-        #expect(!SyncSettingsPresentation.isToggleEnabled)
-        #expect(!SyncSettingsPresentation.isEnabled)
-        #expect(!SyncSettingsPresentation.showsAutomaticStatus)
+        #expect(SyncSettingsPresentation.statusTitle == "Status")
+        #expect(!SyncSettingsPresentation.defaultIsEnabled)
+        #expect(SyncSettingsPresentation.showsAutomaticStatus)
         #expect(!SyncSettingsPresentation.showsSynchronizeNow)
         #expect(!SyncSettingsPresentation.showsLastSync)
+        #expect(!SyncSettingsPresentation.showsTransferProgress)
+        #expect(!SyncSettingsPresentation.showsConflictPrompt)
     }
 }

@@ -1,22 +1,39 @@
 import SwiftUI
 
-/// Sync tab for the local-only slice; the toggle is greyed out, disabled, and unwired.
+/// Sync tab: active Enable iCloud Sync toggle, truthful status, and help caption.
 struct SettingsSyncView: View {
+    let model: SyncSettingsModel
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Toggle(
-                SyncSettingsPresentation.title,
-                isOn: .constant(SyncSettingsPresentation.isEnabled)
-            )
-            .toggleStyle(.checkbox)
-            .disabled(!SyncSettingsPresentation.isToggleEnabled)
-            Text(SyncSettingsPresentation.unavailableCaption)
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 14) {
+            SettingsSection("iCloud Sync") {
+                Toggle(
+                    SyncSettingsPresentation.title,
+                    isOn: Binding(
+                        get: { model.isEnabled },
+                        set: { enabled in
+                            Task { await model.setEnabled(enabled) }
+                        }
+                    )
+                )
+                .toggleStyle(.checkbox)
+                .disabled(model.isBusy)
+                HStack {
+                    Text(SyncSettingsPresentation.statusTitle)
+                    Spacer()
+                    Text(model.status.label)
+                        .foregroundStyle(model.status.isError ? Color.red : Color.secondary)
+                }
+                SettingsCaption(SyncSettingsPresentation.caption)
+            }
             Spacer()
         }
         .padding(22)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .task {
+            await model.restoreIfNeeded()
+            await model.refresh()
+        }
     }
 }
 

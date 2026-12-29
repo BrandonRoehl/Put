@@ -5,6 +5,7 @@ struct SettingsRootView: View {
     let generalModel: GeneralSettingsModel
     let shortcutsModel: ShortcutsSettingsModel
     let rulesModel: CaptureRulesModel
+    let syncModel: SyncSettingsModel
     @State private var selectedTab: SettingsTab = SettingsChrome.defaultTab
     @State private var showsHelp = false
 
@@ -53,7 +54,7 @@ struct SettingsRootView: View {
         case .rules:
             SettingsRulesView(model: rulesModel)
         case .sync:
-            SettingsSyncView()
+            SettingsSyncView(model: syncModel)
         }
     }
 

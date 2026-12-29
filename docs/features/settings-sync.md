@@ -32,8 +32,9 @@
 - Sync runs in Direct, Copy-Only, and Mac App Store builds; CloudKit entitlements/container are validated by the spike and completed in the sync ticket.
 - Toggling applies immediately to the projection and refreshes the UI without replacing or discarding the canonical local store.
 
-## Ticket-A state (local-only slice)
+## Implementation state
 
-- Sync tab is visible with the Enable iCloud Sync row greyed out, disabled, and unwired, plus caption "iCloud Sync is not available in this build".
-- Automatic status is disabled or omitted consistently with the greyed row; Synchronize Now and Last sync are absent.
-- The sync ticket makes the toggle active and wires the projection, entitlements, account/container status, and standard merging.
+- The Sync tab has an active Enable iCloud Sync checkbox (default OFF) and automatic status text limited to Off, On, iCloud unavailable, or CloudKit container/setup failure.
+- The toggle persists device-locally; only history capacity is projected.
+- CloudKit entitlements/container are configured for Direct, Copy-Only, and Mac App Store builds; enrolled provisioning and real two-Mac verification remain human manual steps documented in `docs/spikes/cloudkit-projection-spike.md`.
+- Before each projection upload, a device-local baseline reconciles remote projection additions/updates/deletions into canonical storage without replacing canonical or local-only data. Canonical local changes refresh the projection on mutations, and refresh runs when the app becomes active or the Sync tab opens.

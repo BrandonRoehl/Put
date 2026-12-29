@@ -24,6 +24,11 @@ enum RulesSettingKeys {
     static let excludedApps = "rules.excludedApps"
 }
 
+enum SyncSettingKeys {
+    static let iCloudSyncEnabled = "iCloudSyncEnabled"
+    static let projectionBaseline = "sync.projectionBaseline"
+}
+
 extension PutStore {
     /// Device-local only; never part of the CloudKit projection.
     func lastViewedPutboardID() throws -> UUID? {
@@ -106,6 +111,15 @@ extension PutStore {
 
     func setShowMenuBarIcon(_ visible: Bool) throws {
         try setBoolSetting(visible, forKey: GeneralSettingKeys.showMenuBarIcon)
+    }
+
+    /// Device-local iCloud Sync toggle; defaults OFF.
+    func iCloudSyncEnabled() throws -> Bool {
+        try boolSetting(forKey: SyncSettingKeys.iCloudSyncEnabled, default: false)
+    }
+
+    func setICloudSyncEnabled(_ enabled: Bool) throws {
+        try setBoolSetting(enabled, forKey: SyncSettingKeys.iCloudSyncEnabled)
     }
 
     /// Device-local Rules settings. Seeds the default excluded apps once on first load;
