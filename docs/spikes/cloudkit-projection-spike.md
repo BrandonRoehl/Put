@@ -154,8 +154,10 @@ xcodebuild -project Put.xcodeproj -scheme Put -configuration Debug -destination 
 xcrun swift-format lint -r Put PutTests
 ```
 
-Tests added in `PutTests/StorageModelTests.swift`, `PutTests/PutStoreTests.swift`,
-`PutTests/SyncProjectionTests.swift`, and `PutTests/SwiftDataProjectionTests.swift` verify:
+Tests added in `PutTests/Models/Storage/StorageModelTests.swift`,
+`PutTests/Stores/PutStore/PutStoreTests.swift`,
+`PutTests/Stores/Projection/SyncProjectionTests.swift`, and
+`PutTests/Stores/Projection/SwiftDataProjectionTests.swift` verify:
 
 - Model schemas have no unique constraints, no relationships, and only optional/defaulted
   attributes; projection schema excludes local-only fields and generic settings.
