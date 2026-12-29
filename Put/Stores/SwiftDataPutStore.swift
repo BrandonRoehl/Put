@@ -5,6 +5,8 @@ import SwiftData
 final class SwiftDataPutStore: PutStore {
     let container: ModelContainer
     let context: ModelContext
+    /// Deterministic test seam: the next saveOrRollback fails and rolls back.
+    var injectedSaveFailure: Error?
 
     init(container: ModelContainer) {
         self.container = container
@@ -47,21 +49,6 @@ final class SwiftDataPutStore: PutStore {
     }
 
     // MARK: - Registers
-
-    func saveRegister(_ register: RegisterSnapshot) throws {
-        var normalized = register
-        if normalized.putboardID == nil {
-            normalized.putboardID = PutboardIdentifiers.clipboardHistory
-        }
-        if let model = try fetchRegister(id: normalized.id) {
-            apply(normalized, to: model)
-        } else {
-            let model = Register(id: normalized.id)
-            apply(normalized, to: model)
-            context.insert(model)
-        }
-        try context.save()
-    }
 
     func deleteRegister(id: UUID) throws {
         guard let model = try fetchRegister(id: id) else { return }

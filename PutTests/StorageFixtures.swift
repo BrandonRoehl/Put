@@ -15,6 +15,21 @@ enum StorageFixtures {
         )
     }
 
+    /// Reads persisted state through a fresh ModelContext, bypassing the write context.
+    static func persistedRegisters(of store: SwiftDataPutStore) throws -> [RegisterSnapshot] {
+        try ModelContext(store.container)
+            .fetch(FetchDescriptor<Register>())
+            .map { RegisterSnapshot(model: $0) }
+            .sorted { StorageSnapshotSorting.registers($0, $1) }
+    }
+
+    static func persistedPutboards(of store: SwiftDataPutStore) throws -> [PutboardSnapshot] {
+        try ModelContext(store.container)
+            .fetch(FetchDescriptor<Putboard>())
+            .map { PutboardSnapshot(model: $0) }
+            .sorted { StorageSnapshotSorting.boards($0, $1) }
+    }
+
     static func seed(_ store: some PutStore) throws {
         try store.savePutboard(.clipboardHistory(updatedAt: timestamp))
         try store.savePutboard(
