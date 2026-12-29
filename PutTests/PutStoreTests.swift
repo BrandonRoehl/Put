@@ -101,6 +101,50 @@ struct PutStoreTests {
         #expect(try store.register(id: firstID)?.entryTime == updated.entryTime)
     }
 
+    @Test func remoteUpsertPreservesLocalOnlyFields() throws {
+        let store = try StorageFixtures.makeStore()
+        try store.savePutboard(.clipboardHistory())
+        let id = UUID()
+        let payload = Data([1, 2, 3])
+        let metadata = Data([4, 5, 6])
+        try store.saveRegister(
+            RegisterSnapshot(
+                id: id,
+                putboardID: PutboardIdentifiers.clipboardHistory,
+                kind: .text,
+                text: "local text",
+                sourceAppBundleID: "com.example.App",
+                sourceAppName: "Example",
+                snapshotPayload: payload,
+                localMetadataPayload: metadata,
+                isSyncEligible: true,
+                captureTime: StorageFixtures.timestamp,
+                entryTime: StorageFixtures.timestamp,
+                updatedAt: StorageFixtures.timestamp
+            )
+        )
+
+        let remote = ProjectedRegisterSnapshot(
+            id: id,
+            putboardID: PutboardIdentifiers.clipboardHistory,
+            kind: .text,
+            text: "remote text",
+            captureTime: StorageFixtures.timestamp,
+            entryTime: StorageFixtures.timestamp,
+            updatedAt: StorageFixtures.timestamp.addingTimeInterval(60)
+        )
+        try store.applyRemoteRegister(remote)
+
+        let fetched = try store.register(id: id)
+        let stored = try #require(fetched)
+        #expect(stored.text == "remote text")
+        #expect(stored.sourceAppBundleID == "com.example.App")
+        #expect(stored.sourceAppName == "Example")
+        #expect(stored.snapshotPayload == payload)
+        #expect(stored.localMetadataPayload == metadata)
+        #expect(stored.isSyncEligible == true)
+    }
+
     @Test func remoteBoardsAndHistoryCapacityApplyIdempotently() throws {
         let store = try StorageFixtures.makeStore()
         let board = PutboardSnapshot(
