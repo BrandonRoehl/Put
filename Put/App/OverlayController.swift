@@ -21,6 +21,7 @@ final class OverlayController: NSObject {
     private let store: OverlayStore
     private let menuController: AppMenuController
     private let directPaste: DirectPasteCoordinator
+    private let accessController: PasteboardAccessController?
     private var quickPasteHotKeys: QuickPasteHotKeyManager?
     var plainTextModifier: PlainTextModifier {
         didSet {
@@ -47,6 +48,7 @@ final class OverlayController: NSObject {
         menuController: AppMenuController,
         commitExecutor: CommitExecutor,
         directPaste: DirectPasteCoordinator? = nil,
+        accessController: PasteboardAccessController? = nil,
         plainTextModifier: PlainTextModifier = .shift,
         quickPasteModifier: PlainTextModifier = .command,
         modifierFlagsProvider: @escaping () -> NSEvent.ModifierFlags = {
@@ -58,6 +60,7 @@ final class OverlayController: NSObject {
         self.menuController = menuController
         self.directPaste =
             directPaste ?? DirectPasteCoordinator.clipboardOnly(executor: commitExecutor)
+        self.accessController = accessController
         self.plainTextModifier = plainTextModifier
         self.quickPasteModifier = quickPasteModifier
         self.modifierFlagsProvider = modifierFlagsProvider
@@ -105,6 +108,7 @@ final class OverlayController: NSObject {
         {
             previousApplication = frontmost
         }
+        accessController?.refresh()
         store.markPresented(preferClipboardHistory: preferClipboardHistory)
         store.updateModifierFlags(modifierFlagsProvider())
 
@@ -178,7 +182,8 @@ final class OverlayController: NSObject {
             previousApp: previousApp,
             beforeCompletion: { [weak self] in
                 self?.dismiss()
-            }
+            },
+            backgroundCapturePaused: accessController?.isBackgroundCapturePaused ?? false
         )
     }
 
@@ -204,10 +209,14 @@ final class OverlayController: NSObject {
         panel.becomesKeyOnlyIfNeeded = false
         panel.onEscape = { [weak self] in self?.handleEscape() }
         panel.contentView = NSHostingView(
-            rootView: OverlayRootView(store: store) { [weak self] in
-                guard let self else { return }
-                self.menuController.popUp(atScreenPoint: NSEvent.mouseLocation)
-            }
+            rootView: OverlayRootView(
+                store: store,
+                accessController: accessController,
+                onShowMenu: { [weak self] in
+                    guard let self else { return }
+                    self.menuController.popUp(atScreenPoint: NSEvent.mouseLocation)
+                }
+            )
         )
         return panel
     }

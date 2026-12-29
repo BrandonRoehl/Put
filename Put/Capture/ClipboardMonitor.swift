@@ -9,6 +9,7 @@ final class ClipboardMonitor {
     let clock: any ClipboardClock
     let sourceAppProvider: any FrontmostAppProviding
     let processor: RegisterCaptureProcessor
+    let accessProvider: (any PasteboardAccessProviding)?
     let pollInterval: Duration
     var onNotice: ((ToastSpec) -> Void)?
     var onOutcome: ((CaptureOutcome) -> Void)?
@@ -22,19 +23,31 @@ final class ClipboardMonitor {
         clock: any ClipboardClock,
         sourceAppProvider: any FrontmostAppProviding,
         processor: RegisterCaptureProcessor,
+        accessProvider: (any PasteboardAccessProviding)? = nil,
         pollInterval: Duration = .milliseconds(400)
     ) {
         self.pasteboard = pasteboard
         self.clock = clock
         self.sourceAppProvider = sourceAppProvider
         self.processor = processor
+        self.accessProvider = accessProvider
         self.pollInterval = pollInterval
-        self.lastObservedChangeCount = pasteboard.changeCount
+        if accessProvider?.accessStatus.isRestricted == true {
+            self.lastObservedChangeCount = 0
+        } else {
+            self.lastObservedChangeCount = pasteboard.changeCount
+        }
+    }
+
+    private var isBackgroundCapturePaused: Bool {
+        accessProvider?.accessStatus.isRestricted ?? false
     }
 
     func start() {
         guard pollTask == nil else { return }
-        lastObservedChangeCount = pasteboard.changeCount
+        if !isBackgroundCapturePaused {
+            lastObservedChangeCount = pasteboard.changeCount
+        }
         pollTask = Task { [weak self] in
             await self?.runLoop()
         }
@@ -53,6 +66,9 @@ final class ClipboardMonitor {
 
     /// One poll pass; exposed for deterministic tests without real timers.
     func pollOnce() async -> CaptureOutcome? {
+        guard !isBackgroundCapturePaused else {
+            return .skipped(.backgroundCapturePaused)
+        }
         let changeCount = pasteboard.changeCount
         guard changeCount != lastObservedChangeCount else { return nil }
         lastObservedChangeCount = changeCount

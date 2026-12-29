@@ -3,6 +3,7 @@ import SwiftUI
 /// Root content of the bottom-anchored Putboard overlay.
 struct OverlayRootView: View {
     let store: OverlayStore
+    let accessController: PasteboardAccessController?
     let onShowMenu: () -> Void
 
     private var shape: UnevenRoundedRectangle {
@@ -18,6 +19,14 @@ struct OverlayRootView: View {
     var body: some View {
         VStack(spacing: 0) {
             OverlayTopBar(store: store, onShowMenu: onShowMenu)
+            if let accessController {
+                PasteboardAccessBannerView(
+                    status: accessController.status,
+                    onOpenSystemSettings: {
+                        accessController.openSystemSettings()
+                    }
+                )
+            }
             if let emptyState = store.emptyState {
                 EmptyPutboardStateView(state: emptyState)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -33,7 +42,7 @@ struct OverlayRootView: View {
 }
 
 #Preview {
-    OverlayRootView(store: OverlayStore(), onShowMenu: {})
+    OverlayRootView(store: OverlayStore(), accessController: nil, onShowMenu: {})
         .frame(width: 900, height: 380)
         .padding(32)
         .background(Color.black)

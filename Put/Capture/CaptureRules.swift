@@ -49,6 +49,7 @@ enum CaptureSkipReason: Equatable, Sendable {
     case unsupported
     case tooLarge
     case storageFailed
+    case backgroundCapturePaused
 }
 
 enum CaptureOutcome: Equatable, Sendable {

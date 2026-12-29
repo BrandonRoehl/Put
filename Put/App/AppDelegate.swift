@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var overlayController: OverlayController?
     private var statusItemController: StatusItemController?
     private var clipboardMonitor: ClipboardMonitor?
+    private var pasteboardAccessController: PasteboardAccessController?
     private var toastController: ToastController?
     private var hotKeyCenter: GlobalHotKeyCenter?
     private var directPaste: DirectPasteCoordinator?
@@ -41,11 +42,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 (try? store.fileStorageMode()) ?? .reference
             }
         )
+        let accessProvider = SystemPasteboardAccessProvider()
+        let accessController = PasteboardAccessController(
+            provider: accessProvider,
+            clock: clock
+        )
+        self.pasteboardAccessController = accessController
+
         let monitor = ClipboardMonitor(
             pasteboard: pasteboard,
             clock: clock,
             sourceAppProvider: WorkspaceFrontmostAppProvider(),
-            processor: processor
+            processor: processor,
+            accessProvider: accessProvider
         )
         self.clipboardMonitor = monitor
 
@@ -91,6 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             menuController: menuController,
             commitExecutor: commitExecutor,
             directPaste: directPaste,
+            accessController: accessController,
             quickPasteRegistrar: hotKeyCenter
         )
         self.overlayController = overlayController
@@ -107,6 +117,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         registerGlobalHotKeys(store: store, center: hotKeyCenter, controller: overlayController)
 
+        accessController.start()
         monitor.start()
 
         if launchReason == .manual {
@@ -115,6 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        pasteboardAccessController?.stop()
         clipboardMonitor?.stop()
     }
 

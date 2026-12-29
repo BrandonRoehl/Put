@@ -136,7 +136,8 @@ final class CaptureHarness {
     init(
         rules: CaptureRules = .standard,
         byteCap: Int = RegisterByteAccounting.maxPersistedBytes,
-        storageMode: FileStorageMode = .reference
+        storageMode: FileStorageMode = .reference,
+        accessProvider: (any PasteboardAccessProviding)? = nil
     ) throws {
         store = try StorageFixtures.makeStore()
         try store.savePutboard(.clipboardHistory(updatedAt: CaptureTestSupport.baseTime))
@@ -163,7 +164,8 @@ final class CaptureHarness {
             pasteboard: pasteboard,
             clock: clock,
             sourceAppProvider: sourceApps,
-            processor: processor
+            processor: processor,
+            accessProvider: accessProvider
         )
         notices = NoticeRecorder()
         let notices = self.notices
