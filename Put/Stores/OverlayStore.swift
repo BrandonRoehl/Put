@@ -11,18 +11,24 @@ final class OverlayStore {
     private(set) var selectedRegisterID: UUID?
     var plainTextModifier: PlainTextModifier = .shift
     private(set) var isPlainTextModifierHeld = false
+    private(set) var missingReferencesByRegisterID: [UUID: [MissingFileReference]] = [:]
 
     @ObservationIgnored
     private let store: (any PutStore)?
+
+    @ObservationIgnored
+    let fileReferences: (any FileReferenceServicing)?
 
     @ObservationIgnored
     var onCommit: ((RegisterSnapshot) -> Void)?
 
     init(
         store: (any PutStore)? = nil,
+        fileReferences: (any FileReferenceServicing)? = nil,
         onCommit: ((RegisterSnapshot) -> Void)? = nil
     ) {
         self.store = store
+        self.fileReferences = fileReferences
         self.onCommit = onCommit
     }
 
@@ -79,21 +85,92 @@ final class OverlayStore {
         selectedRegisterID = registers[targetIndex].id
     }
 
+    func missingReferences(for registerID: UUID) -> [MissingFileReference] {
+        missingReferencesByRegisterID[registerID] ?? []
+    }
+
+    func canCommit(_ register: RegisterSnapshot) -> Bool {
+        guard let fileReferences else {
+            return register.localFileReferences.isEmpty
+        }
+        return fileReferences.missingReferences(for: register).isEmpty
+    }
+
     func commitSelected() {
-        guard let selectedRegister else { return }
+        guard let selectedRegister, canCommit(selectedRegister) else { return }
         onCommit?(selectedRegister)
     }
 
     func commit(registerID: UUID) {
-        guard let register = registers.first(where: { $0.id == registerID }) else { return }
+        guard let register = registers.first(where: { $0.id == registerID }),
+            canCommit(register)
+        else {
+            return
+        }
         onCommit?(register)
+    }
+
+    /// Relinks exactly one missing reference and reloads the overlay.
+    func relinkMissingReference(
+        registerID: UUID,
+        referenceIndex: Int,
+        to url: URL
+    ) throws {
+        guard let store, let fileReferences else {
+            throw FileReferenceError.storageFailed
+        }
+        _ = try fileReferences.relink(
+            registerID: registerID,
+            referenceIndex: referenceIndex,
+            to: url,
+            in: store
+        )
+        reloadRegisters()
+    }
+
+    /// Opens the standard file/directory picker for one missing reference.
+    func presentLocatePanel(registerID: UUID, referenceIndex: Int) {
+        let panel = NSOpenPanel()
+        panel.title = "Locate File"
+        panel.prompt = "Locate"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.canCreateDirectories = false
+        panel.begin { [weak self] response in
+            Task { @MainActor [weak self] in
+                guard response == .OK, let url = panel.url else { return }
+                try? self?.relinkMissingReference(
+                    registerID: registerID,
+                    referenceIndex: referenceIndex,
+                    to: url
+                )
+            }
+        }
     }
 
     private func loadRegisters() {
         guard let store else {
             registers = []
+            missingReferencesByRegisterID = [:]
             return
         }
         registers = (try? store.clipboardHistoryRegisters()) ?? []
+        refreshMissingReferences()
+    }
+
+    private func refreshMissingReferences() {
+        guard let fileReferences else {
+            missingReferencesByRegisterID = [:]
+            return
+        }
+        var missing: [UUID: [MissingFileReference]] = [:]
+        for register in registers {
+            let references = fileReferences.missingReferences(for: register)
+            if !references.isEmpty {
+                missing[register.id] = references
+            }
+        }
+        missingReferencesByRegisterID = missing
     }
 }

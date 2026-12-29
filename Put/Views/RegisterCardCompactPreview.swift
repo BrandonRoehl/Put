@@ -4,6 +4,7 @@ import SwiftUI
 /// Compact stacked preview row for a mixed multi-item Register.
 struct RegisterCardCompactPreview: View {
     let item: RegisterCardPreviewItem
+    var onLocate: ((Int) -> Void)?
 
     @ViewBuilder var body: some View {
         switch item {
@@ -39,15 +40,22 @@ struct RegisterCardCompactPreview: View {
                     .font(.system(size: 22))
                     .foregroundStyle(Color.secondary.opacity(0.65))
             }
-        case .file(let name, let isZip):
+        case .file(let name, let isZip, let isMissing, let missingReferenceIndex):
             HStack(spacing: 5) {
-                Image(systemName: isZip ? "zipper.page" : "text.rectangle.page")
-                    .font(.system(size: 10, weight: .medium))
+                Image(
+                    systemName: isMissing
+                        ? "exclamationmark.triangle.fill"
+                        : (isZip ? "zipper.page" : "text.rectangle.page")
+                )
+                .font(.system(size: 10, weight: .medium))
                 Text(name)
                     .font(.system(size: 11, weight: .medium))
                     .lineLimit(2)
+                if isMissing, let missingReferenceIndex, let onLocate {
+                    LocateButton { onLocate(missingReferenceIndex) }
+                }
             }
-            .foregroundStyle(Color.black.opacity(0.8))
+            .foregroundStyle(isMissing ? Color.orange : Color.black.opacity(0.8))
         }
     }
 }

@@ -27,10 +27,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let pasteboard = SystemPasteboardAdapter()
         let clock = SystemClipboardClock()
+        let fileReferences = LocalFileReferenceService(
+            bookmarks: SystemSecurityScopedBookmarkProvider(),
+            managed: ManagedFileStore(rootURL: Self.managedFilesRoot())
+        )
         let processor = RegisterCaptureProcessor(
             store: store,
             rules: .standard,
-            secureInput: SystemSecureInputProvider()
+            secureInput: SystemSecureInputProvider(),
+            fileReferences: fileReferences,
+            storageModeProvider: {
+                (try? store.fileStorageMode()) ?? .reference
+            }
         )
         let monitor = ClipboardMonitor(
             pasteboard: pasteboard,
@@ -54,7 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         )
 
-        let overlayStore = OverlayStore(store: store)
+        let overlayStore = OverlayStore(store: store, fileReferences: fileReferences)
         self.overlayStore = overlayStore
         monitor.onOutcome = { [weak overlayStore] outcome in
             switch outcome {
@@ -101,6 +109,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
+    }
+
+    private static func managedFilesRoot() -> URL {
+        let base =
+            (try? FileManager.default.url(
+                for: .applicationSupportDirectory,
+                in: .userDomainMask,
+                appropriateFor: nil,
+                create: true
+            )) ?? FileManager.default.temporaryDirectory
+        return base.appendingPathComponent("Put/ManagedFiles", isDirectory: true)
     }
 
     private static func makeCanonicalStore() -> SwiftDataPutStore {

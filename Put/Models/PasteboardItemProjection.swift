@@ -33,27 +33,7 @@ extension PasteboardItemSnapshot {
     }
 
     var fileURLs: [URL] {
-        var urls: [URL] = []
-        for representation in representations {
-            if PasteboardTypeName.fileURLTypes.contains(representation.type) {
-                if let url = Self.parseURL(representation.data), url.isFileURL {
-                    urls.append(url)
-                } else if representation.type == PasteboardTypeName.legacyFilenames,
-                    let paths = Self.parseFilenameList(representation.data)
-                {
-                    urls.append(contentsOf: paths.map { URL(fileURLWithPath: $0) })
-                } else if let text = String(data: representation.data, encoding: .utf8),
-                    text.hasPrefix("/")
-                {
-                    urls.append(URL(fileURLWithPath: text))
-                }
-            } else if PasteboardTypeName.nonFileURLTypes.contains(representation.type),
-                let url = Self.parseURL(representation.data), url.isFileURL
-            {
-                urls.append(url)
-            }
-        }
-        return urls
+        representations.flatMap { Self.fileURLs(in: $0) }
     }
 
     var firstFileURL: URL? {
@@ -111,7 +91,7 @@ extension PasteboardItemSnapshot {
         return plainTextFallback
     }
 
-    private static func parseURL(_ data: Data) -> URL? {
+    static func parseURL(_ data: Data) -> URL? {
         if let raw = String(data: data, encoding: .utf8) {
             let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmed.isEmpty, let url = URL(string: trimmed) {
@@ -139,7 +119,7 @@ extension PasteboardItemSnapshot {
         return nil
     }
 
-    private static func parseFilenameList(_ data: Data) -> [String]? {
+    static func parseFilenameList(_ data: Data) -> [String]? {
         guard
             let plist = try? PropertyListSerialization.propertyList(
                 from: data,

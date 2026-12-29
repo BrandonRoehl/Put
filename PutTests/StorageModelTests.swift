@@ -38,6 +38,7 @@ struct StorageModelTests {
         #expect(register.attributesByName["sourceAppBundleID"] == nil)
         #expect(register.attributesByName["sourceAppName"] == nil)
         #expect(register.attributesByName["snapshotPayload"] == nil)
+        #expect(register.attributesByName["localMetadataPayload"] == nil)
         #expect(register.attributesByName["putboardID"] != nil)
 
         let canonicalRegister = try #require(
@@ -46,6 +47,7 @@ struct StorageModelTests {
         #expect(canonicalRegister.attributesByName["sourceAppBundleID"] != nil)
         #expect(canonicalRegister.attributesByName["sourceAppName"] != nil)
         #expect(canonicalRegister.attributesByName["snapshotPayload"] != nil)
+        #expect(canonicalRegister.attributesByName["localMetadataPayload"] != nil)
     }
 
     @Test func canonicalConfigurationAlwaysDisablesCloudKit() {

@@ -1,0 +1,132 @@
+import Foundation
+import Testing
+
+@testable import Put
+
+@MainActor
+struct FileReferenceHealthTests {
+    @Test func missingReferencesRelinkOneAtATimeBlockCommitAndPersist() async throws {
+        let root = try FileTestFixtures.makeTempDirectory()
+        let fileA = try FileTestFixtures.writeFile("a.txt", in: root)
+        let fileB = try FileTestFixtures.writeFile("b.txt", in: root)
+        let harness = try FileCaptureHarness(storageMode: .reference)
+        let registerID = try #require(
+            (await harness.copySnapshot(
+                FileTestFixtures.snapshot(files: [fileA, fileB])
+            ))?.registerID
+        )
+        let captured = try #require(try harness.store.register(id: registerID))
+        try FileManager.default.removeItem(at: fileA)
+        try FileManager.default.removeItem(at: fileB)
+
+        let service = harness.fileReferences
+        #expect(
+            service.missingReferences(for: captured).map(\.index) == [0, 1]
+        )
+        #expect(
+            service.missingReferences(for: captured).map(\.displayName)
+                == ["a.txt", "b.txt"]
+        )
+        #expect(CommitPlanner.plan(for: captured, fileReferences: service) == nil)
+        #expect(
+            CommitPlanner.plan(
+                for: captured,
+                plainTextOnly: true,
+                fileReferences: service
+            ) == nil
+        )
+        #expect(CommitPlanner.plan(for: captured, fileReferences: nil) == nil)
+
+        let pasteboard = FakePasteboard()
+        let presenter = FakeToastPresenter()
+        let executor = CommitExecutor(
+            pasteboard: pasteboard,
+            toastPresenter: presenter,
+            recordOwnWrite: { _ in }
+        )
+        let overlayStore = OverlayStore(store: harness.store, fileReferences: service)
+        let controller = OverlayController(
+            store: overlayStore,
+            menuController: AppMenuController(),
+            commitExecutor: executor,
+            modifierFlagsProvider: { [] }
+        )
+        overlayStore.markPresented()
+        #expect(overlayStore.missingReferences(for: registerID).count == 2)
+        var committed: [UUID] = []
+        overlayStore.onCommit = { committed.append($0.id) }
+        overlayStore.commitSelected()
+        overlayStore.commit(registerID: registerID)
+        #expect(committed.isEmpty)
+        controller.commit(captured)
+        #expect(pasteboard.writtenSnapshots.isEmpty)
+
+        let replacementA = try FileTestFixtures.writeFile("new-a.txt", in: root)
+        let firstRelinked = try service.relink(
+            registerID: registerID,
+            referenceIndex: 0,
+            to: replacementA,
+            in: harness.store
+        )
+        #expect(firstRelinked.localMetadata?.files[0].displayName == "new-a.txt")
+        #expect(firstRelinked.localMetadata?.files[1].displayName == "b.txt")
+        let persisted = try #require(try harness.store.register(id: registerID))
+        #expect(persisted.localMetadata?.files[0].displayName == "new-a.txt")
+        #expect(service.missingReferences(for: persisted).map(\.index) == [1])
+        #expect(CommitPlanner.plan(for: persisted, fileReferences: service) == nil)
+        overlayStore.reloadRegisters()
+        #expect(overlayStore.missingReferences(for: registerID).map(\.index) == [1])
+
+        let replacementB = try FileTestFixtures.writeFile("new-b.txt", in: root)
+        _ = try service.relink(
+            registerID: registerID,
+            referenceIndex: 1,
+            to: replacementB,
+            in: harness.store
+        )
+        let healthy = try #require(try harness.store.register(id: registerID))
+        #expect(service.missingReferences(for: healthy).isEmpty)
+        overlayStore.reloadRegisters()
+        #expect(overlayStore.missingReferences(for: registerID).isEmpty)
+        #expect(healthy.searchableText.contains("new-a.txt"))
+        #expect(healthy.searchableText.contains("new-b.txt"))
+
+        let plan = try #require(
+            CommitPlanner.plan(for: healthy, fileReferences: service)
+        )
+        #expect(
+            plan.pasteboardSnapshot.items.compactMap(\.firstFileURL)
+                == [replacementA, replacementB]
+        )
+        controller.commit(healthy)
+        #expect(pasteboard.writtenSnapshots.last == plan.pasteboardSnapshot)
+        overlayStore.commit(registerID: registerID)
+        #expect(committed == [registerID])
+    }
+
+    @Test func bookmarkResolutionFailureIsReportedAsMissing() async throws {
+        let root = try FileTestFixtures.makeTempDirectory()
+        let file = try FileTestFixtures.writeFile("doc.txt", in: root)
+        let harness = try FileCaptureHarness(storageMode: .reference)
+        let registerID = try #require(
+            (await harness.copySnapshot(
+                FileTestFixtures.snapshot(files: [file])
+            ))?.registerID
+        )
+        let register = try #require(try harness.store.register(id: registerID))
+        let bookmark = try #require(firstBookmark(in: register))
+        harness.bookmarks.failResolutionTokens.insert(bookmark)
+        #expect(harness.fileReferences.missingReferences(for: register).count == 1)
+        #expect(
+            CommitPlanner.plan(for: register, fileReferences: harness.fileReferences) == nil
+        )
+    }
+
+    private func firstBookmark(in register: RegisterSnapshot) -> Data? {
+        guard case .securityScopedBookmark(let data)? = register.localMetadata?.files.first?.kind
+        else {
+            return nil
+        }
+        return data
+    }
+}

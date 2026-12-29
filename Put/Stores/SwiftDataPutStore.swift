@@ -154,6 +154,7 @@ final class SwiftDataPutStore: PutStore {
         target.sourceAppName = nil
         target.snapshotPayload = nil
         target.localPayload = nil
+        target.localMetadataPayload = nil
         target.isSyncEligible = true
         target.captureTime = register.captureTime
         target.entryTime = register.entryTime

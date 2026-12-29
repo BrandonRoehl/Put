@@ -91,8 +91,15 @@ final class OverlayController: NSObject {
     }
 
     func commit(_ register: RegisterSnapshot) {
+        guard store.canCommit(register) else { return }
         let plainTextOnly = plainTextModifier.isHeld(in: modifierFlagsProvider())
-        guard let plan = CommitPlanner.plan(for: register, plainTextOnly: plainTextOnly) else {
+        guard
+            let plan = CommitPlanner.plan(
+                for: register,
+                plainTextOnly: plainTextOnly,
+                fileReferences: store.fileReferences
+            )
+        else {
             return
         }
         do {

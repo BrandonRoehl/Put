@@ -46,6 +46,7 @@ struct RegisterSnapshot: Equatable, Sendable {
     var sourceAppName: String?
     var snapshotPayload: Data?
     var localPayload: Data?
+    var localMetadataPayload: Data?
     var isSyncEligible: Bool
     var captureTime: Date?
     var entryTime: Date?
@@ -60,6 +61,7 @@ struct RegisterSnapshot: Equatable, Sendable {
         sourceAppName: String? = nil,
         snapshotPayload: Data? = nil,
         localPayload: Data? = nil,
+        localMetadataPayload: Data? = nil,
         isSyncEligible: Bool = false,
         captureTime: Date? = nil,
         entryTime: Date? = nil,
@@ -73,6 +75,7 @@ struct RegisterSnapshot: Equatable, Sendable {
         self.sourceAppName = sourceAppName
         self.snapshotPayload = snapshotPayload
         self.localPayload = localPayload
+        self.localMetadataPayload = localMetadataPayload
         self.isSyncEligible = isSyncEligible
         self.captureTime = captureTime
         self.entryTime = entryTime
@@ -81,6 +84,7 @@ struct RegisterSnapshot: Equatable, Sendable {
 
     var isProjectionEligible: Bool {
         isSyncEligible && kind.supportsSync && localPayload == nil
+            && localMetadataPayload == nil
     }
 
     var capturedSnapshot: PasteboardSnapshot? {
