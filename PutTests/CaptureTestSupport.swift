@@ -8,6 +8,7 @@ final class FakePasteboard: PasteboardAdapter {
     var readError: PasteboardReadError?
     var writeError: PasteboardWriteError?
     var onRead: (() -> Void)?
+    private(set) var readCount = 0
     private(set) var writtenSnapshots: [PasteboardSnapshot] = []
 
     func provide(_ snapshot: PasteboardSnapshot?) {
@@ -16,6 +17,7 @@ final class FakePasteboard: PasteboardAdapter {
     }
 
     func readSnapshot() throws -> PasteboardSnapshot? {
+        readCount += 1
         onRead?()
         if let readError { throw readError }
         return snapshot

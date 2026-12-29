@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Observation
 
@@ -8,6 +9,8 @@ final class OverlayStore {
     private(set) var isPresented = false
     private(set) var registers: [RegisterSnapshot] = []
     private(set) var selectedRegisterID: UUID?
+    var plainTextModifier: PlainTextModifier = .shift
+    private(set) var isPlainTextModifierHeld = false
 
     @ObservationIgnored
     private let store: (any PutStore)?
@@ -37,6 +40,11 @@ final class OverlayStore {
     func markDismissed() {
         isPresented = false
         selectedRegisterID = nil
+        isPlainTextModifierHeld = false
+    }
+
+    func updateModifierFlags(_ flags: NSEvent.ModifierFlags) {
+        isPlainTextModifierHeld = plainTextModifier.isHeld(in: flags)
     }
 
     /// Reloads Clipboard History while keeping selection when that Register still exists.

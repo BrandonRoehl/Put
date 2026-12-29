@@ -13,7 +13,9 @@ struct ClipboardHistoryStrip: View {
                         ForEach(store.registers, id: \.id) { register in
                             RegisterCardView(
                                 register: register,
-                                isSelected: store.selectedRegisterID == register.id
+                                isSelected: store.selectedRegisterID == register.id,
+                                plainTextModifierGlyph: store.isPlainTextModifierHeld
+                                    ? store.plainTextModifier.displayGlyph : nil
                             ) {
                                 store.commit(registerID: register.id)
                             }

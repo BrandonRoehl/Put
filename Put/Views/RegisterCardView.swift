@@ -5,12 +5,20 @@ import SwiftUI
 struct RegisterCardView: View {
     let register: RegisterSnapshot
     let isSelected: Bool
+    var plainTextModifierGlyph: String? = nil
     let onCommit: () -> Void
 
     @State private var isHovered = false
 
     private var cardShape: RoundedRectangle {
         RoundedRectangle(cornerRadius: 14, style: .continuous)
+    }
+
+    private var metadata: RegisterCardMetadata {
+        RegisterCardMetadata.make(
+            for: register,
+            plainTextModifierGlyph: plainTextModifierGlyph
+        )
     }
 
     private var headerTint: SourceAppTint {
@@ -21,34 +29,10 @@ struct RegisterCardView: View {
         SourceAppIconResolver.icon(forBundleID: register.sourceAppBundleID)
     }
 
-    private var kindSymbol: String {
-        switch register.kind {
-        case .text: "text.page"
-        case .richText: "richtext.page"
-        case .link: "link"
-        case .image: "photo"
-        case .files: "text.rectangle.page"
-        }
-    }
-
-    private var kindLabel: String {
-        switch register.kind {
-        case .text: "Text"
-        case .richText: "Rich Text"
-        case .link: "Link"
-        case .image: "Image"
-        case .files: "File"
-        }
-    }
-
-    private var characterCount: Int {
-        (register.text ?? "").count
-    }
-
     var body: some View {
         VStack(spacing: 0) {
             header
-            ruledPaperPreview
+            preview
             footer
         }
         .background(Color.white)
@@ -74,11 +58,7 @@ struct RegisterCardView: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
-        .accessibilityLabel(
-            Text(
-                "\(kindLabel), \(characterCount) characters, \(register.sourceAppName ?? "Unknown app")"
-            )
-        )
+        .accessibilityLabel(Text(metadata.accessibilityLabel))
         .accessibilityHint(Text("Click to put on the system clipboard"))
     }
 
@@ -86,9 +66,9 @@ struct RegisterCardView: View {
         HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 5) {
-                    Image(systemName: kindSymbol)
+                    Image(systemName: metadata.symbolName)
                         .font(.system(size: 12, weight: .semibold))
-                    Text(kindLabel)
+                    Text(metadata.kindLabel)
                         .font(.system(size: 13, weight: .semibold))
                 }
                 Text(RelativeCaptureTime.text(for: register.captureTime, relativeTo: Date()))
@@ -109,39 +89,26 @@ struct RegisterCardView: View {
         .background(Color(nsColor: headerTint.nsColor))
     }
 
-    private var ruledPaperPreview: some View {
-        ZStack(alignment: .topLeading) {
-            Color(red: 0.985, green: 0.977, blue: 0.955)
-            GeometryReader { geometry in
-                Path { path in
-                    var y: CGFloat = 26
-                    while y < geometry.size.height {
-                        path.move(to: CGPoint(x: 0, y: y))
-                        path.addLine(to: CGPoint(x: geometry.size.width, y: y))
-                        y += 20
-                    }
-                }
-                .stroke(Color.blue.opacity(0.13), lineWidth: 1)
-            }
-            Text(register.text ?? "")
-                .font(.system(size: 12, weight: .regular, design: .monospaced))
-                .foregroundStyle(Color.black.opacity(0.82))
-                .lineLimit(5)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    private var preview: some View {
+        RegisterCardPreview(register: register, metadata: metadata)
     }
 
     private var footer: some View {
-        HStack {
+        HStack(spacing: 0) {
             Spacer()
-            Text("\(characterCount) characters")
+            Text(metadata.footerText)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Color.secondary)
             Spacer()
+        }
+        .overlay(alignment: .trailing) {
+            if let glyph = metadata.plainTextModifierGlyph {
+                Text(glyph)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Color.secondary)
+                    .padding(.trailing, 10)
+                    .accessibilityHidden(true)
+            }
         }
         .frame(height: 28)
         .background(Color.white)

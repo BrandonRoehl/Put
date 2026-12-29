@@ -58,28 +58,33 @@ enum CommitPlanner {
         for register: RegisterSnapshot,
         plainTextOnly: Bool = false
     ) -> CommitPlan? {
-        let storedSnapshot: PasteboardSnapshot?
-        if let capturedSnapshot = register.capturedSnapshot {
-            storedSnapshot = capturedSnapshot
+        let storedSnapshot = register.capturedSnapshot.flatMap { $0.isEmpty ? nil : $0 }
+        let fullSnapshot: PasteboardSnapshot
+        if let storedSnapshot {
+            fullSnapshot = storedSnapshot
         } else if let text = register.text {
-            storedSnapshot = PasteboardSnapshot.plainText(text)
-        } else {
-            storedSnapshot = nil
-        }
-        let snapshot: PasteboardSnapshot
-        if plainTextOnly, let text = storedSnapshot?.plainTextProjection ?? register.text {
-            snapshot = .plainText(text)
-        } else if let storedSnapshot, !storedSnapshot.isEmpty {
-            snapshot = storedSnapshot
-        } else if let text = register.text {
-            snapshot = .plainText(text)
+            fullSnapshot = .plainText(text)
         } else {
             return nil
+        }
+
+        var snapshot = fullSnapshot
+        var appliedPlainText = false
+        if plainTextOnly {
+            if let storedSnapshot {
+                if let projection = storedSnapshot.plainTextProjection {
+                    snapshot = .plainText(projection)
+                    appliedPlainText = true
+                }
+            } else if let text = register.text {
+                snapshot = .plainText(text)
+                appliedPlainText = true
+            }
         }
         return CommitPlan(
             registerID: register.id,
             pasteboardSnapshot: snapshot,
-            isPlainTextOnly: plainTextOnly,
+            isPlainTextOnly: appliedPlainText,
             action: .copyOnly(.copyOnly)
         )
     }

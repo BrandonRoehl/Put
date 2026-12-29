@@ -3,6 +3,8 @@ import Foundation
 /// Polls pasteboard change counts on a Swift concurrency loop and captures snapshots.
 @MainActor
 final class ClipboardMonitor {
+    static let maxReadAttempts = 5
+
     let pasteboard: any PasteboardAdapter
     let clock: any ClipboardClock
     let sourceAppProvider: any FrontmostAppProviding
@@ -61,21 +63,27 @@ final class ClipboardMonitor {
 
         var snapshot: PasteboardSnapshot?
         var didRead = false
-        for _ in 0..<3 {
+        for _ in 0..<Self.maxReadAttempts {
             let before = pasteboard.changeCount
+            let read: PasteboardSnapshot?
             do {
-                let read = try pasteboard.readSnapshot()
+                read = try pasteboard.readSnapshot()
+            } catch {
                 let after = pasteboard.changeCount
                 if before != after {
                     lastObservedChangeCount = after
                     continue
                 }
-                snapshot = read
-                didRead = true
-                break
-            } catch {
                 return .skipped(.unreadable)
             }
+            let after = pasteboard.changeCount
+            if before != after {
+                lastObservedChangeCount = after
+                continue
+            }
+            snapshot = read
+            didRead = true
+            break
         }
         guard didRead else { return .skipped(.unstable) }
         guard let snapshot, !snapshot.isEmpty else { return .skipped(.empty) }
