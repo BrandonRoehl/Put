@@ -63,6 +63,7 @@ struct PutboardTabView: View {
                 .foregroundStyle(tint)
             if isEditing {
                 nameField
+                colorMenu
             } else {
                 Text(board.name)
                     .font(.system(size: 13, weight: .medium))
@@ -80,6 +81,31 @@ struct PutboardTabView: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private var colorMenu: some View {
+        Menu {
+            ForEach(PutboardColor.allCases, id: \.self) { color in
+                Button {
+                    try? store.recolorPutboard(id: board.id, color: color)
+                } label: {
+                    if board.color == color {
+                        Label(color.displayName, systemImage: "checkmark")
+                    } else {
+                        Text(color.displayName)
+                    }
+                }
+            }
+        } label: {
+            Circle()
+                .fill(tint)
+                .frame(width: 12, height: 12)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("Putboard color")
+        .help("Change Color")
     }
 
     private var nameField: some View {
