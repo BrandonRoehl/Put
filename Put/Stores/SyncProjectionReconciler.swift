@@ -12,13 +12,13 @@ struct SyncProjectionReconciler {
         let baseline = try store.projectionBaseline() ?? ProjectionSyncBaseline()
         let hasRemoteBoards = !remote.putboards.isEmpty
 
-        try mergeRegisters(
+        try mergeBoards(
             local: local,
             remote: remote,
             baseline: baseline,
             deletesMissing: hasRemoteBoards
         )
-        try mergeBoards(
+        try mergeRegisters(
             local: local,
             remote: remote,
             baseline: baseline,
