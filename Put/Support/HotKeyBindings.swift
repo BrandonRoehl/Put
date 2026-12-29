@@ -19,6 +19,14 @@ enum HotKeyAction: String, CaseIterable, Sendable {
         "hotKey.\(rawValue)"
     }
 
+    var globalHotKeyID: UInt32 {
+        switch self {
+        case .activatePut: GlobalHotKeyID.activatePut
+        case .showNextPutboard: GlobalHotKeyID.showNextPutboard
+        case .showPreviousPutboard: GlobalHotKeyID.showPreviousPutboard
+        }
+    }
+
     var defaultBinding: HotKeyBinding {
         switch self {
         case .activatePut: .activatePutDefault

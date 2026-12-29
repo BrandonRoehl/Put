@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Shared Settings chrome header, tab bar, footer, and help popover.
 struct SettingsRootView: View {
-    let model: GeneralSettingsModel
+    let generalModel: GeneralSettingsModel
+    let shortcutsModel: ShortcutsSettingsModel
     @State private var selectedTab: SettingsTab = SettingsChrome.defaultTab
     @State private var showsHelp = false
 
@@ -45,12 +46,9 @@ struct SettingsRootView: View {
     private var tabContent: some View {
         switch selectedTab {
         case .general:
-            SettingsGeneralView(model: model)
+            SettingsGeneralView(model: generalModel)
         case .shortcuts:
-            SettingsPlaceholderView(
-                title: "Shortcuts",
-                message: "Shortcut settings are coming soon."
-            )
+            SettingsShortcutsView(model: shortcutsModel)
         case .rules:
             SettingsPlaceholderView(
                 title: "Rules",

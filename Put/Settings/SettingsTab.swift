@@ -34,7 +34,8 @@ enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
             "Configure startup, Direct Paste, file storage, sound effects, menu bar visibility, "
                 + "history capacity, Clear Clipboard History, and privacy."
         case .shortcuts:
-            "Customize global shortcuts and Plain Text Mode. Shortcut editing is coming soon."
+            "Record global shortcuts for Activate Put and Putboard cycling, clear bindings, and "
+                + "choose the Quick Paste and Plain Text Mode modifiers."
         case .rules:
             "Control capture rules for excluded apps and confidential content. "
                 + "Rule editing is coming soon."

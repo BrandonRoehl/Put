@@ -2,7 +2,7 @@ import AppKit
 import Carbon
 
 /// A Carbon hotkey binding (key code plus Carbon modifier mask).
-struct HotKeyBinding: Equatable, Sendable {
+struct HotKeyBinding: Equatable, Hashable, Sendable {
     var keyCode: UInt32
     var modifiers: UInt32
 
@@ -80,10 +80,20 @@ struct HotKeyBinding: Equatable, Sendable {
 final class GlobalHotKeyCenter {
     private static let signature: OSType = 0x5055_5448  // 'PUTH'
 
-    private var eventHandler: EventHandlerRef?
-    private var registrations: [UInt32: EventHotKeyRef] = [:]
-    private var actions: [UInt32: () -> Void] = [:]
+    private struct Entry {
+        var reference: EventHotKeyRef
+        var binding: HotKeyBinding
+        var carbonID: UInt32
+    }
 
+    private var eventHandler: EventHandlerRef?
+    private var entries: [UInt32: Entry] = [:]
+    private var actions: [UInt32: () -> Void] = [:]
+    private var logicalIDByCarbonID: [UInt32: UInt32] = [:]
+    private var nextCarbonID: UInt32 = 1
+
+    /// Registers or atomically replaces the binding for `id`; a failed replacement leaves the
+    /// previous registration active.
     @discardableResult
     func register(
         binding: HotKeyBinding,
@@ -91,10 +101,39 @@ final class GlobalHotKeyCenter {
         action: @escaping () -> Void
     ) -> Bool {
         installHandlerIfNeeded()
-        unregister(id: id)
+        if let existing = entries[id], existing.binding == binding {
+            actions[id] = action
+            return true
+        }
+        guard let candidate = install(binding: binding) else { return false }
+        if let existing = entries[id] {
+            UnregisterEventHotKey(existing.reference)
+            logicalIDByCarbonID[existing.carbonID] = nil
+        }
+        entries[id] = candidate
+        logicalIDByCarbonID[candidate.carbonID] = id
+        actions[id] = action
+        return true
+    }
 
+    func unregister(id: UInt32) {
+        if let entry = entries.removeValue(forKey: id) {
+            UnregisterEventHotKey(entry.reference)
+            logicalIDByCarbonID[entry.carbonID] = nil
+        }
+        actions[id] = nil
+    }
+
+    fileprivate func handle(carbonID: UInt32) {
+        guard let logicalID = logicalIDByCarbonID[carbonID] else { return }
+        actions[logicalID]?()
+    }
+
+    private func install(binding: HotKeyBinding) -> Entry? {
+        let carbonID = nextCarbonID
+        nextCarbonID += 1
         var reference: EventHotKeyRef?
-        let hotKeyID = EventHotKeyID(signature: Self.signature, id: id)
+        let hotKeyID = EventHotKeyID(signature: Self.signature, id: carbonID)
         let status = RegisterEventHotKey(
             binding.keyCode,
             binding.modifiers,
@@ -103,21 +142,8 @@ final class GlobalHotKeyCenter {
             0,
             &reference
         )
-        guard status == noErr, let reference else { return false }
-        registrations[id] = reference
-        actions[id] = action
-        return true
-    }
-
-    func unregister(id: UInt32) {
-        if let reference = registrations.removeValue(forKey: id) {
-            UnregisterEventHotKey(reference)
-        }
-        actions[id] = nil
-    }
-
-    fileprivate func handle(hotKeyID: UInt32) {
-        actions[hotKeyID]?()
+        guard status == noErr, let reference else { return nil }
+        return Entry(reference: reference, binding: binding, carbonID: carbonID)
     }
 
     private func installHandlerIfNeeded() {
@@ -147,11 +173,11 @@ final class GlobalHotKeyCenter {
                     )
                 }
                 guard result == noErr else { return result }
-                let id = hotKeyID.id
+                let carbonID = hotKeyID.id
                 let center = Unmanaged<GlobalHotKeyCenter>.fromOpaque(userData)
                     .takeUnretainedValue()
                 Task { @MainActor in
-                    center.handle(hotKeyID: id)
+                    center.handle(carbonID: carbonID)
                 }
                 return noErr
             },
