@@ -65,6 +65,7 @@ extension ProjectedRegisterSnapshot {
             putboardID: register.putboardID,
             kind: register.kind,
             text: register.text,
+            payloadData: register.syncSafeSnapshotPayload,
             captureTime: register.captureTime,
             entryTime: register.entryTime,
             updatedAt: register.updatedAt

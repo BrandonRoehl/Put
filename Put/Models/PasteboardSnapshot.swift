@@ -109,6 +109,28 @@ struct PasteboardSnapshot: Codable, Equatable, Sendable {
         return strings.joined(separator: "\n")
     }
 
+    /// Snapshot restricted to text, link, and attachment-free rich-text representations.
+    var syncSafe: PasteboardSnapshot? {
+        let allowedTypes = Set(
+            PasteboardTypeName.plainTextPriority + PasteboardTypeName.nonFileURLTypes
+                + PasteboardTypeName.allRichTextTypes
+        )
+        var safeItems: [PasteboardItemSnapshot] = []
+        for item in items {
+            guard !item.hasFileData, !item.hasImageData, !item.containsInlineAttachments else {
+                continue
+            }
+            let representations = item.representations.filter { allowedTypes.contains($0.type) }
+            let richText = item.richText?.hasInlineAttachments == true ? nil : item.richText
+            guard !representations.isEmpty || richText != nil else { continue }
+            safeItems.append(
+                PasteboardItemSnapshot(representations: representations, richText: richText)
+            )
+        }
+        guard !safeItems.isEmpty else { return nil }
+        return PasteboardSnapshot(items: safeItems)
+    }
+
     var representationByteCount: Int {
         items.reduce(0) { total, item in
             total + item.representations.reduce(0) { $0 + $1.data.count }

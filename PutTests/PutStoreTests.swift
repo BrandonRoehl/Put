@@ -145,6 +145,86 @@ struct PutStoreTests {
         #expect(stored.isSyncEligible == true)
     }
 
+    @Test func richTextAndLinkPayloadsProjectAndSurviveRemoteUpsert() throws {
+        let store = try StorageFixtures.makeStore()
+        try store.savePutboard(.clipboardHistory())
+        let id = UUID()
+        let localSnapshot = PasteboardSnapshot(
+            items: [
+                PasteboardItemSnapshot(
+                    representations: [
+                        PasteboardRepresentationSnapshot(
+                            type: PasteboardTypeName.url,
+                            data: Data("https://example.com/one".utf8)
+                        ),
+                        PasteboardRepresentationSnapshot(
+                            type: PasteboardTypeName.utf8PlainText,
+                            data: Data("https://example.com/one".utf8)
+                        ),
+                    ]
+                )
+            ]
+        )
+        try store.saveRegister(
+            RegisterSnapshot(
+                id: id,
+                putboardID: PutboardIdentifiers.clipboardHistory,
+                kind: .link,
+                text: "https://example.com/one",
+                sourceAppBundleID: "com.example.Browser",
+                sourceAppName: "Browser",
+                snapshotPayload: try JSONEncoder().encode(localSnapshot),
+                isSyncEligible: true,
+                captureTime: StorageFixtures.timestamp,
+                entryTime: StorageFixtures.timestamp,
+                updatedAt: StorageFixtures.timestamp
+            )
+        )
+
+        let projected = try #require(store.projectionSnapshot().registers.first)
+        #expect(projected.payloadData != nil)
+        #expect(
+            projected.payloadData.flatMap {
+                try? JSONDecoder().decode(PasteboardSnapshot.self, from: $0)
+            } == localSnapshot)
+
+        let remoteSnapshot = PasteboardSnapshot(
+            items: [
+                PasteboardItemSnapshot(
+                    representations: [
+                        PasteboardRepresentationSnapshot(
+                            type: PasteboardTypeName.url,
+                            data: Data("https://example.com/two".utf8)
+                        ),
+                        PasteboardRepresentationSnapshot(
+                            type: PasteboardTypeName.utf8PlainText,
+                            data: Data("https://example.com/two".utf8)
+                        ),
+                    ]
+                )
+            ]
+        )
+        let remote = ProjectedRegisterSnapshot(
+            id: id,
+            putboardID: PutboardIdentifiers.clipboardHistory,
+            kind: .richText,
+            text: "https://example.com/two",
+            payloadData: try JSONEncoder().encode(remoteSnapshot),
+            captureTime: StorageFixtures.timestamp,
+            entryTime: StorageFixtures.timestamp,
+            updatedAt: StorageFixtures.timestamp.addingTimeInterval(60)
+        )
+        try store.applyRemoteRegister(remote)
+
+        let fetched = try store.register(id: id)
+        let stored = try #require(fetched)
+        #expect(stored.kind == .richText)
+        #expect(stored.sourceAppBundleID == "com.example.Browser")
+        #expect(stored.capturedSnapshot == remoteSnapshot)
+        let plan = try #require(CommitPlanner.plan(for: stored))
+        #expect(plan.pasteboardSnapshot == remoteSnapshot)
+    }
+
     @Test func remoteBoardsAndHistoryCapacityApplyIdempotently() throws {
         let store = try StorageFixtures.makeStore()
         let board = PutboardSnapshot(

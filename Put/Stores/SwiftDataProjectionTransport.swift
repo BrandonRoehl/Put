@@ -125,6 +125,7 @@ private extension SwiftDataProjectionTransport {
             model.putboardID = register.putboardID
             model.kindRawValue = register.kind.rawValue
             model.text = register.text
+            model.payloadData = register.payloadData
             model.captureTime = register.captureTime
             model.entryTime = register.entryTime
             model.updatedAt = register.updatedAt
@@ -176,6 +177,7 @@ private extension ProjectedRegisterSnapshot {
             putboardID: model.putboardID,
             kind: RegisterKind(rawValue: model.kindRawValue) ?? .text,
             text: model.text,
+            payloadData: model.payloadData,
             captureTime: model.captureTime,
             entryTime: model.entryTime,
             updatedAt: model.updatedAt
