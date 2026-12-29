@@ -1,17 +1,19 @@
 import SwiftUI
 
-/// Horizontal strip of the active Putboard's Register cards.
+/// Horizontal strip of the active Putboard's visible Register cards.
 struct ClipboardHistoryStrip: View {
     let store: OverlayStore
 
     var body: some View {
         GeometryReader { geometry in
             let cardHeight = max(150, geometry.size.height - 24)
+            let visibleRegisters = store.visibleRegisters
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 14) {
-                        ForEach(store.registers, id: \.id) { register in
-                            card(for: register, height: cardHeight)
+                        ForEach(Array(visibleRegisters.enumerated()), id: \.element.id) {
+                            index, register in
+                            card(for: register, slot: index + 1, height: cardHeight)
                                 .id(register.id)
                         }
                     }
@@ -27,7 +29,7 @@ struct ClipboardHistoryStrip: View {
                 .onChange(of: store.selectedRegisterID) { _, newID in
                     guard let newID else { return }
                     let anchor: UnitPoint =
-                        newID == store.registers.first?.id ? .leading : .center
+                        newID == store.visibleRegisters.first?.id ? .leading : .center
                     withAnimation(.easeOut(duration: 0.18)) {
                         proxy.scrollTo(newID, anchor: anchor)
                     }
@@ -37,17 +39,21 @@ struct ClipboardHistoryStrip: View {
     }
 
     private func scrollToStart(_ proxy: ScrollViewProxy) {
-        if let firstID = store.registers.first?.id {
+        if let firstID = store.visibleRegisters.first?.id {
             proxy.scrollTo(firstID, anchor: .leading)
         }
     }
 
-    private func card(for register: RegisterSnapshot, height: CGFloat) -> some View {
+    private func card(
+        for register: RegisterSnapshot,
+        slot: Int,
+        height: CGFloat
+    ) -> some View {
         RegisterCardView(
             register: register,
             isSelected: store.selectedRegisterID == register.id,
-            plainTextModifierGlyph: store.isPlainTextModifierHeld
-                ? store.plainTextModifier.displayGlyph : nil,
+            quickPasteBadge: store.quickPasteBadge(for: slot),
+            plainTextModifierGlyph: store.activePlainTextGlyph,
             missingReferences: store.missingReferences(for: register.id),
             onLocate: { referenceIndex in
                 store.presentLocatePanel(

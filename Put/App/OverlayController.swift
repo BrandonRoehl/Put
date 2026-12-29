@@ -1,15 +1,39 @@
 import AppKit
+import Carbon
 import QuartzCore
 import SwiftUI
 
 /// Owns the Putboard overlay panel, placement, keyboard handling, and commit flow.
 @MainActor
 final class OverlayController: NSObject {
+    private static let quickPasteKeyCodes: [UInt16: Int] = [
+        UInt16(kVK_ANSI_1): 1,
+        UInt16(kVK_ANSI_2): 2,
+        UInt16(kVK_ANSI_3): 3,
+        UInt16(kVK_ANSI_4): 4,
+        UInt16(kVK_ANSI_5): 5,
+        UInt16(kVK_ANSI_6): 6,
+        UInt16(kVK_ANSI_7): 7,
+        UInt16(kVK_ANSI_8): 8,
+        UInt16(kVK_ANSI_9): 9,
+    ]
+
     private let store: OverlayStore
     private let menuController: AppMenuController
     private let commitExecutor: CommitExecutor
+    private var quickPasteHotKeys: QuickPasteHotKeyManager?
     var plainTextModifier: PlainTextModifier {
-        didSet { store.plainTextModifier = plainTextModifier }
+        didSet {
+            store.plainTextModifier = plainTextModifier
+            store.updateModifierFlags(modifierFlagsProvider())
+        }
+    }
+    var quickPasteModifier: PlainTextModifier {
+        didSet {
+            store.quickPasteModifier = quickPasteModifier
+            store.updateModifierFlags(modifierFlagsProvider())
+            quickPasteHotKeys?.modifierDidChange(to: quickPasteModifier, isOpen: isOpen)
+        }
     }
     var modifierFlagsProvider: () -> NSEvent.ModifierFlags
     private var panel: OverlayPanel?
@@ -23,15 +47,28 @@ final class OverlayController: NSObject {
         menuController: AppMenuController,
         commitExecutor: CommitExecutor,
         plainTextModifier: PlainTextModifier = .shift,
-        modifierFlagsProvider: @escaping () -> NSEvent.ModifierFlags = { NSEvent.modifierFlags }
+        quickPasteModifier: PlainTextModifier = .command,
+        modifierFlagsProvider: @escaping () -> NSEvent.ModifierFlags = {
+            NSEvent.modifierFlags
+        },
+        quickPasteRegistrar: (any HotKeyRegistering)? = nil
     ) {
         self.store = store
         self.menuController = menuController
         self.commitExecutor = commitExecutor
         self.plainTextModifier = plainTextModifier
+        self.quickPasteModifier = quickPasteModifier
         self.modifierFlagsProvider = modifierFlagsProvider
         super.init()
         store.plainTextModifier = plainTextModifier
+        store.quickPasteModifier = quickPasteModifier
+        if let quickPasteRegistrar {
+            quickPasteHotKeys = QuickPasteHotKeyManager(
+                registrar: quickPasteRegistrar
+            ) { [weak self] slot in
+                self?.handleQuickPaste(slot: slot)
+            }
+        }
     }
 
     var isOpen: Bool {
@@ -82,6 +119,7 @@ final class OverlayController: NSObject {
         panel.setFrame(startFrame, display: false)
         panel.alphaValue = 0
         panel.makeKeyAndOrderFront(nil)
+        quickPasteHotKeys?.overlayDidOpen(modifier: quickPasteModifier)
 
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.18
@@ -95,6 +133,7 @@ final class OverlayController: NSObject {
     }
 
     func dismiss() {
+        quickPasteHotKeys?.overlayDidClose()
         guard let panel else {
             store.markDismissed()
             return
@@ -104,9 +143,29 @@ final class OverlayController: NSObject {
         store.markDismissed()
     }
 
+    func handleEscape() {
+        if store.isEditingPutboardName {
+            store.cancelRename()
+            return
+        }
+        if store.clearSearchQueryForEscape() {
+            return
+        }
+        dismiss()
+    }
+
+    func handleQuickPaste(slot: Int) {
+        guard store.isPresented else { return }
+        let flags = modifierFlagsProvider()
+        store.updateModifierFlags(flags)
+        store.quickPaste(slot: slot)
+    }
+
     func commit(_ register: RegisterSnapshot) {
         guard store.canCommit(register) else { return }
-        let plainTextOnly = plainTextModifier.isHeld(in: modifierFlagsProvider())
+        let flags = modifierFlagsProvider()
+        store.updateModifierFlags(flags)
+        let plainTextOnly = store.alwaysPastePlainText || plainTextModifier.isHeld(in: flags)
         guard
             let plan = CommitPlanner.plan(
                 for: register,
@@ -150,7 +209,7 @@ final class OverlayController: NSObject {
         panel.animationBehavior = .none
         panel.isFloatingPanel = true
         panel.becomesKeyOnlyIfNeeded = false
-        panel.onEscape = { [weak self] in self?.dismiss() }
+        panel.onEscape = { [weak self] in self?.handleEscape() }
         panel.contentView = NSHostingView(
             rootView: OverlayRootView(store: store) { [weak self] in
                 guard let self else { return }
@@ -168,13 +227,22 @@ final class OverlayController: NSObject {
             Task { @MainActor in self?.dismiss() }
         }
         localKeyMonitor = NSEvent.addLocalMonitorForEvents(
-            matching: [.keyDown, .flagsChanged]
+            matching: [.keyDown, .keyUp, .flagsChanged, .leftMouseDown, .rightMouseDown]
         ) { [weak self] event in
             guard let self else { return event }
-            if event.type == .flagsChanged {
+            switch event.type {
+            case .flagsChanged:
                 self.store.updateModifierFlags(event.modifierFlags)
                 return event
+            case .keyUp, .leftMouseDown, .rightMouseDown:
+                self.store.updateModifierFlags(event.modifierFlags)
+                return event
+            case .keyDown:
+                break
+            default:
+                return event
             }
+            self.store.updateModifierFlags(event.modifierFlags)
             if self.store.isEditingPutboardName {
                 if event.keyCode == 53 {
                     self.store.cancelRename()
@@ -182,9 +250,17 @@ final class OverlayController: NSObject {
                 }
                 return event
             }
+            if self.isSearchShortcut(event) {
+                self.store.toggleSearch()
+                return nil
+            }
+            if let slot = self.quickPasteSlot(for: event) {
+                self.handleQuickPaste(slot: slot)
+                return nil
+            }
             switch event.keyCode {
             case 53:
-                self.dismiss()
+                self.handleEscape()
                 return nil
             case 51, 117:
                 try? self.store.deleteSelectedRegister()
@@ -209,6 +285,17 @@ final class OverlayController: NSObject {
             object: nil
         )
         observesAppActivation = true
+    }
+
+    private func isSearchShortcut(_ event: NSEvent) -> Bool {
+        guard event.keyCode == UInt16(kVK_ANSI_F) else { return false }
+        let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        return flags == .command
+    }
+
+    private func quickPasteSlot(for event: NSEvent) -> Int? {
+        guard store.quickPasteModifier.isHeld(in: event.modifierFlags) else { return nil }
+        return Self.quickPasteKeyCodes[event.keyCode]
     }
 
     private func removeDismissMonitors() {

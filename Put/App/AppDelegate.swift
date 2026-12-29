@@ -73,10 +73,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
+        let hotKeyCenter = GlobalHotKeyCenter()
+        self.hotKeyCenter = hotKeyCenter
         let overlayController = OverlayController(
             store: overlayStore,
             menuController: menuController,
-            commitExecutor: commitExecutor
+            commitExecutor: commitExecutor,
+            quickPasteRegistrar: hotKeyCenter
         )
         self.overlayController = overlayController
         overlayStore.onCommit = { [weak overlayController] register in
@@ -90,8 +93,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         self.statusItemController = statusItemController
 
-        let hotKeyCenter = GlobalHotKeyCenter()
-        self.hotKeyCenter = hotKeyCenter
         registerGlobalHotKeys(store: store, center: hotKeyCenter, controller: overlayController)
 
         monitor.start()

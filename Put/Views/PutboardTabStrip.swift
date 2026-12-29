@@ -8,20 +8,56 @@ private struct TabContentWidthKey: PreferenceKey {
     }
 }
 
+private struct LeadingWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
 /// Centered tab strip that scrolls horizontally with edge fades when overflowing.
-struct PutboardTabStrip: View {
+struct PutboardTabStrip<Leading: View>: View {
     let store: OverlayStore
+    let leading: Leading
     let onRequestDelete: (PutboardSnapshot) -> Void
 
     @State private var naturalWidth: CGFloat = 0
+    @State private var leadingWidth: CGFloat = 0
 
     private let plusWidth: CGFloat = 28
     private let spacing: CGFloat = 8
 
+    init(
+        store: OverlayStore,
+        leading: Leading,
+        onRequestDelete: @escaping (PutboardSnapshot) -> Void
+    ) {
+        self.store = store
+        self.leading = leading
+        self.onRequestDelete = onRequestDelete
+    }
+
     var body: some View {
         GeometryReader { geometry in
-            let fits = naturalWidth + plusWidth + spacing <= geometry.size.width
+            let fits =
+                leadingWidth + spacing + naturalWidth + spacing + plusWidth
+                <= geometry.size.width
             HStack(spacing: spacing) {
+                leading
+                    .background(
+                        GeometryReader { proxy in
+                            Color.clear.preference(
+                                key: LeadingWidthKey.self,
+                                value: proxy.size.width
+                            )
+                        }
+                    )
+                    .onPreferenceChange(LeadingWidthKey.self) { width in
+                        if leadingWidth != width {
+                            leadingWidth = width
+                        }
+                    }
                 if fits {
                     tabsRow
                 } else {
