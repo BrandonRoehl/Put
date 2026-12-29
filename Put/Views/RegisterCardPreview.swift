@@ -5,6 +5,7 @@ import SwiftUI
 struct RegisterCardPreview: View {
     let register: RegisterSnapshot
     let metadata: RegisterCardMetadata
+    var onLocate: ((Int) -> Void)?
 
     @ViewBuilder var body: some View {
         switch metadata.template {
@@ -93,64 +94,23 @@ struct RegisterCardPreview: View {
         if case .image(let imageData) = preview {
             data = imageData
         }
-        return ZStack {
-            Color(red: 0.97, green: 0.97, blue: 0.975)
-            if let data, let image = NSImage(data: data) {
-                Image(nsImage: image)
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFill()
-                    .clipped()
-            } else {
-                Image(systemName: "photo")
-                    .font(.system(size: 28))
-                    .foregroundStyle(Color.secondary.opacity(0.65))
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private var filesPreview: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(Array(metadata.items.prefix(5).enumerated()), id: \.offset) { _, item in
-                    if case .file(let name, let isZip) = item {
-                        HStack(spacing: 6) {
-                            Image(systemName: isZip ? "zipper.page" : "text.rectangle.page")
-                                .font(.system(size: 12, weight: .medium))
-                            Text(name)
-                                .font(.system(size: 11, weight: .medium))
-                                .lineLimit(1)
-                        }
-                        .foregroundStyle(Color.black.opacity(0.78))
-                    }
+        return GeometryReader { geometry in
+            ZStack {
+                Color(red: 0.97, green: 0.97, blue: 0.975)
+                if let data, let image = NSImage(data: data) {
+                    Image(nsImage: image)
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFill()
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                        .clipped()
+                } else {
+                    Image(systemName: "photo")
+                        .font(.system(size: 28))
+                        .foregroundStyle(Color.secondary.opacity(0.65))
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(10)
         }
-        .background(Color.white)
-    }
-
-    private var mixedPreview: some View {
-        ZStack(alignment: .topLeading) {
-            Color(red: 0.95, green: 0.955, blue: 0.97)
-            ForEach(Array(metadata.items.prefix(2).enumerated()), id: \.offset) {
-                index, item in
-                RegisterCardCompactPreview(item: item)
-                    .padding(9)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .background(Color.white)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .shadow(color: .black.opacity(0.08), radius: 2, y: 1)
-                    .padding(.top, CGFloat(index) * 14)
-                    .padding(.leading, CGFloat(index) * 12)
-                    .padding(.trailing, CGFloat(index) * 4)
-                    .padding(.bottom, CGFloat(index) * 4)
-            }
-        }
-        .padding(8)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func cleanBody<Content: View>(@ViewBuilder content: () -> Content) -> some View {

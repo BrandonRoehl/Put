@@ -56,12 +56,24 @@ struct CommitPlan: Equatable, Sendable {
 enum CommitPlanner {
     static func plan(
         for register: RegisterSnapshot,
-        plainTextOnly: Bool = false
+        plainTextOnly: Bool = false,
+        fileReferences: (any FileReferenceServicing)? = nil
     ) -> CommitPlan? {
         let storedSnapshot = register.capturedSnapshot.flatMap { $0.isEmpty ? nil : $0 }
         let fullSnapshot: PasteboardSnapshot
         if let storedSnapshot {
-            fullSnapshot = storedSnapshot
+            let hasTrackedFiles = !(register.localMetadata?.files.isEmpty ?? true)
+            if hasTrackedFiles {
+                guard let fileReferences,
+                    let resolved = fileReferences.resolvedSnapshot(for: register),
+                    !resolved.isEmpty
+                else {
+                    return nil
+                }
+                fullSnapshot = resolved
+            } else {
+                fullSnapshot = storedSnapshot
+            }
         } else if let text = register.text {
             fullSnapshot = .plainText(text)
         } else {
@@ -72,7 +84,7 @@ enum CommitPlanner {
         var appliedPlainText = false
         if plainTextOnly {
             if let storedSnapshot {
-                if let projection = storedSnapshot.plainTextProjection {
+                if let projection = fullSnapshot.plainTextProjection {
                     snapshot = .plainText(projection)
                     appliedPlainText = true
                 }

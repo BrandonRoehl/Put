@@ -49,6 +49,7 @@ extension RegisterSnapshot {
             sourceAppName: model.sourceAppName,
             snapshotPayload: model.snapshotPayload,
             localPayload: model.localPayload,
+            localMetadataPayload: model.localMetadataPayload,
             isSyncEligible: model.isSyncEligible,
             captureTime: model.captureTime,
             entryTime: model.entryTime,

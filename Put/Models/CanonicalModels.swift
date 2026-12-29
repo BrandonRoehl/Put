@@ -71,6 +71,7 @@ final class Register {
     var sourceAppName: String?
     var snapshotPayload: Data?
     var localPayload: Data?
+    var localMetadataPayload: Data?
     var isSyncEligible: Bool = false
     var captureTime: Date?
     var entryTime: Date?
@@ -85,6 +86,7 @@ final class Register {
         sourceAppName: String? = nil,
         snapshotPayload: Data? = nil,
         localPayload: Data? = nil,
+        localMetadataPayload: Data? = nil,
         isSyncEligible: Bool = false,
         captureTime: Date? = nil,
         entryTime: Date? = nil,
@@ -98,6 +100,7 @@ final class Register {
         self.sourceAppName = sourceAppName
         self.snapshotPayload = snapshotPayload
         self.localPayload = localPayload
+        self.localMetadataPayload = localMetadataPayload
         self.isSyncEligible = isSyncEligible
         self.captureTime = captureTime
         self.entryTime = entryTime

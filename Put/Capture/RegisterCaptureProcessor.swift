@@ -7,17 +7,23 @@ final class RegisterCaptureProcessor {
     var rules: CaptureRules
     let secureInput: any SecureInputProviding
     let byteCap: Int
+    let fileReferences: (any FileReferenceServicing)?
+    let storageModeProvider: () -> FileStorageMode
 
     init(
         store: any PutStore,
         rules: CaptureRules = .standard,
         secureInput: any SecureInputProviding,
-        byteCap: Int = RegisterByteAccounting.maxPersistedBytes
+        byteCap: Int = RegisterByteAccounting.maxPersistedBytes,
+        fileReferences: (any FileReferenceServicing)? = nil,
+        storageModeProvider: @escaping () -> FileStorageMode = { .reference }
     ) {
         self.store = store
         self.rules = rules
         self.secureInput = secureInput
         self.byteCap = byteCap
+        self.fileReferences = fileReferences
+        self.storageModeProvider = storageModeProvider
     }
 
     func process(
@@ -56,25 +62,6 @@ final class RegisterCaptureProcessor {
         guard let snapshotPayload = try? JSONEncoder().encode(snapshot) else {
             return .skipped(.storageFailed)
         }
-        let isLocalOnly = snapshot.containsLocalOnlyContent
-        let register = RegisterSnapshot(
-            id: UUID(),
-            putboardID: PutboardIdentifiers.clipboardHistory,
-            kind: kind,
-            text: plainText,
-            sourceAppBundleID: sourceApp?.bundleID,
-            sourceAppName: sourceApp?.name,
-            snapshotPayload: snapshotPayload,
-            localPayload: nil,
-            isSyncEligible: kind.supportsSync && !isLocalOnly,
-            captureTime: now,
-            entryTime: now,
-            updatedAt: now
-        )
-        let totalBytes = RegisterByteAccounting.persistedBytes(for: register)
-        guard totalBytes <= byteCap else {
-            return .skipped(.tooLarge)
-        }
 
         let history = try store.clipboardHistoryRegisters()
         if let newest = history.first, newest.capturedSnapshot == snapshot {
@@ -92,7 +79,66 @@ final class RegisterCaptureProcessor {
             return .coalesced(newest.id)
         }
 
-        try store.saveRegister(register)
+        let registerID = UUID()
+        var prepared: PreparedFileCapture?
+        if snapshot.containsFileReferences {
+            guard let fileReferences else { return .skipped(.storageFailed) }
+            do {
+                prepared = try fileReferences.prepareCapture(
+                    snapshot: snapshot,
+                    mode: storageModeProvider(),
+                    groupID: registerID
+                )
+            } catch {
+                return .skipped(.storageFailed)
+            }
+        }
+
+        var localMetadataPayload: Data?
+        if let metadata = prepared?.metadata {
+            guard let encoded = try? JSONEncoder().encode(metadata) else {
+                prepared?.rollback()
+                return .skipped(.storageFailed)
+            }
+            localMetadataPayload = encoded
+        }
+
+        let isLocalOnly =
+            snapshot.containsLocalOnlyContent || prepared?.metadata != nil
+        let register = RegisterSnapshot(
+            id: registerID,
+            putboardID: PutboardIdentifiers.clipboardHistory,
+            kind: kind,
+            text: plainText,
+            sourceAppBundleID: sourceApp?.bundleID,
+            sourceAppName: sourceApp?.name,
+            snapshotPayload: snapshotPayload,
+            localPayload: nil,
+            localMetadataPayload: localMetadataPayload,
+            isSyncEligible: kind.supportsSync && !isLocalOnly,
+            captureTime: now,
+            entryTime: now,
+            updatedAt: now
+        )
+        guard RegisterByteAccounting.persistedBytes(for: register) <= byteCap else {
+            prepared?.rollback()
+            return .skipped(.tooLarge)
+        }
+
+        if let prepared {
+            do {
+                try prepared.commit()
+            } catch {
+                prepared.rollback()
+                return .skipped(.storageFailed)
+            }
+        }
+        do {
+            try store.saveRegister(register)
+        } catch {
+            prepared?.cleanupAfterFailedSave()
+            throw error
+        }
         try store.trimClipboardHistory()
         return .captured(register.id)
     }

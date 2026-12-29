@@ -15,7 +15,14 @@ struct ClipboardHistoryStrip: View {
                                 register: register,
                                 isSelected: store.selectedRegisterID == register.id,
                                 plainTextModifierGlyph: store.isPlainTextModifierHeld
-                                    ? store.plainTextModifier.displayGlyph : nil
+                                    ? store.plainTextModifier.displayGlyph : nil,
+                                missingReferences: store.missingReferences(for: register.id),
+                                onLocate: { referenceIndex in
+                                    store.presentLocatePanel(
+                                        registerID: register.id,
+                                        referenceIndex: referenceIndex
+                                    )
+                                }
                             ) {
                                 store.commit(registerID: register.id)
                             }

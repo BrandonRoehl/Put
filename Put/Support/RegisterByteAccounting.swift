@@ -8,12 +8,16 @@ enum RegisterByteAccounting {
         snapshotPayload: Data?,
         localPayload: Data?,
         text: String?,
+        localMetadataPayload: Data? = nil,
+        managedBytes: Int = 0,
         additionalManagedBytes: Int = 0
     ) -> Int {
         persistedBytes(
             snapshotPayloadBytes: snapshotPayload?.count ?? 0,
             localPayloadBytes: localPayload?.count ?? 0,
             textBytes: text?.utf8.count ?? 0,
+            localMetadataBytes: localMetadataPayload?.count ?? 0,
+            managedBytes: managedBytes,
             additionalManagedBytes: additionalManagedBytes
         )
     }
@@ -22,9 +26,12 @@ enum RegisterByteAccounting {
         snapshotPayloadBytes: Int,
         localPayloadBytes: Int,
         textBytes: Int,
+        localMetadataBytes: Int = 0,
+        managedBytes: Int = 0,
         additionalManagedBytes: Int = 0
     ) -> Int {
-        snapshotPayloadBytes + localPayloadBytes + textBytes + additionalManagedBytes
+        snapshotPayloadBytes + localPayloadBytes + textBytes + localMetadataBytes + managedBytes
+            + additionalManagedBytes
     }
 
     static func persistedBytes(
@@ -32,10 +39,13 @@ enum RegisterByteAccounting {
         additionalManagedBytes: Int = 0
     ) -> Int {
         persistedBytes(
-            snapshotPayload: register.snapshotPayload,
-            localPayload: register.localPayload,
-            text: register.text
-        ) + persistedFieldBytes(for: register) + additionalManagedBytes
+            snapshotPayloadBytes: register.snapshotPayload?.count ?? 0,
+            localPayloadBytes: register.localPayload?.count ?? 0,
+            textBytes: register.text?.utf8.count ?? 0,
+            localMetadataBytes: register.localMetadataPayload?.count ?? 0,
+            managedBytes: register.managedByteCount,
+            additionalManagedBytes: additionalManagedBytes
+        ) + persistedFieldBytes(for: register)
     }
 
     static func persistedFieldBytes(for register: RegisterSnapshot) -> Int {
@@ -48,12 +58,16 @@ enum RegisterByteAccounting {
         snapshotPayload: Data?,
         localPayload: Data?,
         text: String?,
+        localMetadataPayload: Data? = nil,
+        managedBytes: Int = 0,
         limit: Int = maxPersistedBytes
     ) -> Bool {
         persistedBytes(
             snapshotPayload: snapshotPayload,
             localPayload: localPayload,
-            text: text
+            text: text,
+            localMetadataPayload: localMetadataPayload,
+            managedBytes: managedBytes
         ) > limit
     }
 }

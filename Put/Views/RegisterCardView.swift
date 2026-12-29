@@ -6,6 +6,8 @@ struct RegisterCardView: View {
     let register: RegisterSnapshot
     let isSelected: Bool
     var plainTextModifierGlyph: String? = nil
+    var missingReferences: [MissingFileReference] = []
+    var onLocate: ((Int) -> Void)? = nil
     let onCommit: () -> Void
 
     @State private var isHovered = false
@@ -17,7 +19,8 @@ struct RegisterCardView: View {
     private var metadata: RegisterCardMetadata {
         RegisterCardMetadata.make(
             for: register,
-            plainTextModifierGlyph: plainTextModifierGlyph
+            plainTextModifierGlyph: plainTextModifierGlyph,
+            missingReferences: missingReferences
         )
     }
 
@@ -54,12 +57,19 @@ struct RegisterCardView: View {
             isHovered = hovering
         }
         .onTapGesture {
+            guard !metadata.hasMissingReference else { return }
             onCommit()
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(Text(metadata.accessibilityLabel))
-        .accessibilityHint(Text("Click to put on the system clipboard"))
+        .accessibilityHint(
+            Text(
+                metadata.hasMissingReference
+                    ? "Locate missing files before pasting"
+                    : "Click to put on the system clipboard"
+            )
+        )
     }
 
     private var header: some View {
@@ -90,7 +100,7 @@ struct RegisterCardView: View {
     }
 
     private var preview: some View {
-        RegisterCardPreview(register: register, metadata: metadata)
+        RegisterCardPreview(register: register, metadata: metadata, onLocate: onLocate)
     }
 
     private var footer: some View {

@@ -14,7 +14,12 @@ enum RegisterCardPreviewItem: Equatable, Sendable {
     case richText(Data?, plainText: String)
     case link(String)
     case image(Data?)
-    case file(name: String, isZip: Bool)
+    case file(
+        name: String,
+        isZip: Bool,
+        isMissing: Bool = false,
+        missingReferenceIndex: Int? = nil
+    )
 }
 
 /// Pure card presentation metadata derived from a Register and its snapshot.
@@ -29,11 +34,14 @@ struct RegisterCardMetadata: Equatable, Sendable {
     var plainProjectionCharacterCount: Int?
     var accessibilityLabel: String
     var isMultiItem: Bool
+    var missingReferences: [MissingFileReference]
+    var hasMissingReference: Bool
 
     static func make(
         for register: RegisterSnapshot,
         plainTextModifierGlyph: String? = nil,
-        missingFileNames: [String] = []
+        missingFileNames: [String] = [],
+        missingReferences: [MissingFileReference] = []
     ) -> RegisterCardMetadata {
         let snapshot = register.capturedSnapshot
         let snapshotItems = snapshot?.items ?? []
@@ -42,7 +50,12 @@ struct RegisterCardMetadata: Equatable, Sendable {
         let isMultiItem = itemCount > 1
         let allFiles = snapshot?.allItemsAreFiles == true
         let allImages = snapshot?.allItemsAreImages == true
-        let firstFileName = snapshotItems.first?.firstFileURL?.lastPathComponent
+        let metadata = register.localMetadata
+        let fileCount = snapshot?.fileCount ?? 0
+        let imageCount = snapshot?.imageCount ?? 0
+        let firstFileName =
+            metadata?.files.first?.displayName
+            ?? snapshotItems.first?.firstFileURL?.lastPathComponent
         let isZip = firstFileName?.lowercased().hasSuffix(".zip") == true
 
         let baseLabel: String
@@ -61,15 +74,16 @@ struct RegisterCardMetadata: Equatable, Sendable {
             baseLabel = "Image"
             baseSymbol = "photo"
         case .files:
-            baseLabel = isMultiItem ? "Files" : "File"
-            if isMultiItem {
+            let multipleFiles = fileCount > 1
+            baseLabel = multipleFiles ? "Files" : "File"
+            if multipleFiles {
                 baseSymbol = "book.pages"
             } else {
                 baseSymbol = isZip ? "zipper.page" : "text.rectangle.page"
             }
         }
 
-        let hasMissing = !missingFileNames.isEmpty
+        let hasMissing = !missingFileNames.isEmpty || !missingReferences.isEmpty
         let kindLabel = hasMissing ? "Missing File" : baseLabel
         let symbolName = hasMissing ? "questionmark.text.page" : baseSymbol
         let projection = snapshot?.plainTextProjection ?? register.text
@@ -78,8 +92,8 @@ struct RegisterCardMetadata: Equatable, Sendable {
             kind: kind,
             itemCount: itemCount,
             snapshot: snapshot,
-            allFiles: allFiles,
-            allImages: allImages,
+            fileCount: fileCount,
+            imageCount: imageCount,
             characterCount: characterCount ?? 0
         )
 
@@ -98,8 +112,11 @@ struct RegisterCardMetadata: Equatable, Sendable {
             }
         }
 
-        let items = previewItems(
+        let items = RegisterCardPreviewItemBuilder.make(
             snapshotItems: snapshotItems,
+            metadata: metadata,
+            missingReferences: missingReferences,
+            missingFileNames: missingFileNames,
             fallbackText: register.text
         )
         let appName = register.sourceAppName ?? "Unknown app"
@@ -113,7 +130,9 @@ struct RegisterCardMetadata: Equatable, Sendable {
             plainTextModifierGlyph: plainTextModifierGlyph,
             plainProjectionCharacterCount: characterCount,
             accessibilityLabel: "\(kindLabel), \(footerText), \(appName)",
-            isMultiItem: isMultiItem
+            isMultiItem: isMultiItem,
+            missingReferences: missingReferences,
+            hasMissingReference: hasMissing
         )
     }
 
@@ -121,61 +140,34 @@ struct RegisterCardMetadata: Equatable, Sendable {
         kind: RegisterKind,
         itemCount: Int,
         snapshot: PasteboardSnapshot?,
-        allFiles: Bool,
-        allImages: Bool,
+        fileCount: Int,
+        imageCount: Int,
         characterCount: Int
     ) -> String {
         if itemCount == 0 {
             return "\(characterCount) characters"
         }
+        let allFiles = snapshot?.allItemsAreFiles == true
+        let allImages = snapshot?.allItemsAreImages == true
+        if allFiles {
+            let count = max(fileCount, 1)
+            return count == 1 ? "1 file" : "\(count) files"
+        }
+        if allImages {
+            let count = max(imageCount, 1)
+            return count == 1 ? "1 image" : "\(count) images"
+        }
         if itemCount == 1 {
             switch kind {
             case .files:
-                return "1 file"
+                let count = max(fileCount, 1)
+                return count == 1 ? "1 file" : "\(count) files"
             case .image:
                 return "1 image"
             case .text, .richText, .link:
                 return "\(characterCount) characters"
             }
         }
-        if allFiles {
-            return "\(max(snapshot?.fileCount ?? 0, itemCount)) files"
-        }
-        if allImages {
-            return "\(max(snapshot?.imageCount ?? 0, itemCount)) images"
-        }
         return "\(itemCount) items"
-    }
-
-    private static func previewItems(
-        snapshotItems: [PasteboardItemSnapshot],
-        fallbackText: String?
-    ) -> [RegisterCardPreviewItem] {
-        guard !snapshotItems.isEmpty else {
-            return fallbackText.map { [.text($0)] } ?? []
-        }
-        return snapshotItems.map { item in
-            switch RegisterKindClassifier.kind(for: item) {
-            case .text, nil:
-                return .text(item.plainTextFallback ?? "")
-            case .richText:
-                let richText = item.richText ?? RichTextCodec.snapshot(for: item)
-                return .richText(
-                    richText?.attributedStringData,
-                    plainText: richText?.plainText ?? item.plainTextFallback ?? ""
-                )
-            case .link:
-                let urlText =
-                    item.firstNonFileURL?.absoluteString
-                    ?? item.plainTextFallback?.trimmingCharacters(in: .whitespacesAndNewlines)
-                    ?? ""
-                return .link(urlText)
-            case .image:
-                return .image(item.data(forTypes: PasteboardTypeName.imageTypes))
-            case .files:
-                let name = item.firstFileURL?.lastPathComponent ?? "File"
-                return .file(name: name, isZip: name.lowercased().hasSuffix(".zip"))
-            }
-        }
     }
 }
