@@ -5,6 +5,7 @@ import SwiftUI
 struct SettingsShortcutsView: View {
     let model: ShortcutsSettingsModel
     @State private var keyMonitor: Any?
+    @FocusState private var recordingFocus: HotKeyAction?
 
     var body: some View {
         Form {
@@ -19,7 +20,8 @@ struct SettingsShortcutsView: View {
                 Text(ShortcutsPresentation.globalSectionTitle)
             } footer: {
                 Text(
-                    "Global shortcuts use Carbon and work without Accessibility or Input Monitoring."
+                    "Global shortcuts use Carbon and work without Accessibility "
+                        + "or Input Monitoring."
                 )
             }
             Section {
@@ -59,6 +61,20 @@ struct SettingsShortcutsView: View {
         .formStyle(.grouped)
         .onChange(of: model.recordingAction) { _, action in
             updateKeyMonitor(isRecording: action != nil)
+            if action == nil {
+                recordingFocus = nil
+            }
+        }
+        .onChange(of: recordingFocus) { _, focused in
+            if model.recordingAction != nil, focused != model.recordingAction {
+                model.cancelRecording()
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) {
+            _ in
+            if model.recordingAction != nil {
+                model.cancelRecording()
+            }
         }
         .onDisappear {
             removeKeyMonitor()
@@ -72,6 +88,7 @@ struct SettingsShortcutsView: View {
             Spacer(minLength: 12)
             Button {
                 model.beginRecording(for: row.action)
+                recordingFocus = row.action
             } label: {
                 Text(row.value)
                     .font(.system(size: 12, weight: row.isRecording ? .semibold : .regular))
@@ -99,6 +116,8 @@ struct SettingsShortcutsView: View {
                     }
             }
             .buttonStyle(.plain)
+            .focusable()
+            .focused($recordingFocus, equals: row.action)
             .accessibilityLabel("\(row.title) shortcut")
             .accessibilityValue(row.value)
             Button(ShortcutsPresentation.clearButtonTitle) {
@@ -142,7 +161,11 @@ struct SettingsShortcutsView: View {
         removeKeyMonitor()
         guard isRecording else { return }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            guard model.recordingAction != nil else { return event }
+            guard let recordingAction = model.recordingAction,
+                recordingFocus == recordingAction
+            else {
+                return event
+            }
             model.handleRecordedKey(keyCode: event.keyCode, modifierFlags: event.modifierFlags)
             return nil
         }
