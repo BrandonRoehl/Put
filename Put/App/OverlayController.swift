@@ -3,8 +3,30 @@ import Carbon
 import QuartzCore
 import SwiftUI
 
+struct OverlayMouseDown: Equatable, Sendable {
+    let timestamp: TimeInterval
+    let location: CGPoint
+
+    init(timestamp: TimeInterval, location: CGPoint) {
+        self.timestamp = timestamp
+        self.location = location
+    }
+
+    init(_ event: NSEvent) {
+        self.timestamp = event.timestamp
+        if let window = event.window {
+            self.location = window.convertPoint(toScreen: event.locationInWindow)
+        } else {
+            self.location = event.locationInWindow
+        }
+    }
+}
+
 /// Owns the Putboard overlay panel, placement, keyboard handling, and commit flow.
 final class OverlayController: NSObject {
+    private static let mouseDownEventMask: NSEvent.EventTypeMask = [
+        .leftMouseDown, .rightMouseDown, .otherMouseDown,
+    ]
     private static let quickPasteKeyCodes: [UInt16: Int] = [
         UInt16(kVK_ANSI_1): 1,
         UInt16(kVK_ANSI_2): 2,
@@ -36,9 +58,13 @@ final class OverlayController: NSObject {
         }
     }
     var modifierFlagsProvider: () -> NSEvent.ModifierFlags
+    private let now: () -> TimeInterval
     private var panel: OverlayPanel?
     private var globalMouseMonitor: Any?
     private var localKeyMonitor: Any?
+    private var outsideGestureGlobalMonitor: Any?
+    private var outsideGestureLocalMonitor: Any?
+    private var pendingOutsideDismissal: OverlayMouseDown?
     private var observesAppActivation = false
     private var previousApplication: NSRunningApplication?
 
@@ -53,7 +79,8 @@ final class OverlayController: NSObject {
         modifierFlagsProvider: @escaping () -> NSEvent.ModifierFlags = {
             NSEvent.modifierFlags
         },
-        quickPasteRegistrar: (any HotKeyRegistering)? = nil
+        quickPasteRegistrar: (any HotKeyRegistering)? = nil,
+        now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
     ) {
         self.store = store
         self.menuController = menuController
@@ -63,6 +90,7 @@ final class OverlayController: NSObject {
         self.plainTextModifier = plainTextModifier
         self.quickPasteModifier = quickPasteModifier
         self.modifierFlagsProvider = modifierFlagsProvider
+        self.now = now
         super.init()
         store.plainTextModifier = plainTextModifier
         store.quickPasteModifier = quickPasteModifier
@@ -87,6 +115,33 @@ final class OverlayController: NSObject {
         }
     }
 
+    func handleReopen() {
+        if consumePendingOutsideDismissal() { return }
+        toggle()
+    }
+
+    func handleStatusItemClick() {
+        if consumePendingOutsideDismissal() { return }
+        toggle()
+    }
+
+    /// Handles mouse-down events outside the overlay panel, including clicks in
+    /// Put's own windows while the global monitor does not see them.
+    func handleOutsideMouseDown(_ mouseDown: OverlayMouseDown) {
+        if isOpen {
+            hidePanel()
+            pendingOutsideDismissal = mouseDown
+            installOutsideGestureMonitors()
+            return
+        }
+        guard let pendingOutsideDismissal else { return }
+        if isContinuation(of: pendingOutsideDismissal, mouseDown) {
+            self.pendingOutsideDismissal = mouseDown
+        } else {
+            clearOutsideInteraction()
+        }
+    }
+
     func showNextPutboard() {
         if !isOpen {
             present()
@@ -102,6 +157,7 @@ final class OverlayController: NSObject {
     }
 
     func present(preferClipboardHistory: Bool = false) {
+        clearOutsideInteraction()
         if let frontmost = NSWorkspace.shared.frontmostApplication,
             frontmost.processIdentifier != ProcessInfo.processInfo.processIdentifier
         {
@@ -138,14 +194,86 @@ final class OverlayController: NSObject {
     }
 
     func dismiss() {
+        clearOutsideInteraction()
+        hidePanel()
+    }
+
+    private func hidePanel() {
         quickPasteHotKeys?.overlayDidClose()
-        guard let panel else {
-            store.markDismissed()
-            return
-        }
         removeDismissMonitors()
-        panel.orderOut(nil)
+        panel?.orderOut(nil)
         store.markDismissed()
+    }
+
+    private func consumePendingOutsideDismissal() -> Bool {
+        guard let pendingOutsideDismissal else { return false }
+        let lifetime = max(NSEvent.doubleClickInterval * 2, 2)
+        guard now() - pendingOutsideDismissal.timestamp <= lifetime else {
+            clearOutsideInteraction()
+            return false
+        }
+        clearOutsideInteraction()
+        return true
+    }
+
+    private func isContinuation(
+        of previous: OverlayMouseDown,
+        _ next: OverlayMouseDown
+    ) -> Bool {
+        guard next.timestamp >= previous.timestamp,
+            next.timestamp - previous.timestamp <= NSEvent.doubleClickInterval
+        else {
+            return false
+        }
+        let distance = hypot(
+            next.location.x - previous.location.x,
+            next.location.y - previous.location.y
+        )
+        return distance <= 6
+    }
+
+    private func installOutsideGestureMonitors() {
+        removeOutsideGestureMonitors()
+        outsideGestureGlobalMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: Self.mouseDownEventMask
+        ) { [weak self] event in
+            let mouseDown = OverlayMouseDown(event)
+            Self.onMainThread { [weak self] in
+                self?.handleOutsideMouseDown(mouseDown)
+            }
+        }
+        outsideGestureLocalMonitor = NSEvent.addLocalMonitorForEvents(
+            matching: Self.mouseDownEventMask
+        ) { [weak self] event in
+            self?.handleOutsideMouseDown(OverlayMouseDown(event))
+            return event
+        }
+    }
+
+    private func removeOutsideGestureMonitors() {
+        if let outsideGestureGlobalMonitor {
+            NSEvent.removeMonitor(outsideGestureGlobalMonitor)
+            self.outsideGestureGlobalMonitor = nil
+        }
+        if let outsideGestureLocalMonitor {
+            NSEvent.removeMonitor(outsideGestureLocalMonitor)
+            self.outsideGestureLocalMonitor = nil
+        }
+    }
+
+    private func clearOutsideInteraction() {
+        pendingOutsideDismissal = nil
+        removeOutsideGestureMonitors()
+    }
+
+    private nonisolated static func onMainThread(_ body: @escaping @MainActor () -> Void) {
+        if Thread.isMainThread {
+            MainActor.assumeIsolated(body)
+        } else {
+            Task { @MainActor in
+                body()
+            }
+        }
     }
 
     func handleEscape() {
@@ -205,19 +333,30 @@ final class OverlayController: NSObject {
     private func installDismissMonitors() {
         removeDismissMonitors()
         globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(
-            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
-        ) { [weak self] _ in
-            Task { self?.dismiss() }
+            matching: Self.mouseDownEventMask
+        ) { [weak self] event in
+            let mouseDown = OverlayMouseDown(event)
+            Self.onMainThread { [weak self] in
+                self?.handleOutsideMouseDown(mouseDown)
+            }
         }
         localKeyMonitor = NSEvent.addLocalMonitorForEvents(
-            matching: [.keyDown, .keyUp, .flagsChanged, .leftMouseDown, .rightMouseDown]
+            matching: [
+                .keyDown, .keyUp, .flagsChanged, .leftMouseDown, .rightMouseDown, .otherMouseDown,
+            ]
         ) { [weak self] event in
             guard let self else { return event }
             switch event.type {
             case .flagsChanged:
                 self.store.updateModifierFlags(event.modifierFlags)
                 return event
-            case .keyUp, .leftMouseDown, .rightMouseDown:
+            case .leftMouseDown, .rightMouseDown, .otherMouseDown:
+                self.store.updateModifierFlags(event.modifierFlags)
+                if event.window !== self.panel {
+                    self.handleOutsideMouseDown(OverlayMouseDown(event))
+                }
+                return event
+            case .keyUp:
                 self.store.updateModifierFlags(event.modifierFlags)
                 return event
             case .keyDown:
@@ -308,7 +447,9 @@ final class OverlayController: NSObject {
             return
         }
         if application.processIdentifier != ProcessInfo.processInfo.processIdentifier {
-            dismiss()
+            guard isOpen else { return }
+            hidePanel()
+            clearOutsideInteraction()
         }
     }
 }

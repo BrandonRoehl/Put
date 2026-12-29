@@ -138,15 +138,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             quickPasteRegistrar: hotKeyCenter
         )
         self.overlayController = overlayController
+        menuController.onMenuAction = { [weak overlayController] in
+            overlayController?.dismiss()
+        }
         overlayStore.onCommit = { [weak overlayController] register in
             overlayController?.commit(register)
         }
 
         let statusItemController = StatusItemController(
             menuController: menuController,
-            isVisible: (try? store.showMenuBarIcon()) ?? GeneralSettingDefaults.showMenuBarIcon
+            isVisible: (try? store.showMenuBarIcon()) ?? GeneralSettingDefaults.showMenuBarIcon,
+            onDismissOverlay: { [weak overlayController] in
+                overlayController?.dismiss()
+            }
         ) { [weak overlayController] in
-            overlayController?.toggle()
+            overlayController?.handleStatusItemClick()
         }
         self.statusItemController = statusItemController
 
@@ -213,6 +219,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidBecomeActive(_ notification: Notification) {
         syncSettingsModel?.refreshNow()
+    }
+
+    func applicationShouldHandleReopen(
+        _ sender: NSApplication,
+        hasVisibleWindows flag: Bool
+    ) -> Bool {
+        overlayController?.handleReopen()
+        return false
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

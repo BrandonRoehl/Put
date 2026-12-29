@@ -8,7 +8,8 @@ The **Putboard overlay** is the borderless panel opened by Activate Put, the men
 - Background uses Liquid Glass (Exposé-style); rounded top corners; fixed height `clamp(screenHeight / 3, 300, 420)` pt.
 - The previously active app stays frontmost/focused; the overlay becomes key for keyboard input without activating Put in the Dock (Put is a menu-bar agent, no Dock icon).
 - Appears with fade/slide; slide is suppressed when Reduce Motion is enabled.
-- Esc or clicking outside dismisses; pressing Activate Put or the menu bar icon while open toggles it closed.
+- Esc, Activate Put, the menu bar icon, manual app reopen, or any mouse-down outside the overlay panel dismisses it. Outside mouse-downs include other apps, the desktop, Dock, Put's own Settings/About windows, and Put's menus; drags beginning outside count because they start with a mouse-down. Scrolling, hovering, and keyboard input do not dismiss an open overlay.
+- Pressing the menu-bar icon's left button while open closes the overlay once; right-click/control-click dismisses it and shows the app menu. Manual reopen follows the overlay toggle: it opens a closed overlay without taking focus and closes an overlay that was open when the app was clicked.
 - Closing resets search, clears selection, and resets scroll. Reopening shows the last viewed Putboard, scrolled to the left with the first card selected.
 - Selection outline: accent-purple focus ring (`#8055E9`) around the selected card.
 

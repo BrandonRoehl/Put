@@ -23,6 +23,7 @@ The app-shell ticket wires About, Help, Quit, and ellipsis immediately and never
 ## Launch behavior
 
 - Manual launch (Finder, Spotlight, Launchpad, Xcode run): Put starts, adds the menu bar item, and opens the Putboard overlay once so the user sees it launch.
+- Manual reopen of the running app (Finder `.app`, Spotlight, Launchpad, `open -a Put`, Xcode run) performs the overlay toggle: closed opens without taking focus; open at the triggering click dismisses and stays closed. The click that dismisses the overlay is an outside interaction, so a subsequent unrelated dismissal means the next reopen opens the overlay.
 - Background/login launch (Launch Put on system startup via `SMAppService.mainApp`): Put only adds the menu bar item and does not open the Putboard overlay.
 - Launch reason is captured at `applicationDidFinishLaunching` from the Apple event (`kAEOpenApplication` with `keyAELaunchedAsLogInItem`).
 - There is no first-launch onboarding screen and no automatic overlay on background launch.
