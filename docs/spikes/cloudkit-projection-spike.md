@@ -24,7 +24,7 @@ ADR decision was changed.
 
 ### Models
 
-Canonical schema (`CanonicalSchema` in `Put/Models/CanonicalModels.swift`):
+Canonical schema (`CanonicalSchema` in `Put/Models/Storage/CanonicalModels.swift`):
 
 | Model | Purpose | Key fields |
 | --- | --- | --- |
@@ -32,7 +32,7 @@ Canonical schema (`CanonicalSchema` in `Put/Models/CanonicalModels.swift`):
 | `Register` | Canonical snapshot record | `id: UUID`, `putboardID: UUID?` (stable-ID ownership), `kindRawValue`, `text`, `localPayload: Data?`, `isSyncEligible`, `captureTime`, `entryTime`, `updatedAt` |
 | `AppSetting` | Local settings, including history capacity | `key`, `value`, `updatedAt` |
 
-Projection schema (`ProjectionSchema` in `Put/Models/ProjectedModels.swift`):
+Projection schema (`ProjectionSchema` in `Put/Models/Storage/ProjectedModels.swift`):
 
 | Model | Purpose | Key fields |
 | --- | --- | --- |
@@ -44,12 +44,12 @@ All stored attributes are optional or have defaults; there are no relationships 
 constraints. `ProjectedRegister` structurally has no local payload, Source-app, or eligibility
 flag, and `ProjectionSchema` has no generic setting model, so local-only payloads and non-capacity
 settings cannot enter the projection. Future tickets can extend the snapshot DTOs in
-`Put/Models/Snapshots.swift` and both schemas with additional optional/defaulted attributes
+`Put/Models/Snapshots/Snapshots.swift` and both schemas with additional optional/defaulted attributes
 without changing the container topology.
 
 ### Seams
 
-- `PutStore` (`Put/Stores/PutStore.swift`) is the canonical-store protocol for capture/UI code:
+- `PutStore` (`Put/Stores/PutStore/PutStore.swift`) is the canonical-store protocol for capture/UI code:
   Putboard/Register CRUD by stable ID, setting read/write, history capacity, `projectionSnapshot()`,
   and idempotent `applyRemote*` methods. `SwiftDataPutStore` is the SwiftData implementation.
 - `PutStoreConfiguration.canonical(...)` always passes `cloudKitDatabase: .none`.
