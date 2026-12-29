@@ -5,6 +5,7 @@ import SwiftUI
 struct SettingsShortcutsView: View {
     let model: ShortcutsSettingsModel
     @State private var keyMonitor: Any?
+    @State private var hostWindowNumber: Int?
     @FocusState private var recordingFocus: HotKeyAction?
 
     var body: some View {
@@ -59,14 +60,21 @@ struct SettingsShortcutsView: View {
             }
         }
         .formStyle(.grouped)
+        .background(WindowNumberReader { hostWindowNumber = $0 })
         .onChange(of: model.recordingAction) { _, _ in
             reconcileRecordingState()
         }
         .onChange(of: recordingFocus) { _, _ in
             reconcileRecordingState()
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) {
-            _ in
+        .onReceive(
+            NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)
+        ) { notification in
+            guard let window = notification.object as? NSWindow,
+                window.windowNumber == hostWindowNumber
+            else {
+                return
+            }
             if model.recordingAction != nil {
                 model.cancelRecording()
             }
@@ -185,5 +193,28 @@ struct SettingsShortcutsView: View {
             NSEvent.removeMonitor(keyMonitor)
             self.keyMonitor = nil
         }
+    }
+}
+
+private struct WindowNumberReader: NSViewRepresentable {
+    let onWindowNumber: (Int?) -> Void
+
+    func makeNSView(context: Context) -> WindowNumberReportingView {
+        let view = WindowNumberReportingView()
+        view.onWindowNumber = onWindowNumber
+        return view
+    }
+
+    func updateNSView(_ nsView: WindowNumberReportingView, context: Context) {
+        nsView.onWindowNumber = onWindowNumber
+    }
+}
+
+private final class WindowNumberReportingView: NSView {
+    var onWindowNumber: ((Int?) -> Void)?
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        onWindowNumber?(window?.windowNumber)
     }
 }

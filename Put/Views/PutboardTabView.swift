@@ -75,7 +75,7 @@ struct PutboardTabView: View {
             guard !isEditing else { return }
             store.selectPutboard(id: board.id)
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: isEditing ? .contain : .combine)
         .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
     }
 
