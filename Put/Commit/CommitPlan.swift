@@ -35,6 +35,7 @@ struct ToastSpec: Equatable, Sendable {
 
 enum CommitAction: Equatable, Sendable {
     case copyOnly(ToastSpec)
+    case directPaste
 }
 
 /// Pure plan for committing a Register back to the system pasteboard.
@@ -54,11 +55,18 @@ struct CommitPlan: Equatable, Sendable {
 
 /// Plans commits without touching the pasteboard or UI.
 enum CommitPlanner {
+    static func action(for availability: DirectPasteAvailability) -> CommitAction {
+        availability.allowsDirectPaste ? .directPaste : .copyOnly(.copyOnly)
+    }
+
     static func plan(
         for register: RegisterSnapshot,
         plainTextOnly: Bool = false,
-        fileReferences: (any FileReferenceServicing)? = nil
+        fileReferences: (any FileReferenceServicing)? = nil,
+        directPaste: DirectPasteAvailability = .unavailable,
+        backgroundCapturePaused: Bool = false
     ) -> CommitPlan? {
+        _ = backgroundCapturePaused
         let storedSnapshot = register.capturedSnapshot.flatMap { $0.isEmpty ? nil : $0 }
         let fullSnapshot: PasteboardSnapshot
         if let storedSnapshot {
@@ -83,7 +91,7 @@ enum CommitPlanner {
         var snapshot = fullSnapshot
         var appliedPlainText = false
         if plainTextOnly {
-            if let storedSnapshot {
+            if storedSnapshot != nil {
                 if let projection = fullSnapshot.plainTextProjection {
                     snapshot = .plainText(projection)
                     appliedPlainText = true
@@ -97,7 +105,7 @@ enum CommitPlanner {
             registerID: register.id,
             pasteboardSnapshot: snapshot,
             isPlainTextOnly: appliedPlainText,
-            action: .copyOnly(.copyOnly)
+            action: action(for: directPaste)
         )
     }
 }
@@ -112,7 +120,7 @@ protocol ToastPresenting: AnyObject {
     func show(_ spec: ToastSpec)
 }
 
-/// Executes a copy-only commit and records the exact resulting pasteboard change count.
+/// Executes a commit write, records the exact resulting change count, and presents toast specs.
 @MainActor
 final class CommitExecutor {
     private let pasteboard: any PasteboardAdapter
@@ -129,17 +137,32 @@ final class CommitExecutor {
         self.recordOwnWrite = recordOwnWrite
     }
 
+    /// Writes the planned payload and records its exact change count without presenting a toast.
+    @discardableResult
+    func write(
+        _ plan: CommitPlan,
+        beforeCompletion: (() -> Void)? = nil
+    ) throws -> CommitOutcome {
+        let changeCount = try pasteboard.write(plan.pasteboardSnapshot)
+        recordOwnWrite(changeCount)
+        beforeCompletion?()
+        return CommitOutcome(plan: plan, changeCount: changeCount)
+    }
+
+    func show(_ spec: ToastSpec) {
+        toastPresenter.show(spec)
+    }
+
+    /// Writes and presents the copy-only toast; Direct Paste commits present no toast here.
     @discardableResult
     func execute(
         _ plan: CommitPlan,
         beforeToast: (() -> Void)? = nil
     ) throws -> CommitOutcome {
-        let changeCount = try pasteboard.write(plan.pasteboardSnapshot)
-        recordOwnWrite(changeCount)
-        beforeToast?()
+        let outcome = try write(plan, beforeCompletion: beforeToast)
         if case .copyOnly(let toast) = plan.action {
             toastPresenter.show(toast)
         }
-        return CommitOutcome(plan: plan, changeCount: changeCount)
+        return outcome
     }
 }
