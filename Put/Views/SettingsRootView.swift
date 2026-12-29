@@ -1,3 +1,4 @@
+import Observation
 import SwiftUI
 
 /// Shared Settings chrome header, tab bar, footer, and help popover.
@@ -6,8 +7,10 @@ struct SettingsRootView: View {
     let shortcutsModel: ShortcutsSettingsModel
     let rulesModel: CaptureRulesModel
     let syncModel: SyncSettingsModel
-    @State private var selectedTab: SettingsTab = SettingsChrome.defaultTab
+    @Bindable var presentation: SettingsPresentationModel
     @State private var showsHelp = false
+
+    private var selectedTab: SettingsTab { presentation.selectedTab }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -32,7 +35,7 @@ struct SettingsRootView: View {
             HStack(spacing: 6) {
                 ForEach(SettingsTab.allCases) { tab in
                     SettingsTabButton(tab: tab, isSelected: selectedTab == tab) {
-                        selectedTab = tab
+                        presentation.selectedTab = tab
                         showsHelp = false
                     }
                 }

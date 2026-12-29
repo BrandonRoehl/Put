@@ -1,27 +1,24 @@
 import AppKit
 import Foundation
-import SwiftUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var overlayStore: OverlayStore?
     private var menuController: AppMenuController?
-    private var overlayController: OverlayController?
+    var overlayController: OverlayController?
     private var statusItemController: StatusItemController?
-    private var clipboardMonitor: ClipboardMonitor?
-    private var pasteboardAccessController: PasteboardAccessController?
+    var clipboardMonitor: ClipboardMonitor?
+    var pasteboardAccessController: PasteboardAccessController?
     private var toastController: ToastController?
     private var hotKeyCenter: GlobalHotKeyCenter?
     private var directPaste: DirectPasteCoordinator?
     private var generalSettingsModel: GeneralSettingsModel?
     private var captureRulesModel: CaptureRulesModel?
     private var shortcutsSettingsModel: ShortcutsSettingsModel?
-    private var syncSettingsModel: SyncSettingsModel?
-    private var openSettingsAction: (@MainActor () -> Void)?
-    private var launchReason: LaunchReason = .manual
+    var syncSettingsModel: SyncSettingsModel?
+    var settingsSceneHost: SettingsSceneHost?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
-        launchReason = LaunchReason.current()
         let store = Self.makeCanonicalStore()
         do {
             if try store.putboard(id: PutboardIdentifiers.clipboardHistory) == nil {
@@ -187,86 +184,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         self.shortcutsSettingsModel = shortcutsModel
 
-        let settingsScene = NSHostingSceneRepresentation {
-            Settings {
-                SettingsRootView(
-                    generalModel: settingsModel,
-                    shortcutsModel: shortcutsModel,
-                    rulesModel: rulesModel,
-                    syncModel: syncModel
-                )
-            }
-            .windowStyle(.hiddenTitleBar)
-        }
-        NSApplication.shared.addSceneRepresentation(settingsScene)
-        openSettingsAction = { settingsScene.environment.openSettings() }
+        settingsSceneHost = SettingsSceneHost(
+            generalModel: settingsModel,
+            shortcutsModel: shortcutsModel,
+            rulesModel: rulesModel,
+            syncModel: syncModel
+        )
 
         accessController.start()
         monitor.start()
-    }
-
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        if launchReason == .manual {
-            overlayController?.present(preferClipboardHistory: true)
-        }
-        Task { @MainActor [weak self] in
-            await self?.syncSettingsModel?.restoreIfNeeded()
-        }
-    }
-
-    func applicationWillTerminate(_ notification: Notification) {
-        pasteboardAccessController?.stop()
-        clipboardMonitor?.stop()
-    }
-
-    func applicationDidBecomeActive(_ notification: Notification) {
-        syncSettingsModel?.refreshNow()
-    }
-
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        false
-    }
-
-    private func showSettings() {
-        NSApp.activate(ignoringOtherApps: true)
-        openSettingsAction?()
-    }
-
-    private static func managedFilesRoot() -> URL {
-        let base =
-            (try? FileManager.default.url(
-                for: .applicationSupportDirectory,
-                in: .userDomainMask,
-                appropriateFor: nil,
-                create: true
-            )) ?? FileManager.default.temporaryDirectory
-        return base.appendingPathComponent("Put/ManagedFiles", isDirectory: true)
-    }
-
-    private static func makeCanonicalStore() -> SwiftDataPutStore {
-        do {
-            let fileManager = FileManager.default
-            let baseURL = try fileManager.url(
-                for: .applicationSupportDirectory,
-                in: .userDomainMask,
-                appropriateFor: nil,
-                create: true
-            )
-            let directory = baseURL.appendingPathComponent("Put", isDirectory: true)
-            try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-            let storeURL = directory.appendingPathComponent("PutLocal.store")
-            return try SwiftDataPutStore(
-                configuration: PutStoreConfiguration.canonical(url: storeURL)
-            )
-        } catch {
-            NSLog("Put: failed to open persistent store, using in-memory store: \(error)")
-            do {
-                return try SwiftDataPutStore(
-                    configuration: PutStoreConfiguration.canonical(inMemory: true)
-                )
-            } catch {
-                fatalError("Put could not create an in-memory canonical store: \(error)")
-            }
-        }
     }
 }
