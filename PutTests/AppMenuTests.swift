@@ -5,13 +5,18 @@ import Testing
 
 @MainActor
 struct AppMenuTests {
-    @Test func preferencesIsVisibleDisabledAndUnwired() throws {
-        let menu = AppMenuController().makeMenu()
+    @Test func preferencesIsEnabledWiredAndOpensSettings() throws {
+        var opened = 0
+        let controller = AppMenuController { opened += 1 }
+        let menu = controller.makeMenu()
         let preferences = try #require(menu.items.first { $0.title == "Preferences…" })
-        #expect(!preferences.isEnabled)
-        #expect(preferences.action == nil)
+        #expect(preferences.isEnabled)
+        #expect(preferences.action != nil)
+        #expect(preferences.target === controller)
         #expect(preferences.keyEquivalent == ",")
         #expect(preferences.keyEquivalentModifierMask.contains(.command))
+        controller.openPreferences(nil)
+        #expect(opened == 1)
     }
 
     @Test func aboutHelpAndQuitAreEnabled() throws {

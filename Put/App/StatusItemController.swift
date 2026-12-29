@@ -3,20 +3,40 @@ import AppKit
 /// Owns the menu bar status item and its left/right click behavior.
 @MainActor
 final class StatusItemController: NSObject {
-    private let statusItem: NSStatusItem
     private let menuController: AppMenuController
     private let onToggleOverlay: () -> Void
+    private var statusItem: NSStatusItem?
+    private(set) var isVisible: Bool
 
-    init(menuController: AppMenuController, onToggleOverlay: @escaping () -> Void) {
+    init(
+        menuController: AppMenuController,
+        isVisible: Bool = true,
+        onToggleOverlay: @escaping () -> Void
+    ) {
         self.menuController = menuController
         self.onToggleOverlay = onToggleOverlay
-        self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        self.isVisible = isVisible
         super.init()
-        configureButton()
+        if isVisible {
+            installStatusItem()
+        }
     }
 
-    private func configureButton() {
-        guard let button = statusItem.button else { return }
+    /// Hides or shows the menu bar icon; global hotkeys remain independent.
+    func setVisible(_ visible: Bool) {
+        guard visible != isVisible else { return }
+        isVisible = visible
+        if visible {
+            installStatusItem()
+        } else {
+            removeStatusItem()
+        }
+    }
+
+    private func installStatusItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem = item
+        guard let button = item.button else { return }
         button.image = AppSymbols.appTitlebarImage(pointSize: 18)
         button.imageScaling = .scaleProportionallyDown
         button.toolTip = "Put"
@@ -24,6 +44,13 @@ final class StatusItemController: NSObject {
         button.target = self
         button.action = #selector(statusItemClicked(_:))
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+    }
+
+    private func removeStatusItem() {
+        if let statusItem {
+            NSStatusBar.system.removeStatusItem(statusItem)
+        }
+        statusItem = nil
     }
 
     @objc private func statusItemClicked(_ sender: Any?) {
@@ -39,6 +66,7 @@ final class StatusItemController: NSObject {
     }
 
     private func showMenu() {
+        guard let statusItem else { return }
         let menu = menuController.makeMenu()
         statusItem.menu = menu
         statusItem.button?.performClick(nil)

@@ -6,6 +6,15 @@ enum FileStorageMode: String, Codable, Equatable, Sendable {
     case storeCopies
 
     static let settingKey = "fileStorageMode"
+
+    var displayName: String {
+        switch self {
+        case .reference:
+            "Reference files on disk"
+        case .storeCopies:
+            "Store copies in Put"
+        }
+    }
 }
 
 /// How one captured file URL is persisted.

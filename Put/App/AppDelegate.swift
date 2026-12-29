@@ -12,6 +12,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var toastController: ToastController?
     private var hotKeyCenter: GlobalHotKeyCenter?
     private var directPaste: DirectPasteCoordinator?
+    private var generalSettingsModel: GeneralSettingsModel?
+    private var settingsWindowController: SettingsWindowController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let launchReason = LaunchReason.current()
@@ -24,7 +26,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSLog("Put: failed to prepare Clipboard History: \(error)")
         }
 
-        let menuController = AppMenuController()
+        let menuController = AppMenuController { [weak self] in
+            self?.showSettings()
+        }
         self.menuController = menuController
 
         let pasteboard = SystemPasteboardAdapter()
@@ -69,7 +73,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             toastPresenter: toastController,
             recordOwnWrite: { [weak monitor] changeCount in
                 monitor?.recordOwnWrite(changeCount: changeCount)
-            }
+            },
+            soundPlayer: GatedCommitSoundPlayer(store: store)
         )
 
         let directPaste = DirectPasteCoordinator(
@@ -83,6 +88,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.directPaste = directPaste
 
         let overlayStore = OverlayStore(store: store, fileReferences: fileReferences)
+        overlayStore.alwaysPastePlainText =
+            (try? store.alwaysPastePlainText()) ?? GeneralSettingDefaults.alwaysPastePlainText
         self.overlayStore = overlayStore
         monitor.onOutcome = { [weak overlayStore] outcome in
             switch outcome {
@@ -109,11 +116,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         let statusItemController = StatusItemController(
-            menuController: menuController
+            menuController: menuController,
+            isVisible: (try? store.showMenuBarIcon()) ?? GeneralSettingDefaults.showMenuBarIcon
         ) { [weak overlayController] in
             overlayController?.toggle()
         }
         self.statusItemController = statusItemController
+
+        let settingsModel = GeneralSettingsModel(
+            store: store,
+            launchAtLoginService: SystemLaunchAtLoginService(),
+            directPasteCoordinator: directPaste,
+            accessController: accessController,
+            onAlwaysPastePlainTextChange: { [weak overlayStore] enabled in
+                overlayStore?.alwaysPastePlainText = enabled
+            },
+            onMenuBarVisibilityChange: { [weak statusItemController] visible in
+                statusItemController?.setVisible(visible)
+            },
+            onDataChange: { [weak overlayStore] in
+                overlayStore?.reloadRegisters()
+            }
+        )
+        self.generalSettingsModel = settingsModel
+        self.settingsWindowController = SettingsWindowController(model: settingsModel)
 
         registerGlobalHotKeys(store: store, center: hotKeyCenter, controller: overlayController)
 
@@ -132,6 +158,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
+    }
+
+    private func showSettings() {
+        settingsWindowController?.show()
     }
 
     private func registerGlobalHotKeys(
