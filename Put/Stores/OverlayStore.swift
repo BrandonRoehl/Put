@@ -2,19 +2,24 @@ import AppKit
 import Foundation
 import Observation
 
-/// Presentation and selection state for the Putboard overlay.
+/// Presentation, Putboard, and selection state for the Putboard overlay.
 @MainActor
 @Observable
 final class OverlayStore {
     private(set) var isPresented = false
+    private(set) var putboards: [PutboardSnapshot] = [.clipboardHistory()]
+    private(set) var activePutboardID: UUID = PutboardIdentifiers.clipboardHistory
     private(set) var registers: [RegisterSnapshot] = []
     private(set) var selectedRegisterID: UUID?
     var plainTextModifier: PlainTextModifier = .shift
     private(set) var isPlainTextModifierHeld = false
     private(set) var missingReferencesByRegisterID: [UUID: [MissingFileReference]] = [:]
+    private(set) var editingPutboardID: UUID?
+    private(set) var searchResetToken = 0
+    private(set) var scrollToStartToken = 0
 
     @ObservationIgnored
-    private let store: (any PutStore)?
+    let store: (any PutStore)?
 
     @ObservationIgnored
     let fileReferences: (any FileReferenceServicing)?
@@ -32,28 +37,46 @@ final class OverlayStore {
         self.onCommit = onCommit
     }
 
-    var selectedRegister: RegisterSnapshot? {
-        guard let selectedRegisterID else { return nil }
-        return registers.first { $0.id == selectedRegisterID }
+    var activePutboard: PutboardSnapshot {
+        putboards.first { $0.id == activePutboardID } ?? .clipboardHistory()
     }
 
-    func markPresented() {
+    var isEditingPutboardName: Bool {
+        editingPutboardID != nil
+    }
+
+    var emptyState: PutboardEmptyState? {
+        guard registers.isEmpty else { return nil }
+        return activePutboard.isClipboardHistory ? .clipboardHistory : .customPutboard
+    }
+
+    func markPresented(preferClipboardHistory: Bool = false) {
         isPresented = true
+        loadPutboards()
+        if preferClipboardHistory {
+            activePutboardID = PutboardIdentifiers.clipboardHistory
+            persistLastViewedPutboard(activePutboardID)
+        } else {
+            restoreLastViewedPutboard()
+        }
         loadRegisters()
-        selectedRegisterID = registers.first?.id
+        resetBoardPresentation()
     }
 
     func markDismissed() {
         isPresented = false
         selectedRegisterID = nil
         isPlainTextModifierHeld = false
+        editingPutboardID = nil
+        searchResetToken += 1
+        scrollToStartToken += 1
     }
 
     func updateModifierFlags(_ flags: NSEvent.ModifierFlags) {
         isPlainTextModifierHeld = plainTextModifier.isHeld(in: flags)
     }
 
-    /// Reloads Clipboard History while keeping selection when that Register still exists.
+    /// Reloads the active Putboard while keeping selection when it still exists.
     func reloadRegisters() {
         loadRegisters()
         if let selectedRegisterID,
@@ -85,77 +108,46 @@ final class OverlayStore {
         selectedRegisterID = registers[targetIndex].id
     }
 
-    func missingReferences(for registerID: UUID) -> [MissingFileReference] {
-        missingReferencesByRegisterID[registerID] ?? []
+    // MARK: - Internal state updates for extensions
+
+    func setPutboards(_ boards: [PutboardSnapshot]) {
+        putboards = boards
     }
 
-    func canCommit(_ register: RegisterSnapshot) -> Bool {
-        guard let fileReferences else {
-            return register.localFileReferences.isEmpty
-        }
-        return fileReferences.missingReferences(for: register).isEmpty
+    func setActivePutboardID(_ id: UUID) {
+        activePutboardID = id
     }
 
-    func commitSelected() {
-        guard let selectedRegister, canCommit(selectedRegister) else { return }
-        onCommit?(selectedRegister)
+    func setEditingPutboardID(_ id: UUID?) {
+        editingPutboardID = id
     }
 
-    func commit(registerID: UUID) {
-        guard let register = registers.first(where: { $0.id == registerID }),
-            canCommit(register)
-        else {
+    func setSelectedRegisterID(_ id: UUID?) {
+        selectedRegisterID = id
+    }
+
+    func resetBoardPresentation() {
+        searchResetToken += 1
+        scrollToStartToken += 1
+        selectedRegisterID = registers.first?.id
+    }
+
+    func selectNeighbor(around index: Int?) {
+        guard !registers.isEmpty else {
+            selectedRegisterID = nil
             return
         }
-        onCommit?(register)
+        let target = min(max(index ?? 0, 0), registers.count - 1)
+        selectedRegisterID = registers[target].id
     }
 
-    /// Relinks exactly one missing reference and reloads the overlay.
-    func relinkMissingReference(
-        registerID: UUID,
-        referenceIndex: Int,
-        to url: URL
-    ) throws {
-        guard let store, let fileReferences else {
-            throw FileReferenceError.storageFailed
-        }
-        _ = try fileReferences.relink(
-            registerID: registerID,
-            referenceIndex: referenceIndex,
-            to: url,
-            in: store
-        )
-        reloadRegisters()
-    }
-
-    /// Opens the standard file/directory picker for one missing reference.
-    func presentLocatePanel(registerID: UUID, referenceIndex: Int) {
-        let panel = NSOpenPanel()
-        panel.title = "Locate File"
-        panel.prompt = "Locate"
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = true
-        panel.allowsMultipleSelection = false
-        panel.canCreateDirectories = false
-        panel.begin { [weak self] response in
-            Task { @MainActor [weak self] in
-                guard response == .OK, let url = panel.url else { return }
-                try? self?.relinkMissingReference(
-                    registerID: registerID,
-                    referenceIndex: referenceIndex,
-                    to: url
-                )
-            }
-        }
-    }
-
-    private func loadRegisters() {
+    func loadRegisters() {
         guard let store else {
             registers = []
             missingReferencesByRegisterID = [:]
             return
         }
-        registers = (try? store.clipboardHistoryRegisters()) ?? []
+        registers = (try? store.registers(onPutboard: activePutboardID)) ?? []
         refreshMissingReferences()
     }
 

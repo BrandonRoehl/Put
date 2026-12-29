@@ -46,13 +46,27 @@ final class OverlayController: NSObject {
         }
     }
 
-    func present() {
+    func showNextPutboard() {
+        if !isOpen {
+            present()
+        }
+        store.showNextPutboard()
+    }
+
+    func showPreviousPutboard() {
+        if !isOpen {
+            present()
+        }
+        store.showPreviousPutboard()
+    }
+
+    func present(preferClipboardHistory: Bool = false) {
         if let frontmost = NSWorkspace.shared.frontmostApplication,
             frontmost.processIdentifier != ProcessInfo.processInfo.processIdentifier
         {
             previousApplication = frontmost
         }
-        store.markPresented()
+        store.markPresented(preferClipboardHistory: preferClipboardHistory)
         store.updateModifierFlags(modifierFlagsProvider())
 
         let screen = ActiveScreen.containingMouse()
@@ -161,9 +175,19 @@ final class OverlayController: NSObject {
                 self.store.updateModifierFlags(event.modifierFlags)
                 return event
             }
+            if self.store.isEditingPutboardName {
+                if event.keyCode == 53 {
+                    self.store.cancelRename()
+                    return nil
+                }
+                return event
+            }
             switch event.keyCode {
             case 53:
                 self.dismiss()
+                return nil
+            case 51, 117:
+                try? self.store.deleteSelectedRegister()
                 return nil
             case 123:
                 self.store.selectPrevious()

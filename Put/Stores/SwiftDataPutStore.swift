@@ -34,9 +34,7 @@ final class SwiftDataPutStore: PutStore {
     }
 
     func deletePutboard(id: UUID) throws {
-        guard let model = try fetchPutboard(id: id) else { return }
-        context.delete(model)
-        try context.save()
+        try deleteCustomPutboard(id: id, at: Date())
     }
 
     func putboard(id: UUID) throws -> PutboardSnapshot? {
@@ -52,11 +50,15 @@ final class SwiftDataPutStore: PutStore {
     // MARK: - Registers
 
     func saveRegister(_ register: RegisterSnapshot) throws {
-        if let model = try fetchRegister(id: register.id) {
-            apply(register, to: model)
+        var normalized = register
+        if normalized.putboardID == nil {
+            normalized.putboardID = PutboardIdentifiers.clipboardHistory
+        }
+        if let model = try fetchRegister(id: normalized.id) {
+            apply(normalized, to: model)
         } else {
-            let model = Register(id: register.id)
-            apply(register, to: model)
+            let model = Register(id: normalized.id)
+            apply(normalized, to: model)
             context.insert(model)
         }
         try context.save()
@@ -147,7 +149,7 @@ final class SwiftDataPutStore: PutStore {
             target = Register(id: register.id)
             context.insert(target)
         }
-        target.putboardID = register.putboardID
+        target.putboardID = register.putboardID ?? PutboardIdentifiers.clipboardHistory
         target.kindRawValue = register.kind.rawValue
         target.text = register.text
         target.sourceAppBundleID = nil
