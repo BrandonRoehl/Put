@@ -46,7 +46,7 @@ struct CaptureRulesTests {
         #expect(await harness.monitor.pollOnce() == .skipped(.secureInput))
         harness.secureInput.isSecureInputEnabled = false
 
-        for excluded in ExcludedSourceApp.seeded {
+        for excluded in ExcludedApp.seeded {
             harness.sourceApps.app = SourceApp(bundleID: excluded.bundleID, name: excluded.name)
             harness.pasteboard.provide(.plainText("from \(excluded.name)"))
             #expect(await harness.monitor.pollOnce() == .skipped(.excludedApp(excluded.bundleID)))
@@ -99,7 +99,7 @@ struct CaptureRulesTests {
         #expect(try #require(await harness.monitor.pollOnce()).isCaptured)
 
         harness.sourceApps.app = SourceApp(
-            bundleID: ExcludedSourceApp.keychainAccess.bundleID,
+            bundleID: ExcludedApp.keychainAccess.bundleID,
             name: "Keychain Access"
         )
         harness.pasteboard.provide(.plainText("now allowed"))

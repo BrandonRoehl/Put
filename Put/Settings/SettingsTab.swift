@@ -36,8 +36,8 @@ enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
         case .shortcuts:
             "Customize global shortcuts and Plain Text Mode. Shortcut editing is coming soon."
         case .rules:
-            "Control capture rules for excluded apps and confidential content. "
-                + "Rule editing is coming soon."
+            "Control capture rules for confidential data, automatically generated content, "
+                + "and excluded applications."
         case .sync:
             "iCloud Sync is not available in this build. When available, Clipboard History, "
                 + "custom Putboards, sync-eligible Registers, and History capacity will sync."
