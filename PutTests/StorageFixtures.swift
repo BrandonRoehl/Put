@@ -30,6 +30,17 @@ enum StorageFixtures {
             .sorted { StorageSnapshotSorting.boards($0, $1) }
     }
 
+    /// Reads a persisted setting through a fresh ModelContext, bypassing the write context.
+    static func persistedSetting(
+        forKey key: String,
+        of store: SwiftDataPutStore
+    ) throws -> String? {
+        try ModelContext(store.container)
+            .fetch(FetchDescriptor<AppSetting>())
+            .first { $0.key == key }?
+            .value
+    }
+
     static func seed(_ store: some PutStore) throws {
         try store.savePutboard(.clipboardHistory(updatedAt: timestamp))
         try store.savePutboard(

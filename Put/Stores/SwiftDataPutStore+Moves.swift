@@ -104,16 +104,21 @@ extension SwiftDataPutStore {
         return lhs.id.uuidString < rhs.id.uuidString
     }
 
-    func evictOverflowingHistory(at date: Date) throws -> [UUID] {
-        let capacity = max(0, try historyCapacity())
+    func evictOverflowingHistory(at date: Date, capacity: Int? = nil) throws -> [UUID] {
+        let limit: Int
+        if let capacity {
+            limit = max(0, capacity)
+        } else {
+            limit = max(0, try historyCapacity())
+        }
         let all = try context.fetch(FetchDescriptor<Register>())
         let history =
             all
             .filter { $0.putboardID == PutboardIdentifiers.clipboardHistory }
             .map { RegisterSnapshot(model: $0) }
             .sorted { StorageSnapshotSorting.registers($0, $1) }
-        guard history.count > capacity else { return [] }
-        let evicted = Array(history.dropFirst(capacity))
+        guard history.count > limit else { return [] }
+        let evicted = Array(history.dropFirst(limit))
         let modelsByID = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
         for snapshot in evicted {
             if let model = modelsByID[snapshot.id] {
