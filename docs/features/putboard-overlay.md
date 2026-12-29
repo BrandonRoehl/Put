@@ -11,7 +11,8 @@ The **Putboard overlay** is the borderless panel opened by Activate Put, the men
 - Esc, Activate Put, the menu bar icon, manual app reopen, or any mouse-down outside the overlay panel dismisses it. Outside mouse-downs include other apps, the desktop, Dock, Put's own Settings/About windows, and Put's menus; drags beginning outside count because they start with a mouse-down. Scrolling, hovering, and keyboard input do not dismiss an open overlay.
 - Pressing the menu-bar icon's left button while open closes the overlay once; right-click/control-click dismisses it and shows the app menu. Manual reopen follows the overlay toggle: it opens a closed overlay without taking focus and closes an overlay that was open when the app was clicked.
 - Closing resets search, clears selection, and resets scroll. Reopening shows the last viewed Putboard, scrolled to the left with the first card selected.
-- Selection outline: accent-purple focus ring (`#8055E9`) around the selected card.
+- Selection outline: accent-purple focus ring (`AccentColor`, with light and dark variants) around the selected card.
+- Overlay chrome uses adaptive primary/secondary text styles with vibrancy over Liquid Glass.
 
 ## Top bar
 
@@ -26,8 +27,8 @@ The **Putboard overlay** is the borderless panel opened by Activate Put, the men
 - Header: Source app tint (pastel from the Source app icon's dominant color, neutral gray fallback), Register-kind icon + kind label + relative capture time on the left; Source app icon at top right. White text.
 - Body template by Register kind:
   - Text: ruled-paper body with monospaced preview.
-  - Rich text: clean white body rendering the attributed preview.
-  - Link: clean white body showing the URL text.
+  - Rich text: clean surface body rendering the attributed preview.
+  - Link: clean surface body showing the URL text.
   - Image: thumbnail crop.
   - Files: filename rows with file icons.
   - Missing reference: filename row with warning styling.

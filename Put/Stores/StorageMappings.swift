@@ -31,7 +31,7 @@ extension PutboardSnapshot {
             id: model.id,
             isClipboardHistory: model.isClipboardHistory,
             name: model.name,
-            colorHex: model.colorHex,
+            colorName: model.colorName,
             orderIndex: model.orderIndex,
             updatedAt: model.updatedAt
         )

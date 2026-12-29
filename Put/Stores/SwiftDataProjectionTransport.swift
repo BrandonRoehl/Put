@@ -88,7 +88,7 @@ private extension SwiftDataProjectionTransport {
             }
             model.isClipboardHistory = board.isClipboardHistory
             model.name = board.name
-            model.colorHex = board.colorHex
+            model.colorName = board.colorName
             model.orderIndex = board.orderIndex
             model.updatedAt = board.updatedAt
         }
@@ -162,7 +162,7 @@ private extension PutboardSnapshot {
             id: model.id,
             isClipboardHistory: model.isClipboardHistory,
             name: model.name,
-            colorHex: model.colorHex,
+            colorName: model.colorName,
             orderIndex: model.orderIndex,
             updatedAt: model.updatedAt
         )

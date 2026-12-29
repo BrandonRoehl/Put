@@ -21,7 +21,7 @@ enum StorageFixtures {
             PutboardSnapshot(
                 id: customBoardID,
                 name: "Work",
-                colorHex: "#336699",
+                colorName: PutboardPalette.blue.rawValue,
                 orderIndex: 1,
                 updatedAt: timestamp
             )

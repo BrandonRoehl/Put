@@ -21,7 +21,7 @@ struct SyncReconciliationTests {
             PutboardSnapshot(
                 id: remoteBoardID,
                 name: "Remote Board",
-                colorHex: PutboardColor.purple.hex,
+                colorName: PutboardPalette.purple.rawValue,
                 orderIndex: 2,
                 updatedAt: later
             )

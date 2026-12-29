@@ -106,7 +106,7 @@ struct PutStoreTests {
         let board = PutboardSnapshot(
             id: StorageFixtures.customBoardID,
             name: "Remote Board",
-            colorHex: "#AA5500",
+            colorName: PutboardPalette.orange.rawValue,
             orderIndex: 2,
             updatedAt: StorageFixtures.timestamp
         )

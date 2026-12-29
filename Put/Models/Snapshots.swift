@@ -5,7 +5,7 @@ struct PutboardSnapshot: Equatable, Sendable {
     var id: UUID
     var isClipboardHistory: Bool
     var name: String
-    var colorHex: String?
+    var colorName: String?
     var orderIndex: Int
     var updatedAt: Date?
 
@@ -13,14 +13,14 @@ struct PutboardSnapshot: Equatable, Sendable {
         id: UUID,
         isClipboardHistory: Bool = false,
         name: String,
-        colorHex: String? = nil,
+        colorName: String? = nil,
         orderIndex: Int = 0,
         updatedAt: Date? = nil
     ) {
         self.id = id
         self.isClipboardHistory = isClipboardHistory
         self.name = name
-        self.colorHex = colorHex
+        self.colorName = colorName
         self.orderIndex = orderIndex
         self.updatedAt = updatedAt
     }

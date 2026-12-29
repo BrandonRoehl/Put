@@ -41,7 +41,7 @@ struct PutboardStoreTests {
 
         let work = try store.createPutboard(name: "  Work  ", color: .blue, at: base)
         #expect(work.name == "Work")
-        #expect(work.colorHex == PutboardColor.blue.hex)
+        #expect(work.colorName == PutboardPalette.blue.rawValue)
         #expect(work.orderIndex == 1)
         #expect(!work.isClipboardHistory)
 
@@ -51,7 +51,7 @@ struct PutboardStoreTests {
             at: base.addingTimeInterval(1)
         )
         #expect(blankNamed.name == "New Putboard")
-        #expect(blankNamed.colorHex == PutboardColor.gray.hex)
+        #expect(blankNamed.colorName == PutboardPalette.gray.rawValue)
         #expect(blankNamed.orderIndex == 2)
 
         let duplicate = try store.createPutboard(
@@ -80,7 +80,7 @@ struct PutboardStoreTests {
         let recolored = try #require(
             try store.recolorPutboard(id: work.id, color: .green, at: base)
         )
-        #expect(recolored.colorHex == PutboardColor.green.hex)
+        #expect(recolored.colorName == PutboardPalette.green.rawValue)
 
         let historyRename = try #require(
             try store.renamePutboard(id: historyID, to: "Nope", at: base)
@@ -89,7 +89,7 @@ struct PutboardStoreTests {
         let historyRecolor = try #require(
             try store.recolorPutboard(id: historyID, color: .pink, at: base)
         )
-        #expect(historyRecolor.colorHex == nil)
+        #expect(historyRecolor.colorName == nil)
         try store.deleteCustomPutboard(id: historyID, at: base)
         #expect(try store.putboard(id: historyID) != nil)
 
@@ -364,7 +364,7 @@ struct PutboardStoreTests {
         let remoteBoard = PutboardSnapshot(
             id: UUID(),
             name: "Remote",
-            colorHex: PutboardColor.red.hex,
+            colorName: PutboardPalette.red.rawValue,
             orderIndex: 2,
             updatedAt: base
         )

@@ -171,7 +171,7 @@ struct OverlayPutboardTests {
         let newBoard = try #require(overlay.addPutboard(at: base.addingTimeInterval(1)))
         #expect(newBoard.name == "New Putboard")
         #expect(newBoard.color == .gray)
-        #expect(newBoard.colorHex == PutboardColor.gray.hex)
+        #expect(newBoard.colorName == PutboardPalette.gray.rawValue)
         #expect(overlay.putboards.last?.id == newBoard.id)
         #expect(overlay.activePutboardID == newBoard.id)
         #expect(overlay.editingPutboardID == newBoard.id)

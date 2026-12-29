@@ -40,7 +40,7 @@ struct RegisterCardView: View {
             preview
             footer
         }
-        .background(Color.white)
+        .background(CardPalette.surface)
         .clipShape(cardShape)
         .overlay {
             cardShape.strokeBorder(
@@ -98,7 +98,7 @@ struct RegisterCardView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, minHeight: 62, alignment: .topLeading)
-        .background(Color(nsColor: headerTint.nsColor))
+        .background(headerTint.color)
     }
 
     private var preview: some View {
@@ -129,6 +129,6 @@ struct RegisterCardView: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: 28)
-        .background(Color.white)
+        .background(CardPalette.surface)
     }
 }

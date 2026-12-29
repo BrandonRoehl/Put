@@ -73,10 +73,10 @@ struct OverlayTopBar: View {
         } label: {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white.opacity(store.isSearchExpanded ? 1 : 0.9))
+                .foregroundStyle(.primary)
                 .frame(width: 28, height: 28)
                 .background(
-                    Color.white.opacity(store.isSearchExpanded ? 0.18 : 0),
+                    Color.primary.opacity(store.isSearchExpanded ? 0.15 : 0),
                     in: Circle()
                 )
                 .contentShape(Rectangle())
@@ -93,17 +93,17 @@ struct OverlayTopBar: View {
                 get: { store.searchQuery },
                 set: { store.updateSearchQuery($0) }
             ),
-            prompt: Text("Search").foregroundStyle(.white.opacity(0.6))
+            prompt: Text("Search").foregroundStyle(.secondary)
         )
         .textFieldStyle(.plain)
         .font(.system(size: 13))
-        .foregroundStyle(.white)
-        .tint(.white)
+        .foregroundStyle(.primary)
+        .tint(.primary)
         .focused($isSearchFocused)
         .frame(width: 170)
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(Color.white.opacity(0.16), in: Capsule())
+        .background(Color.primary.opacity(0.12), in: Capsule())
         .onAppear {
             focusSearchField()
         }
@@ -123,7 +123,7 @@ struct OverlayTopBar: View {
         Button(action: onShowMenu) {
             Image(systemName: "ellipsis")
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.9))
+                .foregroundStyle(.primary)
                 .frame(width: 28, height: 28)
                 .contentShape(Rectangle())
         }

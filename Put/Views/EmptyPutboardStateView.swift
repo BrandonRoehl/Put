@@ -7,11 +7,11 @@ struct EmptyPutboardStateView: View {
     var body: some View {
         VStack(spacing: 12) {
             symbol
-                .foregroundStyle(.white.opacity(0.88))
+                .foregroundStyle(.primary)
                 .accessibilityHidden(true)
             Text(state.message)
                 .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(.white.opacity(0.82))
+                .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
         .padding(24)

@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 /// Pastel header tint derived from a Source app icon's dominant color.
 struct SourceAppTint: Equatable, Sendable {
@@ -8,8 +9,8 @@ struct SourceAppTint: Equatable, Sendable {
 
     static let neutralGray = SourceAppTint(red: 0.44, green: 0.46, blue: 0.50)
 
-    var nsColor: NSColor {
-        NSColor(srgbRed: red, green: green, blue: blue, alpha: 1)
+    var color: Color {
+        Color(red: red, green: green, blue: blue)
     }
 }
 
@@ -69,29 +70,26 @@ enum SourceAppTintResolver {
     private static func dominantColor(of image: NSImage) -> SourceAppTint? {
         let width = 16
         let height = 16
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
         guard
-            let representation = NSBitmapImageRep(
-                bitmapDataPlanes: nil,
-                pixelsWide: width,
-                pixelsHigh: height,
-                bitsPerSample: 8,
-                samplesPerPixel: 4,
-                hasAlpha: true,
-                isPlanar: false,
-                colorSpaceName: .deviceRGB,
-                bytesPerRow: 0,
-                bitsPerPixel: 0
+            let bitmapContext = CGContext(
+                data: &pixels,
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
             )
         else {
             return nil
         }
 
         NSGraphicsContext.saveGraphicsState()
-        guard let context = NSGraphicsContext(bitmapImageRep: representation) else {
-            NSGraphicsContext.restoreGraphicsState()
-            return nil
-        }
-        NSGraphicsContext.current = context
+        NSGraphicsContext.current = NSGraphicsContext(
+            cgContext: bitmapContext,
+            flipped: false
+        )
         image.draw(
             in: NSRect(x: 0, y: 0, width: width, height: height),
             from: .zero,
@@ -104,21 +102,13 @@ enum SourceAppTintResolver {
         var greenTotal = 0.0
         var blueTotal = 0.0
         var weightTotal = 0.0
-        for y in 0..<height {
-            for x in 0..<width {
-                guard
-                    let color = representation.colorAt(x: x, y: y)?
-                        .usingColorSpace(.deviceRGB)
-                else {
-                    continue
-                }
-                let alpha = Double(color.alphaComponent)
-                guard alpha > 0.08 else { continue }
-                redTotal += Double(color.redComponent) * alpha
-                greenTotal += Double(color.greenComponent) * alpha
-                blueTotal += Double(color.blueComponent) * alpha
-                weightTotal += alpha
-            }
+        for offset in stride(from: 0, to: pixels.count, by: 4) {
+            let alpha = Double(pixels[offset + 3]) / 255
+            guard alpha > 0.08 else { continue }
+            redTotal += Double(pixels[offset]) / 255
+            greenTotal += Double(pixels[offset + 1]) / 255
+            blueTotal += Double(pixels[offset + 2]) / 255
+            weightTotal += alpha
         }
         guard weightTotal > 0 else { return nil }
         let dominant = SourceAppTint(

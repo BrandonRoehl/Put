@@ -11,12 +11,12 @@ struct RegisterCardCompactPreview: View {
         case .text(let text):
             Text(text)
                 .font(.system(size: 11, design: .monospaced))
-                .foregroundStyle(Color.black.opacity(0.8))
+                .foregroundStyle(Color.primary.opacity(0.8))
                 .lineLimit(2)
         case .richText(let data, let plainText):
             Text(RegisterCardAttributedText.make(data: data, plainText: plainText))
                 .font(.system(size: 11))
-                .foregroundStyle(Color.black.opacity(0.8))
+                .foregroundStyle(Color.primary.opacity(0.8))
                 .lineLimit(2)
         case .link(let text):
             HStack(spacing: 5) {
@@ -26,7 +26,7 @@ struct RegisterCardCompactPreview: View {
                     .font(.system(size: 11, weight: .medium))
                     .lineLimit(2)
             }
-            .foregroundStyle(Color.black.opacity(0.8))
+            .foregroundStyle(Color.primary.opacity(0.8))
         case .image(let data):
             if let data, let image = NSImage(data: data) {
                 Image(nsImage: image)
@@ -55,7 +55,7 @@ struct RegisterCardCompactPreview: View {
                     LocateButton { onLocate(missingReferenceIndex) }
                 }
             }
-            .foregroundStyle(isMissing ? Color.orange : Color.black.opacity(0.8))
+            .foregroundStyle(isMissing ? Color.orange : Color.primary.opacity(0.8))
         }
     }
 }

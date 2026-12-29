@@ -18,13 +18,13 @@ protocol PutStore: AnyObject {
     @discardableResult
     func createPutboard(
         name: String,
-        color: PutboardColor,
+        color: PutboardPalette,
         at date: Date
     ) throws -> PutboardSnapshot
     func renamePutboard(id: UUID, to name: String, at date: Date) throws -> PutboardSnapshot?
     func recolorPutboard(
         id: UUID,
-        color: PutboardColor,
+        color: PutboardPalette,
         at date: Date
     ) throws -> PutboardSnapshot?
     func reorderPutboards(_ orderedCustomIDs: [UUID], at date: Date) throws
@@ -107,7 +107,7 @@ extension PutStore {
         try renamePutboard(id: id, to: name, at: Date())
     }
 
-    func recolorPutboard(id: UUID, color: PutboardColor) throws -> PutboardSnapshot? {
+    func recolorPutboard(id: UUID, color: PutboardPalette) throws -> PutboardSnapshot? {
         try recolorPutboard(id: id, color: color, at: Date())
     }
 

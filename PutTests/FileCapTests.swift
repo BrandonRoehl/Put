@@ -20,7 +20,7 @@ private final class FailingSaveStore: PutStore {
     func putboards() throws -> [PutboardSnapshot] { try base.putboards() }
     func createPutboard(
         name: String,
-        color: PutboardColor,
+        color: PutboardPalette,
         at date: Date
     ) throws -> PutboardSnapshot {
         try base.createPutboard(name: name, color: color, at: date)
@@ -30,7 +30,7 @@ private final class FailingSaveStore: PutStore {
     }
     func recolorPutboard(
         id: UUID,
-        color: PutboardColor,
+        color: PutboardPalette,
         at date: Date
     ) throws -> PutboardSnapshot? {
         try base.recolorPutboard(id: id, color: color, at: date)

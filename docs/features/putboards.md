@@ -5,8 +5,8 @@ A **Putboard** is a named, colored collection of Registers. Every Register belon
 ## Tabs and ordering
 
 - Tabs appear in the Putboard overlay top bar; Clipboard History is always first.
-- Each tab shows the `clipboard.fill` glyph tinted with the Putboard's color, followed by its name. The active tab sits on the light pill background.
-- Putboard color palette (fixed): red, orange, yellow, green, blue, purple, pink, gray. Clipboard History uses a neutral graphite tint.
+- Each tab shows the `clipboard.fill` glyph tinted with the Putboard's color, followed by its name. The active tab sits on an adaptive translucent pill background.
+- Putboard color palette (fixed): red, orange, yellow, green, blue, purple, pink, gray (system colors that adapt to light and dark appearances). Clipboard History uses a neutral graphite tint.
 - `+` creates a Putboard with inline name entry (default "New Putboard") and a color choice defaulting to gray; new Putboards append at the end and become active.
 - Names are trimmed and cannot be blank. A blank rename restores the previous name; duplicate names are allowed because Putboard identity is stable and independent of its display name.
 - Right-clicking a custom tab offers Rename, Change Color, and Delete. Tabs drag-reorder; Clipboard History is fixed first.

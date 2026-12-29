@@ -16,7 +16,9 @@ struct PutboardTabView: View {
     }
 
     private var tint: Color {
-        board.isClipboardHistory ? Color(white: 0.68) : Color(nsColor: board.color.nsColor)
+        board.isClipboardHistory
+            ? PutboardPalette.clipboardHistoryColor
+            : board.color.color
     }
 
     var body: some View {
@@ -28,7 +30,7 @@ struct PutboardTabView: View {
                             store.beginRenamingPutboard(id: board.id)
                         }
                         Menu("Change Color") {
-                            ForEach(PutboardColor.allCases, id: \.self) { color in
+                            ForEach(PutboardPalette.allCases, id: \.self) { color in
                                 Button {
                                     try? store.recolorPutboard(id: board.id, color: color)
                                 } label: {
@@ -66,13 +68,13 @@ struct PutboardTabView: View {
             } else {
                 Text(board.name)
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.95))
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .background(Color.white.opacity(isActive ? 0.20 : 0), in: Capsule())
+        .background(Color.primary.opacity(isActive ? 0.15 : 0), in: Capsule())
         .contentShape(Capsule())
         .onTapGesture {
             guard !isEditing else { return }
@@ -86,7 +88,7 @@ struct PutboardTabView: View {
         TextField("", text: $draftName)
             .textFieldStyle(.plain)
             .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(.white)
+            .foregroundStyle(.primary)
             .frame(width: 120)
             .focused($isNameFocused)
             .onSubmit {

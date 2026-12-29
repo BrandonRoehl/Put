@@ -84,7 +84,7 @@ struct SyncProjectionTests {
             PutboardSnapshot(
                 id: StorageFixtures.customBoardID,
                 name: "Work Updated",
-                colorHex: "#336699",
+                colorName: PutboardPalette.blue.rawValue,
                 orderIndex: 1,
                 updatedAt: StorageFixtures.timestamp.addingTimeInterval(1)
             )

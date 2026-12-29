@@ -74,7 +74,7 @@ extension OverlayStore {
         storeDidMutate()
     }
 
-    func recolorPutboard(id: UUID, color: PutboardColor, at date: Date = Date()) throws {
+    func recolorPutboard(id: UUID, color: PutboardPalette, at date: Date = Date()) throws {
         guard let store else { return }
         _ = try store.recolorPutboard(id: id, color: color, at: date)
         loadPutboards()

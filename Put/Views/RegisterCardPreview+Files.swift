@@ -23,17 +23,17 @@ extension RegisterCardPreview {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(10)
         }
-        .background(Color.white)
+        .background(CardPalette.surface)
     }
 
     var mixedPreview: some View {
         ZStack(alignment: .topLeading) {
-            Color(red: 0.95, green: 0.955, blue: 0.97)
+            CardPalette.mixedBackground
             ForEach(Array(mixedItems.enumerated()), id: \.offset) { index, item in
                 RegisterCardCompactPreview(item: item, onLocate: onLocate)
                     .padding(9)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .background(Color.white)
+                    .background(CardPalette.surface)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .shadow(color: .black.opacity(0.08), radius: 2, y: 1)
                     .padding(.top, CGFloat(index) * 14)
@@ -79,7 +79,7 @@ extension RegisterCardPreview {
                 LocateButton { onLocate(missingReferenceIndex) }
             }
         }
-        .foregroundStyle(isMissing ? Color.orange : Color.black.opacity(0.78))
+        .foregroundStyle(isMissing ? Color.orange : Color.primary.opacity(0.78))
         .padding(.horizontal, isMissing ? 6 : 0)
         .padding(.vertical, isMissing ? 4 : 0)
         .background(

@@ -86,7 +86,7 @@ struct SettingsShortcutsView: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
                     .background(
-                        Color.white.opacity(0.7),
+                        Color.primary.opacity(0.06),
                         in: RoundedRectangle(cornerRadius: 6, style: .continuous)
                     )
                     .overlay {

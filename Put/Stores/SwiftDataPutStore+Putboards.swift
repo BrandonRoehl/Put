@@ -5,7 +5,7 @@ extension SwiftDataPutStore {
     @discardableResult
     func createPutboard(
         name: String,
-        color: PutboardColor,
+        color: PutboardPalette,
         at date: Date
     ) throws -> PutboardSnapshot {
         let existing = try context.fetch(FetchDescriptor<Putboard>())
@@ -15,7 +15,7 @@ extension SwiftDataPutStore {
             id: UUID(),
             isClipboardHistory: false,
             name: PutboardRules.normalizedName(name) ?? PutboardRules.defaultName,
-            colorHex: color.hex,
+            colorName: color.rawValue,
             orderIndex: max(1, nextOrder),
             updatedAt: date
         )
@@ -43,12 +43,12 @@ extension SwiftDataPutStore {
 
     func recolorPutboard(
         id: UUID,
-        color: PutboardColor,
+        color: PutboardPalette,
         at date: Date
     ) throws -> PutboardSnapshot? {
         guard let model = try fetchPutboard(id: id) else { return nil }
         guard !isHistoryBoard(model) else { return PutboardSnapshot(model: model) }
-        model.colorHex = color.hex
+        model.colorName = color.rawValue
         model.updatedAt = date
         try saveOrRollback()
         return PutboardSnapshot(model: model)

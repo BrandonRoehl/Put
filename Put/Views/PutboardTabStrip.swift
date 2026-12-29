@@ -138,7 +138,7 @@ struct PutboardTabStrip<Leading: View>: View {
         } label: {
             Image(systemName: "plus")
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.9))
+                .foregroundStyle(.primary)
                 .frame(width: plusWidth, height: 28)
                 .contentShape(Rectangle())
         }

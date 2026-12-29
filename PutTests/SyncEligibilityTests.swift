@@ -40,7 +40,7 @@ struct SyncEligibilityTests {
         #expect(snapshot.putboards.map(\.id) == [PutboardIdentifiers.clipboardHistory, custom.id])
         let projectedBoard = try #require(snapshot.putboards.first { $0.id == custom.id })
         #expect(projectedBoard.name == "Work")
-        #expect(projectedBoard.colorHex == PutboardColor.purple.hex)
+        #expect(projectedBoard.colorName == PutboardPalette.purple.rawValue)
         #expect(projectedBoard.orderIndex == 1)
         #expect(projectedBoard.updatedAt == base.addingTimeInterval(1))
         #expect(Set(snapshot.registers.map(\.id)) == [text.id, rich.id, link.id])

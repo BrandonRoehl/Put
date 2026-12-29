@@ -20,7 +20,7 @@ extension SwiftDataPutStore {
     func apply(_ board: PutboardSnapshot, to model: Putboard) {
         model.isClipboardHistory = board.isClipboardHistory
         model.name = board.name
-        model.colorHex = board.colorHex
+        model.colorName = board.colorName
         model.orderIndex = board.orderIndex
         model.updatedAt = board.updatedAt
     }

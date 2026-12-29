@@ -10,11 +10,11 @@ struct PasteboardAccessBannerView: View {
             HStack(spacing: 10) {
                 Image(systemName: "hand.raised.fill")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .foregroundStyle(.primary)
                     .accessibilityHidden(true)
                 Text(PasteboardAccessBanner.message)
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 Spacer(minLength: 8)
@@ -22,7 +22,7 @@ struct PasteboardAccessBannerView: View {
                     Button(banner.openButtonTitle, action: onOpenSystemSettings)
                         .buttonStyle(.bordered)
                         .controlSize(.small)
-                        .tint(.white)
+                        .tint(.primary)
                 }
             }
             .padding(.horizontal, 14)

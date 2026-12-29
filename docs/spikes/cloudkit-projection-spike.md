@@ -28,7 +28,7 @@ Canonical schema (`CanonicalSchema` in `Put/Models/CanonicalModels.swift`):
 
 | Model | Purpose | Key fields |
 | --- | --- | --- |
-| `Putboard` | Clipboard History and custom Putboards | `id: UUID` (Clipboard History fixed to `00000000-0000-0000-0000-000000000001`), `isClipboardHistory`, `name`, `colorHex`, `orderIndex`, `updatedAt` |
+| `Putboard` | Clipboard History and custom Putboards | `id: UUID` (Clipboard History fixed to `00000000-0000-0000-0000-000000000001`), `isClipboardHistory`, `name`, `colorName`, `orderIndex`, `updatedAt` |
 | `Register` | Canonical snapshot record | `id: UUID`, `putboardID: UUID?` (stable-ID ownership), `kindRawValue`, `text`, `localPayload: Data?`, `isSyncEligible`, `captureTime`, `entryTime`, `updatedAt` |
 | `AppSetting` | Local settings, including history capacity | `key`, `value`, `updatedAt` |
 
@@ -36,7 +36,7 @@ Projection schema (`ProjectionSchema` in `Put/Models/ProjectedModels.swift`):
 
 | Model | Purpose | Key fields |
 | --- | --- | --- |
-| `ProjectedPutboard` | CloudKit Putboard projection | `id: UUID`, `isClipboardHistory`, `name`, `colorHex`, `orderIndex`, `updatedAt` |
+| `ProjectedPutboard` | CloudKit Putboard projection | `id: UUID`, `isClipboardHistory`, `name`, `colorName`, `orderIndex`, `updatedAt` |
 | `ProjectedRegister` | CloudKit Register projection | `id: UUID`, `putboardID: UUID?`, `kindRawValue`, `text`, `captureTime`, `entryTime`, `updatedAt` |
 | `ProjectedHistoryCapacity` | Shared history capacity singleton | fixed `id: UUID` (`...0002`), `capacity: Int`, `updatedAt` |
 

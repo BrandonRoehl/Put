@@ -34,20 +34,20 @@ For the snapshot card, any missing referenced file overrides the icon with `ques
 
 - Each tab shows `clipboard.fill` tinted with the Putboard color followed by its name.
 - Clipboard History uses a neutral graphite tint.
-- Fixed palette: red, orange, yellow, green, blue, purple, pink, gray.
-- Active tab sits on the light pill background; inactive tabs are unfilled.
+- Fixed palette: red, orange, yellow, green, blue, purple, pink, gray (system colors that adapt to light and dark appearances).
+- Active tab sits on an adaptive translucent pill background; inactive tabs are unfilled.
 
 ## Register cards
 
-- Shape: vertical white rounded card (~220–250 pt wide in the horizontal strip).
+- Shape: vertical rounded card (~220–250 pt wide in the horizontal strip), using light paper surfaces in light mode and dark surfaces in dark mode.
 - Header:
   - Pastel tint derived from the Source app icon's dominant color (neutral gray fallback).
   - Left: Register-kind icon + kind label ("Text", "Rich Text", "Link", "Image", "File", "Files", "Missing File") + relative capture time, in white.
   - Top right: Source app icon.
 - Body templates:
   - Text → ruled-paper lines with monospaced preview.
-  - Rich text → clean white body rendering attributed preview.
-  - Link → clean white body showing URL text.
+  - Rich text → clean surface body rendering attributed preview.
+  - Link → clean surface body showing URL text.
   - Image → thumbnail crop.
   - Files → rows of file icon + name.
   - Missing reference → warning-styled filename row with Locate… action.
@@ -56,7 +56,7 @@ For the snapshot card, any missing referenced file overrides the icon with `ques
   - Left: Quick Paste badge (`⌘1`…`⌘9`) on first nine cards, shown only while the configured Quick Paste modifier is held.
   - Center: "N characters" (grapheme count of plain projection) for single-item text/rich/link; "1 file"/"N files" for files; "1 image"/"N images" for images; "N items" for other multi-item snapshots.
   - Right: configured Plain Text Mode modifier glyph while that modifier is held; otherwise empty.
-- Selection: accent-purple focus ring (`#8055E9`) around the selected card; first card selected on open.
+- Selection: accent-purple focus ring (`AccentColor`, with light and dark variants) around the selected card; first card selected on open.
 - Hover: click affordance only, does not change selection.
 
 ## Overlay chrome

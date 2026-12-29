@@ -1,16 +1,19 @@
 import AppKit
 import Carbon
 import CoreGraphics
+import SwiftUI
 import Testing
 
 @testable import Put
 
 struct SourceAppAppearanceTests {
-    private func solidImage(_ color: NSColor) -> NSImage {
+    private func solidImage(_ color: CGColor) -> NSImage {
         let image = NSImage(size: NSSize(width: 32, height: 32))
         image.lockFocus()
-        color.setFill()
-        NSRect(x: 0, y: 0, width: 32, height: 32).fill()
+        if let context = NSGraphicsContext.current?.cgContext {
+            context.setFillColor(color)
+            context.fill(CGRect(x: 0, y: 0, width: 32, height: 32))
+        }
         image.unlockFocus()
         return image
     }
@@ -22,17 +25,19 @@ struct SourceAppAppearanceTests {
                 == .neutralGray
         )
         #expect(
-            SourceAppTintResolver.tint(for: solidImage(.white))
+            SourceAppTintResolver.tint(for: solidImage(CGColor(gray: 1, alpha: 1)))
                 == .neutralGray
         )
         #expect(
-            SourceAppTintResolver.tint(for: solidImage(.gray))
+            SourceAppTintResolver.tint(for: solidImage(CGColor(gray: 0.5, alpha: 1)))
                 == .neutralGray
         )
     }
 
     @Test func coloredIconDerivesPastelTintFromDominantColor() {
-        let tint = SourceAppTintResolver.tint(for: solidImage(.systemRed))
+        let tint = SourceAppTintResolver.tint(
+            for: solidImage(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
+        )
         #expect(tint != .neutralGray)
         #expect(tint.red > tint.green)
         #expect(tint.red > tint.blue)
@@ -67,12 +72,64 @@ struct AppBrandingTests {
     }
 
     @Test func accentMatchesRegisterStackPurple() throws {
-        let accent = try #require(NSColor(named: "AccentColor"))
-        let color = try #require(accent.usingColorSpace(.sRGB))
-        #expect(abs(color.redComponent - 128.0 / 255.0) < 0.002)
-        #expect(abs(color.greenComponent - 85.0 / 255.0) < 0.002)
-        #expect(abs(color.blueComponent - 233.0 / 255.0) < 0.002)
-        #expect(color.alphaComponent == 1)
+        let accent = Color("AccentColor")
+        var lightEnvironment = EnvironmentValues()
+        lightEnvironment.colorScheme = .light
+        let light = accent.resolve(in: lightEnvironment)
+        #expect(abs(light.red - 128.0 / 255.0) < 0.002)
+        #expect(abs(light.green - 85.0 / 255.0) < 0.002)
+        #expect(abs(light.blue - 233.0 / 255.0) < 0.002)
+        #expect(light.opacity == 1)
+
+        var darkEnvironment = EnvironmentValues()
+        darkEnvironment.colorScheme = .dark
+        let dark = accent.resolve(in: darkEnvironment)
+        #expect(abs(dark.red - 155.0 / 255.0) < 0.002)
+        #expect(abs(dark.green - 124.0 / 255.0) < 0.002)
+        #expect(abs(dark.blue - 1.0) < 0.002)
+        #expect(dark.opacity == 1)
+    }
+}
+
+struct PutboardPaletteTests {
+    @Test func paletteUsesSemanticNamesAndSystemColors() {
+        #expect(
+            PutboardPalette.allCases.map(\.rawValue)
+                == ["red", "orange", "yellow", "green", "blue", "purple", "pink", "gray"]
+        )
+        #expect(
+            PutboardPalette.allCases.map(\.displayName)
+                == ["Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Pink", "Gray"]
+        )
+        #expect(PutboardPalette.red.color == Color.red)
+        #expect(PutboardPalette.orange.color == Color.orange)
+        #expect(PutboardPalette.yellow.color == Color.yellow)
+        #expect(PutboardPalette.green.color == Color.green)
+        #expect(PutboardPalette.blue.color == Color.blue)
+        #expect(PutboardPalette.purple.color == Color.purple)
+        #expect(PutboardPalette.pink.color == Color.pink)
+        #expect(PutboardPalette.gray.color == Color.gray)
+        #expect(PutboardPalette(rawValue: "#E5484D") == nil)
+    }
+
+    @Test func cardColorsHaveLightAndDarkVariants() {
+        var lightEnvironment = EnvironmentValues()
+        lightEnvironment.colorScheme = .light
+        var darkEnvironment = EnvironmentValues()
+        darkEnvironment.colorScheme = .dark
+        let colors = [
+            CardPalette.surface,
+            CardPalette.ruledPaper,
+            CardPalette.imageBackground,
+            CardPalette.mixedBackground,
+        ]
+        for color in colors {
+            let light = color.resolve(in: lightEnvironment)
+            let dark = color.resolve(in: darkEnvironment)
+            #expect(light != dark)
+            #expect(light.opacity == 1)
+            #expect(dark.opacity == 1)
+        }
     }
 }
 

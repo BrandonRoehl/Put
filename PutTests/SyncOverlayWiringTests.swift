@@ -29,8 +29,8 @@ struct SyncOverlayWiringTests {
             at: base.addingTimeInterval(2)
         )
         #expect(
-            transport.remoteSnapshot.putboards.first { $0.id == board.id }?.colorHex
-                == PutboardColor.blue.hex
+            transport.remoteSnapshot.putboards.first { $0.id == board.id }?.colorName
+                == PutboardPalette.blue.rawValue
         )
 
         let second = try #require(

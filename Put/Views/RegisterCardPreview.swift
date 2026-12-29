@@ -26,7 +26,7 @@ struct RegisterCardPreview: View {
 
     private var ruledPaperPreview: some View {
         ZStack(alignment: .topLeading) {
-            Color(red: 0.985, green: 0.977, blue: 0.955)
+            CardPalette.ruledPaper
             GeometryReader { geometry in
                 Path { path in
                     var y: CGFloat = 26
@@ -40,7 +40,7 @@ struct RegisterCardPreview: View {
             }
             Text(plainPreviewText)
                 .font(.system(size: 12, weight: .regular, design: .monospaced))
-                .foregroundStyle(Color.black.opacity(0.82))
+                .foregroundStyle(Color.primary.opacity(0.82))
                 .lineLimit(5)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -64,7 +64,7 @@ struct RegisterCardPreview: View {
         return cleanBody {
             Text(RegisterCardAttributedText.make(data: data, plainText: fallback))
                 .font(.system(size: 12))
-                .foregroundStyle(Color.black.opacity(0.84))
+                .foregroundStyle(Color.primary.opacity(0.84))
                 .lineLimit(5)
                 .multilineTextAlignment(.leading)
         }
@@ -81,7 +81,7 @@ struct RegisterCardPreview: View {
         return cleanBody {
             Text(text)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Color.black.opacity(0.84))
+                .foregroundStyle(Color.primary.opacity(0.84))
                 .lineLimit(5)
                 .multilineTextAlignment(.leading)
                 .textSelection(.disabled)
@@ -96,7 +96,7 @@ struct RegisterCardPreview: View {
         }
         return GeometryReader { geometry in
             ZStack {
-                Color(red: 0.97, green: 0.97, blue: 0.975)
+                CardPalette.imageBackground
                 if let data, let image = NSImage(data: data) {
                     Image(nsImage: image)
                         .resizable()
@@ -118,7 +118,7 @@ struct RegisterCardPreview: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
-            .background(Color.white)
+            .background(CardPalette.surface)
     }
 
     private var firstPreviewItem: RegisterCardPreviewItem? {
