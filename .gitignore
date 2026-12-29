@@ -1,0 +1,4 @@
+/build
+*.xcuserdatad
+*/xcuserdata/*
+/Config/Local.xcconfig

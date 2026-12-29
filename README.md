@@ -10,4 +10,6 @@ Put is a macOS menu-bar clipboard history and Putboard app. It captures full pas
 - [Agent workflow](AGENTS.md)
 - [GitHub issues and implementation tickets](https://github.com/BrandonRoehl/Put/issues)
 
-The repository currently contains the design and Xcode scaffold. Implementation is tracked in GitHub issue #1 and its sub-issues.
+## Building
+
+Put is a macOS-only menu-bar agent built with three schemes: `Put` (Direct), `Put Copy-Only`, and `Put MAS` (Mac App Store). See [docs/agents/implementation.md](docs/agents/implementation.md) for verification commands and `Config/Local.xcconfig.example` for local bundle identifier and team overrides.
