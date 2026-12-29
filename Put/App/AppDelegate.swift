@@ -220,6 +220,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showSettings() {
+        overlayController?.dismiss()
         settingsSceneOpener.open()
     }
 
