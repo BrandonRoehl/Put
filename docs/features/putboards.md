@@ -22,10 +22,10 @@ A **Putboard** is a named, colored collection of Registers. Every Register belon
 ## Moving Registers
 
 - A Register can be moved between Putboards but cannot exist in more than one and must always exist in one.
-- Move via the card context menu ("Move to Putboard ▸" list of every other Putboard) or by dragging a card onto a Putboard tab.
-- A move removes the Register from its source Putboard and inserts it at the front of the destination with a fresh entry time. A batch move preserves the moved Registers' relative order.
+- Move via the card context menu ("Move to Putboard ▸" list of every other Putboard) or by dragging a card onto a Putboard tab. With multiple cards selected, the context menu moves the whole ordered selection, and dragging a selected card carries the whole selected group; dragging an unselected card moves only that card.
+- A move removes the Register from its source Putboard and inserts it at the front of the destination with a fresh entry time. A batch move preserves the moved Registers' relative order, ignores Registers already in the destination, and applies Clipboard History capacity eviction when moving into Clipboard History.
 - Capture timestamp never changes on move. Duplicate coalescing refreshes capture and entry times only for the newest Register currently in Clipboard History.
-- Deleting a single Register (context menu Delete, or Delete key on the selected card) deletes it globally with no confirmation; it disappears from its Putboard.
+- Deleting a Register (context menu Delete, or Delete key on the selected card) deletes it globally with no confirmation; it disappears from its Putboard. With multiple cards selected, context-menu Delete and Delete/forward-Delete remove every selected Register in one atomic store operation and reconcile selection/focus with the neighbor fallback.
 - Captures only modify Clipboard History; custom Putboards are never modified automatically.
 
 ## Cycling

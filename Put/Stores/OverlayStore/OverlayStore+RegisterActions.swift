@@ -7,6 +7,11 @@ extension OverlayStore {
         at date: Date = Date()
     ) throws {
         guard let store else { return }
+        if destinationID == activePutboardID,
+            activeRegisterSummaries.contains(where: { $0.id == id })
+        {
+            return
+        }
         let previousIndex = activeRegisterSummaries.firstIndex { $0.id == id }
         let wasSelected = selectedRegisterID == id
         _ = try store.moveRegister(id: id, toPutboard: destinationID, at: date)
@@ -22,7 +27,12 @@ extension OverlayStore {
         to destinationID: UUID,
         at date: Date = Date()
     ) throws {
-        guard let store else { return }
+        guard let store, !ids.isEmpty else { return }
+        if destinationID == activePutboardID,
+            ids.allSatisfy({ id in activeRegisterSummaries.contains { $0.id == id } })
+        {
+            return
+        }
         let previousIndex = ids.compactMap { id in
             activeRegisterSummaries.firstIndex { $0.id == id }
         }.min()
@@ -35,6 +45,16 @@ extension OverlayStore {
         )
     }
 
+    /// Moves every selected Register together in visible/selection order.
+    func moveSelectedRegisters(
+        to destinationID: UUID,
+        at date: Date = Date()
+    ) throws {
+        let ids = orderedSelectedRegisterIDs
+        guard !ids.isEmpty else { return }
+        try moveRegisters(ids: ids, to: destinationID, at: date)
+    }
+
     /// Moves a committed Register to the front of its current Putboard.
     func recordCommit(registerID: UUID, at date: Date = Date()) {
         guard let store else { return }
@@ -43,20 +63,34 @@ extension OverlayStore {
     }
 
     func deleteRegister(id: UUID, at date: Date = Date()) throws {
-        guard let store else { return }
-        let previousIndex = activeRegisterSummaries.firstIndex { $0.id == id }
-        let wasSelected = selectedRegisterID == id
-        try store.deleteRegister(id: id)
+        try deleteRegisters(ids: [id], at: date)
+    }
+
+    /// Deletes every existing Register for `ids` in one atomic store operation.
+    func deleteRegisters(ids: [UUID], at date: Date = Date()) throws {
+        guard let store, !ids.isEmpty else { return }
+        let previousIndex = ids.compactMap { id in
+            activeRegisterSummaries.firstIndex { $0.id == id }
+        }.min()
+        let selectionRemoved = selectedRegisterID.map(ids.contains) ?? false
+        _ = try store.deleteRegisters(ids: ids)
         storeDidMutate()
         reloadAfterRegisterMutation(
             previousIndex: previousIndex,
-            selectionRemoved: wasSelected
+            selectionRemoved: selectionRemoved
         )
     }
 
+    /// Deletes every selected Register in one atomic store operation.
+    func deleteSelectedRegisters() throws {
+        let ids = orderedSelectedRegisterIDs
+        guard !ids.isEmpty else { return }
+        try deleteRegisters(ids: ids)
+    }
+
+    /// Preserves the existing single-selection API while deleting the whole selection.
     func deleteSelectedRegister() throws {
-        guard let selectedRegisterID else { return }
-        try deleteRegister(id: selectedRegisterID)
+        try deleteSelectedRegisters()
     }
 
     private func reloadAfterRegisterMutation(

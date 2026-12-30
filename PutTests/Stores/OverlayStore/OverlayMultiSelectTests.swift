@@ -530,6 +530,277 @@ struct OverlayMultiSelectTests {
         #expect(overlay.emptyState == .noSearchResults)
     }
 
+    @Test func contextMenuTargetSelectionPreservesSelectedAndSelectsOnlyUnselected() async throws {
+        let a = UUID()
+        let b = UUID()
+        let c = UUID()
+        let visible = [a, b, c]
+        var selection = RegisterSelection()
+        selection.selectOnly(a)
+        selection.toggle(c, visibleIDs: visible)
+
+        let preserved = RegisterCardContextMenuTarget.resolve(
+            registerID: c,
+            selection: selection,
+            visibleIDs: visible
+        )
+        #expect(preserved.selection == selection)
+        #expect(preserved.orderedRegisterIDs == [a, c])
+        #expect(preserved.isBulk)
+
+        let retargeted = RegisterCardContextMenuTarget.resolve(
+            registerID: b,
+            selection: selection,
+            visibleIDs: visible
+        )
+        #expect(retargeted.selection.selectedIDs == [b])
+        #expect(retargeted.selection.focusedID == b)
+        #expect(retargeted.orderedRegisterIDs == [b])
+        #expect(!retargeted.isBulk)
+
+        let (store, ids) = try makeStore(texts: ["A", "B", "C", "D", "E"])
+        let overlay = makeOverlay(store: store)
+        await overlay.presentForTesting()
+        overlay.toggleSelection(registerID: ids[2])
+        overlay.toggleSelection(registerID: ids[4])
+        #expect(overlay.selectedRegisterIDsInVisibleOrder == [ids[0], ids[2], ids[4]])
+        #expect(overlay.selectedRegisterID == ids[4])
+
+        let preservedInOverlay = overlay.prepareContextMenu(for: ids[2])
+        #expect(preservedInOverlay.isBulk)
+        #expect(preservedInOverlay.orderedRegisterIDs == [ids[0], ids[2], ids[4]])
+        #expect(overlay.selectedRegisterIDsInVisibleOrder == [ids[0], ids[2], ids[4]])
+        #expect(overlay.selectedRegisterID == ids[4])
+
+        let retargetedInOverlay = overlay.prepareContextMenu(for: ids[1])
+        #expect(!retargetedInOverlay.isBulk)
+        #expect(retargetedInOverlay.orderedRegisterIDs == [ids[1]])
+        #expect(overlay.selectedRegisterIDs == [ids[1]])
+        #expect(overlay.selectedRegisterID == ids[1])
+    }
+
+    @Test func dragPayloadUsesVisibleSelectionOrderOrSingleUnselectedCard() async throws {
+        let a = UUID()
+        let b = UUID()
+        let c = UUID()
+        let d = UUID()
+        #expect(
+            PutDragPayload.registerDrag(registerID: b, selectedRegisterIDs: [a, b, c])
+                == .registers([a, b, c])
+        )
+        #expect(
+            PutDragPayload.registerDrag(registerID: d, selectedRegisterIDs: [a, b, c])
+                == .register(d)
+        )
+        #expect(
+            PutDragPayload.registerDrag(registerID: a, selectedRegisterIDs: [a])
+                == .registers([a])
+        )
+        #expect(
+            PutDragPayload.registerDrag(registerID: a, selectedRegisterIDs: [])
+                == .register(a)
+        )
+
+        let (store, ids) = try makeStore(texts: ["A", "B", "C", "D", "E"])
+        let overlay = makeOverlay(store: store)
+        await overlay.presentForTesting()
+        overlay.toggleSelection(registerID: ids[4])
+        overlay.toggleSelection(registerID: ids[2])
+        #expect(overlay.selectedRegisterIDsInVisibleOrder == [ids[0], ids[2], ids[4]])
+
+        let selectedPayload = PutDragPayload.registerDrag(
+            registerID: ids[2],
+            selectedRegisterIDs: overlay.selectedRegisterIDsInVisibleOrder
+        )
+        #expect(selectedPayload == .registers([ids[0], ids[2], ids[4]]))
+
+        let unselectedPayload = PutDragPayload.registerDrag(
+            registerID: ids[1],
+            selectedRegisterIDs: overlay.selectedRegisterIDsInVisibleOrder
+        )
+        #expect(unselectedPayload == .register(ids[1]))
+
+        overlay.setSelectedRegisterID(ids[3])
+        #expect(
+            PutDragPayload.registerDrag(
+                registerID: ids[3],
+                selectedRegisterIDs: overlay.selectedRegisterIDsInVisibleOrder
+            ) == .registers([ids[3]])
+        )
+    }
+
+    @Test func bulkMoveThroughOverlayMovesGroupPreservesOrderAndReconcilesSelection() async throws {
+        let (store, ids) = try makeStore(texts: ["A", "B", "C", "D", "E"])
+        let custom = try store.createPutboard(
+            name: "Custom",
+            color: .green,
+            at: base.addingTimeInterval(10)
+        )
+        let existing = RegisterSnapshot(
+            id: UUID(),
+            putboardID: custom.id,
+            kind: .text,
+            text: "Existing",
+            isSyncEligible: true,
+            captureTime: base.addingTimeInterval(11),
+            entryTime: base.addingTimeInterval(11),
+            updatedAt: base.addingTimeInterval(11)
+        )
+        try store.saveRegister(existing)
+        let before = try store.registers()
+        let captures = Dictionary(uniqueKeysWithValues: before.map { ($0.id, $0.captureTime) })
+        let overlay = makeOverlay(store: store)
+        await overlay.presentForTesting()
+        overlay.toggleSelection(registerID: ids[2])
+        overlay.toggleSelection(registerID: ids[4])
+        #expect(overlay.selectedRegisterIDsInVisibleOrder == [ids[0], ids[2], ids[4]])
+        let moveTime = base.addingTimeInterval(100)
+
+        try overlay.moveSelectedRegisters(to: custom.id, at: moveTime)
+        await overlay.loadVisibleRegistersForTesting()
+
+        let destination = try store.registers(onPutboard: custom.id)
+        #expect(destination.map(\.id) == [ids[0], ids[2], ids[4], existing.id])
+        for register in destination.prefix(3) {
+            #expect(register.captureTime == captures[register.id]!)
+            #expect(register.putboardID == custom.id)
+        }
+        #expect(destination[0].entryTime == moveTime)
+        #expect(destination[0].entryTime! > destination[1].entryTime!)
+        #expect(destination[1].entryTime! > destination[2].entryTime!)
+        #expect(destination[2].entryTime! > existing.entryTime!)
+        #expect(try store.clipboardHistoryRegisters().map(\.id) == [ids[1], ids[3]])
+        #expect(overlay.visibleRegisters.map(\.id) == [ids[1], ids[3]])
+        #expect(overlay.selectedRegisterIDs == [ids[1]])
+        #expect(overlay.selectedRegisterID == ids[1])
+
+        let missingDestination = UUID()
+        #expect(throws: PutStoreError.putboardNotFound(missingDestination)) {
+            try overlay.moveSelectedRegisters(
+                to: missingDestination,
+                at: base.addingTimeInterval(200)
+            )
+        }
+        #expect(try store.clipboardHistoryRegisters().map(\.id) == [ids[1], ids[3]])
+        #expect(overlay.selectedRegisterID == ids[1])
+        #expect(overlay.selectedRegisterIDs == [ids[1]])
+    }
+
+    @Test func commitDismissalClearsMultiSelectionAndLeavesFocusedTargetOnly() async throws {
+        let (store, ids) = try makeStore(texts: ["A", "B", "C"])
+        var committed: [UUID] = []
+        let overlay = makeOverlay(store: store) { committed.append($0.id) }
+        await overlay.presentForTesting()
+        let controller = makeController(store: overlay)
+        overlay.onCommit = { snapshot in
+            committed.append(snapshot.id)
+            _ = controller.commit(snapshot)
+        }
+        overlay.extendSelection(to: ids[2])
+        #expect(overlay.selectedRegisterIDs.count == 3)
+
+        let enter = try keyEvent(keyCode: 36, characters: "\r")
+        #expect(controller.handleLocalKeyDown(enter) == nil)
+        await overlay.waitForPendingRegisterAction()
+        await controller.waitForPendingCommit()
+
+        #expect(committed == [ids[2]])
+        #expect(!overlay.isPresented)
+        #expect(overlay.selectedRegisterIDs.isEmpty)
+        #expect(overlay.selectedRegisterID == nil)
+    }
+
+    @Test func movingSelectionToCurrentPutboardIsNoOpAndPreservesSelection() async throws {
+        let (store, ids) = try makeStore(texts: ["A", "B", "C"])
+        let overlay = makeOverlay(store: store)
+        await overlay.presentForTesting()
+        overlay.extendSelection(to: ids[2])
+        let before = try store.registers()
+
+        try overlay.moveSelectedRegisters(to: historyID, at: base.addingTimeInterval(50))
+
+        #expect(try store.registers() == before)
+        #expect(overlay.selectedRegisterIDsInVisibleOrder == [ids[0], ids[1], ids[2]])
+        #expect(overlay.selectedRegisterID == ids[2])
+        #expect(overlay.visibleRegisters.map(\.id) == ids)
+    }
+
+    @Test func bulkDeleteThroughOverlayDeletesSelectionAndReconcilesNeighborFallback() async throws {
+        let (store, ids) = try makeStore(texts: ["A", "B", "C", "D", "E"])
+        let overlay = makeOverlay(store: store)
+        await overlay.presentForTesting()
+        overlay.extendSelection(to: ids[2])
+        #expect(overlay.selectedRegisterIDsInVisibleOrder == [ids[0], ids[1], ids[2]])
+        #expect(overlay.selectedRegisterID == ids[2])
+
+        try overlay.deleteSelectedRegisters()
+        await overlay.loadVisibleRegistersForTesting()
+
+        #expect(try store.clipboardHistoryRegisters().map(\.id) == [ids[3], ids[4]])
+        #expect(overlay.visibleRegisters.map(\.id) == [ids[3], ids[4]])
+        #expect(overlay.selectedRegisterIDs == [ids[3]])
+        #expect(overlay.selectedRegisterID == ids[3])
+
+        overlay.setSelectedRegisterID(nil)
+        try overlay.deleteSelectedRegisters()
+        #expect(try store.clipboardHistoryRegisters().map(\.id) == [ids[3], ids[4]])
+    }
+
+    @Test func bulkDeleteFailureRollsBackStoreAndSelectionAndRetrySucceeds() async throws {
+        let (store, ids) = try makeStore(texts: ["A", "B", "C"])
+        let overlay = makeOverlay(store: store)
+        await overlay.presentForTesting()
+        overlay.extendSelection(to: ids[1])
+        #expect(overlay.selectedRegisterIDsInVisibleOrder == [ids[0], ids[1]])
+        #expect(overlay.selectedRegisterID == ids[1])
+        let registersBefore = try store.registers()
+        let persistedBefore = try StorageFixtures.persistedRegisters(of: store)
+        store.injectedSaveFailure = BulkDeleteOverlaySaveError.failed
+
+        #expect(throws: BulkDeleteOverlaySaveError.failed) {
+            try overlay.deleteSelectedRegisters()
+        }
+
+        #expect(store.injectedSaveFailure == nil)
+        #expect(try store.registers() == registersBefore)
+        #expect(try StorageFixtures.persistedRegisters(of: store) == persistedBefore)
+        #expect(overlay.visibleRegisters.map(\.id) == ids)
+        #expect(overlay.selectedRegisterIDsInVisibleOrder == [ids[0], ids[1]])
+        #expect(overlay.selectedRegisterID == ids[1])
+
+        try overlay.deleteSelectedRegisters()
+        await overlay.loadVisibleRegistersForTesting()
+        #expect(try store.clipboardHistoryRegisters().map(\.id) == [ids[2]])
+        #expect(overlay.visibleRegisters.map(\.id) == [ids[2]])
+        #expect(overlay.selectedRegisterIDs == [ids[2]])
+        #expect(overlay.selectedRegisterID == ids[2])
+    }
+
+    @Test func deleteKeyDeletesWholeSelectionAndReconcilesSelection() async throws {
+        let (store, ids) = try makeStore(texts: ["A", "B", "C", "D", "E"])
+        let overlay = makeOverlay(store: store)
+        await overlay.presentForTesting()
+        let controller = makeController(store: overlay)
+
+        overlay.extendSelection(to: ids[1])
+        #expect(overlay.selectedRegisterIDsInVisibleOrder == [ids[0], ids[1]])
+        let forwardDelete = try keyEvent(keyCode: 117)
+        #expect(controller.handleLocalKeyDown(forwardDelete) == nil)
+        await overlay.loadVisibleRegistersForTesting()
+        #expect(try store.clipboardHistoryRegisters().map(\.id) == [ids[2], ids[3], ids[4]])
+        #expect(overlay.selectedRegisterIDs == [ids[2]])
+        #expect(overlay.selectedRegisterID == ids[2])
+
+        overlay.extendSelection(to: ids[3])
+        #expect(overlay.selectedRegisterIDsInVisibleOrder == [ids[2], ids[3]])
+        let backspace = try keyEvent(keyCode: 51, characters: "\u{7F}")
+        #expect(controller.handleLocalKeyDown(backspace) == nil)
+        await overlay.loadVisibleRegistersForTesting()
+        #expect(try store.clipboardHistoryRegisters().map(\.id) == [ids[4]])
+        #expect(overlay.selectedRegisterIDs == [ids[4]])
+        #expect(overlay.selectedRegisterID == ids[4])
+    }
+
     @Test func emptyPutboardSelectionOperationsAreNoOps() async throws {
         let store = try StorageFixtures.makeStore()
         try store.savePutboard(.clipboardHistory(updatedAt: base))
@@ -560,4 +831,9 @@ private extension RegisterSelection {
     func selectedRegisterIDs(orderedBy orderedIDs: [UUID]) -> [UUID] {
         orderedSelectedIDs(in: orderedIDs)
     }
+}
+
+
+private enum BulkDeleteOverlaySaveError: Error, Equatable {
+    case failed
 }
