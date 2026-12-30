@@ -10,7 +10,7 @@ The **Putboard overlay** is the borderless panel opened by Activate Put, the men
 - Appears with fade/slide; slide is suppressed when Reduce Motion is enabled.
 - Esc, Activate Put, the menu bar icon, manual app reopen, or any mouse-down outside the overlay panel and its Register preview popover dismisses it. Outside mouse-downs include other apps, the desktop, Dock, Put's own Settings/About windows, and Put's menus; drags beginning outside count because they start with a mouse-down. Scrolling, hovering, and keyboard input do not dismiss an open overlay.
 - Pressing the menu-bar icon's left button while open closes the overlay once; right-click/control-click dismisses it and shows the app menu. Manual reopen follows the overlay toggle: it opens a closed overlay without taking focus and closes an overlay that was open when the app was clicked.
-- Closing resets search, clears selection, and resets scroll. Reopening shows the last viewed Putboard, scrolled to the left with the first card selected.
+- Closing resets search, clears selection, resets scroll, and clears every session unlock so all locked Putboards re-lock. Reopening shows the last viewed Putboard, scrolled to the left with the first card selected; if that Putboard is locked, Clipboard History opens instead without overwriting the stored last-viewed value until the user chooses a Putboard.
 - Selection treatment: selected cards use the accent-purple selection border and translucent fill (`AccentColor`, with light and dark variants); the focused card has a thicker accent ring plus outer focus halo so the commit target stays distinct.
 - Overlay chrome uses adaptive primary/secondary text styles with vibrancy over Liquid Glass.
 
@@ -19,6 +19,7 @@ The **Putboard overlay** is the borderless panel opened by Activate Put, the men
 - Center cluster: search icon (`magnifyingglass`), Putboard tab strip, `+` button.
 - Right: ellipsis (`ellipsis`) button opening the app menu (Preferences…, About Put, Help ▸, Quit Put).
 - Tabs are horizontally scrollable with edge fades when overflowing; centered when they fit.
+- Locked Putboard tabs keep their name and color and show `lock.fill`; VoiceOver identifies the locked state. Selecting a locked tab prompts device-owner authentication and activates it only on success; cancel/failure leaves the prior Putboard, search query, filtered list, scroll, and selection unchanged. A locked tab's context menu offers Unlock Putboard…; accessible custom tabs offer Lock Putboard. Locking the active Putboard immediately returns to Clipboard History and resets normal presentation state.
 - Clicking search icon or pressing ⌘F expands/focuses the search field in the top bar.
 
 ## Cards
@@ -60,7 +61,7 @@ The **Putboard overlay** is the borderless panel opened by Activate Put, the men
 
 ## Search
 
-- Scope: current Putboard only; live, case- and diacritic-insensitive substring match.
+- Scope: current Putboard only; live, case- and diacritic-insensitive substring match. A Putboard that is locked and not session-unlocked is inaccessible: its Registers are never loaded or searched until authentication succeeds, and it is excluded from Putboard navigation and filtering.
 - Searched fields: Register plain/rich-text content, link URLs, referenced and copied file display names, Source app name. No OCR for images.
 - Search only filters the visible Registers; it never changes scroll or stored Registers. The focused Register follows the existing search rules (preserved while hidden and restored when visible again), and changing the query collapses any extra multi-selection to that focused Register so stale selected cards do not carry into another search context. Filtered Registers keep order and Quick Paste slots renumber 1–9 over the filtered list.
 - While the search field is focused, text editing keys (characters, backspace/delete, arrows, Return, and standard edit shortcuts) go to the field; Register navigation, deletion, and commit shortcuts are inactive. ⌘F and Quick Paste shortcuts remain active, except Quick Paste modifiers that produce typed characters (Shift/Option without Command/Control) are left to the field.

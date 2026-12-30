@@ -15,8 +15,16 @@ A named, colored collection of **Registers**, shown as a tab in the Putboard ove
 _Avoid_: Pinboard, board, tab
 
 **Clipboard History**:
-The built-in, undeletable **Putboard** that captures arrive in automatically. It is the only Putboard bound by **history capacity**.
+The built-in, undeletable **Putboard** that captures arrive in automatically. It is the only Putboard bound by **history capacity**, and it cannot be locked.
 _Avoid_: History, clipboard list
+
+**Locked Putboard**:
+A custom **Putboard** whose **Registers** are hidden on this Mac until device-owner authentication (Touch ID or Mac login password) succeeds. Lock state is device-local and is a UI privacy lock, not encryption or cross-device access control.
+_Avoid_: Private pinboard, encrypted Putboard
+
+**Session unlock**:
+A **Locked Putboard** unlocked for the current **Putboard overlay** presentation only. Every overlay dismissal clears session unlocks and re-locks all **Locked Putboards**.
+_Avoid_: Temporary unlock, permanent unlock
 
 **History capacity**:
 The maximum number of **Registers** held by **Clipboard History** (100, 1,000, 10,000, or 100,000; default 1,000). Custom **Putboards** are not capped. While iCloud Sync is enabled, this capacity is shared across devices; eviction of sync-eligible Registers applies everywhere.

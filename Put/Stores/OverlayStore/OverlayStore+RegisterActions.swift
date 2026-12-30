@@ -7,6 +7,15 @@ extension OverlayStore {
         at date: Date = Date()
     ) throws {
         guard let store else { return }
+        guard isPutboardAccessible(destinationID) else {
+            showNotice("Unlock the Putboard to move Registers.")
+            return
+        }
+        if let sourceBoardID = try store.register(id: id)?.putboardID,
+            !isPutboardAccessible(sourceBoardID)
+        {
+            return
+        }
         let previousIndex = activeRegisterSummaries.firstIndex { $0.id == id }
         let wasSelected = selectedRegisterID == id
         _ = try store.moveRegister(id: id, toPutboard: destinationID, at: date)
@@ -23,6 +32,17 @@ extension OverlayStore {
         at date: Date = Date()
     ) throws {
         guard let store else { return }
+        guard isPutboardAccessible(destinationID) else {
+            showNotice("Unlock the Putboard to move Registers.")
+            return
+        }
+        for id in ids {
+            if let sourceBoardID = try store.register(id: id)?.putboardID,
+                !isPutboardAccessible(sourceBoardID)
+            {
+                return
+            }
+        }
         let previousIndex = ids.compactMap { id in
             activeRegisterSummaries.firstIndex { $0.id == id }
         }.min()
@@ -44,6 +64,11 @@ extension OverlayStore {
 
     func deleteRegister(id: UUID, at date: Date = Date()) throws {
         guard let store else { return }
+        if let sourceBoardID = try store.register(id: id)?.putboardID,
+            !isPutboardAccessible(sourceBoardID)
+        {
+            return
+        }
         let previousIndex = activeRegisterSummaries.firstIndex { $0.id == id }
         let wasSelected = selectedRegisterID == id
         try store.deleteRegister(id: id)
