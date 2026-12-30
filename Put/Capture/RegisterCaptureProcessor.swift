@@ -7,6 +7,7 @@ final class RegisterCaptureProcessor {
     let secureInput: any SecureInputProviding
     let byteCap: Int
     let fileReferences: (any FileReferenceServicing)?
+    let filePreparation: (any FileCapturePreparing)?
     let storageModeProvider: () -> FileStorageMode
     let preparation: any RegisterCapturePreparing
 
@@ -16,6 +17,7 @@ final class RegisterCaptureProcessor {
         secureInput: any SecureInputProviding,
         byteCap: Int = RegisterByteAccounting.maxPersistedBytes,
         fileReferences: (any FileReferenceServicing)? = nil,
+        filePreparation: (any FileCapturePreparing)? = nil,
         storageModeProvider: @escaping () -> FileStorageMode = { .reference },
         preparation: any RegisterCapturePreparing = RegisterCapturePreparer()
     ) {
@@ -24,6 +26,7 @@ final class RegisterCaptureProcessor {
         self.secureInput = secureInput
         self.byteCap = byteCap
         self.fileReferences = fileReferences
+        self.filePreparation = filePreparation ?? fileReferences
         self.storageModeProvider = storageModeProvider
         self.preparation = preparation
     }
@@ -88,31 +91,37 @@ final class RegisterCaptureProcessor {
         }
 
         let registerID = UUID()
-        var prepared: PreparedFileCapture?
+        var stagedFiles: StagedFileCapture?
         if snapshot.containsFileReferences {
-            guard let fileReferences else { return .skipped(.storageFailed) }
+            guard let filePreparation else { return .skipped(.storageFailed) }
             do {
-                prepared = try fileReferences.prepareCapture(
-                    snapshot: snapshot,
-                    mode: storageModeProvider(),
-                    groupID: registerID
+                stagedFiles = try await filePreparation.prepare(
+                    FileCapturePreparationInput(
+                        snapshot: snapshot,
+                        mode: storageModeProvider(),
+                        groupID: registerID
+                    )
                 )
             } catch {
+                return .skipped(.storageFailed)
+            }
+            if Task.isCancelled {
+                await discardStaged(stagedFiles)
                 return .skipped(.storageFailed)
             }
         }
 
         var localMetadataPayload: Data?
-        if let metadata = prepared?.metadata {
+        if let metadata = stagedFiles?.metadata {
             guard let encoded = try? JSONEncoder().encode(metadata) else {
-                prepared?.rollback()
+                await discardStaged(stagedFiles)
                 return .skipped(.storageFailed)
             }
             localMetadataPayload = encoded
         }
 
         let isLocalOnly =
-            snapshot.containsLocalOnlyContent || prepared?.metadata != nil
+            snapshot.containsLocalOnlyContent || stagedFiles?.metadata != nil
         let register = RegisterSnapshot(
             id: registerID,
             putboardID: PutboardIdentifiers.clipboardHistory,
@@ -129,24 +138,42 @@ final class RegisterCaptureProcessor {
             updatedAt: now
         )
         guard RegisterByteAccounting.persistedBytes(for: register) <= byteCap else {
-            prepared?.rollback()
+            await discardStaged(stagedFiles)
             return .skipped(.tooLarge)
         }
 
-        if let prepared {
+        var finalizedFiles: FinalizedFileCapture?
+        if let stagedFiles {
+            guard let filePreparation else {
+                await discardStaged(stagedFiles)
+                return .skipped(.storageFailed)
+            }
             do {
-                try prepared.commit()
+                finalizedFiles = try await filePreparation.finalize(stagedFiles)
             } catch {
-                prepared.rollback()
+                await filePreparation.discardStaged(stagedFiles)
+                return .skipped(.storageFailed)
+            }
+            if Task.isCancelled {
+                if let finalizedFiles {
+                    await filePreparation.discardFinalized(finalizedFiles)
+                }
                 return .skipped(.storageFailed)
             }
         }
         do {
             try store.saveRegister(register)
         } catch {
-            prepared?.cleanupAfterFailedSave()
+            if let finalizedFiles {
+                await filePreparation?.discardFinalized(finalizedFiles)
+            }
             throw error
         }
         return .captured(register.id)
+    }
+
+    private func discardStaged(_ staged: StagedFileCapture?) async {
+        guard let staged, let filePreparation else { return }
+        await filePreparation.discardStaged(staged)
     }
 }

@@ -169,7 +169,7 @@ private extension LocalFileReferenceService {
         let destination = staging.appendingPathComponent(relativeInGroup)
         do {
             try managed.copyItem(at: url, to: destination)
-            let bytes = managed.byteCount(at: destination)
+            let bytes = try managed.byteCount(at: destination)
             try managed.commit(staging: staging, groupID: groupID)
             return ("\(groupID.uuidString)/\(relativeInGroup)", bytes)
         } catch {
