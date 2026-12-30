@@ -69,6 +69,72 @@ actor SwiftDataRegisterLoader: RegisterLoading {
         return try fetchSummaries(onPutboards: boards, query: query)
     }
 
+    func summaries(
+        onPutboards putboardIDs: [UUID],
+        matching query: String,
+        filters: SearchFilters,
+        now: Date,
+        calendar: Calendar
+    ) async throws -> RegisterSummaryList {
+        try Task.checkCancellation()
+        let boards = deduplicatedPutboardIDs(putboardIDs)
+        guard !boards.isEmpty else {
+            return RegisterSummaryList(active: [], visible: [])
+        }
+        if query.isEmpty {
+            startSearchTextBackfillIfNeeded()
+        } else {
+            try await ensureSearchTextBackfillCompleted()
+            try Task.checkCancellation()
+        }
+        try Task.checkCancellation()
+        return try fetchSummaries(
+            onPutboards: boards,
+            query: query,
+            filters: filters,
+            now: now,
+            calendar: calendar
+        )
+    }
+
+    func sourceApps(
+        onPutboards putboardIDs: [UUID]
+    ) async throws -> [SearchSourceAppOption] {
+        try Task.checkCancellation()
+        let boards = deduplicatedPutboardIDs(putboardIDs)
+        guard !boards.isEmpty else { return [] }
+        let optionalPutboardIDs: [UUID?] = boards.map(Optional.some)
+        let predicate = #Predicate<Register> { register in
+            optionalPutboardIDs.contains(register.putboardID)
+        }
+        let context = ModelContext(container)
+        var descriptor = FetchDescriptor<Register>(predicate: predicate)
+        descriptor.propertiesToFetch = [\.sourceAppBundleID, \.sourceAppName]
+        let models = try context.fetch(descriptor)
+        fetchObserver?(
+            RegisterFetchObservation(
+                purpose: .sourceApps,
+                properties: ["sourceAppBundleID", "sourceAppName"],
+                fetchLimit: descriptor.fetchLimit,
+                resultCount: models.count
+            )
+        )
+        try Task.checkCancellation()
+        var namesByID: [SourceAppFilterID: String] = [:]
+        for (index, model) in models.enumerated() {
+            if index % 64 == 0 {
+                try Task.checkCancellation()
+            }
+            SearchSourceAppOption.merge(
+                bundleID: model.sourceAppBundleID,
+                sourceAppName: model.sourceAppName,
+                into: &namesByID
+            )
+        }
+        try Task.checkCancellation()
+        return SearchSourceAppOption.sorted(namesByID)
+    }
+
     func loadRegisters(ids: [UUID]) async throws -> [LoadedRegister] {
         try Task.checkCancellation()
         guard !ids.isEmpty else { return [] }
@@ -214,7 +280,10 @@ actor SwiftDataRegisterLoader: RegisterLoading {
 
     private func fetchSummaries(
         onPutboards putboardIDs: [UUID],
-        query: String
+        query: String,
+        filters: SearchFilters? = nil,
+        now: Date = Date(),
+        calendar: Calendar = .current
     ) throws -> RegisterSummaryList {
         let active = try fetchOrderedSummaries(
             onPutboards: putboardIDs,
@@ -225,13 +294,17 @@ actor SwiftDataRegisterLoader: RegisterLoading {
             return RegisterSummaryList(active: active, visible: active)
         }
         try Task.checkCancellation()
-        // Matching runs as one storage predicate over the selected Putboards
-        // and the single derived searchable-text projection; only lightweight
-        // identities return, never full searchable text or payloads.
+        // Matching runs as one storage predicate over the selected Putboards,
+        // the single derived searchable-text projection, and active filter
+        // groups; only lightweight identities return, never full searchable
+        // text or payloads.
         let visible = try fetchOrderedSummaries(
             onPutboards: putboardIDs,
             purpose: .summaries(query: query),
-            matching: query
+            matching: query,
+            filters: filters,
+            now: now,
+            calendar: calendar
         )
         try Task.checkCancellation()
         return RegisterSummaryList(active: active, visible: visible)
@@ -240,23 +313,34 @@ actor SwiftDataRegisterLoader: RegisterLoading {
     private func fetchOrderedSummaries(
         onPutboards putboardIDs: [UUID],
         purpose: RegisterFetchPurpose,
-        matching query: String?
+        matching query: String?,
+        filters: SearchFilters? = nil,
+        now: Date = Date(),
+        calendar: Calendar = .current
     ) throws -> [RegisterSummary] {
         try Task.checkCancellation()
         let predicate = summaryPredicate(onPutboards: putboardIDs, matching: query)
         let isMultiPutboard = putboardIDs.count > 1
+        let activeFilters = filters.flatMap { $0.hasAdditionalFilters ? $0 : nil }
         // A fresh context prevents a partial summary fetch from sharing
         // registered model state with the storage predicate fetch.
         let context = ModelContext(container)
         var descriptor = FetchDescriptor<Register>(predicate: predicate)
-        let properties: [String]
+        var fetchProperties: [PartialKeyPath<Register>] = [\.id, \.entryTime]
+        var properties = ["id", "entryTime"]
         if isMultiPutboard {
-            descriptor.propertiesToFetch = [\.id, \.entryTime, \.putboardID]
-            properties = ["id", "entryTime", "putboardID"]
-        } else {
-            descriptor.propertiesToFetch = [\.id, \.entryTime]
-            properties = ["id", "entryTime"]
+            fetchProperties.append(\.putboardID)
+            properties.append("putboardID")
         }
+        if activeFilters != nil {
+            fetchProperties.append(contentsOf: [
+                \.kindRawValue, \.sourceAppBundleID, \.sourceAppName, \.captureTime,
+            ])
+            properties.append(contentsOf: [
+                "kindRawValue", "sourceAppBundleID", "sourceAppName", "captureTime",
+            ])
+        }
+        descriptor.propertiesToFetch = fetchProperties
         let models = try context.fetch(descriptor)
         fetchObserver?(
             RegisterFetchObservation(
@@ -273,6 +357,20 @@ actor SwiftDataRegisterLoader: RegisterLoading {
         for (index, model) in models.enumerated() {
             if index % 64 == 0 {
                 try Task.checkCancellation()
+            }
+            if let activeFilters {
+                guard
+                    activeFilters.matches(
+                        kind: RegisterKind(rawValue: model.kindRawValue) ?? .text,
+                        sourceAppBundleID: model.sourceAppBundleID,
+                        sourceAppName: model.sourceAppName,
+                        captureTime: model.captureTime,
+                        now: now,
+                        calendar: calendar
+                    )
+                else {
+                    continue
+                }
             }
             rows.append(
                 (
