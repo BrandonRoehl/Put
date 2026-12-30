@@ -1,6 +1,8 @@
 @preconcurrency import AppKit
 import SwiftUI
 
+/// `@unchecked Sendable` invariant: the lock guards the cache dictionary and
+/// serializes dominant-color drawing so shared cached icons are only read.
 private nonisolated final class SourceAppTintCache: @unchecked Sendable {
     private let lock = NSLock()
     private var entries: [String: SourceAppTint] = [:]
@@ -17,6 +19,8 @@ private nonisolated final class SourceAppTintCache: @unchecked Sendable {
     }
 }
 
+/// Resolves pastel tints from Source app icons. Cache entries are lock-guarded
+/// and immutable; `SourceAppAppearanceResolver` serializes card-build resolution.
 nonisolated enum SourceAppTintResolver {
     static let fallback = SourceAppTint.neutralGray
     private static let cache = SourceAppTintCache()

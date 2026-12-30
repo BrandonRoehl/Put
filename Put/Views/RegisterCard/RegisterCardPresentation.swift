@@ -5,11 +5,19 @@ import ImageIO
 import SwiftUI
 
 /// Decoded bitmap ready for SwiftUI rendering without doing image I/O in a view body.
+///
+/// `@unchecked Sendable` invariant: `CGImage` is immutable after creation and is
+/// only read for rendering.
 nonisolated struct DecodedRegisterImage: @unchecked Sendable {
     let cgImage: CGImage
 }
 
 /// App icon resolved off-main for SwiftUI rendering.
+///
+/// `@unchecked Sendable` invariant: the wrapped `NSImage` is immutable after
+/// resolution. Source app lookup and tint drawing are serialized through
+/// `SourceAppAppearanceResolver`, cache entries are lock-guarded, and consumers
+/// only read the image for rendering. The icon is never resized or reconfigured.
 nonisolated struct SendableSourceAppIcon: @unchecked Sendable {
     let image: NSImage
 }
@@ -82,17 +90,16 @@ nonisolated enum RegisterCardPresentationBuilder {
             metadata: metadata,
             singleRichText: richText
         )
-        let sourceAppTint = SourceAppTintResolver.tint(forBundleID: register.sourceAppBundleID)
-        let sourceAppIcon = SendableSourceAppIcon(
-            image: SourceAppIconResolver.icon(forBundleID: register.sourceAppBundleID)
+        let sourceAppAppearance = SourceAppAppearanceResolver.resolve(
+            forBundleID: register.sourceAppBundleID
         )
         return LoadedRegister(
             snapshot: register,
             presentation: RegisterCardPresentation(
                 metadata: metadata,
                 missingReferences: missingReferences,
-                sourceAppTint: sourceAppTint,
-                sourceAppIcon: sourceAppIcon,
+                sourceAppTint: sourceAppAppearance.tint,
+                sourceAppIcon: sourceAppAppearance.icon,
                 captureTimeText: RelativeCaptureTime.text(
                     for: register.captureTime,
                     relativeTo: now

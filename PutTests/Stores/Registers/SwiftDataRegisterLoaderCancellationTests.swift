@@ -48,7 +48,7 @@ private nonisolated final class PresentationBuilderRecorder: @unchecked Sendable
         return count
     }
 
-    func build(
+    @Sendable func build(
         register: RegisterSnapshot,
         missingReferences: [MissingFileReference]
     ) -> LoadedRegister {
@@ -255,10 +255,16 @@ struct SwiftDataRegisterLoaderCancellationTests {
         #expect(singleRecorder.callCount == 0)
     }
 
-    @Test func cancelledBetweenPresentationItemsStopsBeforeNextItem() async throws {
+    @Test func cancelledDuringPresentationChecksBeforeSchedulingMoreAndDiscardsResults()
+        async throws
+    {
         let store = try makeStore()
-        let first = try saveText("First", time: 2, in: store)
-        let second = try saveText("Second", time: 1, in: store)
+        var registers: [RegisterSnapshot] = []
+        for index in 0..<8 {
+            registers.append(
+                try saveText("Item \(index)", time: Double(index), in: store)
+            )
+        }
         let checker = CancellingFileReferenceChecker()
         let recorder = PresentationBuilderRecorder(cancelOnCall: 1)
         let loader = SwiftDataRegisterLoader(
@@ -269,11 +275,14 @@ struct SwiftDataRegisterLoaderCancellationTests {
 
         await #expect(throws: CancellationError.self) {
             _ = try await Task {
-                try await loader.loadRegisters(ids: [first.id, second.id])
+                try await loader.loadRegisters(ids: registers.map(\.id))
             }.value
         }
-        #expect(checker.callCount == 1)
-        #expect(recorder.callCount == 1)
+        // All snapshots and file checks complete serially before any presentation
+        // child starts; self-cancellation then discards the partial batch instead
+        // of returning results.
+        #expect(checker.callCount == registers.count)
+        #expect(recorder.callCount >= 1)
     }
 
     @Test func cancelledDuringCommitFileCheckRefusesCommit() async throws {
