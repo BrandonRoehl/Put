@@ -36,7 +36,7 @@ struct OverlayRootView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .glassEffect(.regular, in: shape)
+        .glassEffect(.clear, in: shape)
         .clipShape(shape)
     }
 }
