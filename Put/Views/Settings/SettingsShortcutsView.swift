@@ -24,10 +24,7 @@ struct SettingsShortcutsView: View {
             } header: {
                 Text(ShortcutsPresentation.globalSectionTitle)
             } footer: {
-                Text(
-                    "Global shortcuts use Carbon and work without Accessibility "
-                        + "or Input Monitoring."
-                )
+                Text("Global shortcuts work without Accessibility or Input Monitoring permission.")
             }
             Section {
                 HStack(spacing: 8) {
@@ -177,7 +174,7 @@ struct SettingsShortcutsView: View {
 
     private func inlineMessage(_ message: String) -> some View {
         Text(message)
-            .font(.system(size: 11))
+            .font(.caption)
             .foregroundStyle(.red)
             .fixedSize(horizontal: false, vertical: true)
     }

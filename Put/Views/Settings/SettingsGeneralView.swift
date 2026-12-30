@@ -8,7 +8,7 @@ struct SettingsGeneralView: View {
         Form {
             Section("Startup") {
                 Toggle(
-                    "Launch Put on system startup",
+                    "Launch Put at login",
                     isOn: Binding(
                         get: { model.launchAtLoginEnabled },
                         set: { model.setLaunchAtLoginEnabled($0) }
@@ -67,7 +67,7 @@ struct SettingsGeneralView: View {
                     "File and image storage applies to future captures only. Paste images as files includes an exported image file alongside the image data when pasting image Registers."
                 )
             }
-            Section("Other") {
+            Section("Sound & Appearance") {
                 Toggle(
                     "Enable sound effects",
                     isOn: Binding(
@@ -106,7 +106,7 @@ struct SettingsGeneralView: View {
             .toggleStyle(.checkbox)
             .disabled(model.directPaste.isRowDisabled)
             Text(DirectPasteSettings.subtitle)
-                .font(.system(size: 11))
+                .font(.caption)
                 .foregroundStyle(
                     model.directPaste.isSupported ? Color.secondary : Color.secondary.opacity(0.5)
                 )
@@ -116,7 +116,7 @@ struct SettingsGeneralView: View {
     private func accessibilityStatusRow(_ text: String) -> some View {
         HStack(spacing: 8) {
             Text(text)
-                .font(.system(size: 11))
+                .font(.caption)
                 .foregroundStyle(.secondary)
             if let title = model.directPaste.openSystemSettingsButtonTitle {
                 Button(title) {

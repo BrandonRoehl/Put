@@ -56,7 +56,7 @@ struct SettingsMCPView: View {
                 LabeledContent(MCPPresentation.endpointTitle) {
                     HStack(spacing: 8) {
                         Text(model.endpoint)
-                            .font(.system(size: 11, design: .monospaced))
+                            .font(.caption.monospaced())
                             .textSelection(.enabled)
                             .lineLimit(1)
                         copyButton(title: MCPPresentation.copyTitle, value: model.endpoint)
@@ -69,7 +69,7 @@ struct SettingsMCPView: View {
                                 ? MCPPresentation.tokenPlaceholder
                                 : model.token
                         )
-                        .font(.system(size: 11, design: .monospaced))
+                        .font(.caption.monospaced())
                         .textSelection(.enabled)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -90,7 +90,7 @@ struct SettingsMCPView: View {
 
             Section {
                 Text(model.sampleClientConfiguration)
-                    .font(.system(size: 11, design: .monospaced))
+                    .font(.caption.monospaced())
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                 Button(MCPPresentation.copyConfigurationTitle) {
@@ -103,7 +103,7 @@ struct SettingsMCPView: View {
 
             Section("Tools & Privacy") {
                 Text(MCPPresentation.toolsCaption)
-                    .font(.system(size: 11))
+                    .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -143,7 +143,7 @@ struct SettingsMCPView: View {
 
     private func errorText(_ message: String) -> some View {
         Text(message)
-            .font(.system(size: 11))
+            .font(.caption)
             .foregroundStyle(Color.red)
             .fixedSize(horizontal: false, vertical: true)
     }

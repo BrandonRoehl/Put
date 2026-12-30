@@ -47,12 +47,7 @@ struct SettingsHistorySectionView: View {
             ForEach(Array(HistoryCapacity.allowedCounts.enumerated()), id: \.element) {
                 index, count in
                 Text(HistoryCapacity.label(for: count))
-                    .font(
-                        .system(
-                            size: 10,
-                            weight: index == model.historyCapacityIndex ? .semibold : .regular
-                        )
-                    )
+                    .font(.caption2.weight(index == model.historyCapacityIndex ? .semibold : .regular))
                     .foregroundStyle(
                         index == model.historyCapacityIndex ? Color.primary : Color.secondary
                     )

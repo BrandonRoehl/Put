@@ -47,7 +47,7 @@ struct SettingsRulesView: View {
                 }
                 if model.excludedApps.isEmpty {
                     Text(RulesCopy.emptyListCaption)
-                        .font(.system(size: 11))
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                 }
             } header: {

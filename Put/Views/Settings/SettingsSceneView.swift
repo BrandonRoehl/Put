@@ -4,10 +4,11 @@ import SwiftUI
 /// Content of the native SwiftUI Settings scene with the five settings tabs.
 struct SettingsSceneView: View {
     let model: SettingsSceneModel
+    @AppStorage("SettingsSelectedTab") private var selectedTab: SettingsTab = .general
 
     var body: some View {
         if let content = model.content {
-            TabView {
+            TabView(selection: $selectedTab) {
                 tab(.general) {
                     SettingsGeneralView(model: content.generalModel)
                 }
@@ -30,6 +31,7 @@ struct SettingsSceneView: View {
                 minHeight: SettingsWindowMetrics.minHeight,
                 maxHeight: .infinity
             )
+            .navigationTitle(selectedTab.title)
             .background(SettingsWindowConfigurator())
         } else {
             ProgressView()
@@ -47,6 +49,7 @@ struct SettingsSceneView: View {
         @ViewBuilder content: () -> Content
     ) -> some View {
         content()
+            .tag(tab)
             .tabItem {
                 Label(tab.title, systemImage: tab.symbolName)
             }
@@ -54,16 +57,16 @@ struct SettingsSceneView: View {
 }
 
 private enum SettingsWindowMetrics {
-    static let minWidth: CGFloat = 280
-    static let initialWidth: CGFloat = 330
+    static let minWidth: CGFloat = 520
+    static let initialWidth: CGFloat = 600
     static let minHeight: CGFloat = 420
-    static let initialHeight: CGFloat = 500
+    static let initialHeight: CGFloat = 600
     static let minSize = NSSize(width: minWidth, height: minHeight)
     static let initialSize = NSSize(width: initialWidth, height: initialHeight)
-    static let initialWidthAppliedKey = "PutSettingsInitialWidthApplied"
+    static let initialWidthAppliedKey = "PutSettingsRefreshInitialSizeApplied"
 }
 
-/// Makes SwiftUI's standard Settings window resizable and sets its initial compact width.
+/// Makes SwiftUI's standard Settings window resizable and sets a comfortable initial size.
 private struct SettingsWindowConfigurator: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {
         SettingsWindowConfiguratorView()
