@@ -134,7 +134,4 @@ extension PutStore {
         try moveRegisters(ids: ids, toPutboard: destinationID, at: Date())
     }
 
-    func refreshEntryTime(id: UUID) throws -> RegisterSnapshot? {
-        try refreshEntryTime(id: id, at: Date())
-    }
 }

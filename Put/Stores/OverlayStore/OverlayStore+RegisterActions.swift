@@ -40,9 +40,6 @@ extension OverlayStore {
         guard let store else { return }
         _ = try? store.refreshEntryTime(id: registerID, at: date)
         storeDidMutate()
-        if isPresented {
-            reloadRegisters()
-        }
     }
 
     func deleteRegister(id: UUID, at date: Date = Date()) throws {

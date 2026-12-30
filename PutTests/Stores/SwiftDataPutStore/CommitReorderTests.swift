@@ -4,6 +4,8 @@ import Testing
 @testable import Put
 
 struct CommitReorderTests {
+    private enum SaveError: Error { case failed }
+
     private let base = CaptureTestSupport.baseTime
 
     private func seed(_ store: SwiftDataPutStore, boardID: UUID, text: String, offset: Double)
@@ -68,6 +70,71 @@ struct CommitReorderTests {
     @Test func refreshEntryTimeMissingRegisterReturnsNil() throws {
         let store = try StorageFixtures.makeStore()
         #expect(try store.refreshEntryTime(id: UUID(), at: base) == nil)
+    }
+
+    @Test func refreshEntryTimeAdvancesUpdatedAtPastClockSkewedPreviousValue() throws {
+        let store = try StorageFixtures.makeStore()
+        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        let future = base.addingTimeInterval(500)
+        let register = RegisterSnapshot(
+            id: UUID(),
+            putboardID: PutboardIdentifiers.clipboardHistory,
+            kind: .text,
+            text: "Skewed",
+            isSyncEligible: true,
+            captureTime: base,
+            entryTime: base,
+            updatedAt: future
+        )
+        try store.saveRegister(register)
+
+        let refreshed = try #require(
+            try store.refreshEntryTime(id: register.id, at: base.addingTimeInterval(100))
+        )
+
+        #expect(refreshed.updatedAt == future.addingTimeInterval(store.entryStep))
+        #expect(refreshed.captureTime == register.captureTime)
+    }
+
+    @Test func moveRegistersAdvancesUpdatedAtPastClockSkewedPreviousValue() throws {
+        let store = try StorageFixtures.makeStore()
+        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        let board = try store.createPutboard(name: "Work", color: .blue, at: base)
+        let future = base.addingTimeInterval(500)
+        let register = RegisterSnapshot(
+            id: UUID(),
+            putboardID: PutboardIdentifiers.clipboardHistory,
+            kind: .text,
+            text: "Skewed",
+            isSyncEligible: true,
+            captureTime: base,
+            entryTime: base,
+            updatedAt: future
+        )
+        try store.saveRegister(register)
+
+        let moved = try #require(
+            try store.moveRegister(id: register.id, toPutboard: board.id, at: base.addingTimeInterval(100))
+        )
+
+        #expect(moved.updatedAt == future.addingTimeInterval(store.entryStep))
+    }
+
+    @Test func failedRefreshEntryTimeSaveLeavesOrderUnchanged() throws {
+        let store = try StorageFixtures.makeStore()
+        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        let oldest = try seed(store, boardID: PutboardIdentifiers.clipboardHistory, text: "Oldest", offset: 0)
+        let newest = try seed(store, boardID: PutboardIdentifiers.clipboardHistory, text: "Newest", offset: 1)
+
+        store.injectedSaveFailure = SaveError.failed
+        #expect(throws: SaveError.failed) {
+            try store.refreshEntryTime(id: oldest.id, at: base.addingTimeInterval(100))
+        }
+
+        let registers = try store.clipboardHistoryRegisters()
+        #expect(registers.map(\.id) == [newest.id, oldest.id])
+        #expect(registers.first(where: { $0.id == oldest.id })?.entryTime == oldest.entryTime)
+        #expect(registers.first(where: { $0.id == oldest.id })?.updatedAt == oldest.updatedAt)
     }
 
     @Test func commitMovesRegisterToFrontOfItsPutboard() throws {
