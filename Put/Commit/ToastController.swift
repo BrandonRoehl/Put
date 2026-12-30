@@ -45,12 +45,14 @@ final class ToastController: NSObject, ToastPresenting {
 
     private func present(_ panel: ToastPanel, spec: ToastSpec) {
         let screen = ActiveScreen.containingMouse()
+        let hostingView = NSHostingView(rootView: ToastView(spec: spec))
         let frame = ToastLayout.frame(
             forScreenFrame: screen.frame,
-            visibleFrame: screen.visibleFrame
+            visibleFrame: screen.visibleFrame,
+            size: hostingView.fittingSize
         )
         panel.setFrame(frame, display: false)
-        panel.contentView = NSHostingView(rootView: ToastView(spec: spec))
+        panel.contentView = hostingView
         panel.alphaValue = 0
         panel.orderFrontRegardless()
         animateAlpha(of: panel, to: 1, duration: spec.fadeIn, timing: .easeOut)
