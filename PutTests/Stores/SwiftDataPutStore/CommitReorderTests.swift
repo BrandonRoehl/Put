@@ -141,7 +141,7 @@ struct CommitReorderTests {
                 overlay.recordCommit(registerID: oldest.id, at: commitTime)
             }
         )
-        await task?.value
+        await task.value
 
         #expect(harness.poster.postCount == 1)
         let registers = try store.clipboardHistoryRegisters()
@@ -152,7 +152,7 @@ struct CommitReorderTests {
         #expect(registers.first?.updatedAt == commitTime)
     }
 
-    @Test func quickPasteCommitRefreshesEntryTimeAndOrder() throws {
+    @Test func quickPasteCommitRefreshesEntryTimeAndOrder() async throws {
         let store = try StorageFixtures.makeStore()
         try store.savePutboard(.clipboardHistory(updatedAt: base))
         let oldest = try seed(
@@ -175,6 +175,7 @@ struct CommitReorderTests {
         overlay.markPresented()
 
         controller.handleQuickPaste(slot: 2)
+        await controller.waitForPendingCommit()
 
         #expect(pasteboard.writtenSnapshots == [.plainText("Oldest")])
         let registers = try store.clipboardHistoryRegisters()
@@ -210,6 +211,7 @@ struct CommitReorderTests {
         overlay.selectNext()
 
         let committed = await overlay.commitSelectedLazily()
+        await controller.waitForPendingCommit()
 
         #expect(committed?.id == oldest.id)
         #expect(pasteboard.writtenSnapshots == [.plainText("Oldest")])
@@ -282,7 +284,7 @@ struct CommitReorderTests {
         #expect(registers.first(where: { $0.id == oldest.id })?.updatedAt == oldest.updatedAt)
     }
 
-    @Test func commitMovesRegisterToFrontOfItsPutboard() throws {
+    @Test func commitMovesRegisterToFrontOfItsPutboard() async throws {
         let store = try StorageFixtures.makeStore()
         try store.savePutboard(.clipboardHistory(updatedAt: base))
         let oldest = try seed(store, boardID: PutboardIdentifiers.clipboardHistory, text: "Oldest", offset: 0)
@@ -302,7 +304,7 @@ struct CommitReorderTests {
             commitExecutor: executor
         )
 
-        controller.commit(oldest)
+        await controller.commit(oldest)?.value
 
         #expect(pasteboard.writtenSnapshots == [.plainText("Oldest")])
         let registers = try store.clipboardHistoryRegisters()
@@ -312,7 +314,7 @@ struct CommitReorderTests {
         #expect(registers.first?.entryTime != oldest.entryTime)
     }
 
-    @Test func failedCommitWriteLeavesOrderUnchanged() throws {
+    @Test func failedCommitWriteLeavesOrderUnchanged() async throws {
         let store = try StorageFixtures.makeStore()
         try store.savePutboard(.clipboardHistory(updatedAt: base))
         let oldest = try seed(store, boardID: PutboardIdentifiers.clipboardHistory, text: "Oldest", offset: 0)
@@ -332,7 +334,7 @@ struct CommitReorderTests {
             commitExecutor: executor
         )
 
-        controller.commit(oldest)
+        await controller.commit(oldest)?.value
 
         #expect(try store.clipboardHistoryRegisters().map(\.id) == [newest.id, oldest.id])
         #expect(try store.register(id: oldest.id)?.entryTime == oldest.entryTime)

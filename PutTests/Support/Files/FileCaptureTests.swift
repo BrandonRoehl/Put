@@ -24,7 +24,7 @@ struct FileCaptureTests {
         #expect(try harness.store.projectionSnapshot().registers.isEmpty)
 
         let plan = try #require(
-            CommitPlanner.plan(for: register, fileReferences: harness.fileReferences)
+            await CommitPlanner.plan(for: register, fileReferences: harness.fileReferences)
         )
         #expect(plan.pasteboardSnapshot == snapshot)
         #expect(plan.pasteboardSnapshot.items.count == 2)
@@ -72,7 +72,7 @@ struct FileCaptureTests {
         }
 
         let plan = try #require(
-            CommitPlanner.plan(for: register, fileReferences: harness.fileReferences)
+            await CommitPlanner.plan(for: register, fileReferences: harness.fileReferences)
         )
         let restoredURLs = plan.pasteboardSnapshot.items.compactMap(\.firstFileURL)
         #expect(plan.pasteboardSnapshot == snapshot)
@@ -81,7 +81,7 @@ struct FileCaptureTests {
         #expect(harness.bookmarks.accessStarts.count == 7)
 
         let plain = try #require(
-            CommitPlanner.plan(
+            await CommitPlanner.plan(
                 for: register,
                 plainTextOnly: true,
                 fileReferences: harness.fileReferences
@@ -133,7 +133,7 @@ struct FileCaptureTests {
         #expect(register.searchableText.contains("Kit.app"))
 
         let plan = try #require(
-            CommitPlanner.plan(for: register, fileReferences: harness.fileReferences)
+            await CommitPlanner.plan(for: register, fileReferences: harness.fileReferences)
         )
         #expect(plan.pasteboardSnapshot == snapshot)
         let legacyRep = plan.pasteboardSnapshot.items[3].representations[0]

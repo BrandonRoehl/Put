@@ -21,7 +21,7 @@ struct DirectPasteToggleTests {
         #expect(harness.accessibility.isTrustedCalls == 0)
 
         let register = try DirectPasteFixture.register()
-        _ = await harness.commit(register)?.value
+        _ = await harness.commit(register).value
         #expect(harness.accessibility.isTrustedCalls == 0)
         #expect(harness.accessibility.promptCalls == 0)
         #expect(harness.poster.postCount == 0)
@@ -55,7 +55,7 @@ struct DirectPasteToggleTests {
         let callsBefore = harness.accessibility.isTrustedCalls
 
         let register = try DirectPasteFixture.register()
-        _ = await harness.commit(register)?.value
+        _ = await harness.commit(register).value
 
         #expect(harness.accessibility.isTrustedCalls == callsBefore)
         #expect(harness.poster.postCount == 0)
@@ -86,7 +86,7 @@ struct DirectPasteToggleTests {
         #expect(try harness.store.directPasteEnabled())
 
         let register = try DirectPasteFixture.register()
-        _ = await harness.commit(register)?.value
+        _ = await harness.commit(register).value
         #expect(harness.accessibility.isTrustedCalls == 0)
         #expect(harness.accessibility.promptCalls == 0)
         #expect(harness.poster.postCount == 0)

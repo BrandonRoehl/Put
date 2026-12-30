@@ -183,7 +183,7 @@ struct QuickPasteTests {
         #expect(committed == [oldest.id])
     }
 
-    @Test func quickPasteCommitsVisibleRichCardWithPlainTextModifier() throws {
+    @Test func quickPasteCommitsVisibleRichCardWithPlainTextModifier() async throws {
         let store = try makeStore()
         let richSnapshot = PasteboardSnapshot(items: [
             PasteboardItemSnapshot(representations: [
@@ -222,12 +222,14 @@ struct QuickPasteTests {
         overlay.markPresented()
         overlay.searchQuery = "hello"
         controller.handleQuickPaste(slot: 1)
+        await controller.waitForPendingCommit()
         #expect(pasteboard.writtenSnapshots.last == richSnapshot)
 
         overlay.markPresented()
         overlay.searchQuery = "hello"
         flags = [.command, .shift]
         controller.handleQuickPaste(slot: 1)
+        await controller.waitForPendingCommit()
         #expect(pasteboard.writtenSnapshots.last == .plainText("Hello rich"))
 
         overlay.markPresented()
@@ -236,6 +238,7 @@ struct QuickPasteTests {
         overlay.alwaysPastePlainText = true
         flags = [.command]
         controller.handleQuickPaste(slot: 1)
+        await controller.waitForPendingCommit()
         #expect(pasteboard.writtenSnapshots.last == .plainText("Hello rich"))
     }
 

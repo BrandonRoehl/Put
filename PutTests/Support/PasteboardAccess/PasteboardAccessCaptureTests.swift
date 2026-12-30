@@ -105,7 +105,7 @@ struct PasteboardAccessCaptureTests {
     @Test func explicitCommitStillWritesWhileRestrictedAndSeamIsPassedTrue() async throws {
         let register = try DirectPasteFixture.register()
         let copyPlan = try #require(
-            CommitPlanner.plan(for: register, backgroundCapturePaused: true)
+            await CommitPlanner.plan(for: register, backgroundCapturePaused: true)
         )
         #expect(copyPlan.backgroundCapturePaused)
         #expect(copyPlan.action == .copyOnly(.copyOnly))
@@ -117,7 +117,7 @@ struct PasteboardAccessCaptureTests {
             isAccessibilityGranted: true
         )
         let directPlan = try #require(
-            CommitPlanner.plan(
+            await CommitPlanner.plan(
                 for: register,
                 directPaste: directAvailability,
                 backgroundCapturePaused: true
@@ -129,7 +129,7 @@ struct PasteboardAccessCaptureTests {
         let harness = try DirectPasteHarness()
         harness.accessibility.trusted = false
         harness.accessibility.promptResult = false
-        _ = await harness.commit(register, backgroundCapturePaused: true)?.value
+        _ = await harness.commit(register, backgroundCapturePaused: true).value
         #expect(harness.pasteboard.writtenSnapshots == [.plainText("Clip")])
         #expect(harness.presenter.specs == [.copyOnly])
         #expect(harness.dismissed)
@@ -154,7 +154,7 @@ struct PasteboardAccessCaptureTests {
             accessController: controller,
             modifierFlagsProvider: { [] }
         )
-        overlayController.commit(register)
+        await overlayController.commit(register)?.value
         #expect(pasteboard.writtenSnapshots == [.plainText("Clip")])
         #expect(presenter.specs == [.copyOnly])
     }

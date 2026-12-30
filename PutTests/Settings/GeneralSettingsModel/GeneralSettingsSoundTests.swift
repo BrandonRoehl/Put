@@ -50,7 +50,7 @@ private struct SoundCommitHarness {
     @discardableResult
     func commit(
         _ register: RegisterSnapshot
-    ) -> Task<Void, Never>? {
+    ) -> Task<Void, Never> {
         coordinator.commit(
             register,
             plainTextOnly: false,
@@ -66,31 +66,31 @@ struct GeneralSettingsSoundTests {
         let enabledCopy = try SoundCommitHarness(soundEnabled: true)
         enabledCopy.accessibility.trusted = false
         enabledCopy.accessibility.promptResult = false
-        _ = enabledCopy.commit(try DirectPasteFixture.register())
+        await enabledCopy.commit(try DirectPasteFixture.register()).value
         #expect(enabledCopy.sound.playCount == 1)
         #expect(enabledCopy.presenter.specs == [.copyOnly])
 
         let enabledDirect = try SoundCommitHarness(soundEnabled: true)
         enabledDirect.accessibility.trusted = true
         enabledDirect.previousApp.frontmost = true
-        await enabledDirect.commit(try DirectPasteFixture.register())?.value
+        await enabledDirect.commit(try DirectPasteFixture.register()).value
         #expect(enabledDirect.sound.playCount == 1)
         #expect(enabledDirect.poster.postCount == 1)
         #expect(enabledDirect.presenter.specs.isEmpty)
 
         let disabled = try SoundCommitHarness(soundEnabled: false)
-        _ = disabled.commit(try DirectPasteFixture.register())
+        await disabled.commit(try DirectPasteFixture.register()).value
         #expect(disabled.sound.playCount == 0)
         disabled.accessibility.trusted = true
         disabled.previousApp.frontmost = true
-        await disabled.commit(try DirectPasteFixture.register())?.value
+        await disabled.commit(try DirectPasteFixture.register()).value
         #expect(disabled.sound.playCount == 0)
     }
 
     @Test func noSoundOnWriteFailureMissingPayloadCaptureOrOverlayOpen() async throws {
         let failure = try SoundCommitHarness(soundEnabled: true)
         failure.pasteboard.writeError = .writeFailed
-        _ = failure.commit(try DirectPasteFixture.register())
+        await failure.commit(try DirectPasteFixture.register()).value
         #expect(failure.sound.playCount == 0)
         #expect(failure.presenter.specs.isEmpty)
 
@@ -101,8 +101,10 @@ struct GeneralSettingsSoundTests {
             kind: .text,
             isSyncEligible: true
         )
-        #expect(missing.commit(empty) == nil)
+        await missing.commit(empty).value
         #expect(missing.sound.playCount == 0)
+        #expect(missing.presenter.specs.isEmpty)
+        #expect(missing.pasteboard.writtenSnapshots.isEmpty)
 
         let gateStore = try StorageFixtures.makeStore()
         let gateSound = FakeSoundPlayer()

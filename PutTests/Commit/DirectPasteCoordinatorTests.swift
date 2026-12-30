@@ -11,7 +11,7 @@ struct DirectPasteCoordinatorTests {
         #expect(harness.poster.postCount == 0)
 
         let register = try DirectPasteFixture.register()
-        _ = await harness.commit(register)?.value
+        _ = await harness.commit(register).value
 
         #expect(harness.accessibility.isTrustedCalls == 1)
         #expect(harness.accessibility.promptCalls == 1)
@@ -22,7 +22,7 @@ struct DirectPasteCoordinatorTests {
         #expect(harness.dismissed)
         #expect(harness.previousApp.activateCalls == 1)
 
-        _ = await harness.commit(register)?.value
+        _ = await harness.commit(register).value
 
         #expect(harness.accessibility.isTrustedCalls == 2)
         #expect(harness.accessibility.promptCalls == 1)
@@ -40,7 +40,7 @@ struct DirectPasteCoordinatorTests {
         }
 
         let register = try DirectPasteFixture.register()
-        _ = await harness.commit(register)?.value
+        _ = await harness.commit(register).value
 
         #expect(harness.accessibility.isTrustedCalls == 1)
         #expect(harness.accessibility.promptCalls == 1)
@@ -59,7 +59,7 @@ struct DirectPasteCoordinatorTests {
         harness.previousApp.activationResult = true
 
         let register = try DirectPasteFixture.register()
-        _ = await harness.commit(register)?.value
+        _ = await harness.commit(register).value
 
         #expect(harness.accessibility.isTrustedCalls == 1)
         #expect(harness.accessibility.promptCalls == 0)
@@ -83,8 +83,7 @@ struct DirectPasteCoordinatorTests {
 
         let register = try DirectPasteFixture.register()
         let task = harness.commit(register)
-        #expect(task != nil)
-        await task?.value
+        await task.value
 
         #expect(harness.pasteboard.writtenSnapshots == [.plainText("Clip")])
         #expect(harness.ownWrites.changeCounts == [1])
@@ -105,7 +104,7 @@ struct DirectPasteCoordinatorTests {
         harness.previousApp.activationResult = false
 
         let register = try DirectPasteFixture.register()
-        #expect(harness.commit(register) == nil)
+        await harness.commit(register).value
 
         #expect(harness.poster.postCount == 0)
         #expect(harness.presenter.specs == [.copyOnly])
@@ -124,20 +123,20 @@ struct DirectPasteCoordinatorTests {
             previousApp: nil,
             beforeCompletion: { dismissedAgain = true }
         )
-        #expect(nilTask == nil)
+        await nilTask.value
         #expect(harness.poster.postCount == 0)
         #expect(harness.presenter.specs == [.copyOnly, .copyOnly])
         #expect(dismissedAgain)
     }
 
-    @Test func writeFailurePostsNothingShowsNoToastAndLeavesOverlayOpen() throws {
+    @Test func writeFailurePostsNothingShowsNoToastAndLeavesOverlayOpen() async throws {
         let harness = try DirectPasteHarness()
         harness.accessibility.trusted = true
         harness.previousApp.frontmost = true
         harness.pasteboard.writeError = .writeFailed
 
         let register = try DirectPasteFixture.register()
-        #expect(harness.commit(register) == nil)
+        await harness.commit(register).value
 
         #expect(harness.poster.postCount == 0)
         #expect(harness.presenter.specs.isEmpty)
@@ -168,12 +167,12 @@ struct DirectPasteCoordinatorTests {
             kind: .richText
         )
 
-        _ = await harness.commit(register)?.value
+        _ = await harness.commit(register).value
         #expect(harness.pasteboard.writtenSnapshots.last == richSnapshot)
         #expect(harness.poster.postCount == 1)
         #expect(harness.presenter.specs.isEmpty)
 
-        _ = await harness.commit(register, plainTextOnly: true)?.value
+        _ = await harness.commit(register, plainTextOnly: true).value
         #expect(harness.pasteboard.writtenSnapshots.last == .plainText("Hello rich"))
         #expect(harness.poster.postCount == 2)
         #expect(harness.presenter.specs.isEmpty)
@@ -186,7 +185,7 @@ struct DirectPasteCoordinatorTests {
         harness.previousApp.frontmost = true
         let register = try DirectPasteFixture.register()
 
-        _ = await harness.commit(register, backgroundCapturePaused: true)?.value
+        _ = await harness.commit(register, backgroundCapturePaused: true).value
 
         #expect(harness.pasteboard.writtenSnapshots == [.plainText("Clip")])
         #expect(harness.poster.postCount == 1)

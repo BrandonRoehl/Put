@@ -24,7 +24,7 @@ struct FileRelinkTests {
 
         let service = harness.fileReferences
         #expect(service.missingReferences(for: register).map(\.displayName) == ["original.txt"])
-        #expect(CommitPlanner.plan(for: register, fileReferences: service) == nil)
+        #expect(await CommitPlanner.plan(for: register, fileReferences: service) == nil)
 
         let replacement = try FileTestFixtures.writeFile(
             "replacement.txt",
@@ -50,7 +50,7 @@ struct FileRelinkTests {
         #expect(service.missingReferences(for: updated).isEmpty)
 
         let plan = try #require(
-            CommitPlanner.plan(for: updated, fileReferences: service)
+            await CommitPlanner.plan(for: updated, fileReferences: service)
         )
         let restored = try #require(plan.pasteboardSnapshot.items.first?.firstFileURL)
         #expect(restored == newManagedURL)
@@ -84,7 +84,7 @@ struct FileRelinkTests {
         )
         #expect(service.missingReferences(for: updated).isEmpty)
         let plan = try #require(
-            CommitPlanner.plan(for: updated, fileReferences: service)
+            await CommitPlanner.plan(for: updated, fileReferences: service)
         )
         let restoredRep = try #require(plan.pasteboardSnapshot.items.first?.representations.first)
         let restoredPaths = try #require(

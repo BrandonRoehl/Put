@@ -140,7 +140,7 @@ struct GeneralSettingsModelTests {
         #expect(unsupported.openSettingsCalls.callCount == 0)
     }
 
-    @Test func alwaysPastePlainTextPersistsAndChangesCommitPlanningLive() throws {
+    @Test func alwaysPastePlainTextPersistsAndChangesCommitPlanningLive() async throws {
         let store = try StorageFixtures.makeStore()
         try store.savePutboard(.clipboardHistory(updatedAt: GeneralSettingsFixtures.base))
         let snapshot = CaptureTestSupport.snapshot(
@@ -183,22 +183,22 @@ struct GeneralSettingsModelTests {
             modifierFlagsProvider: { flags }
         )
 
-        controller.commit(register)
+        await controller.commit(register)?.value
         #expect(pasteboard.writtenSnapshots.last == snapshot)
 
         model.setAlwaysPastePlainText(true)
         #expect(try store.alwaysPastePlainText())
         #expect(overlay.alwaysPastePlainText)
-        controller.commit(register)
+        await controller.commit(register)?.value
         #expect(pasteboard.writtenSnapshots.last == .plainText("Hello"))
 
         model.setAlwaysPastePlainText(false)
         flags = .shift
-        controller.commit(register)
+        await controller.commit(register)?.value
         #expect(pasteboard.writtenSnapshots.last == .plainText("Hello"))
 
         flags = []
-        controller.commit(register)
+        await controller.commit(register)?.value
         #expect(pasteboard.writtenSnapshots.last == snapshot)
     }
 

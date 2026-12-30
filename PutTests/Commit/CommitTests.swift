@@ -20,7 +20,7 @@ struct CommitTests {
         )
     }
 
-    @Test func plannerWritesFullSnapshotAndPlansCopyOnlyToast() throws {
+    @Test func plannerWritesFullSnapshotAndPlansCopyOnlyToast() async throws {
         let snapshot = CaptureTestSupport.snapshot(
             text: "Hello",
             extraRepresentations: [
@@ -28,7 +28,7 @@ struct CommitTests {
             ]
         )
         let register = try makeRegister(snapshot: snapshot, text: "Hello")
-        let plan = try #require(CommitPlanner.plan(for: register))
+        let plan = try #require(await CommitPlanner.plan(for: register))
 
         #expect(plan.registerID == register.id)
         #expect(plan.pasteboardSnapshot == snapshot)
@@ -45,17 +45,17 @@ struct CommitTests {
         #expect(toast.accessibilityAnnouncement.contains("Press Command V to paste"))
     }
 
-    @Test func plannerFallsBackToPlainTextForRegisterWithoutSnapshotPayload() throws {
+    @Test func plannerFallsBackToPlainTextForRegisterWithoutSnapshotPayload() async throws {
         let register = try makeRegister(snapshot: nil, text: "Legacy text")
-        let plan = try #require(CommitPlanner.plan(for: register))
+        let plan = try #require(await CommitPlanner.plan(for: register))
         #expect(plan.pasteboardSnapshot == .plainText("Legacy text"))
         #expect(plan.action == .copyOnly(.copyOnly))
 
         let empty = try makeRegister(snapshot: nil, text: nil)
-        #expect(CommitPlanner.plan(for: empty) == nil)
+        #expect(await CommitPlanner.plan(for: empty) == nil)
     }
 
-    @Test func plainTextModePlansSingleTextRepresentation() throws {
+    @Test func plainTextModePlansSingleTextRepresentation() async throws {
         let snapshot = CaptureTestSupport.snapshot(
             text: "Hello",
             extraRepresentations: [
@@ -63,13 +63,13 @@ struct CommitTests {
             ]
         )
         let register = try makeRegister(snapshot: snapshot, text: "Hello")
-        let plan = try #require(CommitPlanner.plan(for: register, plainTextOnly: true))
+        let plan = try #require(await CommitPlanner.plan(for: register, plainTextOnly: true))
         #expect(plan.isPlainTextOnly)
         #expect(plan.pasteboardSnapshot == .plainText("Hello"))
         #expect(plan.pasteboardSnapshot.items.first?.representations.count == 1)
     }
 
-    @Test func executorWritesPasteboardRecordsExactChangeCountAndShowsToast() throws {
+    @Test func executorWritesPasteboardRecordsExactChangeCountAndShowsToast() async throws {
         let pasteboard = FakePasteboard()
         pasteboard.changeCount = 41
         let presenter = FakeToastPresenter()
@@ -85,7 +85,7 @@ struct CommitTests {
         )
         let snapshot = PasteboardSnapshot.plainText("Commit me")
         let register = try makeRegister(snapshot: snapshot, text: "Commit me")
-        let plan = try #require(CommitPlanner.plan(for: register))
+        let plan = try #require(await CommitPlanner.plan(for: register))
 
         let outcome = try executor.execute(plan) {
             events.append("beforeToast")
@@ -105,7 +105,7 @@ struct CommitTests {
             ])
     }
 
-    @Test func executorWriteFailureDoesNotRecordSuppressionOrShowToast() throws {
+    @Test func executorWriteFailureDoesNotRecordSuppressionOrShowToast() async throws {
         let pasteboard = FakePasteboard()
         pasteboard.writeError = .representationRejected("public.utf8-plain-text")
         let presenter = FakeToastPresenter()
@@ -116,7 +116,7 @@ struct CommitTests {
             recordOwnWrite: { recordedCounts.append($0) }
         )
         let register = try makeRegister(snapshot: .plainText("Fail"), text: "Fail")
-        let plan = try #require(CommitPlanner.plan(for: register))
+        let plan = try #require(await CommitPlanner.plan(for: register))
 
         #expect(throws: PasteboardWriteError.representationRejected("public.utf8-plain-text")) {
             try executor.execute(plan)
@@ -138,7 +138,7 @@ struct CommitTests {
             toastPresenter: presenter,
             recordOwnWrite: { harness.monitor.recordOwnWrite(changeCount: $0) }
         )
-        let plan = try #require(CommitPlanner.plan(for: register))
+        let plan = try #require(await CommitPlanner.plan(for: register))
         let outcome = try executor.execute(plan)
 
         #expect(outcome.changeCount == harness.pasteboard.changeCount)

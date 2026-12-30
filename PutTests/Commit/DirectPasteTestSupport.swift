@@ -9,15 +9,19 @@ final class FakeAccessibilityTrustProvider: AccessibilityTrustProviding {
     var onPrompt: (() -> Void)?
     private(set) var isTrustedCalls = 0
     private(set) var promptCalls = 0
+    private(set) var isTrustedOnMainThreads: [Bool] = []
+    private(set) var promptsOnMainThreads: [Bool] = []
 
     func isTrusted() -> Bool {
         isTrustedCalls += 1
+        isTrustedOnMainThreads.append(testIsMainThread())
         return trusted
     }
 
     @discardableResult
     func requestPrompt() -> Bool {
         promptCalls += 1
+        promptsOnMainThreads.append(testIsMainThread())
         onPrompt?()
         return promptResult ?? trusted
     }
@@ -26,10 +30,12 @@ final class FakeAccessibilityTrustProvider: AccessibilityTrustProviding {
 final class FakePasteKeystrokePoster: PasteKeystrokePosting {
     var result = true
     private(set) var postCount = 0
+    private(set) var postsOnMainThread: [Bool] = []
 
     @discardableResult
     func postCommandV() -> Bool {
         postCount += 1
+        postsOnMainThread.append(testIsMainThread())
         return result
     }
 }
@@ -59,10 +65,12 @@ final class FakePreviousApp: PreviousAppActivating, FrontmostAppChecking {
     var onActivate: (() -> Void)?
     private(set) var activateCalls = 0
     private(set) var frontmostChecks = 0
+    private(set) var activationsOnMainThread: [Bool] = []
 
     @discardableResult
     func activate() -> Bool {
         activateCalls += 1
+        activationsOnMainThread.append(testIsMainThread())
         onActivate?()
         return activationResult
     }
@@ -131,6 +139,7 @@ final class DirectPasteHarness {
     init(
         isSupported: Bool = true,
         store: SwiftDataPutStore? = nil,
+        planner: (any CommitPlanning)? = nil,
         activationWaiter: (any DirectPasteActivationWaiting)? = nil
     ) throws {
         let store = try store ?? StorageFixtures.makeStore()
@@ -158,6 +167,7 @@ final class DirectPasteHarness {
         self.commitExecutor = executor
         self.coordinator = DirectPasteCoordinator(
             commitExecutor: executor,
+            commitPlanner: planner,
             store: store,
             isSupported: isSupported,
             accessibility: accessibility,
@@ -172,14 +182,15 @@ final class DirectPasteHarness {
     func commit(
         _ register: RegisterSnapshot,
         plainTextOnly: Bool = false,
+        fileReferences: (any FileReferenceServicing)? = nil,
         backgroundCapturePaused: Bool = false,
         previousApp: FakePreviousApp? = nil
-    ) -> Task<Void, Never>? {
+    ) -> Task<Void, Never> {
         let target = previousApp ?? self.previousApp
         return coordinator.commit(
             register,
             plainTextOnly: plainTextOnly,
-            fileReferences: nil,
+            fileReferences: fileReferences,
             previousApp: PreviousAppTarget(target),
             beforeCompletion: { [weak self] in self?.dismissed = true },
             backgroundCapturePaused: backgroundCapturePaused

@@ -73,8 +73,8 @@ struct OverlayControllerDirectPasteTests {
 
         controller.present()
         let task = try #require(controller.commit(register))
-        #expect(task.isCancelled)
         await task.value
+        #expect(task.isCancelled)
 
         #expect(waiter.targets.isEmpty)
         #expect(harness.poster.postCount == 0)

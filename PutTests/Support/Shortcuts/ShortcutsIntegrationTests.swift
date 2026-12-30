@@ -56,7 +56,7 @@ struct ShortcutsIntegrationTests {
         #expect(registrar.registerCalls.count == historyCount)
     }
 
-    @Test func plainTextModePersistsUpdatesOverlayLiveAndCombinesWithQuickPaste() throws {
+    @Test func plainTextModePersistsUpdatesOverlayLiveAndCombinesWithQuickPaste() async throws {
         let store = try ShortcutFixtures.makeStore()
         let (register, snapshot) = try ShortcutFixtures.richRegister()
         try store.saveRegister(register)
@@ -91,10 +91,11 @@ struct ShortcutsIntegrationTests {
         #expect(overlay.activePlainTextGlyph == "⌥")
         #expect(overlay.quickPasteBadge(for: 1) == "⌘1")
 
-        controller.commit(register)
+        await controller.commit(register)?.value
         #expect(pasteboard.writtenSnapshots.last == .plainText("Hello"))
         overlay.markPresented()
         controller.handleQuickPaste(slot: 1)
+        await controller.waitForPendingCommit()
         #expect(pasteboard.writtenSnapshots.last == .plainText("Hello"))
 
         model.setPlainTextModifier(.control)
@@ -102,7 +103,7 @@ struct ShortcutsIntegrationTests {
         #expect(!overlay.isPlainTextModifierHeld)
         #expect(overlay.activePlainTextGlyph == nil)
         #expect(overlay.quickPasteBadge(for: 1) == "⌘1")
-        controller.commit(register)
+        await controller.commit(register)?.value
         #expect(pasteboard.writtenSnapshots.last == snapshot)
 
         model.setQuickPasteModifier(.option)
@@ -113,6 +114,7 @@ struct ShortcutsIntegrationTests {
         #expect(overlay.activePlainTextGlyph == "⌃")
         #expect(overlay.quickPasteBadge(for: 1) == "⌥1")
         controller.handleQuickPaste(slot: 1)
+        await controller.waitForPendingCommit()
         #expect(pasteboard.writtenSnapshots.last == .plainText("Hello"))
     }
 

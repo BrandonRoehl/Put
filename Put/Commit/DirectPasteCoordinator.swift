@@ -5,6 +5,7 @@ import Foundation
 final class DirectPasteCoordinator {
     let isSupported: Bool
     private let commitExecutor: CommitExecutor
+    private let commitPlanner: any CommitPlanning
     private let store: (any PutStore)?
     private let accessibility: any AccessibilityTrustProviding
     private let pasteKeystroke: any PasteKeystrokePosting
@@ -13,10 +14,11 @@ final class DirectPasteCoordinator {
     private var fallbackEnabled = DirectPasteSettings.defaultEnabled
     private var didRequestAccessibilityPrompt = false
     private var actionGeneration = 0
-    private var activationTask: Task<Void, Never>?
+    private var actionTask: Task<Void, Never>?
 
     init(
         commitExecutor: CommitExecutor,
+        commitPlanner: (any CommitPlanning)? = nil,
         store: (any PutStore)? = nil,
         isSupported: Bool? = nil,
         accessibility: (any AccessibilityTrustProviding)? = nil,
@@ -26,6 +28,7 @@ final class DirectPasteCoordinator {
         openSystemSettings: (() -> Void)? = nil
     ) {
         self.commitExecutor = commitExecutor
+        self.commitPlanner = commitPlanner ?? CommitPlanner()
         self.store = store
         self.isSupported = isSupported ?? DirectPasteSupport.isSupported
         self.accessibility = accessibility ?? SystemAccessibilityTrustProvider()
@@ -90,11 +93,11 @@ final class DirectPasteCoordinator {
 
     func cancelPendingCommit() {
         actionGeneration &+= 1
-        activationTask?.cancel()
-        activationTask = nil
+        actionTask?.cancel()
+        actionTask = nil
     }
 
-    /// Plans and executes a commit. Returns a task awaiting the activation wait for Direct Paste.
+    /// Plans and executes a commit. Returns a task covering preparation and any activation wait.
     @discardableResult
     func commit(
         _ register: RegisterSnapshot,
@@ -103,30 +106,64 @@ final class DirectPasteCoordinator {
         previousApp: PreviousAppTarget?,
         beforeCompletion: @escaping () -> Void,
         backgroundCapturePaused: Bool = false
-    ) -> Task<Void, Never>? {
+    ) -> Task<Void, Never> {
         actionGeneration &+= 1
         let generation = actionGeneration
-        activationTask?.cancel()
-        activationTask = nil
-        guard
-            var plan = CommitPlanner.plan(
-                for: register,
-                plainTextOnly: plainTextOnly,
-                fileReferences: fileReferences,
-                backgroundCapturePaused: backgroundCapturePaused
+        actionTask?.cancel()
+        actionTask = nil
+        let request = CommitPlanner.request(
+            for: register,
+            plainTextOnly: plainTextOnly,
+            fileReferences: fileReferences,
+            backgroundCapturePaused: backgroundCapturePaused
+        )
+        let task = Task { [weak self] in
+            guard let self else { return }
+            defer {
+                if self.isCurrent(generation) {
+                    self.actionTask = nil
+                }
+            }
+            await self.performCommit(
+                request,
+                previousApp: previousApp,
+                beforeCompletion: beforeCompletion,
+                generation: generation
             )
-        else {
-            return nil
         }
+        if isCurrent(generation) {
+            actionTask = task
+        } else {
+            task.cancel()
+        }
+        return task
+    }
+
+    private func performCommit(
+        _ request: CommitPlanRequest,
+        previousApp: PreviousAppTarget?,
+        beforeCompletion: @escaping () -> Void,
+        generation: Int
+    ) async {
+        guard !Task.isCancelled, isCurrent(generation) else { return }
+        guard let preparedPlan = await commitPlanner.prepare(request) else { return }
+        guard !Task.isCancelled, isCurrent(generation) else { return }
+
         let availability = currentAvailability(allowingPrompt: true)
+        guard !Task.isCancelled, isCurrent(generation) else { return }
+        var plan = preparedPlan
         plan.action = CommitPlanner.action(for: availability)
 
         switch plan.action {
         case .copyOnly:
-            executeCopyOnly(plan, previousApp: previousApp, beforeCompletion: beforeCompletion)
-            return nil
+            executeCopyOnly(
+                plan,
+                previousApp: previousApp,
+                beforeCompletion: beforeCompletion,
+                generation: generation
+            )
         case .directPaste:
-            return executeDirectPaste(
+            await executeDirectPaste(
                 plan,
                 previousApp: previousApp,
                 beforeCompletion: beforeCompletion,
@@ -138,8 +175,10 @@ final class DirectPasteCoordinator {
     private func executeCopyOnly(
         _ plan: CommitPlan,
         previousApp: PreviousAppTarget?,
-        beforeCompletion: @escaping () -> Void
+        beforeCompletion: @escaping () -> Void,
+        generation: Int
     ) {
+        guard !Task.isCancelled, isCurrent(generation) else { return }
         do {
             try commitExecutor.execute(plan) {
                 beforeCompletion()
@@ -155,7 +194,8 @@ final class DirectPasteCoordinator {
         previousApp: PreviousAppTarget?,
         beforeCompletion: @escaping () -> Void,
         generation: Int
-    ) -> Task<Void, Never>? {
+    ) async {
+        guard !Task.isCancelled, isCurrent(generation) else { return }
         var activationSucceeded = false
         do {
             try commitExecutor.write(plan) {
@@ -163,39 +203,25 @@ final class DirectPasteCoordinator {
                 activationSucceeded = previousApp?.activator.activate() ?? false
             }
         } catch {
-            return nil
+            return
         }
+        guard !Task.isCancelled, isCurrent(generation) else { return }
         guard activationSucceeded, let previousApp else {
-            guard isCurrent(generation) else { return nil }
+            guard !Task.isCancelled, isCurrent(generation) else { return }
             commitExecutor.show(.copyOnly)
-            return nil
+            return
         }
-        let task = Task { [weak self] in
-            guard let self else { return }
-            defer {
-                if self.isCurrent(generation) {
-                    self.activationTask = nil
-                }
-            }
-            guard !Task.isCancelled, self.isCurrent(generation) else { return }
-            let becameFrontmost = await self.activationWaiter.wait(for: previousApp.frontmost)
-            guard !Task.isCancelled, self.isCurrent(generation) else { return }
-            guard becameFrontmost else {
-                self.commitExecutor.show(.copyOnly)
-                return
-            }
-            guard !Task.isCancelled, self.isCurrent(generation) else { return }
-            if !self.pasteKeystroke.postCommandV() {
-                guard !Task.isCancelled, self.isCurrent(generation) else { return }
-                self.commitExecutor.show(.copyOnly)
-            }
+        let becameFrontmost = await activationWaiter.wait(for: previousApp.frontmost)
+        guard !Task.isCancelled, isCurrent(generation) else { return }
+        guard becameFrontmost else {
+            commitExecutor.show(.copyOnly)
+            return
         }
-        if isCurrent(generation) {
-            activationTask = task
-        } else {
-            task.cancel()
+        guard !Task.isCancelled, isCurrent(generation) else { return }
+        if !pasteKeystroke.postCommandV() {
+            guard !Task.isCancelled, isCurrent(generation) else { return }
+            commitExecutor.show(.copyOnly)
         }
-        return task
     }
 
     private func isCurrent(_ generation: Int) -> Bool {

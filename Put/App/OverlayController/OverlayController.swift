@@ -52,6 +52,7 @@ final class OverlayController: NSObject {
     var observesAppActivation = false
     var previousApplication: NSRunningApplication?
     let previousAppTargetProvider: (NSRunningApplication?) -> PreviousAppTarget?
+    private(set) var pendingCommitTask: Task<Void, Never>?
 
     init(
         store: OverlayStore,
@@ -230,7 +231,7 @@ final class OverlayController: NSObject {
         store.updateModifierFlags(flags)
         let plainTextOnly = store.alwaysPastePlainText || plainTextModifier.isHeld(in: flags)
         let previousApp = previousAppTargetProvider(previousApplication)
-        return directPaste.commit(
+        let task = directPaste.commit(
             register,
             plainTextOnly: plainTextOnly,
             fileReferences: store.fileReferences,
@@ -241,6 +242,13 @@ final class OverlayController: NSObject {
             },
             backgroundCapturePaused: accessController?.isBackgroundCapturePaused ?? false
         )
+        pendingCommitTask = task
+        return task
+    }
+
+    /// Test seam: waits for the most recently started commit action.
+    func waitForPendingCommit() async {
+        await pendingCommitTask?.value
     }
 
     private func makePanel() -> OverlayPanel {
