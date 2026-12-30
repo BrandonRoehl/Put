@@ -33,13 +33,11 @@ nonisolated struct GetLatestRegisterIntent: AppIntent {
     func perform() async throws -> some IntentResult & ReturnsValue<RegisterEntity?> {
         let kind = kind
         let putboard = putboard
-        let entity = try await MainActor.run {
-            try Self.resolve(
-                kind: kind,
-                putboard: putboard,
-                services: PutAppServices.shared
-            )
-        }
+        let entity = try await Self.resolve(
+            kind: kind,
+            putboard: putboard,
+            services: PutAppServices.shared
+        )
         return .result(value: entity)
     }
 
@@ -49,10 +47,10 @@ nonisolated struct GetLatestRegisterIntent: AppIntent {
         kind: RegisterKindOption,
         putboard: PutboardEntity?,
         services: PutAppServices
-    ) throws -> RegisterEntity? {
+    ) async throws -> RegisterEntity? {
         let service = try services.preparedIntentService()
         guard
-            let register = try service.latestRegister(
+            let register = try await service.latestRegister(
                 kind: kind.registerKind,
                 putboardID: putboard?.id
             )

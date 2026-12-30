@@ -21,7 +21,7 @@ struct MCPToolContractTests {
         return formatter.string(from: date)
     }
 
-    @Test func getRegisterReturnsFullFieldsWithoutBinaryContent() throws {
+    @Test func getRegisterReturnsFullFieldsWithoutBinaryContent() async throws {
         let store = try makeStore()
         let work = try MCPTestSupport.saveBoard(name: "Work", color: .blue, order: 1, in: store)
         let capture = base.addingTimeInterval(12)
@@ -120,7 +120,7 @@ struct MCPToolContractTests {
         )
         let service = PutMCPToolService(store: store, access: UnrestrictedPutboardAccess())
 
-        let textResult = try service.callTool(
+        let textResult = try await service.callTool(
             name: "get_register",
             arguments: ["id": .string(textID.uuidString)]
         )
@@ -145,7 +145,7 @@ struct MCPToolContractTests {
         #expect(textDetail["has_file_data"]?.boolValue == false)
 
         let linkDetail = try #require(
-            try service.callTool(
+            try await service.callTool(
                 name: "get_register",
                 arguments: ["id": .string(linkID.uuidString)]
             ).objectValue
@@ -155,7 +155,7 @@ struct MCPToolContractTests {
         #expect(linkDetail["is_local_only"]?.boolValue == false)
 
         let imageDetail = try #require(
-            try service.callTool(
+            try await service.callTool(
                 name: "get_register",
                 arguments: ["id": .string(imageID.uuidString)]
             ).objectValue
@@ -173,7 +173,7 @@ struct MCPToolContractTests {
         #expect(!imageJSON.contains("snapshotPayload"))
 
         let fileDetail = try #require(
-            try service.callTool(
+            try await service.callTool(
                 name: "get_register",
                 arguments: ["id": .string(fileID.uuidString)]
             ).objectValue
@@ -192,30 +192,30 @@ struct MCPToolContractTests {
         #expect(!fileJSON.contains("localMetadata"))
         #expect(!fileJSON.contains("bookmark"))
 
-        #expect(throws: MCPToolServiceError.toolError("Register not found")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.toolError("Register not found")) {
+            try await service.callTool(
                 name: "get_register",
                 arguments: ["id": .string(UUID().uuidString)]
             )
         }
-        #expect(throws: MCPToolServiceError.invalidParams("id is required")) {
-            try service.callTool(name: "get_register", arguments: [:])
+        await #expect(throws: MCPToolServiceError.invalidParams("id is required")) {
+            try await service.callTool(name: "get_register", arguments: [:])
         }
-        #expect(throws: MCPToolServiceError.invalidParams("id must be a valid UUID")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.invalidParams("id must be a valid UUID")) {
+            try await service.callTool(
                 name: "get_register",
                 arguments: ["id": .string("not-a-uuid")]
             )
         }
-        #expect(throws: MCPToolServiceError.invalidParams("Unexpected argument: extra")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.invalidParams("Unexpected argument: extra")) {
+            try await service.callTool(
                 name: "get_register",
                 arguments: ["id": .string(textID.uuidString), "extra": .bool(true)]
             )
         }
     }
 
-    @Test func listRecentRegistersOrdersFiltersAndValidates() throws {
+    @Test func listRecentRegistersOrdersFiltersAndValidates() async throws {
         let store = try makeStore()
         let work = try MCPTestSupport.saveBoard(name: "Work", order: 1, in: store)
         let old = try MCPTestSupport.saveRegister(
@@ -250,8 +250,8 @@ struct MCPToolContractTests {
         }
         let service = PutMCPToolService(store: store, access: UnrestrictedPutboardAccess())
 
-        func IDs(_ arguments: [String: MCPJSONValue]) throws -> [String] {
-            let result = try service.callTool(
+        func IDs(_ arguments: [String: MCPJSONValue]) async throws -> [String] {
+            let result = try await service.callTool(
                 name: "list_recent_registers",
                 arguments: arguments
             )
@@ -260,7 +260,7 @@ struct MCPToolContractTests {
             }
         }
 
-        let limited = try IDs(["limit": .integer(3)])
+        let limited = try await IDs(["limit": .integer(3)])
         #expect(limited.count == 3)
         #expect(limited[0] == newest.id.uuidString)
         #expect(limited[1] != old.id.uuidString)
@@ -268,58 +268,58 @@ struct MCPToolContractTests {
         #expect(!limited.contains(old.id.uuidString))
         #expect(!limited.contains(link.id.uuidString))
 
-        let filteredBoard = try IDs([
+        let filteredBoard = try await IDs([
             "putboard_id": .string(historyID.uuidString),
             "limit": .integer(10),
         ])
         #expect(filteredBoard == [newest.id.uuidString, old.id.uuidString])
 
-        let filteredKind = try IDs(["kind": .string("link")])
+        let filteredKind = try await IDs(["kind": .string("link")])
         #expect(filteredKind == [link.id.uuidString])
 
-        let all = try IDs(["limit": .integer(100)])
+        let all = try await IDs(["limit": .integer(100)])
         #expect(all.count == 28)
         #expect(all.first == newest.id.uuidString)
 
-        #expect(throws: MCPToolServiceError.invalidParams("limit must be between 1 and 100")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.invalidParams("limit must be between 1 and 100")) {
+            try await service.callTool(
                 name: "list_recent_registers",
                 arguments: ["limit": .integer(0)]
             )
         }
-        #expect(throws: MCPToolServiceError.invalidParams("limit must be between 1 and 100")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.invalidParams("limit must be between 1 and 100")) {
+            try await service.callTool(
                 name: "list_recent_registers",
                 arguments: ["limit": .integer(101)]
             )
         }
-        #expect(throws: MCPToolServiceError.invalidParams("kind must be one of: text, richText, link, image, files")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.invalidParams("kind must be one of: text, richText, link, image, files")) {
+            try await service.callTool(
                 name: "list_recent_registers",
                 arguments: ["kind": .string("unknown")]
             )
         }
-        #expect(throws: MCPToolServiceError.invalidParams("putboard_id must be a valid UUID")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.invalidParams("putboard_id must be a valid UUID")) {
+            try await service.callTool(
                 name: "list_recent_registers",
                 arguments: ["putboard_id": .string("nope")]
             )
         }
-        #expect(throws: MCPToolServiceError.invalidParams("Unexpected argument: query")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.invalidParams("Unexpected argument: query")) {
+            try await service.callTool(
                 name: "list_recent_registers",
                 arguments: ["query": .string("not allowed")]
             )
         }
-        #expect(throws: MCPToolServiceError.toolError("Putboard not found")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.toolError("Putboard not found")) {
+            try await service.callTool(
                 name: "list_recent_registers",
                 arguments: ["putboard_id": .string(UUID().uuidString)]
             )
         }
     }
 
-    @Test func createPutboardValidatesTrimsDefaultsColorAndRefreshes() throws {
+    @Test func createPutboardValidatesTrimsDefaultsColorAndRefreshes() async throws {
         let store = try makeStore()
         let timestamp = base.addingTimeInterval(99)
         var refreshCount = 0
@@ -330,7 +330,7 @@ struct MCPToolContractTests {
             onStoreMutated: { refreshCount += 1 }
         )
 
-        let defaultResult = try service.callTool(
+        let defaultResult = try await service.callTool(
             name: "create_putboard",
             arguments: ["name": .string("  New Board  ")]
         )
@@ -346,7 +346,7 @@ struct MCPToolContractTests {
         #expect(saved.color == .gray)
         #expect(saved.updatedAt == timestamp)
 
-        let colored = try service.callTool(
+        let colored = try await service.callTool(
             name: "create_putboard",
             arguments: [
                 "name": .string("Blue Board"),
@@ -357,39 +357,39 @@ struct MCPToolContractTests {
         #expect(refreshCount == 2)
 
         let boardsBefore = try store.putboards().count
-        #expect(throws: MCPToolServiceError.toolError("Name cannot be blank")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.toolError("Name cannot be blank")) {
+            try await service.callTool(
                 name: "create_putboard",
                 arguments: ["name": .string("   ")]
             )
         }
         #expect(refreshCount == 2)
         #expect(try store.putboards().count == boardsBefore)
-        #expect(throws: MCPToolServiceError.invalidParams("name is required")) {
-            try service.callTool(name: "create_putboard", arguments: [:])
+        await #expect(throws: MCPToolServiceError.invalidParams("name is required")) {
+            try await service.callTool(name: "create_putboard", arguments: [:])
         }
-        #expect(throws: MCPToolServiceError.invalidParams("name must be a string")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.invalidParams("name must be a string")) {
+            try await service.callTool(
                 name: "create_putboard",
                 arguments: ["name": .integer(1)]
             )
         }
-        #expect(throws: MCPToolServiceError.invalidParams("color must be one of: red, orange, yellow, green, blue, purple, pink, gray")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.invalidParams("color must be one of: red, orange, yellow, green, blue, purple, pink, gray")) {
+            try await service.callTool(
                 name: "create_putboard",
                 arguments: ["name": .string("Board"), "color": .string("teal")]
             )
         }
-        #expect(throws: MCPToolServiceError.invalidParams("Unexpected argument: extra")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.invalidParams("Unexpected argument: extra")) {
+            try await service.callTool(
                 name: "create_putboard",
                 arguments: ["name": .string("Board"), "extra": .bool(true)]
             )
         }
 
         store.injectedSaveFailure = PutStoreError.invalidHistoryCapacity(0)
-        #expect(throws: MCPToolServiceError.toolError("Storage failure")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.toolError("Storage failure")) {
+            try await service.callTool(
                 name: "create_putboard",
                 arguments: ["name": .string("Failing Board")]
             )
@@ -399,7 +399,7 @@ struct MCPToolContractTests {
         #expect(try store.putboards().allSatisfy { $0.name != "Failing Board" })
     }
 
-    @Test func moveRegisterUsesCanonicalMoveIsIdempotentAndRefreshes() throws {
+    @Test func moveRegisterUsesCanonicalMoveIsIdempotentAndRefreshes() async throws {
         let store = try makeStore()
         let source = try MCPTestSupport.saveBoard(name: "Source", order: 1, in: store)
         let destination = try MCPTestSupport.saveBoard(name: "Destination", order: 2, in: store)
@@ -421,7 +421,7 @@ struct MCPToolContractTests {
             onStoreMutated: { refreshCount += 1 }
         )
 
-        let movedResult = try service.callTool(
+        let movedResult = try await service.callTool(
             name: "move_register",
             arguments: [
                 "register_id": .string(register.id.uuidString),
@@ -443,7 +443,7 @@ struct MCPToolContractTests {
         #expect(stored.entryTime == moveTime)
         #expect(try store.registerCount(onPutboard: source.id) == 0)
 
-        let idempotent = try service.callTool(
+        let idempotent = try await service.callTool(
             name: "move_register",
             arguments: [
                 "register_id": .string(register.id.uuidString),
@@ -457,20 +457,20 @@ struct MCPToolContractTests {
         #expect(afterIdempotent.entryTime == moveTime)
         #expect(afterIdempotent.captureTime == capture)
 
-        #expect(throws: MCPToolServiceError.invalidParams("register_id is required")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.invalidParams("register_id is required")) {
+            try await service.callTool(
                 name: "move_register",
                 arguments: ["putboard_id": .string(destination.id.uuidString)]
             )
         }
-        #expect(throws: MCPToolServiceError.invalidParams("putboard_id is required")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.invalidParams("putboard_id is required")) {
+            try await service.callTool(
                 name: "move_register",
                 arguments: ["register_id": .string(register.id.uuidString)]
             )
         }
-        #expect(throws: MCPToolServiceError.invalidParams("register_id must be a valid UUID")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.invalidParams("register_id must be a valid UUID")) {
+            try await service.callTool(
                 name: "move_register",
                 arguments: [
                     "register_id": .string("bad"),
@@ -478,8 +478,8 @@ struct MCPToolContractTests {
                 ]
             )
         }
-        #expect(throws: MCPToolServiceError.toolError("Register not found")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.toolError("Register not found")) {
+            try await service.callTool(
                 name: "move_register",
                 arguments: [
                     "register_id": .string(UUID().uuidString),
@@ -487,8 +487,8 @@ struct MCPToolContractTests {
                 ]
             )
         }
-        #expect(throws: MCPToolServiceError.toolError("Putboard not found")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.toolError("Putboard not found")) {
+            try await service.callTool(
                 name: "move_register",
                 arguments: [
                     "register_id": .string(register.id.uuidString),
@@ -498,8 +498,8 @@ struct MCPToolContractTests {
         }
 
         store.injectedSaveFailure = PutStoreError.invalidHistoryCapacity(0)
-        #expect(throws: MCPToolServiceError.toolError("Storage failure")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.toolError("Storage failure")) {
+            try await service.callTool(
                 name: "move_register",
                 arguments: [
                     "register_id": .string(register.id.uuidString),

@@ -51,11 +51,11 @@ struct MCPSettingsModelTests {
             MCPTestSupport.requestBody(id: .integer(1), method: "initialize")
         )
         let authorized = try #require(
-            listener.respond(token: "token-one", body: initRequest)
+            await listener.respond(token: "token-one", body: initRequest)
         )
         #expect(authorized.statusCode == 200)
         let unauthorized = try #require(
-            listener.respond(token: "wrong", body: initRequest)
+            await listener.respond(token: "wrong", body: initRequest)
         )
         #expect(unauthorized.statusCode == 401)
 
@@ -225,14 +225,14 @@ struct MCPSettingsModelTests {
         let request = try MCPTestSupport.data(
             MCPTestSupport.requestBody(id: .integer(1), method: "ping")
         )
-        #expect(listener.respond(token: "old-token", body: request)?.statusCode == 200)
-        #expect(listener.respond(token: "new-token", body: request)?.statusCode == 401)
+        #expect(await listener.respond(token: "old-token", body: request)?.statusCode == 200)
+        #expect(await listener.respond(token: "new-token", body: request)?.statusCode == 401)
 
         model.regenerateToken()
         #expect(model.token == "new-token")
         #expect(try store.mcpToken() == "new-token")
-        #expect(listener.respond(token: "old-token", body: request)?.statusCode == 401)
-        #expect(listener.respond(token: "new-token", body: request)?.statusCode == 200)
+        #expect(await listener.respond(token: "old-token", body: request)?.statusCode == 401)
+        #expect(await listener.respond(token: "new-token", body: request)?.statusCode == 200)
         #expect(model.status == .running(port: 38_917))
     }
 

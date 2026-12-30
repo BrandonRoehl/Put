@@ -77,14 +77,16 @@ actor LocalRegisterLoader: RegisterLoading {
         matching query: String,
         filters: SearchFilters,
         now: Date,
-        calendar: Calendar
+        calendar: Calendar,
+        cachedActive: [RegisterSummary]? = nil
     ) async throws -> RegisterSummaryList {
         try await summariesWithOptionalFilters(
             onPutboards: putboardIDs,
             matching: query,
             filters: filters,
             now: now,
-            calendar: calendar
+            calendar: calendar,
+            cachedActive: cachedActive
         )
     }
 
@@ -93,7 +95,8 @@ actor LocalRegisterLoader: RegisterLoading {
         matching query: String,
         filters: SearchFilters?,
         now: Date,
-        calendar: Calendar
+        calendar: Calendar,
+        cachedActive: [RegisterSummary]? = nil
     ) async throws -> RegisterSummaryList {
         try Task.checkCancellation()
         let boards = deduplicated(putboardIDs)
@@ -105,8 +108,7 @@ actor LocalRegisterLoader: RegisterLoading {
             .summaries(index: summaryCount, putboardID: boards[0], query: query)
         )
         try Task.checkCancellation()
-        let ordered = orderedSnapshots(onPutboards: boards)
-        let active = ordered.map { snapshot in
+        let active = cachedActive ?? orderedSnapshots(onPutboards: boards).map { snapshot in
             RegisterSummary(
                 id: snapshot.id,
                 putboardID: snapshot.putboardID,

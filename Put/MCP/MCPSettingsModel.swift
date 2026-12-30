@@ -274,8 +274,8 @@ final class MCPSettingsModel {
     }
 
     /// HTTP request seam used by the loopback listener and boundary tests.
-    func handleHTTPRequest(_ request: MCPHTTPRequest) -> MCPHTTPResponse {
-        MCPHTTPRequestProcessor.respond(
+    func handleHTTPRequest(_ request: MCPHTTPRequest) async -> MCPHTTPResponse {
+        await MCPHTTPRequestProcessor.respond(
             to: request,
             token: token,
             handler: rpcHandler
@@ -308,12 +308,12 @@ final class MCPSettingsModel {
     private func startListener(port: Int, generation: Int) async -> MCPStartOutcome {
         listener.stop()
         let listener = self.listener
-        let onRequest: @MainActor (MCPHTTPRequest) -> MCPHTTPResponse = {
+        let onRequest: @MainActor (MCPHTTPRequest) async -> MCPHTTPResponse = {
             [weak self] request in
             guard let self else {
                 return MCPHTTPResponse.text("Service Unavailable", status: 503)
             }
-            return self.handleHTTPRequest(request)
+            return await self.handleHTTPRequest(request)
         }
         let task = Task { @MainActor in
             do {

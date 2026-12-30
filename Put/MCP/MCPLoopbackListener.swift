@@ -11,7 +11,7 @@ protocol MCPListening: AnyObject {
     @discardableResult
     func start(
         port: UInt16,
-        onRequest: @escaping @MainActor (MCPHTTPRequest) -> MCPHTTPResponse
+        onRequest: @escaping @MainActor (MCPHTTPRequest) async -> MCPHTTPResponse
     ) async throws -> UInt16
     func stop()
 }
@@ -26,7 +26,7 @@ final class MCPLoopbackListener: MCPListening {
     private var connectionTasks: [ObjectIdentifier: Task<Void, Never>] = [:]
     private var startContinuation: CheckedContinuation<UInt16, Error>?
     private var requestedPort: UInt16 = 0
-    private var onRequest: (@MainActor (MCPHTTPRequest) -> MCPHTTPResponse)?
+    private var onRequest: (@MainActor (MCPHTTPRequest) async -> MCPHTTPResponse)?
 
     deinit {
         listener?.cancel()
@@ -35,7 +35,7 @@ final class MCPLoopbackListener: MCPListening {
     @discardableResult
     func start(
         port: UInt16,
-        onRequest: @escaping @MainActor (MCPHTTPRequest) -> MCPHTTPResponse
+        onRequest: @escaping @MainActor (MCPHTTPRequest) async -> MCPHTTPResponse
     ) async throws -> UInt16 {
         try Task.checkCancellation()
         stop()
@@ -160,7 +160,7 @@ final class MCPLoopbackListener: MCPListening {
         do {
             let request = try await Self.readRequest(from: connection)
             let response =
-                onRequest?(request)
+                await onRequest?(request)
                 ?? MCPHTTPResponse.text("Service Unavailable", status: 503)
             try await Self.send(response, on: connection)
         } catch {

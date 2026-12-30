@@ -92,7 +92,7 @@ enum MCPHTTPRequestProcessor {
         to request: MCPHTTPRequest,
         token: String,
         handler: MCPJSONRPCHandler
-    ) -> MCPHTTPResponse {
+    ) async -> MCPHTTPResponse {
         guard MCPAuthorization.isAuthorized(request: request, token: token) else {
             return MCPHTTPResponse.text(
                 "Unauthorized",
@@ -110,6 +110,6 @@ enum MCPHTTPRequestProcessor {
                 headers: ["Allow": "POST"]
             )
         }
-        return handler.handle(body: request.body)
+        return await handler.handle(body: request.body)
     }
 }

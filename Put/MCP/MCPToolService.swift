@@ -27,7 +27,7 @@ nonisolated struct MCPToolDefinition: Equatable, Sendable {
 @MainActor
 protocol MCPToolServicing: AnyObject {
     var toolDefinitions: [MCPToolDefinition] { get }
-    func callTool(name: String, arguments: [String: MCPJSONValue]) throws -> MCPJSONValue
+    func callTool(name: String, arguments: [String: MCPJSONValue]) async throws -> MCPJSONValue
 }
 
 /// Canonical-store-backed MCP tools. No image or file bytes cross this seam.
@@ -61,17 +61,17 @@ final class PutMCPToolService: MCPToolServicing {
         ]
     }
 
-    func callTool(name: String, arguments: [String: MCPJSONValue]) throws -> MCPJSONValue {
+    func callTool(name: String, arguments: [String: MCPJSONValue]) async throws -> MCPJSONValue {
         do {
             switch name {
             case MCPToolNames.listPutboards:
                 return try listPutboards(arguments: arguments)
             case MCPToolNames.searchRegisters:
-                return try searchRegisters(arguments: arguments)
+                return try await searchRegisters(arguments: arguments)
             case MCPToolNames.getRegister:
                 return try getRegister(arguments: arguments)
             case MCPToolNames.listRecentRegisters:
-                return try listRecentRegisters(arguments: arguments)
+                return try await listRecentRegisters(arguments: arguments)
             case MCPToolNames.createPutboard:
                 return try createPutboard(arguments: arguments)
             case MCPToolNames.moveRegister:
@@ -98,43 +98,13 @@ final class PutMCPToolService: MCPToolServicing {
 
     private func searchRegisters(
         arguments: [String: MCPJSONValue]
-    ) throws -> MCPJSONValue {
+    ) async throws -> MCPJSONValue {
         try rejectUnexpectedArguments(
             arguments,
             allowed: ["query", "putboard_id", "kind", "limit"]
         )
         let query = try stringArgument("query", in: arguments) ?? ""
-        let requestedBoardID = try uuidArgument("putboard_id", in: arguments)
-        let kind = try kindArgument(in: arguments)
-        let limit = try limitArgument(in: arguments)
-
-        let boards = try accessibleBoards()
-        let searchBoards: [PutboardSnapshot]
-        if let requestedBoardID {
-            guard let board = boards.first(where: { $0.id == requestedBoardID }) else {
-                throw MCPToolServiceError.toolError("Putboard not found")
-            }
-            searchBoards = [board]
-        } else {
-            searchBoards = boards
-        }
-        let boardIDs = Set(searchBoards.map(\.id))
-        let registers = try store.registerSearchSnapshots(
-            inPutboardIDs: boardIDs,
-            matching: query,
-            kind: kind,
-            limit: limit
-        )
-        let boardSummaries = try boardSummaryMap(for: boards)
-        var results: [MCPJSONValue] = []
-        results.reserveCapacity(registers.count)
-        for register in registers {
-            guard let boardID = register.putboardID, let board = boardSummaries[boardID] else {
-                continue
-            }
-            results.append(Self.registerSummary(register, putboard: board))
-        }
-        return .object(["registers": .array(results)])
+        return try await registerList(arguments, query: query)
     }
 
     private func getRegister(
@@ -158,11 +128,15 @@ final class PutMCPToolService: MCPToolServicing {
 
     private func listRecentRegisters(
         arguments: [String: MCPJSONValue]
-    ) throws -> MCPJSONValue {
+    ) async throws -> MCPJSONValue {
         try rejectUnexpectedArguments(
             arguments,
             allowed: ["putboard_id", "kind", "limit"]
         )
+        return try await registerList(arguments, query: "")
+    }
+
+    private func registerList(_ arguments: [String: MCPJSONValue], query: String) async throws -> MCPJSONValue {
         let requestedBoardID = try uuidArgument("putboard_id", in: arguments)
         let kind = try kindArgument(in: arguments)
         let limit = try limitArgument(in: arguments)
@@ -178,13 +152,14 @@ final class PutMCPToolService: MCPToolServicing {
             targetBoards = boards
         }
         let boardIDs = Set(targetBoards.map(\.id))
-        let registers = try store.registerSearchSnapshots(
-            inPutboardIDs: boardIDs,
-            matching: "",
-            kind: kind,
-            limit: limit
+        let request = RegisterSearchRequest(
+            scope: .unordered(boardIDs), query: query, kind: kind, limit: limit
         )
-        let boardSummaries = try boardSummaryMap(for: targetBoards)
+        let registers = try await store.registerMatches(request)
+        try Task.checkCancellation()
+        let owners = Set(registers.compactMap(\.putboardID))
+        let current = try accessibleBoards().filter { boardIDs.contains($0.id) && owners.contains($0.id) }
+        let boardSummaries = try boardSummaryMap(for: current)
         var results: [MCPJSONValue] = []
         results.reserveCapacity(registers.count)
         for register in registers {

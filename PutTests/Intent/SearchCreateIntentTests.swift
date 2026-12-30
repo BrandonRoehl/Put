@@ -9,7 +9,7 @@ struct SearchCreateIntentTests {
     private let historyID = PutboardIdentifiers.clipboardHistory
     private let base = IntentFixtures.baseTime
 
-    @Test func searchFiltersByQueryKindPutboardAndExcludesLockedBoards() throws {
+    @Test func searchFiltersByQueryKindPutboardAndExcludesLockedBoards() async throws {
         let store = try IntentFixtures.makeStore()
         let access = FakePutboardAccess()
         let work = try store.createPutboard(name: "Work", color: .blue, at: base)
@@ -64,41 +64,41 @@ struct SearchCreateIntentTests {
         let service = PutIntentService(store: store, access: access, now: { self.base })
 
         #expect(
-            try service.searchRegisters(query: "resume").map(\.id)
+            try await service.searchRegisters(query: "resume").map(\.id)
                 == [linkID, accentedID, plainID]
         )
         #expect(
-            try service.searchRegisters(query: "RÉSUMÉ").map(\.id)
+            try await service.searchRegisters(query: "RÉSUMÉ").map(\.id)
                 == [linkID, accentedID, plainID]
         )
-        #expect(try service.searchRegisters(query: "final").map(\.id) == [accentedID])
+        #expect(try await service.searchRegisters(query: "final").map(\.id) == [accentedID])
         #expect(
-            try service.searchRegisters(query: "resume", kind: .link).map(\.id) == [linkID]
+            try await service.searchRegisters(query: "resume", kind: .link).map(\.id) == [linkID]
         )
         #expect(
-            try service.searchRegisters(query: "resume", putboardID: work.id).map(\.id)
+            try await service.searchRegisters(query: "resume", putboardID: work.id).map(\.id)
                 == [linkID, plainID]
         )
         #expect(
-            try service.searchRegisters(
+            try await service.searchRegisters(
                 query: "resume",
                 kind: .text,
                 putboardID: work.id
             ).map(\.id) == [plainID]
         )
-        #expect(try service.searchRegisters(query: "secret").isEmpty)
+        #expect(try await service.searchRegisters(query: "secret").isEmpty)
 
         let lockedIDForError = locked.id
-        #expect(throws: PutIntentError.putboardInaccessible(lockedIDForError)) {
-            try service.searchRegisters(query: "resume", putboardID: lockedIDForError)
+        await #expect(throws: PutIntentError.putboardInaccessible(lockedIDForError)) {
+            try await service.searchRegisters(query: "resume", putboardID: lockedIDForError)
         }
         let missingID = UUID()
-        #expect(throws: PutIntentError.putboardNotFound(missingID)) {
-            try service.searchRegisters(query: "resume", putboardID: missingID)
+        await #expect(throws: PutIntentError.putboardNotFound(missingID)) {
+            try await service.searchRegisters(query: "resume", putboardID: missingID)
         }
     }
 
-    @Test func searchOrdersNewestEnteredAndBoundsLimit() throws {
+    @Test func searchOrdersNewestEnteredAndBoundsLimit() async throws {
         let store = try IntentFixtures.makeStore()
         let service = PutIntentService(store: store, now: { self.base })
         var savedIDs: [UUID] = []
@@ -131,18 +131,18 @@ struct SearchCreateIntentTests {
             entryTime: tieDate
         )
 
-        let defaultResults = try service.searchRegisters(query: "needle")
+        let defaultResults = try await service.searchRegisters(query: "needle")
         #expect(defaultResults.count == PutIntentService.defaultSearchLimit)
         #expect(defaultResults.first?.id == tieLowID)
         #expect(defaultResults[1].id == tieHighID)
         #expect(defaultResults.dropFirst(2).map(\.id) == Array(savedIDs.suffix(8).reversed()))
         #expect(
-            try service.searchRegisters(query: "needle", limit: 2).map(\.id)
+            try await service.searchRegisters(query: "needle", limit: 2).map(\.id)
                 == [tieLowID, tieHighID]
         )
-        #expect(try service.searchRegisters(query: "needle", limit: 0).isEmpty)
-        #expect(try service.searchRegisters(query: "needle", limit: -5).isEmpty)
-        let capped = try service.searchRegisters(query: "needle", limit: 100)
+        #expect(try await service.searchRegisters(query: "needle", limit: 0).isEmpty)
+        #expect(try await service.searchRegisters(query: "needle", limit: -5).isEmpty)
+        let capped = try await service.searchRegisters(query: "needle", limit: 100)
         #expect(capped.count == PutIntentService.maximumSearchLimit)
         #expect(capped.first?.id == tieLowID)
     }
@@ -375,7 +375,7 @@ struct SearchCreateIntentTests {
         #expect(try store.registers().isEmpty)
     }
 
-    @Test func searchAndCreateIntentResolversUseSharedServicesAndRefreshHooks() throws {
+    @Test func searchAndCreateIntentResolversUseSharedServicesAndRefreshHooks() async throws {
         let store = try StorageFixtures.makeStore()
         let timestamp = base.addingTimeInterval(7)
         let services = PutAppServices(store: store, now: { timestamp })
@@ -387,7 +387,7 @@ struct SearchCreateIntentTests {
             presentOverlay: {}
         )
 
-        let empty = try SearchRegistersIntent.resolve(
+        let empty = try await SearchRegistersIntent.resolve(
             query: "anything",
             putboard: nil,
             kind: .any,
@@ -426,28 +426,28 @@ struct SearchCreateIntentTests {
         #expect(reloadCount == 2)
         #expect(syncCount == 2)
 
-        let all = try SearchRegistersIntent.resolve(
+        let all = try await SearchRegistersIntent.resolve(
             query: "roadmap",
             putboard: nil,
             kind: .any,
             services: services
         )
         #expect(all.map(\.id) == [textEntity.id, linkEntity.id])
-        let linksOnly = try SearchRegistersIntent.resolve(
+        let linksOnly = try await SearchRegistersIntent.resolve(
             query: "roadmap",
             putboard: nil,
             kind: .link,
             services: services
         )
         #expect(linksOnly.map(\.id) == [linkEntity.id])
-        let workOnly = try SearchRegistersIntent.resolve(
+        let workOnly = try await SearchRegistersIntent.resolve(
             query: "roadmap",
             putboard: workEntity,
             kind: .any,
             services: services
         )
         #expect(workOnly.map(\.id) == [linkEntity.id])
-        let limited = try SearchRegistersIntent.resolve(
+        let limited = try await SearchRegistersIntent.resolve(
             query: "roadmap",
             putboard: nil,
             kind: .any,
@@ -497,7 +497,7 @@ struct SearchCreateIntentTests {
         #expect(syncCount == 0)
     }
 
-    @Test func searchAndCreateIntentsRejectLockedPutboardTargets() throws {
+    @Test func searchAndCreateIntentsRejectLockedPutboardTargets() async throws {
         let store = try StorageFixtures.makeStore()
         let access = FakePutboardAccess()
         let services = PutAppServices(store: store, access: access, now: { self.base })
@@ -535,15 +535,15 @@ struct SearchCreateIntentTests {
                 services: services
             )
         }
-        #expect(throws: PutIntentError.putboardInaccessible(lockedID)) {
-            try SearchRegistersIntent.resolve(
+        await #expect(throws: PutIntentError.putboardInaccessible(lockedID)) {
+            try await SearchRegistersIntent.resolve(
                 query: "needle",
                 putboard: lockedEntity,
                 kind: .any,
                 services: services
             )
         }
-        let unfiltered = try SearchRegistersIntent.resolve(
+        let unfiltered = try await SearchRegistersIntent.resolve(
             query: "needle",
             putboard: nil,
             kind: .any,

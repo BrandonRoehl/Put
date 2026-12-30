@@ -18,7 +18,7 @@ struct MCPWriteToolTests {
         return formatter.date(from: string)
     }
 
-    @Test func createPutboardTrimsNameDefaultsGrayAndNotifiesOnce() throws {
+    @Test func createPutboardTrimsNameDefaultsGrayAndNotifiesOnce() async throws {
         let store = try MCPTestSupport.makeStore()
         let creationDate = base.addingTimeInterval(500)
         var refreshCount = 0
@@ -29,7 +29,7 @@ struct MCPWriteToolTests {
             onStoreMutated: { refreshCount += 1 }
         )
 
-        let result = try service.callTool(
+        let result = try await service.callTool(
             name: "create_putboard",
             arguments: ["name": .string("  Work \n")]
         )
@@ -49,7 +49,7 @@ struct MCPWriteToolTests {
         #expect(board.updatedAt == creationDate)
         #expect(try store.putboards().map(\.id) == [historyID, id])
 
-        let colored = try service.callTool(
+        let colored = try await service.callTool(
             name: "create_putboard",
             arguments: [
                 "name": .string("  Work  "),
@@ -69,14 +69,14 @@ struct MCPWriteToolTests {
         #expect(try store.putboards().map(\.id) == [historyID, id, coloredID])
     }
 
-    @Test func createPutboardAcceptsEveryPaletteColor() throws {
+    @Test func createPutboardAcceptsEveryPaletteColor() async throws {
         let store = try MCPTestSupport.makeStore()
         let service = PutMCPToolService(
             store: store,
             access: UnrestrictedPutboardAccess()
         )
         for color in PutboardPalette.allCases {
-            let result = try service.callTool(
+            let result = try await service.callTool(
                 name: "create_putboard",
                 arguments: [
                     "name": .string(color.displayName),
@@ -88,7 +88,7 @@ struct MCPWriteToolTests {
         #expect(try store.putboards().filter(\.isCustom).count == PutboardPalette.allCases.count)
     }
 
-    @Test func createPutboardRejectsBlankNameAndInvalidArgumentsWithoutMutationOrRefresh() throws {
+    @Test func createPutboardRejectsBlankNameAndInvalidArgumentsWithoutMutationOrRefresh() async throws {
         let store = try MCPTestSupport.makeStore()
         var refreshCount = 0
         let service = PutMCPToolService(
@@ -98,33 +98,33 @@ struct MCPWriteToolTests {
         )
         let before = try store.putboards()
 
-        #expect(throws: MCPToolServiceError.toolError("Name cannot be blank")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.toolError("Name cannot be blank")) {
+            try await service.callTool(
                 name: "create_putboard",
                 arguments: ["name": .string("")]
             )
         }
-        #expect(throws: MCPToolServiceError.toolError("Name cannot be blank")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.toolError("Name cannot be blank")) {
+            try await service.callTool(
                 name: "create_putboard",
                 arguments: ["name": .string("  \n\t ")]
             )
         }
-        #expect(throws: MCPToolServiceError.invalidParams("name is required")) {
-            try service.callTool(name: "create_putboard", arguments: [:])
+        await #expect(throws: MCPToolServiceError.invalidParams("name is required")) {
+            try await service.callTool(name: "create_putboard", arguments: [:])
         }
-        #expect(throws: MCPToolServiceError.invalidParams("name must be a string")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.invalidParams("name must be a string")) {
+            try await service.callTool(
                 name: "create_putboard",
                 arguments: ["name": .integer(1)]
             )
         }
-        #expect(
+        await #expect(
             throws: MCPToolServiceError.invalidParams(
                 "color must be one of: red, orange, yellow, green, blue, purple, pink, gray"
             )
         ) {
-            try service.callTool(
+            try await service.callTool(
                 name: "create_putboard",
                 arguments: [
                     "name": .string("Work"),
@@ -132,12 +132,12 @@ struct MCPWriteToolTests {
                 ]
             )
         }
-        #expect(
+        await #expect(
             throws: MCPToolServiceError.invalidParams(
                 "color must be one of: red, orange, yellow, green, blue, purple, pink, gray"
             )
         ) {
-            try service.callTool(
+            try await service.callTool(
                 name: "create_putboard",
                 arguments: [
                     "name": .string("Work"),
@@ -145,8 +145,8 @@ struct MCPWriteToolTests {
                 ]
             )
         }
-        #expect(throws: MCPToolServiceError.invalidParams("Unexpected argument: extra")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.invalidParams("Unexpected argument: extra")) {
+            try await service.callTool(
                 name: "create_putboard",
                 arguments: [
                     "name": .string("Work"),
@@ -159,7 +159,7 @@ struct MCPWriteToolTests {
         #expect(refreshCount == 0)
     }
 
-    @Test func createPutboardStorageFailureReturnsToolErrorWithoutRefresh() throws {
+    @Test func createPutboardStorageFailureReturnsToolErrorWithoutRefresh() async throws {
         let store = try MCPTestSupport.makeStore()
         let before = try store.putboards()
         var refreshCount = 0
@@ -170,8 +170,8 @@ struct MCPWriteToolTests {
         )
         store.injectedSaveFailure = MCPWriteTestError.saveFailed
 
-        #expect(throws: MCPToolServiceError.toolError("Storage failure")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.toolError("Storage failure")) {
+            try await service.callTool(
                 name: "create_putboard",
                 arguments: ["name": .string("Unsaved")]
             )
@@ -181,7 +181,7 @@ struct MCPWriteToolTests {
         #expect(refreshCount == 0)
     }
 
-    @Test func moveRegisterMovesToAccessiblePutboardPreservesCaptureRefreshesEntryAndNotifiesOnce()
+    @Test func moveRegisterMovesToAccessiblePutboardPreservesCaptureRefreshesEntryAndNotifiesOnce() async
         throws
     {
         let store = try MCPTestSupport.makeStore()
@@ -219,7 +219,7 @@ struct MCPWriteToolTests {
             onStoreMutated: { refreshCount += 1 }
         )
 
-        let result = try service.callTool(
+        let result = try await service.callTool(
             name: "move_register",
             arguments: [
                 "register_id": .string(registerID.uuidString),
@@ -255,7 +255,7 @@ struct MCPWriteToolTests {
         #expect(try store.registerCount(onPutboard: work.id) == 2)
     }
 
-    @Test func moveRegisterToCurrentPutboardIsIdempotentAndNotifiesOnce() throws {
+    @Test func moveRegisterToCurrentPutboardIsIdempotentAndNotifiesOnce() async throws {
         let store = try MCPTestSupport.makeStore()
         let work = try MCPTestSupport.saveBoard(
             name: "Work",
@@ -281,7 +281,7 @@ struct MCPWriteToolTests {
             onStoreMutated: { refreshCount += 1 }
         )
 
-        let result = try service.callTool(
+        let result = try await service.callTool(
             name: "move_register",
             arguments: [
                 "register_id": .string(register.id.uuidString),
@@ -299,7 +299,7 @@ struct MCPWriteToolTests {
         #expect(refreshCount == 1)
     }
 
-    @Test func moveRegisterRejectsInvalidMissingLockedTargetsAndSourcesWithoutRefresh() throws {
+    @Test func moveRegisterRejectsInvalidMissingLockedTargetsAndSourcesWithoutRefresh() async throws {
         let store = try MCPTestSupport.makeStore()
         let access = FakePutboardAccess()
         let work = try MCPTestSupport.saveBoard(
@@ -338,20 +338,20 @@ struct MCPWriteToolTests {
             onStoreMutated: { refreshCount += 1 }
         )
 
-        #expect(throws: MCPToolServiceError.invalidParams("register_id is required")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.invalidParams("register_id is required")) {
+            try await service.callTool(
                 name: "move_register",
                 arguments: ["putboard_id": .string(work.id.uuidString)]
             )
         }
-        #expect(throws: MCPToolServiceError.invalidParams("putboard_id is required")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.invalidParams("putboard_id is required")) {
+            try await service.callTool(
                 name: "move_register",
                 arguments: ["register_id": .string(movable.id.uuidString)]
             )
         }
-        #expect(throws: MCPToolServiceError.invalidParams("register_id must be a valid UUID")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.invalidParams("register_id must be a valid UUID")) {
+            try await service.callTool(
                 name: "move_register",
                 arguments: [
                     "register_id": .string("not-a-uuid"),
@@ -359,8 +359,8 @@ struct MCPWriteToolTests {
                 ]
             )
         }
-        #expect(throws: MCPToolServiceError.invalidParams("putboard_id must be a valid UUID")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.invalidParams("putboard_id must be a valid UUID")) {
+            try await service.callTool(
                 name: "move_register",
                 arguments: [
                     "register_id": .string(movable.id.uuidString),
@@ -368,8 +368,8 @@ struct MCPWriteToolTests {
                 ]
             )
         }
-        #expect(throws: MCPToolServiceError.invalidParams("Unexpected argument: extra")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.invalidParams("Unexpected argument: extra")) {
+            try await service.callTool(
                 name: "move_register",
                 arguments: [
                     "register_id": .string(movable.id.uuidString),
@@ -380,8 +380,8 @@ struct MCPWriteToolTests {
         }
 
         let missingRegisterID = UUID()
-        #expect(throws: MCPToolServiceError.toolError("Register not found")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.toolError("Register not found")) {
+            try await service.callTool(
                 name: "move_register",
                 arguments: [
                     "register_id": .string(missingRegisterID.uuidString),
@@ -390,8 +390,8 @@ struct MCPWriteToolTests {
             )
         }
         let missingBoardID = UUID()
-        #expect(throws: MCPToolServiceError.toolError("Putboard not found")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.toolError("Putboard not found")) {
+            try await service.callTool(
                 name: "move_register",
                 arguments: [
                     "register_id": .string(movable.id.uuidString),
@@ -399,8 +399,8 @@ struct MCPWriteToolTests {
                 ]
             )
         }
-        #expect(throws: MCPToolServiceError.toolError("Putboard not found")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.toolError("Putboard not found")) {
+            try await service.callTool(
                 name: "move_register",
                 arguments: [
                     "register_id": .string(movable.id.uuidString),
@@ -408,8 +408,8 @@ struct MCPWriteToolTests {
                 ]
             )
         }
-        #expect(throws: MCPToolServiceError.toolError("Register not found")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.toolError("Register not found")) {
+            try await service.callTool(
                 name: "move_register",
                 arguments: [
                     "register_id": .string(lockedRegister.id.uuidString),
@@ -417,8 +417,8 @@ struct MCPWriteToolTests {
                 ]
             )
         }
-        #expect(throws: MCPToolServiceError.toolError("Register not found")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.toolError("Register not found")) {
+            try await service.callTool(
                 name: "move_register",
                 arguments: [
                     "register_id": .string(lockedRegister.id.uuidString),
@@ -433,7 +433,7 @@ struct MCPWriteToolTests {
         #expect(refreshCount == 0)
 
         access.lockedBoardIDs.remove(locked.id)
-        let moved = try service.callTool(
+        let moved = try await service.callTool(
             name: "move_register",
             arguments: [
                 "register_id": .string(movable.id.uuidString),
@@ -446,7 +446,7 @@ struct MCPWriteToolTests {
         #expect(refreshCount == 1)
     }
 
-    @Test func moveRegisterIntoClipboardHistoryAppliesCapacityEvictionAndReturnsUpdatedCount()
+    @Test func moveRegisterIntoClipboardHistoryAppliesCapacityEvictionAndReturnsUpdatedCount() async
         throws
     {
         let store = try MCPTestSupport.makeStore()
@@ -488,7 +488,7 @@ struct MCPWriteToolTests {
             onStoreMutated: { refreshCount += 1 }
         )
 
-        let result = try service.callTool(
+        let result = try await service.callTool(
             name: "move_register",
             arguments: [
                 "register_id": .string(movingID.uuidString),
@@ -513,7 +513,7 @@ struct MCPWriteToolTests {
         #expect(try store.registers(onPutboard: custom.id).isEmpty)
     }
 
-    @Test func moveRegisterStorageFailureReturnsToolErrorRollsBackAndNotifiesNothing() throws {
+    @Test func moveRegisterStorageFailureReturnsToolErrorRollsBackAndNotifiesNothing() async throws {
         let store = try MCPTestSupport.makeStore()
         let work = try MCPTestSupport.saveBoard(
             name: "Work",
@@ -542,8 +542,8 @@ struct MCPWriteToolTests {
         )
         store.injectedSaveFailure = MCPWriteTestError.saveFailed
 
-        #expect(throws: MCPToolServiceError.toolError("Storage failure")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.toolError("Storage failure")) {
+            try await service.callTool(
                 name: "move_register",
                 arguments: [
                     "register_id": .string(registerID.uuidString),
@@ -589,7 +589,7 @@ struct MCPWriteToolTests {
             id: Int,
             name: String,
             arguments: [String: MCPJSONValue]
-        ) throws -> [String: MCPJSONValue] {
+        ) async throws -> [String: MCPJSONValue] {
             let body = try MCPTestSupport.data(
                 MCPTestSupport.requestBody(
                     id: .integer(id),
@@ -600,7 +600,7 @@ struct MCPWriteToolTests {
                     ])
                 )
             )
-            let response = model.handleHTTPRequest(
+            let response = await model.handleHTTPRequest(
                 MCPHTTPRequest(
                     method: "POST",
                     path: "/mcp",
@@ -613,7 +613,7 @@ struct MCPWriteToolTests {
             return try #require(root["result"]?.objectValue)
         }
 
-        let created = try invoke(
+        let created = try await invoke(
             id: 1,
             name: "create_putboard",
             arguments: ["name": .string("  MCP Made  ")]
@@ -634,7 +634,7 @@ struct MCPWriteToolTests {
             entryTime: base,
             in: store
         )
-        let moved = try invoke(
+        let moved = try await invoke(
             id: 2,
             name: "move_register",
             arguments: [
@@ -656,7 +656,7 @@ struct MCPWriteToolTests {
             in: store
         )
         access.lockedBoardIDs.insert(locked.id)
-        let rejected = try invoke(
+        let rejected = try await invoke(
             id: 3,
             name: "move_register",
             arguments: [
@@ -671,7 +671,7 @@ struct MCPWriteToolTests {
         #expect(reloadCount == 2)
         #expect(syncCount == 2)
 
-        let blank = try invoke(
+        let blank = try await invoke(
             id: 4,
             name: "create_putboard",
             arguments: ["name": .string("   ")]

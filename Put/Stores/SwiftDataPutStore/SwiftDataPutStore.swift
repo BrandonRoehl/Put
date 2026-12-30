@@ -4,6 +4,7 @@ import SwiftData
 /// Canonical local SwiftData store. Never configured with CloudKit.
 final class SwiftDataPutStore: PutStore {
     let container: ModelContainer
+    lazy var search = SwiftDataRegisterSearch(container: container)
     let context: ModelContext
     let imageExportMaintenance: (any ImageExportMaintaining)?
     /// Deterministic test seam: the next saveOrRollback fails and rolls back.

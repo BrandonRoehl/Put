@@ -99,7 +99,8 @@ extension AppDelegate {
 
         let registerLoader = SwiftDataRegisterLoader(
             container: store.container,
-            fileReferences: fileReferences
+            fileReferences: fileReferences,
+            search: store.search
         )
         let overlayStore = OverlayStore(
             store: store,

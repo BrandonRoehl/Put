@@ -13,7 +13,7 @@ struct MCPHTTPRequestProcessorTests {
         MCPJSONRPCHandler(toolService: service, appVersion: "1.0")
     }
 
-    @Test func authorizationRejectsMissingAndWrongTokensWithoutInvokingTools() throws {
+    @Test func authorizationRejectsMissingAndWrongTokensWithoutInvokingTools() async throws {
         let spy = SpyMCPToolService()
         let handler = makeHandler(service: spy)
         let body = try MCPTestSupport.objectData(
@@ -24,7 +24,7 @@ struct MCPHTTPRequestProcessorTests {
             ).objectValue ?? [:]
         )
 
-        let missing = MCPHTTPRequestProcessor.respond(
+        let missing = await MCPHTTPRequestProcessor.respond(
             to: MCPHTTPRequest(method: "POST", path: "/mcp", body: body),
             token: token,
             handler: handler
@@ -32,7 +32,7 @@ struct MCPHTTPRequestProcessorTests {
         #expect(missing.statusCode == 401)
         #expect(spy.callCount == 0)
 
-        let wrong = MCPHTTPRequestProcessor.respond(
+        let wrong = await MCPHTTPRequestProcessor.respond(
             to: MCPHTTPRequest(
                 method: "POST",
                 path: "/mcp",
@@ -45,7 +45,7 @@ struct MCPHTTPRequestProcessorTests {
         #expect(wrong.statusCode == 401)
         #expect(spy.callCount == 0)
 
-        let malformedHeader = MCPHTTPRequestProcessor.respond(
+        let malformedHeader = await MCPHTTPRequestProcessor.respond(
             to: MCPHTTPRequest(
                 method: "POST",
                 path: "/mcp",
@@ -58,7 +58,7 @@ struct MCPHTTPRequestProcessorTests {
         #expect(malformedHeader.statusCode == 401)
         #expect(spy.callCount == 0)
 
-        let emptyToken = MCPHTTPRequestProcessor.respond(
+        let emptyToken = await MCPHTTPRequestProcessor.respond(
             to: MCPHTTPRequest(
                 method: "POST",
                 path: "/mcp",
@@ -70,7 +70,7 @@ struct MCPHTTPRequestProcessorTests {
         )
         #expect(emptyToken.statusCode == 401)
 
-        let accepted = MCPHTTPRequestProcessor.respond(
+        let accepted = await MCPHTTPRequestProcessor.respond(
             to: MCPHTTPRequest(
                 method: "POST",
                 path: "/mcp",
@@ -88,18 +88,18 @@ struct MCPHTTPRequestProcessorTests {
         #expect(!MCPAuthorization.constantTimeEquals("a", "ab"))
     }
 
-    @Test func routingRequiresAuthFirstAndRejectsUnsupportedMethodsAndPaths() throws {
+    @Test func routingRequiresAuthFirstAndRejectsUnsupportedMethodsAndPaths() async throws {
         let spy = SpyMCPToolService()
         let handler = makeHandler(service: spy)
 
-        let unauthenticatedGet = MCPHTTPRequestProcessor.respond(
+        let unauthenticatedGet = await MCPHTTPRequestProcessor.respond(
             to: MCPHTTPRequest(method: "GET", path: "/mcp"),
             token: token,
             handler: handler
         )
         #expect(unauthenticatedGet.statusCode == 401)
 
-        let get = MCPHTTPRequestProcessor.respond(
+        let get = await MCPHTTPRequestProcessor.respond(
             to: MCPHTTPRequest(
                 method: "GET",
                 path: "/mcp",
@@ -111,7 +111,7 @@ struct MCPHTTPRequestProcessorTests {
         #expect(get.statusCode == 405)
         #expect(get.headers["Allow"] == "POST")
 
-        let unknownPath = MCPHTTPRequestProcessor.respond(
+        let unknownPath = await MCPHTTPRequestProcessor.respond(
             to: MCPHTTPRequest(
                 method: "POST",
                 path: "/health",
@@ -122,14 +122,14 @@ struct MCPHTTPRequestProcessorTests {
         )
         #expect(unknownPath.statusCode == 404)
 
-        let unknownPathNoAuth = MCPHTTPRequestProcessor.respond(
+        let unknownPathNoAuth = await MCPHTTPRequestProcessor.respond(
             to: MCPHTTPRequest(method: "GET", path: "/"),
             token: token,
             handler: handler
         )
         #expect(unknownPathNoAuth.statusCode == 401)
 
-        let malformed = MCPHTTPRequestProcessor.respond(
+        let malformed = await MCPHTTPRequestProcessor.respond(
             to: MCPHTTPRequest(
                 method: "POST",
                 path: "/mcp",

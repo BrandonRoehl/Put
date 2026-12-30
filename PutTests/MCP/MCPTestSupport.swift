@@ -7,7 +7,7 @@ import Testing
 final class FakeMCPListener: MCPListening {
     struct StartCall {
         let port: UInt16
-        let onRequest: @MainActor (MCPHTTPRequest) -> MCPHTTPResponse
+        let onRequest: @MainActor (MCPHTTPRequest) async -> MCPHTTPResponse
     }
 
     private(set) var starts: [StartCall] = []
@@ -22,14 +22,14 @@ final class FakeMCPListener: MCPListening {
         starts.map(\.port)
     }
 
-    var lastOnRequest: (@MainActor (MCPHTTPRequest) -> MCPHTTPResponse)? {
+    var lastOnRequest: (@MainActor (MCPHTTPRequest) async -> MCPHTTPResponse)? {
         starts.last?.onRequest
     }
 
     @discardableResult
     func start(
         port: UInt16,
-        onRequest: @escaping @MainActor (MCPHTTPRequest) -> MCPHTTPResponse
+        onRequest: @escaping @MainActor (MCPHTTPRequest) async -> MCPHTTPResponse
     ) async throws -> UInt16 {
         starts.append(StartCall(port: port, onRequest: onRequest))
         let waiters = startWaiters
@@ -69,7 +69,7 @@ final class FakeMCPListener: MCPListening {
         path: String = "/mcp",
         token: String? = nil,
         body: Data = Data()
-    ) -> MCPHTTPResponse? {
+    ) async -> MCPHTTPResponse? {
         var headers: [String: String] = [:]
         if let token {
             headers["Authorization"] = "Bearer \(token)"
@@ -80,7 +80,7 @@ final class FakeMCPListener: MCPListening {
             headers: headers,
             body: body
         )
-        return lastOnRequest?(request)
+        return await lastOnRequest?(request)
     }
 }
 

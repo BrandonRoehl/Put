@@ -41,15 +41,13 @@ nonisolated struct SearchRegistersIntent: AppIntent {
         let putboard = putboard
         let kind = kind
         let limit = limit
-        let entities = try await MainActor.run {
-            try Self.resolve(
-                query: query,
-                putboard: putboard,
-                kind: kind,
-                limit: limit,
-                services: PutAppServices.shared
-            )
-        }
+        let entities = try await Self.resolve(
+            query: query,
+            putboard: putboard,
+            kind: kind,
+            limit: limit,
+            services: PutAppServices.shared
+        )
         return .result(value: entities)
     }
 
@@ -61,9 +59,9 @@ nonisolated struct SearchRegistersIntent: AppIntent {
         kind: RegisterKindOption,
         limit: Int = PutIntentService.defaultSearchLimit,
         services: PutAppServices
-    ) throws -> [RegisterEntity] {
+    ) async throws -> [RegisterEntity] {
         let service = try services.preparedIntentService()
-        let registers = try service.searchRegisters(
+        let registers = try await service.searchRegisters(
             query: query,
             kind: kind.registerKind,
             putboardID: putboard?.id,

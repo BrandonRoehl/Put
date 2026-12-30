@@ -220,7 +220,7 @@ struct EntityQueryTests {
         #expect(display.image == .init(systemName: "link"))
     }
 
-    @Test func latestIntentMapsEntitiesAndRejectsLockedPutboardEntity() throws {
+    @Test func latestIntentMapsEntitiesAndRejectsLockedPutboardEntity() async throws {
         let store = try IntentFixtures.makeStore()
         let access = FakePutboardAccess()
         let services = PutAppServices(store: store, access: access)
@@ -257,7 +257,7 @@ struct EntityQueryTests {
         )
 
         let latestLink = try #require(
-            try GetLatestRegisterIntent.resolve(
+            try await GetLatestRegisterIntent.resolve(
                 kind: .link,
                 putboard: nil,
                 services: services
@@ -266,7 +266,7 @@ struct EntityQueryTests {
         #expect(latestLink.id == linkID)
         #expect(latestLink.putboardName == "Clipboard History")
         #expect(latestLink.sourceAppName == "Safari")
-        let noImage = try GetLatestRegisterIntent.resolve(
+        let noImage = try await GetLatestRegisterIntent.resolve(
             kind: .image,
             putboard: nil,
             services: services
@@ -275,7 +275,7 @@ struct EntityQueryTests {
         let unlockedBoardEntity = PutboardEntity(
             snapshot: PutboardSnapshot.clipboardHistory()
         )
-        let latestAny = try GetLatestRegisterIntent.resolve(
+        let latestAny = try await GetLatestRegisterIntent.resolve(
             kind: .any,
             putboard: unlockedBoardEntity,
             services: services
@@ -284,10 +284,10 @@ struct EntityQueryTests {
         let lockedEntity = PutboardEntity(
             snapshot: try #require(try store.putboard(id: locked.id))
         )
-        #expect(
+        await #expect(
             throws: PutIntentError.putboardInaccessible(locked.id)
         ) {
-            try GetLatestRegisterIntent.resolve(
+            try await GetLatestRegisterIntent.resolve(
                 kind: .any,
                 putboard: lockedEntity,
                 services: services

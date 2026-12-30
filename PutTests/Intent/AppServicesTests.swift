@@ -75,7 +75,7 @@ struct AppServicesTests {
         #expect(try services.store.putboard(id: PutboardIdentifiers.clipboardHistory) == nil)
     }
 
-    @Test func backgroundLaunchPreparesBeforeOpenAndLatestIntentWork() throws {
+    @Test func backgroundLaunchPreparesBeforeOpenAndLatestIntentWork() async throws {
         let openStore = try StorageFixtures.makeStore()
         let openServices = PutAppServices(store: openStore)
         var presentCount = 0
@@ -91,7 +91,7 @@ struct AppServicesTests {
 
         let latestStore = try StorageFixtures.makeStore()
         let latestServices = PutAppServices(store: latestStore)
-        let noResult = try GetLatestRegisterIntent.resolve(
+        let noResult = try await GetLatestRegisterIntent.resolve(
             kind: .any,
             putboard: nil,
             services: latestServices
@@ -109,7 +109,7 @@ struct AppServicesTests {
             entryTime: IntentFixtures.baseTime
         )
         let entity = try #require(
-            try GetLatestRegisterIntent.resolve(
+            try await GetLatestRegisterIntent.resolve(
                 kind: .any,
                 putboard: nil,
                 services: latestServices

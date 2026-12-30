@@ -19,14 +19,14 @@ struct MCPJSONRPCHandlerTests {
     private func send(
         _ handler: MCPJSONRPCHandler,
         _ body: MCPJSONValue
-    ) throws -> MCPHTTPResponse {
-        handler.handle(body: try MCPTestSupport.data(body))
+    ) async throws -> MCPHTTPResponse {
+        await handler.handle(body: try MCPTestSupport.data(body))
     }
 
-    @Test func initializeNegotiatesProtocolAndReturnsServerCapabilities() throws {
+    @Test func initializeNegotiatesProtocolAndReturnsServerCapabilities() async throws {
         let (handler, _) = try makeHandler()
         for version in ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] {
-            let response = try send(
+            let response = try await send(
                 handler,
                 MCPTestSupport.requestBody(
                     id: .string("init"),
@@ -48,7 +48,7 @@ struct MCPJSONRPCHandlerTests {
             #expect(serverInfo["version"]?.stringValue == "9.9")
         }
 
-        let unknownVersion = try send(
+        let unknownVersion = try await send(
             handler,
             MCPTestSupport.requestBody(
                 id: .integer(2),
@@ -61,7 +61,7 @@ struct MCPJSONRPCHandlerTests {
         )
         #expect(unknownResult["protocolVersion"]?.stringValue == MCPProtocolVersion.latest)
 
-        let noVersion = try send(
+        let noVersion = try await send(
             handler,
             MCPTestSupport.requestBody(id: .integer(3), method: "initialize")
         )
@@ -70,14 +70,14 @@ struct MCPJSONRPCHandlerTests {
         )
         #expect(noVersionResult["protocolVersion"]?.stringValue == MCPProtocolVersion.latest)
 
-        let notification = try send(
+        let notification = try await send(
             handler,
             MCPTestSupport.requestBody(id: nil, method: "notifications/initialized")
         )
         #expect(notification.statusCode == 202)
         #expect(notification.body.isEmpty)
 
-        let ping = try send(
+        let ping = try await send(
             handler,
             MCPTestSupport.requestBody(id: .integer(4), method: "ping")
         )
@@ -88,31 +88,31 @@ struct MCPJSONRPCHandlerTests {
         #expect(pingResult.isEmpty)
     }
 
-    @Test func malformedAndInvalidMessagesReturnStandardJSONRPCErrors() throws {
+    @Test func malformedAndInvalidMessagesReturnStandardJSONRPCErrors() async throws {
         let (handler, _) = try makeHandler()
 
-        let malformed = handler.handle(body: Data("{not json".utf8))
+        let malformed = await handler.handle(body: Data("{not json".utf8))
         #expect(malformed.statusCode == 400)
         let malformedRoot = try MCPTestSupport.responseObject(malformed)
         #expect(malformedRoot["id"] == .null)
         let malformedError = try #require(malformedRoot["error"]?.objectValue)
         #expect(malformedError["code"]?.intValue == -32700)
 
-        let emptyBatch = try send(handler, .array([]))
+        let emptyBatch = try await send(handler, .array([]))
         #expect(emptyBatch.statusCode == 400)
         let emptyBatchError = try #require(
             try MCPTestSupport.responseObject(emptyBatch)["error"]?.objectValue
         )
         #expect(emptyBatchError["code"]?.intValue == -32600)
 
-        let invalidRequest = try send(handler, .object(["jsonrpc": .string("1.0")]))
+        let invalidRequest = try await send(handler, .object(["jsonrpc": .string("1.0")]))
         #expect(invalidRequest.statusCode == 200)
         let invalidError = try #require(
             try MCPTestSupport.responseObject(invalidRequest)["error"]?.objectValue
         )
         #expect(invalidError["code"]?.intValue == -32600)
 
-        let unknownMethod = try send(
+        let unknownMethod = try await send(
             handler,
             MCPTestSupport.requestBody(id: .integer(7), method: "no/such")
         )
@@ -205,7 +205,7 @@ struct MCPJSONRPCHandlerTests {
             ),
         ]
         for body in invalidParamsCases {
-            let response = try send(handler, body)
+            let response = try await send(handler, body)
             #expect(response.statusCode == 200)
             let error = try #require(
                 try MCPTestSupport.responseObject(response)["error"]?.objectValue
@@ -213,14 +213,14 @@ struct MCPJSONRPCHandlerTests {
             #expect(error["code"]?.intValue == -32602)
         }
 
-        let unknownNotification = try send(
+        let unknownNotification = try await send(
             handler,
             MCPTestSupport.requestBody(id: nil, method: "unknown/notification")
         )
         #expect(unknownNotification.statusCode == 202)
         #expect(unknownNotification.body.isEmpty)
 
-        let batch = try send(
+        let batch = try await send(
             handler,
             .array([
                 MCPTestSupport.requestBody(id: .integer(9), method: "ping"),
@@ -235,9 +235,9 @@ struct MCPJSONRPCHandlerTests {
         #expect(batchResponses[0].objectValue?["id"]?.intValue == 9)
     }
 
-    @Test func toolsListReturnsExpectedSchemas() throws {
+    @Test func toolsListReturnsExpectedSchemas() async throws {
         let (handler, _) = try makeHandler()
-        let response = try send(
+        let response = try await send(
             handler,
             MCPTestSupport.requestBody(id: .integer(1), method: "tools/list")
         )
@@ -365,7 +365,7 @@ struct MCPJSONRPCHandlerTests {
         #expect(moveOutputProperties["putboard"]?.objectValue != nil)
     }
 
-    @Test func toolsCallReturnsStructuredContentAndToolErrors() throws {
+    @Test func toolsCallReturnsStructuredContentAndToolErrors() async throws {
         let store = try MCPTestSupport.makeStore()
         let locked = try MCPTestSupport.saveBoard(name: "Locked", order: 1, in: store)
         _ = try MCPTestSupport.saveRegister(
@@ -378,7 +378,7 @@ struct MCPJSONRPCHandlerTests {
         access.lockedBoardIDs = [locked.id]
         let (handler, _) = try makeHandler(store: store, access: access)
 
-        let success = try send(
+        let success = try await send(
             handler,
             MCPTestSupport.requestBody(
                 id: .integer(1),
@@ -404,7 +404,7 @@ struct MCPJSONRPCHandlerTests {
         )
         #expect(registers.count == 1)
 
-        let toolError = try send(
+        let toolError = try await send(
             handler,
             MCPTestSupport.requestBody(
                 id: .integer(2),
@@ -424,7 +424,7 @@ struct MCPJSONRPCHandlerTests {
         #expect(errorContent[0].objectValue?["text"]?.stringValue == "Putboard not found")
     }
 
-    @Test func handlerDispatchesGetAndRecentToolsWithEquivalentNotFoundErrors() throws {
+    @Test func handlerDispatchesGetAndRecentToolsWithEquivalentNotFoundErrors() async throws {
         let store = try MCPTestSupport.makeStore()
         let locked = try MCPTestSupport.saveBoard(name: "Locked", order: 1, in: store)
         let accessibleID = UUID(uuidString: "40000000-0000-0000-0000-000000000001")!
@@ -448,7 +448,7 @@ struct MCPJSONRPCHandlerTests {
         access.lockedBoardIDs = [locked.id]
         let (handler, _) = try makeHandler(store: store, access: access)
 
-        let getResponse = try send(
+        let getResponse = try await send(
             handler,
             MCPTestSupport.requestBody(
                 id: .integer(1),
@@ -475,7 +475,7 @@ struct MCPJSONRPCHandlerTests {
         )
         #expect(decodedGet == getResult["structuredContent"])
 
-        let recentResponse = try send(
+        let recentResponse = try await send(
             handler,
             MCPTestSupport.requestBody(
                 id: .integer(2),
@@ -498,8 +498,8 @@ struct MCPJSONRPCHandlerTests {
             recentRegisters[0].objectValue?["id"]?.stringValue == accessibleID.uuidString
         )
 
-        func toolErrorResult(for id: UUID) throws -> MCPJSONValue {
-            let response = try send(
+        func toolErrorResult(for id: UUID) async throws -> MCPJSONValue {
+            let response = try await send(
                 handler,
                 MCPTestSupport.requestBody(
                     id: .integer(3),
@@ -514,8 +514,8 @@ struct MCPJSONRPCHandlerTests {
                 try MCPTestSupport.responseObject(response)["result"]
             )
         }
-        let lockedResult = try toolErrorResult(for: lockedID)
-        let missingResult = try toolErrorResult(for: missingID)
+        let lockedResult = try await toolErrorResult(for: lockedID)
+        let missingResult = try await toolErrorResult(for: missingID)
         #expect(lockedResult == missingResult)
         let lockedObject = try #require(lockedResult.objectValue)
         #expect(lockedObject["isError"]?.boolValue == true)
@@ -526,7 +526,7 @@ struct MCPJSONRPCHandlerTests {
         )
     }
 
-    @Test func toolsCallDispatchesWriteToolsAndReturnsToolErrors() throws {
+    @Test func toolsCallDispatchesWriteToolsAndReturnsToolErrors() async throws {
         let store = try MCPTestSupport.makeStore()
         let locked = try MCPTestSupport.saveBoard(name: "Locked", order: 1, in: store)
         let access = FakePutboardAccess()
@@ -550,7 +550,7 @@ struct MCPJSONRPCHandlerTests {
         )
         let handler = MCPJSONRPCHandler(toolService: service, appVersion: "1.0")
 
-        let blank = try send(
+        let blank = try await send(
             handler,
             MCPTestSupport.requestBody(
                 id: .integer(1),
@@ -570,7 +570,7 @@ struct MCPJSONRPCHandlerTests {
                 == "Name cannot be blank")
         #expect(refreshCount == 0)
 
-        let created = try send(
+        let created = try await send(
             handler,
             MCPTestSupport.requestBody(
                 id: .integer(2),
@@ -598,7 +598,7 @@ struct MCPJSONRPCHandlerTests {
         let boardID = try #require(UUID(uuidString: boardIDString))
         #expect(refreshCount == 1)
 
-        let lockedTarget = try send(
+        let lockedTarget = try await send(
             handler,
             MCPTestSupport.requestBody(
                 id: .integer(3),
@@ -623,7 +623,7 @@ struct MCPJSONRPCHandlerTests {
         #expect(refreshCount == 1)
         #expect(try store.register(id: registerID)?.putboardID == PutboardIdentifiers.clipboardHistory)
 
-        let moved = try send(
+        let moved = try await send(
             handler,
             MCPTestSupport.requestBody(
                 id: .integer(4),

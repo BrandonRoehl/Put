@@ -12,7 +12,7 @@ final class MCPJSONRPCHandler {
     }
 
     /// Handles one non-streaming Streamable HTTP JSON-RPC POST body.
-    func handle(body: Data) -> MCPHTTPResponse {
+    func handle(body: Data) async -> MCPHTTPResponse {
         let decoded: MCPJSONValue
         do {
             decoded = try MCPJSONCoding.decode(MCPJSONValue.self, from: body)
@@ -35,21 +35,21 @@ final class MCPJSONRPCHandler {
             }
             var responses: [MCPJSONValue] = []
             for message in messages {
-                if let response = process(message) {
+                if let response = await process(message) {
                     responses.append(response)
                 }
             }
             guard !responses.isEmpty else { return MCPHTTPResponse(statusCode: 202) }
             return jsonResponse(.array(responses), status: 200)
         }
-        if let response = process(decoded) {
+        if let response = await process(decoded) {
             return jsonResponse(response, status: 200)
         }
         return MCPHTTPResponse(statusCode: 202)
     }
 
     /// Returns a JSON-RPC response, or nil for a JSON-RPC notification.
-    private func process(_ value: MCPJSONValue) -> MCPJSONValue? {
+    private func process(_ value: MCPJSONValue) async -> MCPJSONValue? {
         guard let object = value.objectValue else {
             return errorResponse(
                 id: .null,
@@ -88,7 +88,7 @@ final class MCPJSONRPCHandler {
         }
 
         do {
-            let result = try dispatch(method: method, params: object["params"])
+            let result = try await dispatch(method: method, params: object["params"])
             return .object([
                 "jsonrpc": .string("2.0"),
                 "id": id,
@@ -105,7 +105,7 @@ final class MCPJSONRPCHandler {
         }
     }
 
-    private func dispatch(method: String, params: MCPJSONValue?) throws -> MCPJSONValue {
+    private func dispatch(method: String, params: MCPJSONValue?) async throws -> MCPJSONValue {
         switch method {
         case "initialize":
             return try initialize(params: params)
@@ -119,7 +119,7 @@ final class MCPJSONRPCHandler {
                 "tools": .array(toolService.toolDefinitions.map(\.jsonValue))
             ])
         case "tools/call":
-            return try callTool(params: params)
+            return try await callTool(params: params)
         default:
             throw JSONRPCError(code: .methodNotFound, message: "Method not found")
         }
@@ -157,7 +157,7 @@ final class MCPJSONRPCHandler {
         ])
     }
 
-    private func callTool(params: MCPJSONValue?) throws -> MCPJSONValue {
+    private func callTool(params: MCPJSONValue?) async throws -> MCPJSONValue {
         let object = try paramsObject(params, required: true) ?? [:]
         guard let name = object["name"]?.stringValue, !name.isEmpty else {
             throw JSONRPCError(code: .invalidParams, message: "name is required")
@@ -175,7 +175,7 @@ final class MCPJSONRPCHandler {
             arguments = [:]
         }
         do {
-            let payload = try toolService.callTool(name: name, arguments: arguments)
+            let payload = try await toolService.callTool(name: name, arguments: arguments)
             return try successToolResult(payload)
         } catch let error as MCPToolServiceError {
             switch error {

@@ -18,7 +18,7 @@ struct MCPLoopbackListenerTests {
         )
         let listener = MCPLoopbackListener()
         let port = try await listener.start(port: 0) { request in
-            MCPHTTPRequestProcessor.respond(
+            await MCPHTTPRequestProcessor.respond(
                 to: request,
                 token: "loopback-token",
                 handler: handler

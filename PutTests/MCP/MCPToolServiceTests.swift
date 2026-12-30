@@ -6,7 +6,7 @@ import Testing
 struct MCPToolServiceTests {
     private let base = MCPTestSupport.base
 
-    @Test func listPutboardsReturnsAccessibleBoardsInOrderWithCounts() throws {
+    @Test func listPutboardsReturnsAccessibleBoardsInOrderWithCounts() async throws {
         let store = try MCPTestSupport.makeStore()
         let work = try MCPTestSupport.saveBoard(name: "Work", color: .blue, order: 1, in: store)
         let locked = try MCPTestSupport.saveBoard(name: "Locked", color: .red, order: 2, in: store)
@@ -26,7 +26,7 @@ struct MCPToolServiceTests {
         access.lockedBoardIDs = [locked.id]
         let service = PutMCPToolService(store: store, access: access)
 
-        let result = try service.callTool(name: "list_putboards", arguments: [:])
+        let result = try await service.callTool(name: "list_putboards", arguments: [:])
         let boards = try #require(result.objectValue?["putboards"]?.arrayValue)
         #expect(boards.count == 2)
         let first = try #require(boards.first?.objectValue)
@@ -44,7 +44,7 @@ struct MCPToolServiceTests {
         #expect(!boards.contains { $0.objectValue?["id"]?.stringValue == locked.id.uuidString })
     }
 
-    @Test func searchRegistersUsesPutSearchRulesAndSummaryContract() throws {
+    @Test func searchRegistersUsesPutSearchRulesAndSummaryContract() async throws {
         let store = try MCPTestSupport.makeStore()
         let work = try MCPTestSupport.saveBoard(name: "Work", color: .green, order: 1, in: store)
         let locked = try MCPTestSupport.saveBoard(name: "Locked", color: .red, order: 2, in: store)
@@ -156,8 +156,8 @@ struct MCPToolServiceTests {
         access.lockedBoardIDs = [locked.id]
         let service = PutMCPToolService(store: store, access: access)
 
-        func search(_ arguments: [String: MCPJSONValue]) throws -> [MCPJSONValue] {
-            let result = try service.callTool(
+        func search(_ arguments: [String: MCPJSONValue]) async throws -> [MCPJSONValue] {
+            let result = try await service.callTool(
                 name: "search_registers",
                 arguments: arguments
             )
@@ -165,28 +165,28 @@ struct MCPToolServiceTests {
         }
 
         #expect(
-            try search(["query": .string("CAFE")]).compactMap {
+            try await search(["query": .string("CAFE")]).compactMap {
                 $0.objectValue?["id"]?.stringValue
             } == [textID.uuidString])
         #expect(
-            try search(["query": .string("resume")]).compactMap {
+            try await search(["query": .string("resume")]).compactMap {
                 $0.objectValue?["id"]?.stringValue
             } == [richID.uuidString])
         #expect(
-            try search(["query": .string("unique-path")]).compactMap {
+            try await search(["query": .string("unique-path")]).compactMap {
                 $0.objectValue?["id"]?.stringValue
             } == [linkID.uuidString])
         #expect(
-            try search(["query": .string("report")]).compactMap {
+            try await search(["query": .string("report")]).compactMap {
                 $0.objectValue?["id"]?.stringValue
             } == [fileID.uuidString])
         #expect(
-            try search(["query": .string("safari")]).compactMap {
+            try await search(["query": .string("safari")]).compactMap {
                 $0.objectValue?["id"]?.stringValue
             } == [linkID.uuidString])
-        #expect(try search(["query": .string("hiddenocr")]).isEmpty)
+        #expect(try await search(["query": .string("hiddenocr")]).isEmpty)
 
-        let all = try search([:])
+        let all = try await search([:])
         #expect(
             all.compactMap { $0.objectValue?["id"]?.stringValue } == [
                 richID.uuidString,
@@ -229,7 +229,7 @@ struct MCPToolServiceTests {
         #expect(imageSummary["character_count"]?.intValue == 0)
     }
 
-    @Test func searchOrdersAcrossPutboardsByEntryTimeThenUUID() throws {
+    @Test func searchOrdersAcrossPutboardsByEntryTimeThenUUID() async throws {
         let store = try MCPTestSupport.makeStore()
         let work = try MCPTestSupport.saveBoard(name: "Work", order: 1, in: store)
         let lowID = UUID(uuidString: "20000000-0000-0000-0000-00000000000A")!
@@ -256,14 +256,14 @@ struct MCPToolServiceTests {
         )
         let service = PutMCPToolService(store: store, access: UnrestrictedPutboardAccess())
 
-        let result = try service.callTool(name: "search_registers", arguments: [:])
+        let result = try await service.callTool(name: "search_registers", arguments: [:])
         let IDs = try #require(result.objectValue?["registers"]?.arrayValue).compactMap {
             $0.objectValue?["id"]?.stringValue
         }
         #expect(IDs == [middle.id.uuidString, lowID.uuidString, highID.uuidString])
     }
 
-    @Test func searchValidatesArgumentsLimitsAndAccessibleFilter() throws {
+    @Test func searchValidatesArgumentsLimitsAndAccessibleFilter() async throws {
         let store = try MCPTestSupport.makeStore()
         let locked = try MCPTestSupport.saveBoard(name: "Locked", order: 1, in: store)
         let access = FakePutboardAccess()
@@ -286,9 +286,9 @@ struct MCPToolServiceTests {
             in: store
         )
 
-        let defaultResult = try service.callTool(name: "search_registers", arguments: [:])
+        let defaultResult = try await service.callTool(name: "search_registers", arguments: [:])
         #expect(defaultResult.objectValue?["registers"]?.arrayValue?.count == 20)
-        let limited = try service.callTool(
+        let limited = try await service.callTool(
             name: "search_registers",
             arguments: ["limit": .integer(5)]
         )
@@ -298,50 +298,50 @@ struct MCPToolServiceTests {
         #expect(limitedIDs.count == 5)
         #expect(!limitedIDs.contains(lockedRegister.id.uuidString))
 
-        let kindFiltered = try service.callTool(
+        let kindFiltered = try await service.callTool(
             name: "search_registers",
             arguments: ["kind": .string("link")]
         )
         #expect(kindFiltered.objectValue?["registers"]?.arrayValue?.isEmpty == true)
-        let boardFiltered = try service.callTool(
+        let boardFiltered = try await service.callTool(
             name: "search_registers",
             arguments: ["putboard_id": .string(PutboardIdentifiers.clipboardHistory.uuidString)]
         )
         #expect(boardFiltered.objectValue?["registers"]?.arrayValue?.count == 20)
 
-        func expectInvalidParams(_ arguments: [String: MCPJSONValue]) {
-            #expect(throws: MCPToolServiceError.self) {
-                try service.callTool(name: "search_registers", arguments: arguments)
+        func expectInvalidParams(_ arguments: [String: MCPJSONValue]) async {
+            await #expect(throws: MCPToolServiceError.self) {
+                try await service.callTool(name: "search_registers", arguments: arguments)
             }
         }
-        expectInvalidParams(["limit": .integer(0)])
-        expectInvalidParams(["limit": .integer(101)])
-        expectInvalidParams(["limit": .integer(-1)])
-        expectInvalidParams(["limit": .string("5")])
-        expectInvalidParams(["limit": .number(1.5)])
-        expectInvalidParams(["kind": .string("unknown")])
-        expectInvalidParams(["putboard_id": .string("not-a-uuid")])
-        expectInvalidParams(["query": .integer(1)])
-        expectInvalidParams(["unexpected": .bool(true)])
+        await expectInvalidParams(["limit": .integer(0)])
+        await expectInvalidParams(["limit": .integer(101)])
+        await expectInvalidParams(["limit": .integer(-1)])
+        await expectInvalidParams(["limit": .string("5")])
+        await expectInvalidParams(["limit": .number(1.5)])
+        await expectInvalidParams(["kind": .string("unknown")])
+        await expectInvalidParams(["putboard_id": .string("not-a-uuid")])
+        await expectInvalidParams(["query": .integer(1)])
+        await expectInvalidParams(["unexpected": .bool(true)])
 
-        #expect(throws: MCPToolServiceError.toolError("Putboard not found")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.toolError("Putboard not found")) {
+            try await service.callTool(
                 name: "search_registers",
                 arguments: ["putboard_id": .string(locked.id.uuidString)]
             )
         }
-        #expect(throws: MCPToolServiceError.invalidParams("Unexpected argument: unexpected")) {
-            try service.callTool(
+        await #expect(throws: MCPToolServiceError.invalidParams("Unexpected argument: unexpected")) {
+            try await service.callTool(
                 name: "list_putboards",
                 arguments: ["unexpected": .bool(true)]
             )
         }
-        #expect(throws: MCPToolServiceError.invalidParams("Unknown tool: nope")) {
-            try service.callTool(name: "nope", arguments: [:])
+        await #expect(throws: MCPToolServiceError.invalidParams("Unknown tool: nope")) {
+            try await service.callTool(name: "nope", arguments: [:])
         }
     }
 
-    @Test func previewTruncatesAt500CharactersAndCountsFullPlainText() throws {
+    @Test func previewTruncatesAt500CharactersAndCountsFullPlainText() async throws {
         let store = try MCPTestSupport.makeStore()
         let longText = String(repeating: "a", count: 600)
         _ = try MCPTestSupport.saveRegister(
@@ -350,7 +350,7 @@ struct MCPToolServiceTests {
             in: store
         )
         let service = PutMCPToolService(store: store, access: UnrestrictedPutboardAccess())
-        let result = try service.callTool(name: "search_registers", arguments: [:])
+        let result = try await service.callTool(name: "search_registers", arguments: [:])
         let summary = try #require(
             result.objectValue?["registers"]?.arrayValue?.first?.objectValue
         )
@@ -360,15 +360,15 @@ struct MCPToolServiceTests {
         #expect(summary["character_count"]?.intValue == 600)
     }
 
-    @Test func storageFailureReturnsConciseToolError() throws {
+    @Test func storageFailureReturnsConciseToolError() async throws {
         let store = try MCPTestSupport.makeStore()
         let failing = FailingMCPQueryStore(base: store)
         let service = PutMCPToolService(store: failing, access: UnrestrictedPutboardAccess())
-        #expect(throws: MCPToolServiceError.toolError("Storage failure")) {
-            try service.callTool(name: "list_putboards", arguments: [:])
+        await #expect(throws: MCPToolServiceError.toolError("Storage failure")) {
+            try await service.callTool(name: "list_putboards", arguments: [:])
         }
-        #expect(throws: MCPToolServiceError.toolError("Storage failure")) {
-            try service.callTool(name: "search_registers", arguments: [:])
+        await #expect(throws: MCPToolServiceError.toolError("Storage failure")) {
+            try await service.callTool(name: "search_registers", arguments: [:])
         }
     }
 }
@@ -458,12 +458,7 @@ private final class FailingMCPQueryStore: PutStore {
     func registerCount(onPutboard boardID: UUID) throws -> Int {
         throw PutStoreError.putboardNotFound(boardID)
     }
-    func registerSearchSnapshots(
-        inPutboardIDs boardIDs: Set<UUID>,
-        matching query: String,
-        kind: RegisterKind?,
-        limit: Int
-    ) throws -> [RegisterSnapshot] {
+    func registerMatches(_ request: RegisterSearchRequest) async throws -> [RegisterSnapshot] {
         throw PutStoreError.registerNotFound(UUID())
     }
 }

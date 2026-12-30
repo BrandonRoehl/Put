@@ -1,9 +1,7 @@
 import Foundation
 
-/// Business behavior shared by App Intents and entities. Runs synchronously on
-/// MainActor so the canonical `PutStore` and its context retain single ownership;
-/// App Intents' async protocol methods hop here explicitly. No unstructured tasks
-/// or background contexts are introduced.
+/// Access and mutations stay on MainActor. Search reads committed values
+/// off actor and validates the accessible scope again after suspension.
 @MainActor
 final class PutIntentService {
     nonisolated static let defaultSearchLimit = 10
@@ -83,7 +81,7 @@ final class PutIntentService {
     func latestRegister(
         kind: RegisterKind? = nil,
         putboardID: UUID? = nil
-    ) throws -> RegisterSnapshot? {
+    ) async throws -> RegisterSnapshot? {
         let boards: [PutboardSnapshot]
         if let putboardID {
             boards = [try accessiblePutboard(id: putboardID)]
@@ -92,10 +90,10 @@ final class PutIntentService {
         }
         guard !boards.isEmpty else { return nil }
 
-        let matches = try accessibleMatches(
+        let matches = try await accessibleMatches(
             boards: boards,
             kind: kind,
-            putboardID: putboardID
+            limit: 1
         )
         return matches.first
     }
@@ -144,13 +142,12 @@ final class PutIntentService {
 
     /// Accessible Registers matching the existing case- and diacritic-insensitive
     /// search semantics, in the same deterministic newest-first order as `latestRegister`.
-    func matchingRegisters(matching query: String) throws -> [RegisterSnapshot] {
+    func matchingRegisters(matching query: String) async throws -> [RegisterSnapshot] {
         let boards = try accessiblePutboards()
         guard !boards.isEmpty else { return [] }
-        return try accessibleMatches(
+        return try await accessibleMatches(
             boards: boards,
             kind: nil,
-            putboardID: nil,
             matching: query
         )
     }
@@ -166,7 +163,7 @@ final class PutIntentService {
         kind: RegisterKind? = nil,
         putboardID: UUID? = nil,
         limit: Int = PutIntentService.defaultSearchLimit
-    ) throws -> [RegisterSnapshot] {
+    ) async throws -> [RegisterSnapshot] {
         let boards: [PutboardSnapshot]
         if let putboardID {
             boards = [try accessiblePutboard(id: putboardID)]
@@ -175,13 +172,13 @@ final class PutIntentService {
         }
         let boundedLimit = min(max(limit, 0), Self.maximumSearchLimit)
         guard !boards.isEmpty, boundedLimit > 0 else { return [] }
-        let matches = try accessibleMatches(
+        let matches = try await accessibleMatches(
             boards: boards,
             kind: kind,
-            putboardID: putboardID,
-            matching: query
+            matching: query,
+            limit: boundedLimit
         )
-        return Array(matches.prefix(boundedLimit))
+        return matches
     }
 
     /// Creates a sync-eligible Text Register through canonical admission.
@@ -304,41 +301,27 @@ final class PutIntentService {
     private func accessibleMatches(
         boards: [PutboardSnapshot],
         kind: RegisterKind?,
-        putboardID: UUID?,
-        matching query: String? = nil
-    ) throws -> [RegisterSnapshot] {
-        let boardRank = Dictionary(
-            uniqueKeysWithValues: boards.enumerated().map { ($0.element.id, $0.offset) }
+        matching query: String = "",
+        limit: Int = .max
+    ) async throws -> [RegisterSnapshot] {
+        let request = RegisterSearchRequest(
+            scope: .ordered(boards.map(\.id)), query: query, kind: kind, limit: limit
         )
         let registers: [RegisterSnapshot]
         do {
-            registers = try store.registerMatches(
-                inPutboardIDs: Set(boards.map(\.id)),
-                matching: query,
-                kind: kind
-            )
+            registers = try await store.registerMatches(request)
+        } catch is CancellationError {
+            throw CancellationError()
         } catch let error as PutIntentError {
             throw error
         } catch {
             throw PutIntentError.storageFailure
         }
-        let filtered = registers.filter { register in
-            guard let ownerID = register.putboardID,
-                boardRank[ownerID] != nil,
-                putboardID == nil || ownerID == putboardID
-            else {
-                return false
-            }
-            return true
-        }
-        return filtered.sorted { lhs, rhs in
-            let lhsEntry = lhs.entryTime ?? .distantPast
-            let rhsEntry = rhs.entryTime ?? .distantPast
-            if lhsEntry != rhsEntry { return lhsEntry > rhsEntry }
-            let lhsRank = lhs.putboardID.flatMap { boardRank[$0] } ?? Int.max
-            let rhsRank = rhs.putboardID.flatMap { boardRank[$0] } ?? Int.max
-            if lhsRank != rhsRank { return lhsRank < rhsRank }
-            return lhs.id.uuidString < rhs.id.uuidString
+        try Task.checkCancellation()
+        let accessible = request.boardIDs.intersection(try accessiblePutboards().map(\.id))
+        return registers.filter { register in
+            guard let owner = register.putboardID else { return false }
+            return accessible.contains(owner)
         }
     }
 }

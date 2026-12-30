@@ -4,7 +4,7 @@ import Testing
 @testable import Put
 
 struct PutIntentServiceTests {
-    @Test func latestOrdersByEntryTimeThenPutboardOrderThenID() throws {
+    @Test func latestOrdersByEntryTimeThenPutboardOrderThenID() async throws {
         let store = try IntentFixtures.makeStore()
         let boardA = try store.createPutboard(
             name: "A",
@@ -56,11 +56,11 @@ struct PutIntentServiceTests {
         )
 
         let service = PutIntentService(store: store)
-        #expect(try service.latestRegister()?.id == idA1)
+        #expect(try await service.latestRegister()?.id == idA1)
         try store.deleteRegister(id: idA1)
-        #expect(try service.latestRegister()?.id == idA2)
+        #expect(try await service.latestRegister()?.id == idA2)
         try store.deleteRegister(id: idA2)
-        #expect(try service.latestRegister()?.id == idB1)
+        #expect(try await service.latestRegister()?.id == idB1)
 
         let later = tie.addingTimeInterval(5)
         let newestID = UUID()
@@ -71,10 +71,10 @@ struct PutIntentServiceTests {
             text: "newest",
             entryTime: later
         )
-        #expect(try service.latestRegister()?.id == newestID)
+        #expect(try await service.latestRegister()?.id == newestID)
     }
 
-    @Test func latestFiltersByKindAndPutboard() throws {
+    @Test func latestFiltersByKindAndPutboard() async throws {
         let store = try IntentFixtures.makeStore()
         let work = try store.createPutboard(
             name: "Work",
@@ -110,21 +110,21 @@ struct PutIntentServiceTests {
         )
 
         let service = PutIntentService(store: store)
-        #expect(try service.latestRegister()?.id == textID)
-        #expect(try service.latestRegister(kind: .link)?.id == linkID)
-        #expect(try service.latestRegister(kind: .text)?.id == textID)
-        #expect(try service.latestRegister(kind: .image) == nil)
-        #expect(try service.latestRegister(putboardID: work.id)?.id == customTextID)
+        #expect(try await service.latestRegister()?.id == textID)
+        #expect(try await service.latestRegister(kind: .link)?.id == linkID)
+        #expect(try await service.latestRegister(kind: .text)?.id == textID)
+        #expect(try await service.latestRegister(kind: .image) == nil)
+        #expect(try await service.latestRegister(putboardID: work.id)?.id == customTextID)
         #expect(
-            try service.latestRegister(
+            try await service.latestRegister(
                 kind: .text,
                 putboardID: PutboardIdentifiers.clipboardHistory
             )?.id == textID
         )
-        #expect(try service.latestRegister(kind: .link, putboardID: work.id) == nil)
+        #expect(try await service.latestRegister(kind: .link, putboardID: work.id) == nil)
     }
 
-    @Test func latestExcludesLockedPutboardsAndErrorsForInaccessibleRequest() throws {
+    @Test func latestExcludesLockedPutboardsAndErrorsForInaccessibleRequest() async throws {
         let store = try IntentFixtures.makeStore()
         let access = FakePutboardAccess()
         let accessible = try store.createPutboard(
@@ -152,17 +152,17 @@ struct PutIntentServiceTests {
         )
         let service = PutIntentService(store: store, access: access)
 
-        #expect(try service.latestRegister()?.text == "accessible")
+        #expect(try await service.latestRegister()?.text == "accessible")
         #expect(try service.accessiblePutboards().map(\.id) == [
             PutboardIdentifiers.clipboardHistory, accessible.id,
         ])
-        #expect(
+        await #expect(
             throws: PutIntentError.putboardInaccessible(locked.id)
         ) {
-            try service.latestRegister(putboardID: locked.id)
+            try await service.latestRegister(putboardID: locked.id)
         }
-        #expect(throws: PutIntentError.putboardInaccessible(locked.id)) {
-            try service.latestRegister(kind: .text, putboardID: locked.id)
+        await #expect(throws: PutIntentError.putboardInaccessible(locked.id)) {
+            try await service.latestRegister(kind: .text, putboardID: locked.id)
         }
         let lockedRegisterID = try #require(
             try store.registers().first { $0.putboardID == locked.id }?.id
@@ -170,8 +170,8 @@ struct PutIntentServiceTests {
         #expect(try service.accessibleRegister(id: lockedRegisterID) == nil)
 
         let missingID = UUID()
-        #expect(throws: PutIntentError.putboardNotFound(missingID)) {
-            try service.latestRegister(putboardID: missingID)
+        await #expect(throws: PutIntentError.putboardNotFound(missingID)) {
+            try await service.latestRegister(putboardID: missingID)
         }
         #expect(
             PutIntentError.putboardInaccessible(locked.id).errorDescription?.isEmpty == false
@@ -186,7 +186,7 @@ struct PutIntentServiceTests {
         )
     }
 
-    @Test func matchingRegistersUsesExistingSearchSemanticsAndAccessibility() throws {
+    @Test func matchingRegistersUsesExistingSearchSemanticsAndAccessibility() async throws {
         let store = try IntentFixtures.makeStore()
         let access = FakePutboardAccess()
         let work = try store.createPutboard(
@@ -224,16 +224,16 @@ struct PutIntentServiceTests {
         )
         let service = PutIntentService(store: store, access: access)
 
-        #expect(try service.matchingRegisters(matching: "resume").map(\.id) == [
+        #expect(try await service.matchingRegisters(matching: "resume").map(\.id) == [
             accentedID, plainID,
         ])
-        #expect(try service.matchingRegisters(matching: "RÉSUMÉ").map(\.id) == [
+        #expect(try await service.matchingRegisters(matching: "RÉSUMÉ").map(\.id) == [
             accentedID, plainID,
         ])
-        #expect(try service.matchingRegisters(matching: "final").map(\.id) == [accentedID])
+        #expect(try await service.matchingRegisters(matching: "final").map(\.id) == [accentedID])
         #expect(
-            try service.matchingRegisters(matching: "").map(\.id) == [accentedID, plainID]
+            try await service.matchingRegisters(matching: "").map(\.id) == [accentedID, plainID]
         )
-        #expect(try service.matchingRegisters(matching: "not present").isEmpty)
+        #expect(try await service.matchingRegisters(matching: "not present").isEmpty)
     }
 }

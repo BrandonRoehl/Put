@@ -115,27 +115,20 @@ nonisolated struct RegisterEntityQuery: EntityStringQuery {
     }
 
     func entities(matching string: String) async throws -> [RegisterEntity] {
-        let injected = services
-        return try await MainActor.run {
-            let service = try Self.preparedService(injected)
-            return try Self.entities(
-                for: service.matchingRegisters(matching: string),
-                service: service,
-                limit: nil
-            )
-        }
+        try await Self.matches(string, services: services, limit: nil)
     }
 
     func suggestedEntities() async throws -> [RegisterEntity] {
-        let injected = services
-        return try await MainActor.run {
-            let service = try Self.preparedService(injected)
-            return try Self.entities(
-                for: service.matchingRegisters(matching: ""),
-                service: service,
-                limit: Self.suggestedLimit
-            )
-        }
+        try await Self.matches("", services: services, limit: Self.suggestedLimit)
+    }
+
+    @MainActor
+    private static func matches(
+        _ query: String, services: PutAppServices?, limit: Int?
+    ) async throws -> [RegisterEntity] {
+        let service = try preparedService(services)
+        let registers = try await service.matchingRegisters(matching: query)
+        return try entities(for: registers, service: service, limit: limit)
     }
 
     @MainActor

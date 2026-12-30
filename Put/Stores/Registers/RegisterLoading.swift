@@ -60,12 +60,10 @@ nonisolated protocol RegisterLoading: Sendable {
     ) async throws -> RegisterSummaryList
     /// Storage-driven filtered Search over the selected accessible Putboard
     /// scope. An empty query ignores filter groups and returns the normal list.
+    /// Cached identities must belong to this exact ordered scope and revision.
     func summaries(
-        onPutboards putboardIDs: [UUID],
-        matching query: String,
-        filters: SearchFilters,
-        now: Date,
-        calendar: Calendar
+        onPutboards ids: [UUID], matching query: String, filters: SearchFilters,
+        now: Date, calendar: Calendar, cachedActive: [RegisterSummary]?
     ) async throws -> RegisterSummaryList
     /// Distinct Source apps present in the selected Putboard scope, for the
     /// Search filter popover. One bounded storage read per scope load.
@@ -146,7 +144,8 @@ extension RegisterLoading {
         matching query: String,
         filters: SearchFilters,
         now: Date,
-        calendar: Calendar
+        calendar: Calendar,
+        cachedActive: [RegisterSummary]? = nil
     ) async throws -> RegisterSummaryList {
         try await summaries(onPutboards: putboardIDs, matching: query)
     }

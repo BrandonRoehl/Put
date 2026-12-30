@@ -228,8 +228,8 @@ struct OverlaySearchFilterTests {
         overlay.toggleSearch()
         let beforeQuery = fetches.summaryObservations.count
         await overlay.updateSearchForTesting("alpha")
-        #expect(fetches.summaryObservations.count - beforeQuery == 2)
-        #expect(fetches.summaryObservations.suffix(2).map(\.resultCount) == [2, 2])
+        #expect(fetches.summaryObservations.count - beforeQuery == 1)
+        #expect(fetches.summaryObservations.last?.resultCount == 2)
 
         let beforeA = fetches.summaryObservations.count
         overlay.toggleSearchPutboard(id: boardA.id)
@@ -245,8 +245,25 @@ struct OverlaySearchFilterTests {
 
         let beforeSecondQuery = fetches.summaryObservations.count
         await overlay.updateSearchForTesting("alph")
-        #expect(fetches.summaryObservations.count - beforeSecondQuery == 2)
-        #expect(fetches.summaryObservations.suffix(2).map(\.resultCount) == [6, 6])
+        #expect(fetches.summaryObservations.count - beforeSecondQuery == 1)
+        #expect(fetches.summaryObservations.last?.resultCount == 6)
+
+        let added = try save("Alpha new", on: boardA.id, time: 7, in: store)
+        let beforeSave = fetches.summaryObservations.count
+        overlay.reloadRegisters()
+        await overlay.waitForPendingSummaryLoad()
+        #expect(fetches.summaryObservations.count - beforeSave == 2)
+        #expect(overlay.activeRegisterSummaries.first?.id == added.id)
+        #expect(overlay.visibleRegisterSummaries.first?.id == added.id)
+
+        overlay.markDismissed()
+        let beforeReopen = fetches.summaryObservations.count
+        overlay.reloadRegisters()
+        await overlay.waitForPendingSummaryLoad()
+        #expect(fetches.summaryObservations.count == beforeReopen)
+        await overlay.presentForTesting()
+        #expect(fetches.summaryObservations.count - beforeReopen == 1)
+        #expect(overlay.activeRegisterSummaries.count == 2)
     }
 
     @Test func rapidFilterAndQueryChangesCancelObsoleteLoadsAndKeepLatestResults()

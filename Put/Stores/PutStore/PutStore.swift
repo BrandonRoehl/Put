@@ -89,23 +89,8 @@ protocol PutStore: AnyObject {
     /// Number of Registers owned by one Putboard.
     func registerCount(onPutboard boardID: UUID) throws -> Int
 
-    /// Lightweight ordered Register rows across accessible Putboards using
-    /// Put's searchable-text rules. Newest-entered first with deterministic
-    /// UUID tie-break; `limit` is applied after ordering and filtering.
-    func registerSearchSnapshots(
-        inPutboardIDs boardIDs: Set<UUID>,
-        matching query: String,
-        kind: RegisterKind?,
-        limit: Int
-    ) throws -> [RegisterSnapshot]
-
-    /// Lightweight matching Registers across the given Putboards. Storage-backed
-    /// implementations use one predicate query instead of materializing every Register.
-    func registerMatches(
-        inPutboardIDs boardIDs: Set<UUID>,
-        matching query: String?,
-        kind: RegisterKind?
-    ) throws -> [RegisterSnapshot]
+    /// Reads committed preview fields for accessible Putboards, without payloads.
+    func registerMatches(_ request: RegisterSearchRequest) async throws -> [RegisterSnapshot]
 }
 
 extension PutStore {

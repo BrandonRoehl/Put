@@ -16,8 +16,8 @@ struct MCPReadToolsTests {
     private func getRegister(
         _ id: UUID,
         service: PutMCPToolService
-    ) throws -> [String: MCPJSONValue] {
-        let result = try service.callTool(
+    ) async throws -> [String: MCPJSONValue] {
+        let result = try await service.callTool(
             name: MCPToolNames.getRegister,
             arguments: ["id": .string(id.uuidString)]
         )
@@ -31,7 +31,7 @@ struct MCPReadToolsTests {
         return formatter.date(from: string)
     }
 
-    @Test func getRegisterReturnsFullFieldsForAccessibleRegister() throws {
+    @Test func getRegisterReturnsFullFieldsForAccessibleRegister() async throws {
         let store = try MCPTestSupport.makeStore()
         let work = try MCPTestSupport.saveBoard(name: "Work", color: .green, order: 1, in: store)
         let id = UUID(uuidString: "30000000-0000-0000-0000-000000000001")!
@@ -47,7 +47,7 @@ struct MCPReadToolsTests {
             in: store
         )
 
-        let detail = try getRegister(id, service: service(store: store))
+        let detail = try await getRegister(id, service: service(store: store))
         #expect(
             Set(detail.keys) == [
                 "id", "kind", "text", "urls", "file_names", "source_app", "putboard",
@@ -75,7 +75,7 @@ struct MCPReadToolsTests {
         #expect(detail["has_file_data"]?.boolValue == false)
     }
 
-    @Test func getRegisterExposesUrlsFileNamesAndFlagsWithoutBinaryData() throws {
+    @Test func getRegisterExposesUrlsFileNamesAndFlagsWithoutBinaryData() async throws {
         let store = try MCPTestSupport.makeStore()
         let linkID = UUID(uuidString: "30000000-0000-0000-0000-000000000010")!
         let fileID = UUID(uuidString: "30000000-0000-0000-0000-000000000020")!
@@ -185,7 +185,7 @@ struct MCPReadToolsTests {
         )
 
         let mcp = service(store: store)
-        let link = try getRegister(linkID, service: mcp)
+        let link = try await getRegister(linkID, service: mcp)
         #expect(link["urls"]?.arrayValue?.compactMap(\.stringValue) == [urlString])
         #expect(link["file_names"]?.arrayValue?.isEmpty == true)
         #expect(link["text"]?.stringValue == urlString)
@@ -193,7 +193,7 @@ struct MCPReadToolsTests {
         #expect(link["has_image_data"]?.boolValue == false)
         #expect(link["has_file_data"]?.boolValue == false)
 
-        let file = try getRegister(fileID, service: mcp)
+        let file = try await getRegister(fileID, service: mcp)
         #expect(file["text"]?.stringValue == "Report.pdf")
         #expect(file["urls"]?.arrayValue?.isEmpty == true)
         #expect(file["file_names"]?.arrayValue?.compactMap(\.stringValue) == ["Report.pdf"])
@@ -210,7 +210,7 @@ struct MCPReadToolsTests {
         #expect(!fileJSON.contains("localMetadataPayload"))
         #expect(!fileJSON.contains("snapshotPayload"))
 
-        let image = try getRegister(imageID, service: mcp)
+        let image = try await getRegister(imageID, service: mcp)
         #expect(image["text"]?.stringValue == "")
         #expect(image["urls"]?.arrayValue?.isEmpty == true)
         #expect(image["file_names"]?.arrayValue?.isEmpty == true)
@@ -224,7 +224,7 @@ struct MCPReadToolsTests {
         #expect(!imageJSON.contains(secretImageBytes))
         #expect(!imageJSON.contains("attachments"))
 
-        let mixed = try getRegister(mixedID, service: mcp)
+        let mixed = try await getRegister(mixedID, service: mcp)
         #expect(mixed["text"]?.stringValue == "caption")
         #expect(mixed["is_local_only"]?.boolValue == true)
         #expect(mixed["has_image_data"]?.boolValue == true)
@@ -236,7 +236,7 @@ struct MCPReadToolsTests {
         #expect(!mixedJSON.contains(secretImageBytes))
     }
 
-    @Test func getRegisterMissingAndLockedReturnIdenticalNotFoundError() throws {
+    @Test func getRegisterMissingAndLockedReturnIdenticalNotFoundError() async throws {
         let store = try MCPTestSupport.makeStore()
         let locked = try MCPTestSupport.saveBoard(name: "Locked", order: 1, in: store)
         let lockedID = UUID(uuidString: "30000000-0000-0000-0000-000000000050")!
@@ -251,9 +251,9 @@ struct MCPReadToolsTests {
         access.lockedBoardIDs = [locked.id]
         let mcp = service(store: store, access: access)
 
-        func notFoundError(for id: UUID) -> MCPToolServiceError? {
+        func notFoundError(for id: UUID) async -> MCPToolServiceError? {
             do {
-                _ = try mcp.callTool(
+                _ = try await mcp.callTool(
                     name: MCPToolNames.getRegister,
                     arguments: ["id": .string(id.uuidString)]
                 )
@@ -265,13 +265,13 @@ struct MCPReadToolsTests {
             }
         }
 
-        let missingError = try #require(notFoundError(for: missingID))
-        let lockedError = try #require(notFoundError(for: lockedID))
+        let missingError = try #require(await notFoundError(for: missingID))
+        let lockedError = try #require(await notFoundError(for: lockedID))
         #expect(missingError == .toolError("Register not found"))
         #expect(lockedError == missingError)
     }
 
-    @Test func listRecentRegistersOrdersFiltersLimitsAndExcludesLocked() throws {
+    @Test func listRecentRegistersOrdersFiltersLimitsAndExcludesLocked() async throws {
         let store = try MCPTestSupport.makeStore()
         let work = try MCPTestSupport.saveBoard(name: "Work", order: 1, in: store)
         let locked = try MCPTestSupport.saveBoard(name: "Locked", order: 2, in: store)
@@ -326,8 +326,8 @@ struct MCPReadToolsTests {
         access.lockedBoardIDs = [locked.id]
         let mcp = service(store: store, access: access)
 
-        func recent(_ arguments: [String: MCPJSONValue]) throws -> [MCPJSONValue] {
-            let result = try mcp.callTool(
+        func recent(_ arguments: [String: MCPJSONValue]) async throws -> [MCPJSONValue] {
+            let result = try await mcp.callTool(
                 name: MCPToolNames.listRecentRegisters,
                 arguments: arguments
             )
@@ -337,7 +337,7 @@ struct MCPReadToolsTests {
             values.compactMap { $0.objectValue?["id"]?.stringValue }
         }
 
-        let all = try recent([:])
+        let all = try await recent([:])
         #expect(ids(all) == [linkID.uuidString, lowID.uuidString, highID.uuidString])
         let firstSummary = try #require(all.first?.objectValue)
         #expect(firstSummary["kind"]?.stringValue == "link")
@@ -353,41 +353,41 @@ struct MCPReadToolsTests {
         #expect(!json.contains(secret))
         #expect(!json.contains("Locked newest"))
 
-        #expect(ids(try recent(["putboard_id": .string(work.id.uuidString)])) == [
+        #expect(ids(try await recent(["putboard_id": .string(work.id.uuidString)])) == [
             linkID.uuidString, lowID.uuidString,
         ])
-        #expect(ids(try recent(["kind": .string("text")])) == [
+        #expect(ids(try await recent(["kind": .string("text")])) == [
             lowID.uuidString, highID.uuidString,
         ])
-        #expect(ids(try recent(["kind": .string("link")])) == [linkID.uuidString])
-        #expect(ids(try recent(["limit": .integer(1)])) == [linkID.uuidString])
-        #expect(ids(try recent(["limit": .integer(2)])) == [
+        #expect(ids(try await recent(["kind": .string("link")])) == [linkID.uuidString])
+        #expect(ids(try await recent(["limit": .integer(1)])) == [linkID.uuidString])
+        #expect(ids(try await recent(["limit": .integer(2)])) == [
             linkID.uuidString, lowID.uuidString,
         ])
         #expect(
             ids(
-                try recent([
+                try await recent([
                     "putboard_id": .string(work.id.uuidString),
                     "kind": .string("text"),
                     "limit": .integer(1),
                 ])
             ) == [lowID.uuidString])
 
-        #expect(throws: MCPToolServiceError.toolError("Putboard not found")) {
-            try mcp.callTool(
+        await #expect(throws: MCPToolServiceError.toolError("Putboard not found")) {
+            try await mcp.callTool(
                 name: MCPToolNames.listRecentRegisters,
                 arguments: ["putboard_id": .string(locked.id.uuidString)]
             )
         }
-        #expect(throws: MCPToolServiceError.toolError("Putboard not found")) {
-            try mcp.callTool(
+        await #expect(throws: MCPToolServiceError.toolError("Putboard not found")) {
+            try await mcp.callTool(
                 name: MCPToolNames.listRecentRegisters,
                 arguments: ["putboard_id": .string(UUID().uuidString)]
             )
         }
     }
 
-    @Test func listRecentDefaultsTo20AndInvalidArgumentsDoNotMutateState() throws {
+    @Test func listRecentDefaultsTo20AndInvalidArgumentsDoNotMutateState() async throws {
         let store = try MCPTestSupport.makeStore()
         for index in 0..<25 {
             _ = try MCPTestSupport.saveRegister(
@@ -401,14 +401,14 @@ struct MCPReadToolsTests {
         let before = try store.registers()
         let mcp = service(store: store)
 
-        let defaultResult = try mcp.callTool(
+        let defaultResult = try await mcp.callTool(
             name: MCPToolNames.listRecentRegisters,
             arguments: [:]
         )
         #expect(
             defaultResult.objectValue?["registers"]?.arrayValue?.count == 20
         )
-        let maxResult = try mcp.callTool(
+        let maxResult = try await mcp.callTool(
             name: MCPToolNames.listRecentRegisters,
             arguments: ["limit": .integer(100)]
         )
@@ -419,45 +419,45 @@ struct MCPReadToolsTests {
         func expectInvalidParams(
             tool: String,
             arguments: [String: MCPJSONValue]
-        ) {
-            #expect(throws: MCPToolServiceError.self) {
-                try mcp.callTool(name: tool, arguments: arguments)
+        ) async {
+            await #expect(throws: MCPToolServiceError.self) {
+                try await mcp.callTool(name: tool, arguments: arguments)
             }
         }
-        expectInvalidParams(
+        await expectInvalidParams(
             tool: MCPToolNames.listRecentRegisters,
             arguments: ["limit": .integer(0)]
         )
-        expectInvalidParams(
+        await expectInvalidParams(
             tool: MCPToolNames.listRecentRegisters,
             arguments: ["limit": .integer(101)]
         )
-        expectInvalidParams(
+        await expectInvalidParams(
             tool: MCPToolNames.listRecentRegisters,
             arguments: ["limit": .string("5")]
         )
-        expectInvalidParams(
+        await expectInvalidParams(
             tool: MCPToolNames.listRecentRegisters,
             arguments: ["limit": .number(1.5)]
         )
-        expectInvalidParams(
+        await expectInvalidParams(
             tool: MCPToolNames.listRecentRegisters,
             arguments: ["kind": .string("unknown")]
         )
-        expectInvalidParams(
+        await expectInvalidParams(
             tool: MCPToolNames.listRecentRegisters,
             arguments: ["putboard_id": .string("not-a-uuid")]
         )
-        expectInvalidParams(
+        await expectInvalidParams(
             tool: MCPToolNames.listRecentRegisters,
             arguments: ["query": .string("unexpected")]
         )
-        expectInvalidParams(tool: MCPToolNames.getRegister, arguments: [:])
-        expectInvalidParams(
+        await expectInvalidParams(tool: MCPToolNames.getRegister, arguments: [:])
+        await expectInvalidParams(
             tool: MCPToolNames.getRegister,
             arguments: ["id": .string("not-a-uuid")]
         )
-        expectInvalidParams(
+        await expectInvalidParams(
             tool: MCPToolNames.getRegister,
             arguments: [
                 "id": .string(PutboardIdentifiers.clipboardHistory.uuidString),
