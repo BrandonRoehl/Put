@@ -10,17 +10,29 @@ nonisolated enum RegisterPreviewLayout {
     static let maximumImageHeight: CGFloat = 420
     static let maximumImagePixelSize = 2048
 
+    static func headerHeight(forScale scale: CGFloat) -> CGFloat {
+        max(headerHeight, headerHeight * scale)
+    }
+
     static func maxContentHeight(screenHeight: CGFloat) -> CGFloat {
+        maxContentHeight(screenHeight: screenHeight, headerHeight: headerHeight)
+    }
+
+    static func maxContentHeight(
+        screenHeight: CGFloat,
+        headerHeight: CGFloat
+    ) -> CGFloat {
         max(minimumContentHeight, screenHeight * maxHeightRatio - headerHeight)
     }
 
     static func clampedContentHeight(
         measured: CGFloat,
-        screenHeight: CGFloat
+        screenHeight: CGFloat,
+        headerHeight: CGFloat = RegisterPreviewLayout.headerHeight
     ) -> CGFloat {
         min(
             max(measured, minimumContentHeight),
-            maxContentHeight(screenHeight: screenHeight)
+            maxContentHeight(screenHeight: screenHeight, headerHeight: headerHeight)
         )
     }
 }
@@ -45,19 +57,30 @@ struct RegisterPreviewView: View {
         (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame.height ?? 900
     }
 
+    private var scale: CGFloat {
+        SystemTextSize.shared.scale
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             header
             Divider()
             ScrollView(.vertical) {
-                VStack(alignment: .leading, spacing: 14) {
-                    if metadata.items.isEmpty {
+                LazyVStack(alignment: .leading, spacing: 14) {
+                    if presentation.previewItems.isEmpty {
                         Text(loaded.snapshot.text ?? "")
-                            .font(.system(size: 14, design: .monospaced))
+                            .font(.system(size: 14 * scale, design: .monospaced))
                             .textSelection(.enabled)
                     } else {
-                        ForEach(Array(metadata.items.enumerated()), id: \.offset) { _, item in
-                            RegisterPreviewItemView(item: item, onLocate: onLocate)
+                        ForEach(
+                            Array(presentation.previewItems.enumerated()),
+                            id: \.offset
+                        ) { _, item in
+                            RegisterPreviewItemView(
+                                item: item,
+                                fontScale: scale,
+                                onLocate: onLocate
+                            )
                         }
                     }
                 }
@@ -75,7 +98,8 @@ struct RegisterPreviewView: View {
             .frame(
                 height: RegisterPreviewLayout.clampedContentHeight(
                     measured: contentHeight,
-                    screenHeight: screenHeight
+                    screenHeight: screenHeight,
+                    headerHeight: RegisterPreviewLayout.headerHeight(forScale: scale)
                 )
             )
         }
@@ -90,12 +114,12 @@ struct RegisterPreviewView: View {
     private var header: some View {
         HStack(spacing: 10) {
             Image(systemName: metadata.symbolName)
-                .font(.system(size: 16, weight: .semibold))
+                .font(.system(size: 16 * scale, weight: .semibold))
             VStack(alignment: .leading, spacing: 2) {
                 Text(metadata.kindLabel)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 14 * scale, weight: .semibold))
                 Text("\(sourceAppName) · \(captureDateText)")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 11 * scale, weight: .medium))
                     .opacity(0.86)
             }
             Spacer(minLength: 0)
@@ -107,7 +131,7 @@ struct RegisterPreviewView: View {
         .foregroundStyle(Color.white)
         .padding(.horizontal, 18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: RegisterPreviewLayout.headerHeight)
+        .frame(height: RegisterPreviewLayout.headerHeight(forScale: scale))
         .background(presentation.sourceAppTint.color)
         .accessibilityElement(children: .combine)
     }

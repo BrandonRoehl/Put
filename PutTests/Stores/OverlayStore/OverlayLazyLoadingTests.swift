@@ -151,7 +151,9 @@ struct OverlayLazyLoadingTests {
         #expect(await loader.batchRequests.last == [ids[1]])
     }
 
-    @Test func commitAndQuickPasteFetchOffscreenRegistersOnDemandAndRespectMissingReferences() async throws {
+    @Test func commitAndQuickPasteFetchOffscreenRegistersOnDemandAndRespectMissingReferences()
+        async throws
+    {
         let ids = (0..<10).map { _ in UUID() }
         let summaries = ids.map(summary)
         var loaded: [UUID: LoadedRegister] = [:]
@@ -215,6 +217,49 @@ struct OverlayLazyLoadingTests {
         let result = await commitTask.value
         #expect(result == nil)
         #expect(committed.isEmpty)
+    }
+
+    @Test func viewportEvictionDismissesPreviewForUnloadedRegister() async throws {
+        let ids = (0..<5).map { _ in UUID() }
+        let summaries = ids.map(summary)
+        var loaded: [UUID: LoadedRegister] = [:]
+        for (index, id) in ids.enumerated() {
+            loaded[id] = loadedRegister(id: id, text: "R\(index)")
+        }
+        let loader = FakeRegisterLoader(active: summaries, loaded: loaded)
+        let overlay = OverlayStore(loader: loader)
+        overlay.markPresented()
+        await overlay.waitForPendingSummaryLoad()
+
+        await overlay.setVisibleRange(0..<2)
+        #expect(overlay.loadedRegister(for: ids[0]) != nil)
+        overlay.togglePreview()
+        #expect(overlay.isPreviewPresented)
+
+        await overlay.setVisibleRange(2..<4)
+        #expect(overlay.loadedRegister(for: ids[0]) == nil)
+        #expect(!overlay.isPreviewPresented)
+    }
+
+    @Test func lazyReloadDismissesPreview() async throws {
+        let (a, b) = (UUID(), UUID())
+        var loaded: [UUID: LoadedRegister] = [:]
+        loaded[a] = loadedRegister(id: a, text: "A")
+        loaded[b] = loadedRegister(id: b, text: "B")
+        let loader = FakeRegisterLoader(
+            active: [summary(a), summary(b)],
+            loaded: loaded
+        )
+        let overlay = OverlayStore(loader: loader)
+        overlay.markPresented()
+        await overlay.waitForPendingSummaryLoad()
+        await overlay.setVisibleRange(0..<2)
+        overlay.togglePreview()
+        #expect(overlay.isPreviewPresented)
+
+        overlay.reloadRegisters()
+        await overlay.waitForPendingSummaryLoad()
+        #expect(!overlay.isPreviewPresented)
     }
 
     @Test func searchReloadsVisibleSummariesWithoutChangingSelection() async throws {

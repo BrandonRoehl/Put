@@ -16,7 +16,14 @@ final class OverlayStore {
     private(set) var activeRegisterSummaries: [RegisterSummary] = []
     private(set) var visibleRegisterSummaries: [RegisterSummary] = []
     private(set) var isLoadingSummaries = false
-    private var loadedRegisters: [UUID: LoadedRegister] = [:]
+    private var loadedRegisters: [UUID: LoadedRegister] = [:] {
+        didSet {
+            guard let previewed = previewRegisterID,
+                loadedRegisters[previewed] == nil
+            else { return }
+            dismissPreview()
+        }
+    }
     private(set) var selectedRegisterID: UUID?
     private(set) var previewRegisterID: UUID?
     var plainTextModifier: PlainTextModifier = .shift
@@ -138,9 +145,13 @@ final class OverlayStore {
         previewPopoverWindowNumber = windowNumber
     }
 
+    func isPreviewPopoverWindowNumber(_ windowNumber: Int) -> Bool {
+        previewPopoverWindowNumber == windowNumber
+    }
+
     func isPreviewPopoverWindow(_ window: NSWindow?) -> Bool {
         guard let window else { return false }
-        return previewPopoverWindowNumber == window.windowNumber
+        return isPreviewPopoverWindowNumber(window.windowNumber)
     }
 
     var activePlainTextGlyph: String? {

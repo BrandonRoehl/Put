@@ -28,6 +28,20 @@ nonisolated enum RegisterCardDecodedPreviewItem: Sendable {
     )
 }
 
+/// One full-size preview item with rich text already decoded off the main actor.
+nonisolated enum RegisterPreviewContentItem: Sendable {
+    case text(String)
+    case richText(AttributedString, plainText: String)
+    case link(String)
+    case image(Data?)
+    case file(
+        name: String,
+        isZip: Bool,
+        isMissing: Bool,
+        missingReferenceIndex: Int?
+    )
+}
+
 /// Everything a Register card renders, derived off the main actor.
 nonisolated struct RegisterCardPresentation: Sendable {
     var metadata: RegisterCardMetadata
@@ -39,6 +53,7 @@ nonisolated struct RegisterCardPresentation: Sendable {
     var richText: AttributedString?
     var image: DecodedRegisterImage?
     var mixedItems: [RegisterCardDecodedPreviewItem]
+    var previewItems: [RegisterPreviewContentItem]
 }
 
 /// A full Register snapshot paired with its derived card presentation.
@@ -63,6 +78,10 @@ nonisolated enum RegisterCardPresentationBuilder {
         let richText = decodedRichText(register: register, metadata: metadata)
         let image = decodedImage(metadata: metadata)
         let mixedItems = decodedMixedItems(metadata: metadata)
+        let previewItems = decodedPreviewItems(
+            metadata: metadata,
+            singleRichText: richText
+        )
         let sourceAppTint = SourceAppTintResolver.tint(forBundleID: register.sourceAppBundleID)
         let sourceAppIcon = SendableSourceAppIcon(
             image: SourceAppIconResolver.icon(forBundleID: register.sourceAppBundleID)
@@ -81,9 +100,38 @@ nonisolated enum RegisterCardPresentationBuilder {
                 plainPreviewText: plainPreviewText(register: register, metadata: metadata),
                 richText: richText,
                 image: image,
-                mixedItems: mixedItems
+                mixedItems: mixedItems,
+                previewItems: previewItems
             )
         )
+    }
+
+    private static func decodedPreviewItems(
+        metadata: RegisterCardMetadata,
+        singleRichText: AttributedString?
+    ) -> [RegisterPreviewContentItem] {
+        metadata.items.map { item in
+            switch item {
+            case .text(let text):
+                return .text(text)
+            case .richText(let data, let plainText):
+                let attributed =
+                    singleRichText
+                    ?? RegisterCardAttributedText.make(data: data, plainText: plainText)
+                return .richText(attributed, plainText: plainText)
+            case .link(let text):
+                return .link(text)
+            case .image(let data):
+                return .image(data)
+            case .file(let name, let isZip, let isMissing, let missingReferenceIndex):
+                return .file(
+                    name: name,
+                    isZip: isZip,
+                    isMissing: isMissing,
+                    missingReferenceIndex: missingReferenceIndex
+                )
+            }
+        }
     }
 
     private static func decodedRichText(

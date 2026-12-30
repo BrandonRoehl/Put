@@ -54,7 +54,8 @@ struct OverlayPreviewTests {
     private func keyEvent(
         keyCode: UInt16,
         characters: String = "",
-        modifiers: NSEvent.ModifierFlags = []
+        modifiers: NSEvent.ModifierFlags = [],
+        isARepeat: Bool = false
     ) throws -> NSEvent {
         try #require(
             NSEvent.keyEvent(
@@ -66,10 +67,14 @@ struct OverlayPreviewTests {
                 context: nil,
                 characters: characters,
                 charactersIgnoringModifiers: characters,
-                isARepeat: false,
+                isARepeat: isARepeat,
                 keyCode: keyCode
             )
         )
+    }
+
+    private func mouseDown(at time: TimeInterval = 10) -> OverlayMouseDown {
+        OverlayMouseDown(timestamp: time, location: CGPoint(x: 100, y: 100))
     }
 
     private func makeOverlay(
@@ -205,5 +210,120 @@ struct OverlayPreviewTests {
         let space = try keyEvent(keyCode: 49, characters: " ")
         _ = controller.handleLocalKeyDown(space)
         #expect(!overlay.isPreviewPresented)
+    }
+
+    @Test func holdingSpaceRepeatDoesNotTogglePreview() throws {
+        let store = try makeStore()
+        let (overlay, _) = try makeOverlay(store)
+        let controller = makeController(store: overlay)
+
+        let space = try keyEvent(keyCode: 49, characters: " ")
+        _ = controller.handleLocalKeyDown(space)
+        #expect(overlay.isPreviewPresented)
+
+        let repeatSpace = try keyEvent(
+            keyCode: 49,
+            characters: " ",
+            isARepeat: true
+        )
+        #expect(controller.handleLocalKeyDown(repeatSpace) == nil)
+        #expect(overlay.isPreviewPresented)
+
+        #expect(controller.handleLocalKeyDown(repeatSpace) == nil)
+        #expect(overlay.isPreviewPresented)
+
+        let keyUpSpace = try keyEvent(keyCode: 49, characters: " ")
+        _ = controller.handleLocalKeyDown(keyUpSpace)
+        #expect(!overlay.isPreviewPresented)
+    }
+
+    @Test func putboardRenameFieldReceivesSpaceAsText() throws {
+        let store = try makeStore()
+        let (overlay, _) = try makeOverlay(store)
+        overlay.setEditingPutboardID(UUID())
+        let controller = makeController(store: overlay)
+
+        let space = try keyEvent(keyCode: 49, characters: " ")
+        #expect(controller.handleLocalKeyDown(space) === space)
+        #expect(!overlay.isPreviewPresented)
+    }
+
+    @Test func clickInsidePopoverKeepsOverlayAndPreviewOpen() throws {
+        let store = try makeStore()
+        let (overlay, _) = try makeOverlay(store)
+        let controller = makeController(store: overlay)
+        controller.present()
+        defer { controller.dismiss() }
+        overlay.togglePreview()
+        #expect(overlay.isPreviewPresented)
+
+        let popoverNumber = 424242
+        overlay.setPreviewPopoverWindowNumber(popoverNumber)
+        #expect(
+            controller.mouseDownTarget(forWindowNumber: popoverNumber)
+                == .previewPopover
+        )
+        controller.handleLocalMouseDown(
+            windowNumber: popoverNumber,
+            modifierFlags: [],
+            mouseDown: mouseDown()
+        )
+        #expect(overlay.isPreviewPresented)
+        #expect(controller.isOpen)
+    }
+
+    @Test func clickInPanelClosesPreviewAndExternalClickClosesOverlay() throws {
+        let store = try makeStore()
+        let (overlay, _) = try makeOverlay(store)
+        let controller = makeController(store: overlay)
+        controller.present()
+        defer { controller.dismiss() }
+        overlay.togglePreview()
+        #expect(overlay.isPreviewPresented)
+
+        let panelNumber = try #require(controller.panel?.windowNumber)
+        #expect(controller.mouseDownTarget(forWindowNumber: panelNumber) == .panel)
+        controller.handleLocalMouseDown(
+            windowNumber: panelNumber,
+            modifierFlags: [],
+            mouseDown: mouseDown()
+        )
+        #expect(!overlay.isPreviewPresented)
+        #expect(controller.isOpen)
+
+        let externalNumber = panelNumber + 1
+        #expect(
+            controller.mouseDownTarget(forWindowNumber: externalNumber) == .outside
+        )
+        controller.handleLocalMouseDown(
+            windowNumber: externalNumber,
+            modifierFlags: [],
+            mouseDown: mouseDown(at: 10.2)
+        )
+        #expect(!controller.isOpen)
+    }
+
+    @Test func clickingAnotherCardClosesPreviewThenCommitsThatCard() throws {
+        let store = try makeStore()
+        var committedIDs: [UUID] = []
+        let (overlay, alpha) = try makeOverlay(store) { committedIDs.append($0.id) }
+        let beta = try #require(
+            overlay.visibleRegisters.first(where: { $0.id != alpha.id })
+        )
+        let controller = makeController(store: overlay)
+        controller.present()
+        defer { controller.dismiss() }
+        overlay.togglePreview()
+        #expect(overlay.isPreviewPresented)
+
+        let panelNumber = try #require(controller.panel?.windowNumber)
+        controller.handleLocalMouseDown(
+            windowNumber: panelNumber,
+            modifierFlags: [],
+            mouseDown: mouseDown()
+        )
+        #expect(!overlay.isPreviewPresented)
+        overlay.commit(registerID: beta.id)
+        #expect(committedIDs == [beta.id])
     }
 }

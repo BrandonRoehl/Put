@@ -2,21 +2,26 @@ import SwiftUI
 
 /// One full-size item inside the Register preview popover.
 struct RegisterPreviewItemView: View {
-    let item: RegisterCardPreviewItem
+    let item: RegisterPreviewContentItem
+    let fontScale: CGFloat
     let onLocate: ((Int) -> Void)?
+
+    private var fontSize: CGFloat {
+        14 * fontScale
+    }
 
     var body: some View {
         switch item {
         case .text(let text):
             Text(text.isEmpty ? " " : text)
-                .font(.system(size: 14, design: .monospaced))
+                .font(.system(size: fontSize, design: .monospaced))
                 .foregroundStyle(Color.primary.opacity(0.86))
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-        case .richText(let data, let plainText):
-            Text(RegisterCardAttributedText.make(data: data, plainText: plainText))
-                .font(.system(size: 14))
+        case .richText(let attributed, _):
+            Text(attributed)
+                .font(.system(size: fontSize))
                 .foregroundStyle(Color.primary.opacity(0.86))
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
@@ -24,10 +29,10 @@ struct RegisterPreviewItemView: View {
         case .link(let urlText):
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: "link")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 13 * fontScale, weight: .semibold))
                     .padding(.top, 2)
                 Text(urlText)
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.system(size: fontSize, weight: .medium))
                     .foregroundStyle(Color.primary.opacity(0.86))
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
@@ -36,43 +41,25 @@ struct RegisterPreviewItemView: View {
         case .image(let data):
             RegisterPreviewImageView(data: data)
         case .file(let name, let isZip, let isMissing, let missingReferenceIndex):
-            fileRow(
+            RegisterFileRow(
                 name: name,
                 isZip: isZip,
                 isMissing: isMissing,
-                missingReferenceIndex: missingReferenceIndex
+                missingReferenceIndex: missingReferenceIndex,
+                onLocate: onLocate,
+                fontSize: fontSize,
+                iconFontSize: fontSize,
+                spacing: 8,
+                horizontalPadding: 8,
+                verticalPadding: 6,
+                cornerRadius: 8,
+                lineLimit: nil,
+                alignment: .firstTextBaseline,
+                foregroundOpacity: 0.82,
+                spacerMinLength: 8,
+                isSelectable: true
             )
         }
-    }
-
-    private func fileRow(
-        name: String,
-        isZip: Bool,
-        isMissing: Bool,
-        missingReferenceIndex: Int?
-    ) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(
-                systemName: isMissing
-                    ? "exclamationmark.triangle.fill"
-                    : (isZip ? "zipper.page" : "text.rectangle.page")
-            )
-            .font(.system(size: 14, weight: .medium))
-            Text(name)
-                .font(.system(size: 14, weight: .medium))
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 8)
-            if isMissing, let missingReferenceIndex, let onLocate {
-                LocateButton { onLocate(missingReferenceIndex) }
-            }
-        }
-        .foregroundStyle(isMissing ? Color.orange : Color.primary.opacity(0.82))
-        .padding(.horizontal, isMissing ? 8 : 0)
-        .padding(.vertical, isMissing ? 6 : 0)
-        .background(
-            isMissing ? Color.orange.opacity(0.12) : Color.clear,
-            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-        )
     }
 }
 

@@ -2,6 +2,13 @@ import AppKit
 import Carbon
 import Foundation
 
+/// What an in-app mouse-down hit while the overlay is open.
+enum OverlayMouseDownTarget: Equatable {
+    case previewPopover
+    case panel
+    case outside
+}
+
 extension OverlayController {
     func installDismissMonitors() {
         removeDismissMonitors()
@@ -24,14 +31,11 @@ extension OverlayController {
                 self.store.updateModifierFlags(event.modifierFlags)
                 return event
             case .leftMouseDown, .rightMouseDown, .otherMouseDown:
-                self.store.updateModifierFlags(event.modifierFlags)
-                if self.isInsideOverlayWindow(event.window) {
-                    if event.window === self.panel {
-                        self.store.dismissPreview()
-                    }
-                } else {
-                    self.handleOutsideMouseDown(OverlayMouseDown(event))
-                }
+                self.handleLocalMouseDown(
+                    windowNumber: event.window?.windowNumber,
+                    modifierFlags: event.modifierFlags,
+                    mouseDown: OverlayMouseDown(event)
+                )
                 return event
             case .keyUp:
                 self.store.updateModifierFlags(event.modifierFlags)
@@ -75,7 +79,9 @@ extension OverlayController {
         }
         let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
         if event.keyCode == 49 && flags.isEmpty {
-            store.togglePreview()
+            if !event.isARepeat {
+                store.togglePreview()
+            }
             return nil
         }
         switch event.keyCode {
@@ -103,8 +109,31 @@ extension OverlayController {
         }
     }
 
-    private func isInsideOverlayWindow(_ window: NSWindow?) -> Bool {
-        window === panel || store.isPreviewPopoverWindow(window)
+    func mouseDownTarget(forWindowNumber windowNumber: Int?) -> OverlayMouseDownTarget {
+        guard let windowNumber else { return .outside }
+        if store.isPreviewPopoverWindowNumber(windowNumber) {
+            return .previewPopover
+        }
+        if let panel, windowNumber == panel.windowNumber {
+            return .panel
+        }
+        return .outside
+    }
+
+    func handleLocalMouseDown(
+        windowNumber: Int?,
+        modifierFlags: NSEvent.ModifierFlags,
+        mouseDown: OverlayMouseDown
+    ) {
+        store.updateModifierFlags(modifierFlags)
+        switch mouseDownTarget(forWindowNumber: windowNumber) {
+        case .previewPopover:
+            break
+        case .panel:
+            store.dismissPreview()
+        case .outside:
+            handleOutsideMouseDown(mouseDown)
+        }
     }
 
     /// Polls the current modifier state while open; Put stays inactive behind the

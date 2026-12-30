@@ -47,7 +47,7 @@ The action that opens the **Putboard overlay** when closed and closes it when op
 _Avoid_: App visibility, show/hide window
 
 **Outside interaction**:
-A mouse-down outside the **Putboard overlay**'s panel while it is open. Any outside interaction dismisses the overlay; keyboard input, hovering, and scrolling do not. A drag initiated outside begins with an outside interaction; a drag initiated inside the overlay does not.
+A mouse-down outside the **Putboard overlay**'s panel and its **Register preview** popover while the overlay is open. Any outside interaction dismisses the overlay; keyboard input, hovering, and scrolling do not. A drag initiated outside begins with an outside interaction; a drag initiated inside the overlay does not.
 _Avoid_: Click-outside, background click
 
 **Modifier hint**:
