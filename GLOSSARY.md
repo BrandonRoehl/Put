@@ -43,7 +43,7 @@ The borderless panel opened by Activate Put that shows the Putboard tab bar and 
 _Avoid_: Paste window, clipboard window, popup
 
 **Search**:
-The live filter over **Registers** in the active **Putboard**, optionally scoped through the **Putboard filter** to selected accessible Putboards. Search changes which Registers are shown; stored Registers remain unchanged. Query or filter changes select the first visible Register (collapsing any multi-selection to that focused Register) and scroll to the start; exiting restores the unsearched view.
+The live filter over **Registers** in the active **Putboard**, optionally scoped through the **Putboard filter** to selected accessible Putboards and narrowed by **Register kind**, **Source app**, and capture-date filters. Search changes which Registers are shown; stored Registers remain unchanged. Query or filter changes select the first visible Register (collapsing any multi-selection to that focused Register) and scroll to the start; exiting restores the unsearched view.
 _Avoid_: Filter mode, query state
 
 **Putboard filter**:

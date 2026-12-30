@@ -7,7 +7,7 @@ nonisolated enum PutboardIdentifiers {
 }
 
 /// The kinds of pasteboard snapshot a Register can hold.
-nonisolated enum RegisterKind: String, CaseIterable, Sendable {
+nonisolated enum RegisterKind: String, CaseIterable, Hashable, Sendable {
     case text
     case richText
     case link
@@ -21,6 +21,22 @@ nonisolated enum RegisterKind: String, CaseIterable, Sendable {
             true
         case .image, .files:
             false
+        }
+    }
+
+    /// Filter label used by the Search filter popover.
+    var displayName: String {
+        switch self {
+        case .text:
+            "Text"
+        case .richText:
+            "Rich Text"
+        case .link:
+            "Link"
+        case .image:
+            "Image"
+        case .files:
+            "Files"
         }
     }
 }

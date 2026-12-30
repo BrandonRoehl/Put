@@ -102,10 +102,12 @@ struct OverlayTopBar: View {
                     in: Circle()
                 )
                 if store.hasActiveSearchFilters {
-                    Circle()
-                        .fill(Color.accentColor)
-                        .frame(width: 6, height: 6)
-                        .offset(x: -3, y: 3)
+                    Text("\(store.activeSearchFilterCount)")
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(minWidth: 13, minHeight: 13)
+                        .background(Color.accentColor, in: Circle())
+                        .offset(x: 3, y: -2)
                         .accessibilityHidden(true)
                 }
             }
@@ -113,14 +115,16 @@ struct OverlayTopBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(
-            store.hasActiveSearchFilters ? "Search filters, active" : "Search filters"
+            store.hasActiveSearchFilters
+                ? "Search filters, active, \(store.activeSearchFilterCount) active"
+                : "Search filters"
         )
         .accessibilityValue(
             store.hasActiveSearchFilters
-                ? "\(store.selectedSearchPutboardCount) Putboards selected"
+                ? store.searchFilterAccessibilitySummary
                 : "Active Putboard only"
         )
-        .help("Search Putboards")
+        .help("Search filters")
         .popover(
             isPresented: $isFilterPopoverPresented,
             arrowEdge: .bottom
