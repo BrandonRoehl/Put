@@ -66,11 +66,13 @@ struct OverlaySearchFilterTests {
     private func makeOverlay(
         store: SwiftDataPutStore,
         putboardAccess: (any PutboardAccessProviding)? = nil,
+        unlockProvider: (any PutboardUnlockProviding)? = nil,
         onCommit: ((RegisterSnapshot) -> Void)? = nil
     ) -> OverlayStore {
         OverlayStore(
             store: store,
             loader: SwiftDataRegisterLoader(container: store.container),
+            unlockProvider: unlockProvider,
             putboardAccess: putboardAccess,
             onCommit: onCommit
         )
@@ -512,5 +514,239 @@ struct OverlaySearchFilterTests {
         #expect(overlay.visibleRegisters.map(\.id) == [a.id, history.id])
         #expect(!overlay.visibleRegisters.contains { $0.id == b.id })
         #expect(overlay.putboardContext(forRegisterID: b.id) == nil)
+    }
+
+    @Test func lockedPutboardIsExcludedFromFilterChoicesAndSearchResults() async throws {
+        let store = try makeStore()
+        let boardA = try store.createPutboard(name: "A", color: .blue, at: base)
+        let locked = try store.createPutboard(name: "Locked", color: .red, at: base)
+        let history = try save("Needle History", on: historyID, time: 10, in: store)
+        let a = try save("Needle A", on: boardA.id, time: 20, in: store)
+        let secret = try save("Needle Secret", on: locked.id, time: 30, in: store)
+        try store.setLockedPutboardIDs([locked.id])
+
+        let overlay = makeOverlay(store: store)
+        await overlay.presentForTesting()
+        overlay.toggleSearch()
+
+        #expect(overlay.searchablePutboards.map(\.id) == [historyID, boardA.id])
+        #expect(!overlay.isSearchPutboardSelected(locked.id))
+        #expect(overlay.selectedSearchPutboards.map(\.id) == [historyID])
+
+        overlay.toggleSearchPutboard(id: locked.id)
+        overlay.setSearchPutboardSelected(locked.id, true)
+        #expect(overlay.searchFilters.putboardIDs == [historyID])
+        #expect(overlay.selectedSearchPutboards.map(\.id) == [historyID])
+        #expect(overlay.summaryPutboardIDs(for: "needle") == [historyID])
+
+        overlay.toggleSearchPutboard(id: boardA.id)
+        await overlay.updateSearchForTesting("needle")
+        #expect(overlay.searchFilters.putboardIDs == [historyID, boardA.id])
+        #expect(overlay.visibleRegisters.map(\.id) == [a.id, history.id])
+        #expect(!overlay.visibleRegisters.contains { $0.id == secret.id })
+        #expect(!overlay.visibleRegisterSummaries.contains { $0.putboardID == locked.id })
+        #expect(overlay.summaryPutboardIDs(for: "needle") == [historyID, boardA.id])
+    }
+
+    @Test func sessionUnlockIncludesPutboardInSearchAndDismissalRelocksIt() async throws {
+        let store = try makeStore()
+        let locked = try store.createPutboard(name: "Private", color: .red, at: base)
+        let history = try save("Needle History", on: historyID, time: 10, in: store)
+        let secret = try save("Needle Secret", on: locked.id, time: 30, in: store)
+        try store.setLockedPutboardIDs([locked.id])
+
+        let provider = FakePutboardUnlockProvider()
+        provider.immediateOutcome = .unlocked
+        let overlay = makeOverlay(store: store, unlockProvider: provider)
+        await overlay.presentForTesting()
+        #expect(overlay.searchablePutboards.map(\.id) == [historyID])
+        #expect(!overlay.isPutboardAccessible(locked.id))
+
+        // Unlocking for the overlay session makes the Putboard accessible to Search.
+        overlay.selectPutboard(id: locked.id)
+        await overlay.waitForPendingUnlock()
+        await overlay.loadVisibleRegistersForTesting()
+        #expect(provider.requestedReasons.count == 1)
+        #expect(overlay.activePutboardID == locked.id)
+        #expect(overlay.isPutboardSessionUnlocked(locked.id))
+        #expect(overlay.isPutboardAccessible(locked.id))
+        #expect(overlay.searchablePutboards.map(\.id) == [historyID, locked.id])
+        #expect(try store.lockedPutboardIDs() == [locked.id])
+
+        overlay.toggleSearch()
+        #expect(overlay.searchFilters == SearchFilters(activePutboardID: locked.id))
+        overlay.toggleSearchPutboard(id: historyID)
+        await overlay.updateSearchForTesting("needle")
+        #expect(overlay.searchFilters.putboardIDs == [locked.id, historyID])
+        #expect(overlay.visibleRegisters.map(\.id) == [secret.id, history.id])
+        #expect(overlay.putboardContext(forRegisterID: secret.id)?.name == "Private")
+
+        // Escape collapses Search, then dismisses and clears session unlocks.
+        let controller = makeController(store: overlay)
+        controller.handleEscape()
+        await overlay.loadVisibleRegistersForTesting()
+        #expect(overlay.isPresented)
+        #expect(!overlay.isSearchExpanded)
+        #expect(overlay.searchQuery.isEmpty)
+        #expect(overlay.searchFilters == SearchFilters(activePutboardID: locked.id))
+        controller.handleEscape()
+        #expect(!overlay.isPresented)
+        #expect(overlay.sessionUnlockedPutboardIDs.isEmpty)
+        #expect(!overlay.isPutboardAccessible(locked.id))
+        #expect(overlay.searchablePutboards.map(\.id) == [historyID])
+        #expect(try store.lockedPutboardIDs() == [locked.id])
+        #expect(try store.lastViewedPutboardID() == locked.id)
+
+        // Reopening falls back to Clipboard History and excludes the Putboard again.
+        await overlay.presentForTesting()
+        #expect(overlay.activePutboardID == historyID)
+        #expect(overlay.searchablePutboards.map(\.id) == [historyID])
+        #expect(overlay.accessiblePutboardIDs == [historyID])
+        overlay.toggleSearch()
+        #expect(overlay.searchFilters == SearchFilters(activePutboardID: historyID))
+        overlay.toggleSearchPutboard(id: locked.id)
+        overlay.setSearchPutboardSelected(locked.id, true)
+        #expect(overlay.searchFilters.putboardIDs == [historyID])
+        await overlay.updateSearchForTesting("needle")
+        #expect(overlay.visibleRegisters.map(\.id) == [history.id])
+        #expect(!overlay.visibleRegisters.contains { $0.id == secret.id })
+    }
+
+    @Test func lockingSelectedNonActivePutboardRefreshesFilterChoicesAndResults() async throws {
+        let store = try makeStore()
+        let boardA = try store.createPutboard(name: "A", color: .blue, at: base)
+        let boardB = try store.createPutboard(name: "B", color: .green, at: base)
+        let history = try save("Needle History", on: historyID, time: 10, in: store)
+        _ = try save("Needle A", on: boardA.id, time: 20, in: store)
+        let b = try save("Needle B", on: boardB.id, time: 30, in: store)
+        let provider = FakePutboardUnlockProvider()
+        let overlay = makeOverlay(store: store, unlockProvider: provider)
+        await overlay.presentForTesting()
+        overlay.toggleSearch()
+        overlay.toggleSearchPutboard(id: boardB.id)
+        await overlay.updateSearchForTesting("needle")
+        #expect(overlay.searchFilters.putboardIDs == [historyID, boardB.id])
+        #expect(overlay.visibleRegisters.map(\.id) == [b.id, history.id])
+
+        #expect(overlay.lockPutboard(id: boardB.id))
+        await overlay.loadVisibleRegistersForTesting()
+        #expect(overlay.activePutboardID == historyID)
+        #expect(overlay.searchQuery == "needle")
+        #expect(overlay.lockedPutboardIDs == [boardB.id])
+        #expect(overlay.searchablePutboards.map(\.id) == [historyID, boardA.id])
+        #expect(overlay.searchFilters.putboardIDs == [historyID])
+        #expect(overlay.visibleRegisters.map(\.id) == [history.id])
+        #expect(!overlay.visibleRegisters.contains { $0.id == b.id })
+        #expect(!overlay.isSearchPutboardSelected(boardB.id))
+        overlay.toggleSearchPutboard(id: boardB.id)
+        #expect(overlay.searchFilters.putboardIDs == [historyID])
+    }
+
+    @Test func externalLockChangeRefreshesSearchScopeWhilePresented() async throws {
+        let store = try makeStore()
+        let boardA = try store.createPutboard(name: "A", color: .blue, at: base)
+        let boardB = try store.createPutboard(name: "B", color: .green, at: base)
+        let history = try save("Needle History", on: historyID, time: 10, in: store)
+        _ = try save("Needle A", on: boardA.id, time: 20, in: store)
+        let b = try save("Needle B", on: boardB.id, time: 30, in: store)
+
+        let overlay = makeOverlay(store: store)
+        await overlay.presentForTesting()
+        overlay.toggleSearch()
+        overlay.toggleSearchPutboard(id: boardB.id)
+        await overlay.updateSearchForTesting("needle")
+        #expect(overlay.visibleRegisters.map(\.id) == [b.id, history.id])
+
+        try store.addLockedPutboardID(boardB.id)
+        overlay.loadPutboards()
+        await overlay.loadVisibleRegistersForTesting()
+        #expect(overlay.activePutboardID == historyID)
+        #expect(overlay.searchQuery == "needle")
+        #expect(overlay.searchablePutboards.map(\.id) == [historyID, boardA.id])
+        #expect(overlay.searchFilters.putboardIDs == [historyID])
+        #expect(overlay.visibleRegisters.map(\.id) == [history.id])
+        #expect(!overlay.visibleRegisters.contains { $0.id == b.id })
+    }
+
+    @Test func relockingDuringInFlightSearchRejectsStaleResult() async throws {
+        let store = try makeStore()
+        let locked = try store.createPutboard(name: "Locked", color: .red, at: base)
+        let other = try store.createPutboard(name: "Other", color: .blue, at: base)
+        try store.setLockedPutboardIDs([locked.id])
+        let historyID = PutboardIdentifiers.clipboardHistory
+        let (h, otherID, secretID) = (UUID(), UUID(), UUID())
+        let historySummary = RegisterSummary(
+            id: h,
+            putboardID: historyID,
+            entryTime: base
+        )
+        let otherSummary = RegisterSummary(
+            id: otherID,
+            putboardID: other.id,
+            entryTime: base.addingTimeInterval(10)
+        )
+        let secretSummary = RegisterSummary(
+            id: secretID,
+            putboardID: locked.id,
+            entryTime: base.addingTimeInterval(30)
+        )
+        let gate = RegisterGenerationGate(holding: [4])
+        let loader = FakeRegisterLoader(
+            active: [historySummary],
+            summariesByPutboard: [
+                historyID: [historySummary],
+                other.id: [otherSummary],
+                locked.id: [secretSummary],
+            ],
+            searchResults: [
+                "needle": [secretSummary, historySummary, otherSummary]
+            ],
+            summaryGate: gate
+        )
+        let provider = FakePutboardUnlockProvider()
+        provider.immediateOutcome = .unlocked
+        let overlay = OverlayStore(
+            store: store,
+            loader: loader,
+            unlockProvider: provider
+        )
+        overlay.markPresented()
+        await overlay.waitForPendingSummaryLoad()
+
+        overlay.selectPutboard(id: locked.id)
+        await overlay.waitForPendingUnlock()
+        await overlay.waitForPendingSummaryLoad()
+        overlay.selectPutboard(id: historyID)
+        await overlay.waitForPendingSummaryLoad()
+        #expect(overlay.isPutboardSessionUnlocked(locked.id))
+
+        overlay.toggleSearch()
+        overlay.toggleSearchPutboard(id: locked.id)
+        overlay.toggleSearchPutboard(id: other.id)
+        overlay.searchQuery = "needle"
+        await gate.waitUntilHeld(4)
+
+        #expect(overlay.lockPutboard(id: locked.id))
+        await gate.waitUntilCancelled(4)
+        await overlay.waitForPendingSummaryLoad()
+        await gate.release(4)
+        for _ in 0..<8 {
+            await Task.yield()
+        }
+
+        #expect(overlay.lockedPutboardIDs == [locked.id])
+        #expect(overlay.sessionUnlockedPutboardIDs.isEmpty)
+        #expect(overlay.searchablePutboards.map(\.id) == [historyID, other.id])
+        #expect(overlay.searchFilters.putboardIDs == [historyID, other.id])
+        #expect(overlay.visibleRegisterSummaries.map(\.id) == [h, otherID])
+        #expect(!overlay.visibleRegisterSummaries.contains { $0.id == secretID })
+        let scopes = await loader.scopeSummaryRequests.map(\.putboardIDs)
+        #expect(
+            Array(scopes.suffix(2)) == [
+                [historyID, locked.id, other.id],
+                [historyID, other.id],
+            ]
+        )
+        #expect(await loader.summaryCancellationStates[4] == true)
     }
 }
