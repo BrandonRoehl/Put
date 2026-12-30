@@ -43,19 +43,28 @@ struct FileReferenceHealthTests {
             toastPresenter: presenter,
             recordOwnWrite: { _ in }
         )
-        let overlayStore = OverlayStore(store: harness.store, fileReferences: service)
+        let overlayStore = OverlayStore(
+            store: harness.store,
+            fileReferences: service,
+            loader: SwiftDataRegisterLoader(
+                container: (harness.store as! SwiftDataPutStore).container,
+                fileReferences: service
+            )
+        )
         let controller = OverlayController(
             store: overlayStore,
             menuController: AppMenuController(),
             commitExecutor: executor,
             modifierFlagsProvider: { [] }
         )
-        overlayStore.markPresented()
+        await overlayStore.presentForTesting()
         #expect(overlayStore.missingReferences(for: registerID).count == 2)
         var committed: [UUID] = []
         overlayStore.onCommit = { committed.append($0.id) }
         overlayStore.commitSelected()
+        await overlayStore.waitForPendingRegisterAction()
         overlayStore.commit(registerID: registerID)
+        await overlayStore.waitForPendingRegisterAction()
         #expect(committed.isEmpty)
         await controller.commit(captured)?.value
         #expect(pasteboard.writtenSnapshots.isEmpty)
@@ -73,7 +82,7 @@ struct FileReferenceHealthTests {
         #expect(persisted.localMetadata?.files[0].displayName == "new-a.txt")
         #expect(service.missingReferences(for: persisted).map(\.index) == [1])
         #expect(await CommitPlanner.plan(for: persisted, fileReferences: service) == nil)
-        overlayStore.reloadRegisters()
+        await overlayStore.reloadRegistersForTesting()
         #expect(overlayStore.missingReferences(for: registerID).map(\.index) == [1])
 
         let replacementB = try FileTestFixtures.writeFile("new-b.txt", in: root)
@@ -85,7 +94,7 @@ struct FileReferenceHealthTests {
         )
         let healthy = try #require(try harness.store.register(id: registerID))
         #expect(service.missingReferences(for: healthy).isEmpty)
-        overlayStore.reloadRegisters()
+        await overlayStore.reloadRegistersForTesting()
         #expect(overlayStore.missingReferences(for: registerID).isEmpty)
         #expect(healthy.searchableText.contains("new-a.txt"))
         #expect(healthy.searchableText.contains("new-b.txt"))
@@ -99,7 +108,9 @@ struct FileReferenceHealthTests {
         )
         await controller.commit(healthy)?.value
         #expect(pasteboard.writtenSnapshots.last == plan.pasteboardSnapshot)
+        await overlayStore.presentForTesting()
         overlayStore.commit(registerID: registerID)
+        await overlayStore.waitForPendingRegisterAction()
         #expect(committed == [registerID])
     }
 

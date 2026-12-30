@@ -52,9 +52,9 @@ nonisolated extension RegisterSnapshot {
 
     /// Case- and diacritic-insensitive substring match; an empty query matches all.
     ///
-    /// Overlay lazy loading delegates matching to the SwiftData storage predicate
-    /// over the persisted `searchableText` projection; this in-memory comparison
-    /// shares those case/diacritic semantics for eager mode and snapshots.
+    /// The SwiftData loader delegates matching to the storage predicate over the
+    /// persisted `searchableText` projection; this in-memory comparison shares
+    /// those case/diacritic semantics for the local adapter and snapshots.
     func matchesSearch(_ query: String) -> Bool {
         Self.matches(searchableText: searchableText, query: query)
     }

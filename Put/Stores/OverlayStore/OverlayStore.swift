@@ -6,8 +6,9 @@ import Observation
 ///
 /// The app composition injects a background `RegisterLoading` so the overlay
 /// lists lightweight summaries and loads full Register payloads only for the
-/// visible viewport. Without a loader (previews and existing unit tests) the
-/// overlay eagerly loads all Registers synchronously through `store`.
+/// visible viewport. Previews and deterministic tests inject a local adapter
+/// through the same seam. `store` remains optional for Putboard mutations and
+/// store-free previews.
 @Observable
 final class OverlayStore {
     private(set) var isPresented = false
@@ -46,7 +47,7 @@ final class OverlayStore {
     let fileReferences: (any FileReferenceServicing)?
 
     @ObservationIgnored
-    let loader: (any RegisterLoading)?
+    let loader: any RegisterLoading
 
     @ObservationIgnored
     private var previewPopoverWindowNumber: Int?
@@ -106,17 +107,13 @@ final class OverlayStore {
     init(
         store: (any PutStore)? = nil,
         fileReferences: (any FileReferenceServicing)? = nil,
-        loader: (any RegisterLoading)? = nil,
+        loader: any RegisterLoading,
         onCommit: ((RegisterSnapshot) -> Void)? = nil
     ) {
         self.store = store
         self.fileReferences = fileReferences
         self.loader = loader
         self.onCommit = onCommit
-    }
-
-    var usesLazyLoading: Bool {
-        loader != nil
     }
 
     var activePutboard: PutboardSnapshot {
@@ -128,7 +125,7 @@ final class OverlayStore {
         set { updateSearchQuery(newValue) }
     }
 
-    /// Registers in the active Putboard (eager mode: all; lazy mode: loaded viewport).
+    /// Registers in the active Putboard currently loaded for the visible viewport.
     var registers: [RegisterSnapshot] {
         activeRegisterSummaries.compactMap { loadedRegisters[$0.id]?.snapshot }
     }
@@ -190,7 +187,7 @@ final class OverlayStore {
     }
 
     var emptyState: PutboardEmptyState? {
-        if usesLazyLoading && isLoadingSummaries && activeRegisterSummaries.isEmpty {
+        if isLoadingSummaries && activeRegisterSummaries.isEmpty {
             return nil
         }
         if !searchQueryStorage.isEmpty && visibleRegisterSummaries.isEmpty {
@@ -228,17 +225,15 @@ final class OverlayStore {
         editingPutboardID = nil
         searchResetToken += 1
         scrollToStartToken += 1
-        if usesLazyLoading {
-            pendingSummaryTask?.cancel()
-            pendingSummaryTask = nil
-            summaryLoadGeneration += 1
-            registerDataGeneration += 1
-            viewportLoadGeneration += 1
-            cancelAllViewportRequests()
-            isLoadingSummaries = false
-            loadedRegisters = [:]
-            visibleIndexRange = 0..<0
-        }
+        pendingSummaryTask?.cancel()
+        pendingSummaryTask = nil
+        summaryLoadGeneration += 1
+        registerDataGeneration += 1
+        viewportLoadGeneration += 1
+        cancelAllViewportRequests()
+        isLoadingSummaries = false
+        loadedRegisters = [:]
+        visibleIndexRange = 0..<0
     }
 
     func updateModifierFlags(_ flags: NSEvent.ModifierFlags) {
@@ -274,15 +269,11 @@ final class OverlayStore {
         searchQueryStorage = ""
         searchResetToken += 1
         scrollToSelectionToken += 1
-        if usesLazyLoading {
-            if queryChanged {
-                scheduleLazySummaryLoad(
-                    query: "",
-                    completion: .keepSelectionAndRevealSelection
-                )
-            }
-        } else {
-            visibleRegisterSummaries = activeRegisterSummaries
+        if queryChanged {
+            scheduleLazySummaryLoad(
+                query: "",
+                completion: .keepSelectionAndRevealSelection
+            )
         }
     }
 
@@ -290,11 +281,7 @@ final class OverlayStore {
         guard newValue != searchQueryStorage else { return }
         dismissPreview()
         searchQueryStorage = newValue
-        if usesLazyLoading {
-            scheduleLazySummaryLoad(query: newValue, completion: .keepSelection)
-        } else {
-            visibleRegisterSummaries = filterSummariesForQuery(activeRegisterSummaries)
-        }
+        scheduleLazySummaryLoad(query: newValue, completion: .keepSelection)
     }
 
     func setSearchFieldFocused(_ focused: Bool) {
@@ -328,28 +315,14 @@ final class OverlayStore {
         let previousIndex = previousSelection.flatMap { id in
             activeRegisterSummaries.firstIndex { $0.id == id }
         }
-        if usesLazyLoading {
-            scheduleLazySummaryLoad(
-                query: searchQueryStorage,
-                completion: .reload(
-                    previousSelection: previousSelection,
-                    previousActiveIndex: previousIndex,
-                    queryWasNonEmpty: !searchQueryStorage.isEmpty
-                )
+        scheduleLazySummaryLoad(
+            query: searchQueryStorage,
+            completion: .reload(
+                previousSelection: previousSelection,
+                previousActiveIndex: previousIndex,
+                queryWasNonEmpty: !searchQueryStorage.isEmpty
             )
-            return
-        }
-        loadRegisters()
-        if let selectedRegisterID,
-            activeRegisterSummaries.contains(where: { $0.id == selectedRegisterID })
-        {
-            return
-        }
-        if previousSelection != nil && !searchQueryStorage.isEmpty {
-            selectNeighbor(around: previousIndex)
-        } else {
-            setSelectedRegisterID(visibleRegisterSummaries.first?.id)
-        }
+        )
     }
 
     func selectPrevious() {
@@ -397,12 +370,11 @@ final class OverlayStore {
     /// Reports the Register indices intersecting the strip's visible viewport.
     func setVisibleRange(_ range: Range<Int>) async {
         visibleIndexRange = range
-        guard usesLazyLoading, !Task.isCancelled else { return }
+        guard !Task.isCancelled else { return }
         await loadSnapshotsForVisibleRangeIfNeeded()
     }
 
     private func loadSnapshotsForVisibleRangeIfNeeded() async {
-        guard let loader else { return }
         viewportLoadGeneration += 1
         let viewportGeneration = viewportLoadGeneration
         let dataGeneration = registerDataGeneration
@@ -553,7 +525,6 @@ final class OverlayStore {
         query: String,
         completion: SelectionAfterSummaryLoad
     ) {
-        guard let loader else { return }
         pendingSummaryTask?.cancel()
         summaryLoadGeneration += 1
         let generation = summaryLoadGeneration
@@ -637,14 +608,6 @@ final class OverlayStore {
         visibleIndexRange = 0..<0
     }
 
-    private func filterSummariesForQuery(_ summaries: [RegisterSummary]) -> [RegisterSummary] {
-        let query = searchQueryStorage
-        guard !query.isEmpty else { return summaries }
-        return summaries.filter { summary in
-            loadedRegisters[summary.id]?.snapshot.matchesSearch(query) ?? false
-        }
-    }
-
     // MARK: - Internal state updates for extensions
 
     func setPutboards(_ boards: [PutboardSnapshot]) {
@@ -675,13 +638,8 @@ final class OverlayStore {
     }
 
     func resetBoardPresentationAndLoadRegisters() {
-        if usesLazyLoading {
-            resetBoardPresentation()
-            scheduleLazySummaryLoad(query: "", completion: .selectFirstVisible)
-        } else {
-            loadRegisters()
-            resetBoardPresentation()
-        }
+        resetBoardPresentation()
+        scheduleLazySummaryLoad(query: "", completion: .selectFirstVisible)
     }
 
     func resetBoardPresentation() {
@@ -689,13 +647,8 @@ final class OverlayStore {
         searchQueryStorage = ""
         searchResetToken += 1
         scrollToStartToken += 1
-        if usesLazyLoading {
-            clearLazyRegisterData()
-            setSelectedRegisterID(nil)
-        } else {
-            visibleRegisterSummaries = activeRegisterSummaries
-            setSelectedRegisterID(visibleRegisterSummaries.first?.id)
-        }
+        clearLazyRegisterData()
+        setSelectedRegisterID(nil)
     }
 
     func selectNeighbor(around index: Int?) {
@@ -726,33 +679,6 @@ final class OverlayStore {
 
     func scheduleLazyReload(completion: SelectionAfterSummaryLoad) {
         scheduleLazySummaryLoad(query: searchQueryStorage, completion: completion)
-    }
-
-    func loadRegisters() {
-        if usesLazyLoading {
-            scheduleLazySummaryLoad(query: searchQueryStorage, completion: .keepSelection)
-            return
-        }
-        guard let store else {
-            loadedRegisters = [:]
-            activeRegisterSummaries = []
-            visibleRegisterSummaries = []
-            isLoadingSummaries = false
-            return
-        }
-        let snapshots = (try? store.registers(onPutboard: activePutboardID)) ?? []
-        var loaded: [UUID: LoadedRegister] = [:]
-        for snapshot in snapshots {
-            let missing = fileReferences?.missingReferences(for: snapshot) ?? []
-            loaded[snapshot.id] = RegisterCardPresentationBuilder.make(
-                register: snapshot,
-                missingReferences: missing
-            )
-        }
-        loadedRegisters = loaded
-        activeRegisterSummaries = snapshots.map { RegisterSummary(id: $0.id) }
-        visibleRegisterSummaries = filterSummariesForQuery(activeRegisterSummaries)
-        isLoadingSummaries = false
     }
 
     /// Test seam: waits for the most recently scheduled summary load (and its viewport load).

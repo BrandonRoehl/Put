@@ -164,7 +164,7 @@ struct GeneralSettingsModelTests {
             updatedAt: GeneralSettingsFixtures.base
         )
         try store.saveRegister(register)
-        let overlay = OverlayStore(store: store)
+        let overlay = OverlayStore(loader: LocalRegisterLoader())
         let model = GeneralSettingsFixtures.makeModel(
             store: store,
             onAlwaysPastePlainTextChange: { overlay.alwaysPastePlainText = $0 }
@@ -295,7 +295,7 @@ struct GeneralSettingsModelTests {
         #expect(try store.registers(onPutboard: custom.id).count == 3)
     }
 
-    @Test func clearClipboardHistoryConfirmCopyDeletesOnlyHistoryAndRefreshesOverlay() throws {
+    @Test func clearClipboardHistoryConfirmCopyDeletesOnlyHistoryAndRefreshesOverlay() async throws {
         #expect(ClearClipboardHistoryCopy.message.contains("this device's Clipboard History"))
         #expect(ClearClipboardHistoryCopy.message.contains("Custom Putboards are untouched"))
         let store = try StorageFixtures.makeStore()
@@ -321,8 +321,11 @@ struct GeneralSettingsModelTests {
                 in: store
             )
         }
-        let overlay = OverlayStore(store: store)
-        overlay.markPresented()
+        let overlay = OverlayStore(
+            store: store,
+            loader: SwiftDataRegisterLoader(container: store.container)
+        )
+        await overlay.presentForTesting()
         overlay.selectNext()
         #expect(overlay.selectedRegister != nil)
         let model = GeneralSettingsFixtures.makeModel(
@@ -331,6 +334,7 @@ struct GeneralSettingsModelTests {
         )
 
         #expect(model.clearClipboardHistory() == 3)
+        await overlay.loadVisibleRegistersForTesting()
         #expect(try store.clipboardHistoryRegisters().isEmpty)
         #expect(try store.registers(onPutboard: custom.id).map(\.text) == ["custom 1", "custom 0"])
         #expect(overlay.activePutboardID == PutboardIdentifiers.clipboardHistory)
@@ -345,9 +349,11 @@ struct GeneralSettingsModelTests {
             at: GeneralSettingsFixtures.base.addingTimeInterval(20),
             in: store
         )
-        overlay.markPresented()
+        await overlay.presentForTesting()
         overlay.selectPutboard(id: custom.id)
+        await overlay.loadVisibleRegistersForTesting()
         #expect(model.clearClipboardHistory() == 1)
+        await overlay.loadVisibleRegistersForTesting()
         #expect(overlay.activePutboardID == custom.id)
         #expect(overlay.registers.map(\.text) == ["custom 1", "custom 0"])
         #expect(try store.clipboardHistoryRegisters().isEmpty)

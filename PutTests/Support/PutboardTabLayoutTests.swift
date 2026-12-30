@@ -347,7 +347,7 @@ struct PutboardTabLayoutTests {
         let measure: (String, CGFloat) -> CGFloat = { name, _ in
             CGFloat(name.count) * 9
         }
-        let overlay = OverlayStore()
+        let overlay = OverlayStore(loader: LocalRegisterLoader())
         overlay.setPutboards(boards)
         overlay.setActivePutboardID(boards[0].id)
         let widths = overlay.putboards.map {

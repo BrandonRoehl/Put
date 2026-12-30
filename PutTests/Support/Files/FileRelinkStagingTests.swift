@@ -1287,8 +1287,15 @@ struct FileRelinkStagingTests {
         let witness = RelinkPreparationWitness()
         let service = makeRelinkService(harness: harness, witness: witness)
         let spy = RelinkPutStoreSpy(base: harness.store as! SwiftDataPutStore)
-        let overlay = OverlayStore(store: spy, fileReferences: service)
-        overlay.markPresented()
+        let overlay = OverlayStore(
+            store: spy,
+            fileReferences: service,
+            loader: SwiftDataRegisterLoader(
+                container: (harness.store as! SwiftDataPutStore).container,
+                fileReferences: service
+            )
+        )
+        await overlay.presentForTesting()
         #expect(overlay.missingReferences(for: registerID).map(\.index) == [0])
 
         try await overlay.relinkMissingReference(
@@ -1296,6 +1303,7 @@ struct FileRelinkStagingTests {
             referenceIndex: 0,
             to: replacement
         )
+        await overlay.loadVisibleRegistersForTesting()
 
         #expect(overlay.missingReferences(for: registerID).isEmpty)
         #expect(spy.savedRegisters.count == 1)

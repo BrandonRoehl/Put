@@ -121,7 +121,7 @@ struct GeneralSettingsSoundTests {
         let captureSound = FakeSoundPlayer()
         let capture = try CaptureHarness()
         _ = await capture.copy("Captured", at: CaptureTestSupport.baseTime)
-        let overlay = OverlayStore(store: capture.store)
+        let overlay = OverlayStore(loader: LocalRegisterLoader())
         overlay.markPresented()
         overlay.markDismissed()
         #expect(captureSound.playCount == 0)

@@ -45,8 +45,11 @@ struct PasteboardAccessCaptureTests {
         #expect(harness.pasteboard.changeCount == changeCountWhilePaused)
         #expect(harness.pasteboard.writtenSnapshots.isEmpty)
 
-        let overlay = OverlayStore(store: harness.store)
-        overlay.markPresented()
+        let overlay = OverlayStore(
+            store: harness.store,
+            loader: SwiftDataRegisterLoader(container: harness.store.container)
+        )
+        await overlay.presentForTesting()
         #expect(overlay.registers.map(\.text) == ["Before restriction"])
 
         access.status = .denied
@@ -148,7 +151,7 @@ struct PasteboardAccessCaptureTests {
             recordOwnWrite: { _ in }
         )
         let overlayController = OverlayController(
-            store: OverlayStore(),
+            store: OverlayStore(loader: LocalRegisterLoader()),
             menuController: AppMenuController(),
             commitExecutor: executor,
             accessController: controller,

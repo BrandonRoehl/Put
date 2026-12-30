@@ -10,9 +10,12 @@ struct SyncOverlayWiringTests {
         let (model, _) = SyncTestFixtures.makeModel(store: store, factory: factory)
         await model.setEnabled(true)
         let transport = try #require(factory.transports.first)
-        let overlay = OverlayStore(store: store)
+        let overlay = OverlayStore(
+            store: store,
+            loader: SwiftDataRegisterLoader(container: store.container)
+        )
         overlay.onStoreMutated = { model.requestRefresh() }
-        overlay.markPresented()
+        await overlay.presentForTesting()
         let base = StorageFixtures.timestamp.addingTimeInterval(100)
 
         let board = try #require(

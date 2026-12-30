@@ -32,7 +32,7 @@ struct OverlayModifierHintsTests {
 
     @Test func heldModifierHintsFollowFlagsWhileOverlayIsOpenAndStopOnClose() async {
         var flags: NSEvent.ModifierFlags = []
-        let overlay = OverlayStore()
+        let overlay = OverlayStore(loader: LocalRegisterLoader())
         let clock = YieldingClipboardClock()
         let controller = makeController(store: overlay, flags: { flags }, clock: clock)
         defer {
@@ -42,6 +42,7 @@ struct OverlayModifierHintsTests {
         }
 
         controller.toggle()
+        await overlay.waitForPendingSummaryLoad()
         #expect(controller.isOpen)
         #expect(!overlay.isQuickPasteModifierHeld)
         #expect(overlay.activePlainTextGlyph == nil)
@@ -70,6 +71,7 @@ struct OverlayModifierHintsTests {
         #expect(!overlay.isQuickPasteModifierHeld)
 
         controller.toggle()
+        await overlay.waitForPendingSummaryLoad()
         #expect(overlay.isQuickPasteModifierHeld)
     }
 }

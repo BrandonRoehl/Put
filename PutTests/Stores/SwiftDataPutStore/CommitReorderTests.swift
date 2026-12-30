@@ -130,7 +130,7 @@ struct CommitReorderTests {
         harness.accessibility.trusted = true
         harness.previousApp.frontmost = true
         let commitTime = base.addingTimeInterval(100)
-        let overlay = OverlayStore(store: store)
+        let overlay = OverlayStore(store: store, loader: SwiftDataRegisterLoader(container: store.container))
 
         let task = harness.coordinator.commit(
             oldest,
@@ -165,16 +165,17 @@ struct CommitReorderTests {
             toastPresenter: FakeToastPresenter(),
             recordOwnWrite: { _ in }
         )
-        let overlay = OverlayStore(store: store)
+        let overlay = OverlayStore(store: store, loader: SwiftDataRegisterLoader(container: store.container))
         let controller = OverlayController(
             store: overlay,
             menuController: AppMenuController(),
             commitExecutor: executor
         )
         overlay.onCommit = { controller.commit($0) }
-        overlay.markPresented()
+        await overlay.presentForTesting()
 
         controller.handleQuickPaste(slot: 2)
+        await overlay.waitForPendingRegisterAction()
         await controller.waitForPendingCommit()
 
         #expect(pasteboard.writtenSnapshots == [.plainText("Oldest")])
@@ -297,7 +298,7 @@ struct CommitReorderTests {
             toastPresenter: FakeToastPresenter(),
             recordOwnWrite: { _ in }
         )
-        let overlayStore = OverlayStore(store: store)
+        let overlayStore = OverlayStore(store: store, loader: SwiftDataRegisterLoader(container: store.container))
         let controller = OverlayController(
             store: overlayStore,
             menuController: AppMenuController(),
@@ -327,7 +328,7 @@ struct CommitReorderTests {
             toastPresenter: FakeToastPresenter(),
             recordOwnWrite: { _ in }
         )
-        let overlayStore = OverlayStore(store: store)
+        let overlayStore = OverlayStore(store: store, loader: SwiftDataRegisterLoader(container: store.container))
         let controller = OverlayController(
             store: overlayStore,
             menuController: AppMenuController(),

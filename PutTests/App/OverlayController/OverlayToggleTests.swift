@@ -14,7 +14,7 @@ struct OverlayToggleTests {
             recordOwnWrite: { _ in }
         )
         return OverlayController(
-            store: OverlayStore(),
+            store: OverlayStore(loader: LocalRegisterLoader()),
             menuController: AppMenuController(),
             commitExecutor: executor,
             now: now

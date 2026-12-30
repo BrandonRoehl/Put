@@ -47,13 +47,16 @@ struct QuickPasteTests {
         return store
     }
 
-    private func saveText(
-        _ text: String,
-        at time: TimeInterval,
-        in store: SwiftDataPutStore
-    ) throws -> RegisterSnapshot {
+    private func makeOverlay(store: SwiftDataPutStore) -> OverlayStore {
+        OverlayStore(
+            store: store,
+            loader: SwiftDataRegisterLoader(container: store.container)
+        )
+    }
+
+    private func textRegister(_ text: String, at time: TimeInterval) -> RegisterSnapshot {
         let date = base.addingTimeInterval(time)
-        let register = RegisterSnapshot(
+        return RegisterSnapshot(
             id: UUID(),
             putboardID: historyID,
             kind: .text,
@@ -63,8 +66,6 @@ struct QuickPasteTests {
             entryTime: date,
             updatedAt: date
         )
-        try store.saveRegister(register)
-        return register
     }
 
     private func makeController(
@@ -140,7 +141,7 @@ struct QuickPasteTests {
 
     @Test func controllerModifierChangeWhileClosedDoesNotRegister() {
         let registrar = FakeHotKeyRegistrar()
-        let overlay = OverlayStore()
+        let overlay = OverlayStore(loader: LocalRegisterLoader())
         let controller = makeController(
             store: overlay,
             flags: { [] },
@@ -153,16 +154,16 @@ struct QuickPasteTests {
         #expect(overlay.quickPasteModifier == .option)
     }
 
-    @Test func quickPasteSlotsRenumberOverFilteredListAndOutOfRangeNoOps() throws {
-        let store = try makeStore()
-        let newest = try saveText("Alpha One", at: 10, in: store)
-        _ = try saveText("Beta", at: 9, in: store)
-        let oldest = try saveText("Alphabet", at: 8, in: store)
+    @Test func quickPasteSlotsRenumberOverFilteredListAndOutOfRangeNoOps() async throws {
+        let newest = textRegister("Alpha One", at: 10)
+        let beta = textRegister("Beta", at: 9)
+        let oldest = textRegister("Alphabet", at: 8)
+        let loader = LocalRegisterLoader(registers: [newest, beta, oldest])
 
         var committed: [UUID] = []
-        let overlay = OverlayStore(store: store) { committed.append($0.id) }
-        overlay.markPresented()
-        overlay.searchQuery = "alpha"
+        let overlay = OverlayStore(loader: loader) { committed.append($0.id) }
+        await overlay.presentForTesting()
+        await overlay.updateSearchForTesting("alpha")
 
         #expect(overlay.visibleRegisters.map(\.id) == [newest.id, oldest.id])
         #expect(overlay.visibleRegister(atQuickPasteSlot: 1)?.id == newest.id)
@@ -171,15 +172,15 @@ struct QuickPasteTests {
         #expect(overlay.visibleRegister(atQuickPasteSlot: 0) == nil)
         #expect(overlay.visibleRegister(atQuickPasteSlot: 10) == nil)
 
-        #expect(overlay.quickPaste(slot: 2)?.id == oldest.id)
+        #expect(await overlay.quickPasteLazily(slot: 2)?.id == oldest.id)
         #expect(committed == [oldest.id])
-        #expect(overlay.quickPaste(slot: 3) == nil)
-        #expect(overlay.quickPaste(slot: 0) == nil)
-        #expect(overlay.quickPaste(slot: 10) == nil)
+        #expect(await overlay.quickPasteLazily(slot: 3) == nil)
+        #expect(await overlay.quickPasteLazily(slot: 0) == nil)
+        #expect(await overlay.quickPasteLazily(slot: 10) == nil)
         #expect(committed == [oldest.id])
 
-        overlay.searchQuery = "missing"
-        #expect(overlay.quickPaste(slot: 1) == nil)
+        await overlay.updateSearchForTesting("missing")
+        #expect(await overlay.quickPasteLazily(slot: 1) == nil)
         #expect(committed == [oldest.id])
     }
 
@@ -212,32 +213,35 @@ struct QuickPasteTests {
 
         var flags: NSEvent.ModifierFlags = [.command]
         let pasteboard = FakePasteboard()
-        let overlay = OverlayStore(store: store)
+        let overlay = makeOverlay(store: store)
         let controller = makeController(
             store: overlay,
             flags: { flags },
             pasteboard: pasteboard
         )
         overlay.onCommit = { controller.commit($0) }
-        overlay.markPresented()
-        overlay.searchQuery = "hello"
+        await overlay.presentForTesting()
+        await overlay.updateSearchForTesting("hello")
         controller.handleQuickPaste(slot: 1)
+        await overlay.waitForPendingRegisterAction()
         await controller.waitForPendingCommit()
         #expect(pasteboard.writtenSnapshots.last == richSnapshot)
 
-        overlay.markPresented()
-        overlay.searchQuery = "hello"
+        await overlay.presentForTesting()
+        await overlay.updateSearchForTesting("hello")
         flags = [.command, .shift]
         controller.handleQuickPaste(slot: 1)
+        await overlay.waitForPendingRegisterAction()
         await controller.waitForPendingCommit()
         #expect(pasteboard.writtenSnapshots.last == .plainText("Hello rich"))
 
-        overlay.markPresented()
-        overlay.searchQuery = "hello"
+        await overlay.presentForTesting()
+        await overlay.updateSearchForTesting("hello")
         #expect(!overlay.alwaysPastePlainText)
         overlay.alwaysPastePlainText = true
         flags = [.command]
         controller.handleQuickPaste(slot: 1)
+        await overlay.waitForPendingRegisterAction()
         await controller.waitForPendingCommit()
         #expect(pasteboard.writtenSnapshots.last == .plainText("Hello rich"))
     }
@@ -256,22 +260,27 @@ struct QuickPasteTests {
         var committed: [UUID] = []
         let overlay = OverlayStore(
             store: harness.store,
-            fileReferences: harness.fileReferences
+            fileReferences: harness.fileReferences,
+            loader: SwiftDataRegisterLoader(
+                container: (harness.store as! SwiftDataPutStore).container,
+                fileReferences: harness.fileReferences
+            )
         )
         overlay.onCommit = { committed.append($0.id) }
-        overlay.markPresented()
-        #expect(overlay.quickPaste(slot: 1) == nil)
+        await overlay.presentForTesting()
+        #expect(await overlay.quickPasteLazily(slot: 1) == nil)
+        overlay.quickPaste(slot: 1)
+        await overlay.waitForPendingRegisterAction()
         #expect(committed.isEmpty)
         #expect(overlay.registers.first?.id == registerID)
     }
 
-    @Test func quickPasteBadgesAndPlainTextGlyphFollowHeldModifiers() throws {
-        let store = try makeStore()
-        for index in 0..<10 {
-            _ = try saveText("Register \(index)", at: TimeInterval(index), in: store)
+    @Test func quickPasteBadgesAndPlainTextGlyphFollowHeldModifiers() async throws {
+        let registers = (0..<10).map { index in
+            textRegister("Register \(index)", at: TimeInterval(index))
         }
-        let overlay = OverlayStore(store: store)
-        overlay.markPresented()
+        let overlay = OverlayStore(loader: LocalRegisterLoader(registers: registers))
+        await overlay.presentForTesting()
 
         #expect(overlay.quickPasteModifier == .command)
         #expect(overlay.quickPasteBadge(for: 1) == nil)

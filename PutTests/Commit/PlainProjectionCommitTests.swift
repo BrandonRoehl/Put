@@ -158,7 +158,7 @@ struct PlainProjectionCommitTests {
             toastPresenter: presenter,
             recordOwnWrite: { _ in }
         )
-        let store = OverlayStore()
+        let store = OverlayStore(loader: LocalRegisterLoader())
         var flags: NSEvent.ModifierFlags = []
         let controller = OverlayController(
             store: store,

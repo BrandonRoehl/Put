@@ -64,16 +64,11 @@ extension OverlayStore {
         selectionRemoved: Bool
     ) {
         dismissPreview()
-        if usesLazyLoading {
-            scheduleLazyReload(
-                completion: .restoreSelection(
-                    previousIndex: previousIndex,
-                    selectionRemoved: selectionRemoved
-                )
+        scheduleLazyReload(
+            completion: .restoreSelection(
+                previousIndex: previousIndex,
+                selectionRemoved: selectionRemoved
             )
-            return
-        }
-        loadRegisters()
-        restoreSelection(afterMutatingAt: previousIndex, selectionRemoved: selectionRemoved)
+        )
     }
 }

@@ -384,7 +384,7 @@ struct CommitPlanPreparationTests {
         harness.accessibility.trusted = true
         harness.previousApp.frontmost = true
         let controller = OverlayController(
-            store: OverlayStore(),
+            store: OverlayStore(loader: LocalRegisterLoader()),
             menuController: AppMenuController(),
             commitExecutor: harness.commitExecutor,
             directPaste: harness.coordinator,

@@ -25,12 +25,15 @@ struct OverlayStoreTests {
         return store
     }
 
-    @Test func presentSelectsFirstNewestEnteredAndDismissClearsSelection() throws {
+    @Test func presentSelectsFirstNewestEnteredAndDismissClearsSelection() async throws {
         let store = try makeStoreWithRegisters()
         var committed: [String] = []
-        let overlayStore = OverlayStore(store: store) { committed.append($0.text ?? "") }
+        let overlayStore = OverlayStore(
+            store: store,
+            loader: SwiftDataRegisterLoader(container: store.container)
+        ) { committed.append($0.text ?? "") }
 
-        overlayStore.markPresented()
+        await overlayStore.presentForTesting()
         #expect(overlayStore.isPresented)
         #expect(overlayStore.registers.map(\.text) == ["Newest", "Middle", "Oldest"])
         #expect(overlayStore.selectedRegister?.text == "Newest")
@@ -48,10 +51,12 @@ struct OverlayStoreTests {
         #expect(overlayStore.selectedRegister?.text == "Newest")
 
         overlayStore.commitSelected()
+        await overlayStore.waitForPendingRegisterAction()
         #expect(committed == ["Newest"])
 
         let oldestID = try #require(overlayStore.registers.last?.id)
         overlayStore.commit(registerID: oldestID)
+        await overlayStore.waitForPendingRegisterAction()
         #expect(committed == ["Newest", "Oldest"])
 
         overlayStore.markDismissed()
@@ -60,16 +65,20 @@ struct OverlayStoreTests {
         #expect(overlayStore.selectedRegister == nil)
 
         overlayStore.commitSelected()
+        await overlayStore.waitForPendingRegisterAction()
         #expect(committed.count == 2)
 
-        overlayStore.markPresented()
+        await overlayStore.presentForTesting()
         #expect(overlayStore.selectedRegister?.text == "Newest")
     }
 
-    @Test func reloadPreservesSelectionWhileRegisterExistsAndFallsBackWhenDeleted() throws {
+    @Test func reloadPreservesSelectionWhileRegisterExistsAndFallsBackWhenDeleted() async throws {
         let store = try makeStoreWithRegisters()
-        let overlayStore = OverlayStore(store: store)
-        overlayStore.markPresented()
+        let overlayStore = OverlayStore(
+            store: store,
+            loader: SwiftDataRegisterLoader(container: store.container)
+        )
+        await overlayStore.presentForTesting()
         let middleID = overlayStore.registers[1].id
         overlayStore.selectNext()
         #expect(overlayStore.selectedRegisterID == middleID)
@@ -88,19 +97,22 @@ struct OverlayStoreTests {
                 updatedAt: newerTime
             )
         )
-        overlayStore.reloadRegisters()
+        await overlayStore.reloadRegistersForTesting()
         #expect(overlayStore.registers.first?.id == newID)
         #expect(overlayStore.selectedRegisterID == middleID)
 
         try store.deleteRegister(id: middleID)
-        overlayStore.reloadRegisters()
+        await overlayStore.reloadRegistersForTesting()
         #expect(overlayStore.selectedRegisterID == newID)
     }
 
-    @Test func emptyHistoryPresentsEmptyStateWithoutSelection() throws {
+    @Test func emptyHistoryPresentsEmptyStateWithoutSelection() async throws {
         let store = try StorageFixtures.makeStore()
-        let overlayStore = OverlayStore(store: store)
-        overlayStore.markPresented()
+        let overlayStore = OverlayStore(
+            store: store,
+            loader: SwiftDataRegisterLoader(container: store.container)
+        )
+        await overlayStore.presentForTesting()
         #expect(overlayStore.isPresented)
         #expect(overlayStore.registers.isEmpty)
         #expect(overlayStore.selectedRegisterID == nil)
@@ -109,6 +121,7 @@ struct OverlayStoreTests {
         var committed = false
         overlayStore.onCommit = { _ in committed = true }
         overlayStore.commitSelected()
+        await overlayStore.waitForPendingRegisterAction()
         #expect(!committed)
     }
 }

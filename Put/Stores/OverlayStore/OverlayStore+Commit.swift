@@ -21,23 +21,15 @@ extension OverlayStore {
     }
 
     func canCommitSnapshot(_ snapshot: RegisterSnapshot) async -> Bool {
-        guard let loader else {
-            return snapshot.localFileReferences.isEmpty
-        }
-        return await loader.canCommit(snapshot)
+        await loader.canCommit(snapshot)
     }
 
     func commitSelected() {
-        if usesLazyLoading {
-            let generation = beginRegisterAction()
-            let task = Task { [weak self] in
-                await self?.commitSelectedLazily(generation: generation)
-            }
-            retainRegisterActionTask(task, generation: generation)
-            return
+        let generation = beginRegisterAction()
+        let task = Task { [weak self] in
+            await self?.commitSelectedLazily(generation: generation)
         }
-        guard let selectedRegister, canCommit(selectedRegister) else { return }
-        onCommit?(selectedRegister)
+        retainRegisterActionTask(task, generation: generation)
     }
 
     @discardableResult
@@ -64,20 +56,11 @@ extension OverlayStore {
     }
 
     func commit(registerID: UUID) {
-        if usesLazyLoading {
-            let generation = beginRegisterAction()
-            let task = Task { [weak self] in
-                await self?.commitLazily(registerID: registerID, generation: generation)
-            }
-            retainRegisterActionTask(task, generation: generation)
-            return
+        let generation = beginRegisterAction()
+        let task = Task { [weak self] in
+            await self?.commitLazily(registerID: registerID, generation: generation)
         }
-        guard let register = visibleRegisters.first(where: { $0.id == registerID }),
-            canCommit(register)
-        else {
-            return
-        }
-        onCommit?(register)
+        retainRegisterActionTask(task, generation: generation)
     }
 
     @discardableResult
@@ -112,22 +95,12 @@ extension OverlayStore {
 
     @discardableResult
     func quickPaste(slot: Int) -> RegisterSnapshot? {
-        if usesLazyLoading {
-            let generation = beginRegisterAction()
-            let task = Task { [weak self] in
-                await self?.quickPasteLazily(slot: slot, generation: generation)
-            }
-            retainRegisterActionTask(task, generation: generation)
-            return nil
+        let generation = beginRegisterAction()
+        let task = Task { [weak self] in
+            await self?.quickPasteLazily(slot: slot, generation: generation)
         }
-        guard isPresented,
-            let register = visibleRegister(atQuickPasteSlot: slot),
-            canCommit(register)
-        else {
-            return nil
-        }
-        onCommit?(register)
-        return register
+        retainRegisterActionTask(task, generation: generation)
+        return nil
     }
 
     @discardableResult
@@ -198,8 +171,7 @@ extension OverlayStore {
         generation: Int,
         requiresSelection: Bool
     ) async -> RegisterSnapshot? {
-        guard let loader,
-            isCurrentRegisterAction(generation, id: id, requiresSelection: requiresSelection)
+        guard isCurrentRegisterAction(generation, id: id, requiresSelection: requiresSelection)
         else {
             return nil
         }
