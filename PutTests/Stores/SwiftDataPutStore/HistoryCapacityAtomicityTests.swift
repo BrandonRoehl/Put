@@ -9,7 +9,7 @@ private enum CapacitySaveError: Error, Equatable {
 
 struct HistoryCapacityAtomicityTests {
     private let base = StorageFixtures.timestamp
-    private let historyID = PutboardIdentifiers.clipboardHistory
+    private let historyID = RegisterBinIdentifiers.clipboardHistory
 
     private func register(
         text: String,
@@ -18,7 +18,7 @@ struct HistoryCapacityAtomicityTests {
     ) -> RegisterSnapshot {
         RegisterSnapshot(
             id: UUID(),
-            putboardID: boardID,
+            registerBinID: boardID,
             kind: .text,
             text: text,
             isSyncEligible: true,
@@ -33,8 +33,8 @@ struct HistoryCapacityAtomicityTests {
         customCount: Int = 3
     ) throws -> (store: SwiftDataPutStore, customID: UUID) {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
-        let custom = try store.createPutboard(name: "Keep", color: .green, at: base)
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
+        let custom = try store.createRegisterBin(name: "Keep", color: .green, at: base)
         for index in 0..<historyCount {
             try store.saveRegister(
                 register(
@@ -58,11 +58,11 @@ struct HistoryCapacityAtomicityTests {
 
     @Test func loweringCapacityEvictsOldestEntrantsAndPreservesOrderAndCustoms() throws {
         let (store, customID) = try makeStore(historyCount: 105)
-        let customBefore = try store.registers(onPutboard: customID)
+        let customBefore = try store.registers(onRegisterBin: customID)
         let allBefore = try store.registers()
         let expectedEvictedIDs = Set(
             allBefore
-                .filter { $0.putboardID == historyID }
+                .filter { $0.registerBinID == historyID }
                 .sorted { ($0.entryTime ?? .distantPast) > ($1.entryTime ?? .distantPast) }
                 .suffix(5)
                 .map(\.id)
@@ -90,13 +90,13 @@ struct HistoryCapacityAtomicityTests {
         }
         let persisted = try StorageFixtures.persistedRegisters(of: store)
         #expect(persisted == (try store.registers()))
-        #expect(try store.registers(onPutboard: customID) == customBefore)
-        #expect(try store.registers(onPutboard: customID).count == 3)
+        #expect(try store.registers(onRegisterBin: customID) == customBefore)
+        #expect(try store.registers(onRegisterBin: customID).count == 3)
     }
 
-    @Test func equalEntryTimesEvictHighestIdentityAndKeepPutboardOrder() throws {
+    @Test func equalEntryTimesEvictHighestIdentityAndKeepRegisterBinOrder() throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         let ids = (0..<105).map { index in
             UUID(
                 uuidString: String(
@@ -109,7 +109,7 @@ struct HistoryCapacityAtomicityTests {
             try store.saveRegister(
                 RegisterSnapshot(
                     id: id,
-                    putboardID: historyID,
+                    registerBinID: historyID,
                     kind: .text,
                     text: "equal \(index)",
                     isSyncEligible: true,
@@ -132,7 +132,7 @@ struct HistoryCapacityAtomicityTests {
         let (store, customID) = try makeStore(historyCount: 5, customCount: 2)
         try store.setHistoryCapacity(100)
         let registersBefore = try StorageFixtures.persistedRegisters(of: store)
-        let boardsBefore = try StorageFixtures.persistedPutboards(of: store)
+        let boardsBefore = try StorageFixtures.persistedRegisterBins(of: store)
 
         try store.setHistoryCapacity(1_000)
 
@@ -144,15 +144,15 @@ struct HistoryCapacityAtomicityTests {
             ) == "1000"
         )
         #expect(try StorageFixtures.persistedRegisters(of: store) == registersBefore)
-        #expect(try StorageFixtures.persistedPutboards(of: store) == boardsBefore)
-        #expect(try store.registers(onPutboard: customID).count == 2)
+        #expect(try StorageFixtures.persistedRegisterBins(of: store) == boardsBefore)
+        #expect(try store.registers(onRegisterBin: customID).count == 2)
     }
 
     @Test func invalidCapacityLeavesPreviousCapacityAndAllStateUnchanged() throws {
         let (store, _) = try makeStore(historyCount: 105)
         try store.setHistoryCapacity(100)
         let registersBefore = try StorageFixtures.persistedRegisters(of: store)
-        let boardsBefore = try StorageFixtures.persistedPutboards(of: store)
+        let boardsBefore = try StorageFixtures.persistedRegisterBins(of: store)
         let settingBefore = try StorageFixtures.persistedSetting(
             forKey: HistoryCapacity.settingKey,
             of: store
@@ -170,14 +170,14 @@ struct HistoryCapacityAtomicityTests {
             ) == settingBefore
         )
         #expect(try StorageFixtures.persistedRegisters(of: store) == registersBefore)
-        #expect(try StorageFixtures.persistedPutboards(of: store) == boardsBefore)
+        #expect(try StorageFixtures.persistedRegisterBins(of: store) == boardsBefore)
         #expect(try store.registers() == registersBefore)
     }
 
     @Test func failedLoweringRollsBackSettingAndStagedEvictions() throws {
         let (store, customID) = try makeStore(historyCount: 105)
         let registersBefore = try StorageFixtures.persistedRegisters(of: store)
-        let boardsBefore = try StorageFixtures.persistedPutboards(of: store)
+        let boardsBefore = try StorageFixtures.persistedRegisterBins(of: store)
         let settingBefore = try StorageFixtures.persistedSetting(
             forKey: HistoryCapacity.settingKey,
             of: store
@@ -198,13 +198,13 @@ struct HistoryCapacityAtomicityTests {
             ) == settingBefore
         )
         #expect(try StorageFixtures.persistedRegisters(of: store) == registersBefore)
-        #expect(try StorageFixtures.persistedPutboards(of: store) == boardsBefore)
+        #expect(try StorageFixtures.persistedRegisterBins(of: store) == boardsBefore)
         #expect(try store.registers() == registersBefore)
         let history = try store.clipboardHistoryRegisters()
         #expect(history.count == 105)
         #expect(history.first?.text == "history 104")
         #expect(history.last?.text == "history 0")
-        #expect(try store.registers(onPutboard: customID).count == 3)
+        #expect(try store.registers(onRegisterBin: customID).count == 3)
     }
 
     @Test func failedRaisingRollsBackStagedCapacitySetting() throws {
@@ -245,7 +245,7 @@ struct HistoryCapacityAtomicityTests {
     @Test func explicitTrimAndLocalAdmissionKeepSingleEvictionOrder() throws {
         let (store, customID) = try makeStore(historyCount: 105)
         try store.setHistoryCapacity(100)
-        let boardsBefore = try StorageFixtures.persistedPutboards(of: store)
+        let boardsBefore = try StorageFixtures.persistedRegisterBins(of: store)
 
         #expect(try store.trimClipboardHistory(at: base).isEmpty)
         #expect(try store.clipboardHistoryRegisters().count == 100)
@@ -261,8 +261,8 @@ struct HistoryCapacityAtomicityTests {
         #expect(history.count == 100)
         #expect(history.first?.id == newest.id)
         #expect(history.last?.text == "history 6")
-        #expect(try store.registers(onPutboard: customID).count == 3)
-        #expect(try StorageFixtures.persistedPutboards(of: store) == boardsBefore)
+        #expect(try store.registers(onRegisterBin: customID).count == 3)
+        #expect(try StorageFixtures.persistedRegisterBins(of: store) == boardsBefore)
         #expect(try StorageFixtures.persistedRegisters(of: store) == (try store.registers()))
     }
 }

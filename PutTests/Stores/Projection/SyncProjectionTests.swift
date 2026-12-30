@@ -13,7 +13,7 @@ private final class FakeProjectionTransport: ProjectionTransport {
     }
 
     func currentSnapshot() throws -> ProjectionSnapshot {
-        uploads.last ?? ProjectionSnapshot(putboards: [], registers: [])
+        uploads.last ?? ProjectionSnapshot(registerBins: [], registers: [])
     }
 
     func stop() {
@@ -53,8 +53,8 @@ struct SyncProjectionTests {
         let initial = try #require(first.uploads.last)
         #expect(initial == (try store.projectionSnapshot()))
         #expect(
-            initial.putboards.map(\.id) == [
-                PutboardIdentifiers.clipboardHistory,
+            initial.registerBins.map(\.id) == [
+                RegisterBinIdentifiers.clipboardHistory,
                 StorageFixtures.customBoardID,
             ]
         )
@@ -80,11 +80,11 @@ struct SyncProjectionTests {
         #expect(try controller.projectedSnapshot() == nil)
 
         let newRegisterID = UUID()
-        try store.savePutboard(
-            PutboardSnapshot(
+        try store.saveRegisterBin(
+            RegisterBinSnapshot(
                 id: StorageFixtures.customBoardID,
                 name: "Work Updated",
-                colorName: PutboardPalette.blue.rawValue,
+                colorName: RegisterBinPalette.blue.rawValue,
                 orderIndex: 1,
                 updatedAt: StorageFixtures.timestamp.addingTimeInterval(1)
             )
@@ -93,7 +93,7 @@ struct SyncProjectionTests {
         try store.saveRegister(
             RegisterSnapshot(
                 id: newRegisterID,
-                putboardID: StorageFixtures.customBoardID,
+                registerBinID: StorageFixtures.customBoardID,
                 kind: .text,
                 text: "captured while disabled",
                 isSyncEligible: true,
@@ -105,7 +105,7 @@ struct SyncProjectionTests {
         try await controller.refreshFromStore()
         #expect(first.uploads.count == 2)
         #expect(store.container === canonicalContainer)
-        #expect(try store.putboard(id: StorageFixtures.customBoardID)?.name == "Work Updated")
+        #expect(try store.registerBin(id: StorageFixtures.customBoardID)?.name == "Work Updated")
         #expect(try store.register(id: StorageFixtures.historyRegisterID) == nil)
         #expect(try store.register(id: newRegisterID)?.text == "captured while disabled")
         #expect(try store.register(id: StorageFixtures.localOnlyRegisterID) != nil)
@@ -116,14 +116,14 @@ struct SyncProjectionTests {
         let second = factory.transports[1]
         #expect(second.uploads.count == 1)
         let projected = try #require(second.uploads.last)
-        let customBoard = projected.putboards.first { $0.id == StorageFixtures.customBoardID }
+        let customBoard = projected.registerBins.first { $0.id == StorageFixtures.customBoardID }
         #expect(customBoard?.name == "Work Updated")
         #expect(!projected.registers.contains { $0.id == StorageFixtures.historyRegisterID })
         #expect(
             projected.registers.contains {
                 $0.id == newRegisterID
                     && $0.text == "captured while disabled"
-                    && $0.putboardID == StorageFixtures.customBoardID
+                    && $0.registerBinID == StorageFixtures.customBoardID
             }
         )
         #expect(projected.registers.contains { $0.id == StorageFixtures.customRegisterID })

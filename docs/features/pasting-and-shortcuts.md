@@ -12,7 +12,7 @@ shortcuts below are Put’s global keyboard shortcuts.
 - Plain-text commit shows no extra badge; behavior is otherwise identical.
 - Esc and click-outside dismiss without committing.
 - An explicit commit may write its payload while background pasteboard capture is paused by privacy settings (see `permissions-and-status.md`).
-- After a commit write succeeds, the committed Register moves to the front of its current Putboard by refreshing its entry time; capture time is unchanged. This applies to every commit path and every Putboard, and the refreshed entry time syncs like a move.
+- After a commit write succeeds, the committed Register moves to the front of its current Register Bin by refreshing its entry time; capture time is unchanged. This applies to every commit path and every Register Bin, and the refreshed entry time syncs like a move.
 
 ## Direct Paste (supported builds, permission granted)
 
@@ -37,17 +37,17 @@ shortcuts below are Put’s global keyboard shortcuts.
 
 ## Global shortcuts
 
-Activate Put and Show next/previous Putboard are registered with Carbon `RegisterEventHotKey` at launch, so no Input Monitoring or Accessibility permission is needed and they work sandboxed in the Mac App Store build. Defaults:
+Activate Put and Show next/previous Register Bin are registered with Carbon `RegisterEventHotKey` at launch, so no Input Monitoring or Accessibility permission is needed and they work sandboxed in the Mac App Store build. Defaults:
 
 | Action | Default |
 | --- | --- |
 | Activate Put | ⇧⌘V |
-| Show next Putboard | ⌘] |
-| Show previous Putboard | ⌘[ |
+| Show next Register Bin | ⌘] |
+| Show previous Register Bin | ⌘[ |
 | Quick Paste | ⌘ + 1…9 |
 | Plain Text Mode | ⇧ (held while committing) |
 
-- Activate Put toggles the Putboard overlay from any app.
-- Quick Paste digit hotkeys register only while the Putboard overlay is open and unregister when it closes. They never consume ⌘1…⌘9 (or configured equivalents) in another app while the overlay is closed.
+- Activate Put toggles the Register Bin overlay from any app.
+- Quick Paste digit hotkeys register only while the Register Bin overlay is open and unregister when it closes. They never consume ⌘1…⌘9 (or configured equivalents) in another app while the overlay is closed.
 - Plain Text Mode is read from the held modifier during a commit; it is not a standalone global hotkey.
 - All bindings live in Settings → Shortcuts and are rebindable; clearing hotkeys removes the global binding (menu bar icon still opens the overlay).

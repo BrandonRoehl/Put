@@ -13,7 +13,7 @@ struct SyncIdentityIndexingTests {
         let duplicateID = UUID()
         let register = ProjectedRegisterSnapshot(
             id: duplicateID,
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: .text,
             text: "first",
             captureTime: base,
@@ -23,7 +23,7 @@ struct SyncIdentityIndexingTests {
         var second = register
         second.text = "different content with same identity"
         let remote = ProjectionSnapshot(
-            putboards: try store.putboards(),
+            registerBins: try store.registerBins(),
             registers: [register, second],
             historyCapacity: 100
         )
@@ -39,29 +39,29 @@ struct SyncIdentityIndexingTests {
         #expect(try store.registers() == original)
     }
 
-    @Test func duplicateRemotePutboardIdentityIsRejectedBeforeMutationOrUpload() async throws {
+    @Test func duplicateRemoteRegisterBinIdentityIsRejectedBeforeMutationOrUpload() async throws {
         let store = try StorageFixtures.makeStore()
         try StorageFixtures.seed(store)
         let original = try store.registers()
         let duplicateID = UUID()
-        let board = PutboardSnapshot(
+        let board = RegisterBinSnapshot(
             id: duplicateID,
             name: "First",
-            colorName: PutboardPalette.blue.rawValue,
+            colorName: RegisterBinPalette.blue.rawValue,
             orderIndex: 1,
             updatedAt: base
         )
         var second = board
         second.name = "Second with same identity"
         let remote = ProjectionSnapshot(
-            putboards: [board, second],
+            registerBins: [board, second],
             registers: [],
             historyCapacity: 100
         )
         let transport = SyncTestTransport(remoteSnapshot: remote)
         let controller = SyncProjectionController(store: store) { transport }
 
-        await #expect(throws: ProjectionSyncError.duplicatePutboardIdentity(duplicateID)) {
+        await #expect(throws: ProjectionSyncError.duplicateRegisterBinIdentity(duplicateID)) {
             try await controller.setEnabled(true)
         }
         #expect(!controller.isEnabled)
@@ -72,7 +72,7 @@ struct SyncIdentityIndexingTests {
 
     @Test func indexedMergePreservesLocalRemoteAndDeletionDecisions() async throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         let transport = SyncTestTransport()
         let controller = SyncProjectionController(store: store) { transport }
         let ids = (0..<6).map { _ in UUID() }
@@ -88,7 +88,7 @@ struct SyncIdentityIndexingTests {
             try store.saveRegister(
                 RegisterSnapshot(
                     id: id,
-                    putboardID: PutboardIdentifiers.clipboardHistory,
+                    registerBinID: RegisterBinIdentifiers.clipboardHistory,
                     kind: .text,
                     text: "baseline-\(id.uuidString)",
                     isSyncEligible: true,
@@ -105,7 +105,7 @@ struct SyncIdentityIndexingTests {
             try store.saveRegister(
                 RegisterSnapshot(
                     id: id,
-                    putboardID: PutboardIdentifiers.clipboardHistory,
+                    registerBinID: RegisterBinIdentifiers.clipboardHistory,
                     kind: .text,
                     text: "baseline-\(id.uuidString)",
                     isSyncEligible: true,
@@ -119,7 +119,7 @@ struct SyncIdentityIndexingTests {
         try store.saveRegister(
             RegisterSnapshot(
                 id: remoteDeletedID,
-                putboardID: PutboardIdentifiers.clipboardHistory,
+                registerBinID: RegisterBinIdentifiers.clipboardHistory,
                 kind: .text,
                 text: "baseline-\(remoteDeletedID.uuidString)",
                 isSyncEligible: true,
@@ -131,7 +131,7 @@ struct SyncIdentityIndexingTests {
         try store.saveRegister(
             RegisterSnapshot(
                 id: localNewID,
-                putboardID: PutboardIdentifiers.clipboardHistory,
+                registerBinID: RegisterBinIdentifiers.clipboardHistory,
                 kind: .text,
                 text: "local new",
                 isSyncEligible: true,
@@ -159,7 +159,7 @@ struct SyncIdentityIndexingTests {
         remote.registers.append(
             ProjectedRegisterSnapshot(
                 id: remoteNewID,
-                putboardID: PutboardIdentifiers.clipboardHistory,
+                registerBinID: RegisterBinIdentifiers.clipboardHistory,
                 kind: .text,
                 text: "remote new",
                 captureTime: base.addingTimeInterval(40),

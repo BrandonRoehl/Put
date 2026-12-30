@@ -8,14 +8,14 @@ final class PutIntentService {
     nonisolated static let maximumSearchLimit = 50
 
     let store: any PutStore
-    let access: any PutboardAccessProviding
+    let access: any RegisterBinAccessProviding
     let now: () -> Date
     /// Called after a successful intent mutation so shared app refresh hooks run.
     var onStoreMutated: (() -> Void)?
 
     init(
         store: any PutStore,
-        access: any PutboardAccessProviding = LockedPutboardAccessProvider(),
+        access: any RegisterBinAccessProviding = LockedRegisterBinAccessProvider(),
         now: @escaping () -> Date = { Date() }
     ) {
         self.store = store
@@ -28,10 +28,10 @@ final class PutIntentService {
         onStoreMutated?()
     }
 
-    /// Accessible Putboards in Putboard order.
-    func accessiblePutboards() throws -> [PutboardSnapshot] {
+    /// Accessible RegisterBins in RegisterBin order.
+    func accessibleRegisterBins() throws -> [RegisterBinSnapshot] {
         do {
-            return try access.accessiblePutboards(in: store)
+            return try access.accessibleRegisterBins(in: store)
         } catch let error as PutIntentError {
             throw error
         } catch {
@@ -39,14 +39,14 @@ final class PutIntentService {
         }
     }
 
-    /// Resolves one accessible Putboard, distinguishing missing from locked.
-    func accessiblePutboard(id: UUID) throws -> PutboardSnapshot {
+    /// Resolves one accessible RegisterBin, distinguishing missing from locked.
+    func accessibleRegisterBin(id: UUID) throws -> RegisterBinSnapshot {
         do {
-            guard let board = try store.putboard(id: id) else {
-                throw PutIntentError.putboardNotFound(id)
+            guard let board = try store.registerBin(id: id) else {
+                throw PutIntentError.registerBinNotFound(id)
             }
-            guard try access.isPutboardAccessible(id, in: store) else {
-                throw PutIntentError.putboardInaccessible(id)
+            guard try access.isRegisterBinAccessible(id, in: store) else {
+                throw PutIntentError.registerBinInaccessible(id)
             }
             return board
         } catch let error as PutIntentError {
@@ -56,12 +56,12 @@ final class PutIntentService {
         }
     }
 
-    /// Resolves an accessible Register by stable ID; locked Putboards are excluded.
+    /// Resolves an accessible Register by stable ID; locked RegisterBins are excluded.
     func accessibleRegister(id: UUID) throws -> RegisterSnapshot? {
         do {
             guard let register = try store.register(id: id) else { return nil }
-            guard let ownerID = register.putboardID,
-                try access.isPutboardAccessible(ownerID, in: store)
+            guard let ownerID = register.registerBinID,
+                try access.isRegisterBinAccessible(ownerID, in: store)
             else {
                 return nil
             }
@@ -73,20 +73,20 @@ final class PutIntentService {
         }
     }
 
-    /// Newest accessible Register, optionally filtered by kind and Putboard.
+    /// Newest accessible Register, optionally filtered by kind and RegisterBin.
     ///
-    /// Highest `entryTime` wins; deterministic ties break by Putboard order and
-    /// then `id.uuidString` ascending. A requested Putboard is validated first so a
-    /// missing or locked Putboard surfaces an error instead of falling back.
+    /// Highest `entryTime` wins; deterministic ties break by RegisterBin order and
+    /// then `id.uuidString` ascending. A requested RegisterBin is validated first so a
+    /// missing or locked RegisterBin surfaces an error instead of falling back.
     func latestRegister(
         kind: RegisterKind? = nil,
-        putboardID: UUID? = nil
+        registerBinID: UUID? = nil
     ) async throws -> RegisterSnapshot? {
-        let boards: [PutboardSnapshot]
-        if let putboardID {
-            boards = [try accessiblePutboard(id: putboardID)]
+        let boards: [RegisterBinSnapshot]
+        if let registerBinID {
+            boards = [try accessibleRegisterBin(id: registerBinID)]
         } else {
-            boards = try accessiblePutboards()
+            boards = try accessibleRegisterBins()
         }
         guard !boards.isEmpty else { return nil }
 
@@ -98,25 +98,25 @@ final class PutIntentService {
         return matches.first
     }
 
-    /// Moves an accessible Register to an accessible Putboard using the canonical
+    /// Moves an accessible Register to an accessible RegisterBin using the canonical
     /// store move operation: entry time refreshes, capture time is preserved,
-    /// Clipboard History capacity is enforced, and moving to the same Putboard is
+    /// Clipboard History capacity is enforced, and moving to the same RegisterBin is
     /// idempotent success. Refresh hooks run only after a successful move.
     @discardableResult
     func moveRegister(
         id: UUID,
-        toPutboard destinationID: UUID,
+        toRegisterBin destinationID: UUID,
         at date: Date
     ) throws -> RegisterSnapshot {
         guard let register = try accessibleRegister(id: id) else {
             throw PutIntentError.registerNotFound(id)
         }
-        _ = try accessiblePutboard(id: destinationID)
+        _ = try accessibleRegisterBin(id: destinationID)
         let moved: RegisterSnapshot?
         do {
             moved = try store.moveRegister(
                 id: register.id,
-                toPutboard: destinationID,
+                toRegisterBin: destinationID,
                 at: date
             )
         } catch let error as PutIntentError {
@@ -125,8 +125,8 @@ final class PutIntentService {
             switch error {
             case .registerNotFound(let missingID):
                 throw PutIntentError.registerNotFound(missingID)
-            case .putboardNotFound(let missingID):
-                throw PutIntentError.putboardNotFound(missingID)
+            case .registerBinNotFound(let missingID):
+                throw PutIntentError.registerBinNotFound(missingID)
             case .invalidHistoryCapacity:
                 throw PutIntentError.storageFailure
             }
@@ -143,7 +143,7 @@ final class PutIntentService {
     /// Accessible Registers matching the existing case- and diacritic-insensitive
     /// search semantics, in the same deterministic newest-first order as `latestRegister`.
     func matchingRegisters(matching query: String) async throws -> [RegisterSnapshot] {
-        let boards = try accessiblePutboards()
+        let boards = try accessibleRegisterBins()
         guard !boards.isEmpty else { return [] }
         return try await accessibleMatches(
             boards: boards,
@@ -155,20 +155,20 @@ final class PutIntentService {
     /// Searches accessible Registers with the existing searchable-text rules.
     ///
     /// Results keep the deterministic newest-entered order: entry time descending,
-    /// then Putboard order, then stable ID ascending. A requested Putboard is
-    /// validated first so missing or locked Putboards surface a clear error instead
+    /// then RegisterBin order, then stable ID ascending. A requested RegisterBin is
+    /// validated first so missing or locked RegisterBins surface a clear error instead
     /// of silently falling back. The limit defaults to 10 and is bounded to 0...50.
     func searchRegisters(
         query: String,
         kind: RegisterKind? = nil,
-        putboardID: UUID? = nil,
+        registerBinID: UUID? = nil,
         limit: Int = PutIntentService.defaultSearchLimit
     ) async throws -> [RegisterSnapshot] {
-        let boards: [PutboardSnapshot]
-        if let putboardID {
-            boards = [try accessiblePutboard(id: putboardID)]
+        let boards: [RegisterBinSnapshot]
+        if let registerBinID {
+            boards = [try accessibleRegisterBin(id: registerBinID)]
         } else {
-            boards = try accessiblePutboards()
+            boards = try accessibleRegisterBins()
         }
         let boundedLimit = min(max(limit, 0), Self.maximumSearchLimit)
         guard !boards.isEmpty, boundedLimit > 0 else { return [] }
@@ -183,43 +183,43 @@ final class PutIntentService {
 
     /// Creates a sync-eligible Text Register through canonical admission.
     ///
-    /// Blank or whitespace-only text is rejected. The target Putboard defaults to
+    /// Blank or whitespace-only text is rejected. The target RegisterBin defaults to
     /// Clipboard History; Clipboard History capacity eviction applies on save.
     func createTextRegister(
         text: String,
-        putboardID: UUID? = nil
+        registerBinID: UUID? = nil
     ) throws -> RegisterSnapshot {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw PutIntentError.blankText
         }
-        let target = try createTargetPutboard(id: putboardID)
+        let target = try createTargetRegisterBin(id: registerBinID)
         let snapshot = PasteboardSnapshot.plainText(text)
         return try createRegister(
             kind: .text,
             text: text,
             snapshot: snapshot,
-            putboard: target
+            registerBin: target
         )
     }
 
     /// Creates a sync-eligible Link Register from an absolute URL with a scheme.
     func createLinkRegister(
         url: URL,
-        putboardID: UUID? = nil
+        registerBinID: UUID? = nil
     ) throws -> RegisterSnapshot {
-        try createLinkRegister(urlString: url.absoluteString, putboardID: putboardID)
+        try createLinkRegister(urlString: url.absoluteString, registerBinID: registerBinID)
     }
 
     /// Creates a sync-eligible Link Register from URL text after strict validation.
     ///
     /// Blank, relative, file, and malformed/unsupported URLs are rejected. The
-    /// target Putboard defaults to Clipboard History.
+    /// target RegisterBin defaults to Clipboard History.
     func createLinkRegister(
         urlString: String,
-        putboardID: UUID? = nil
+        registerBinID: UUID? = nil
     ) throws -> RegisterSnapshot {
         let validatedURLString = try Self.validatedLinkURLString(urlString)
-        let target = try createTargetPutboard(id: putboardID)
+        let target = try createTargetRegisterBin(id: registerBinID)
         let snapshot = PasteboardSnapshot(
             items: [
                 PasteboardItemSnapshot(
@@ -236,19 +236,19 @@ final class PutIntentService {
             kind: .link,
             text: validatedURLString,
             snapshot: snapshot,
-            putboard: target
+            registerBin: target
         )
     }
 
-    private func createTargetPutboard(id: UUID?) throws -> PutboardSnapshot {
-        try accessiblePutboard(id: id ?? PutboardIdentifiers.clipboardHistory)
+    private func createTargetRegisterBin(id: UUID?) throws -> RegisterBinSnapshot {
+        try accessibleRegisterBin(id: id ?? RegisterBinIdentifiers.clipboardHistory)
     }
 
     private func createRegister(
         kind: RegisterKind,
         text: String,
         snapshot: PasteboardSnapshot,
-        putboard: PutboardSnapshot
+        registerBin: RegisterBinSnapshot
     ) throws -> RegisterSnapshot {
         let snapshotPayload: Data
         do {
@@ -259,7 +259,7 @@ final class PutIntentService {
         let timestamp = now()
         let register = RegisterSnapshot(
             id: UUID(),
-            putboardID: putboard.id,
+            registerBinID: registerBin.id,
             kind: kind,
             text: text,
             snapshotPayload: snapshotPayload,
@@ -299,7 +299,7 @@ final class PutIntentService {
     }
 
     private func accessibleMatches(
-        boards: [PutboardSnapshot],
+        boards: [RegisterBinSnapshot],
         kind: RegisterKind?,
         matching query: String = "",
         limit: Int = .max
@@ -318,9 +318,9 @@ final class PutIntentService {
             throw PutIntentError.storageFailure
         }
         try Task.checkCancellation()
-        let accessible = request.boardIDs.intersection(try accessiblePutboards().map(\.id))
+        let accessible = request.boardIDs.intersection(try accessibleRegisterBins().map(\.id))
         return registers.filter { register in
-            guard let owner = register.putboardID else { return false }
+            guard let owner = register.registerBinID else { return false }
             return accessible.contains(owner)
         }
     }

@@ -19,12 +19,12 @@ private nonisolated final class LocalLoaderMissingReferenceStub: MissingReferenc
 
 struct LocalRegisterLoaderTests {
     private let base = CaptureTestSupport.baseTime
-    private let historyID = PutboardIdentifiers.clipboardHistory
+    private let historyID = RegisterBinIdentifiers.clipboardHistory
     private let fixedNow = Date(timeIntervalSince1970: 1_700_001_000)
 
     private func makeStore() throws -> SwiftDataPutStore {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         return store
     }
 
@@ -43,7 +43,7 @@ struct LocalRegisterLoaderTests {
         let oldest = try save(
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: historyID,
+                registerBinID: historyID,
                 kind: .text,
                 text: "Café Notes",
                 sourceAppName: "Notes",
@@ -65,7 +65,7 @@ struct LocalRegisterLoaderTests {
         let link = try save(
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: historyID,
+                registerBinID: historyID,
                 kind: .link,
                 snapshotPayload: try JSONEncoder().encode(linkSnapshot),
                 isSyncEligible: true,
@@ -78,7 +78,7 @@ struct LocalRegisterLoaderTests {
         let newest = try save(
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: historyID,
+                registerBinID: historyID,
                 kind: .text,
                 text: "Newest",
                 sourceAppName: "Safari",
@@ -89,11 +89,11 @@ struct LocalRegisterLoaderTests {
             ),
             in: store
         )
-        let otherBoard = try store.createPutboard(name: "Other", color: .blue, at: base)
+        let otherBoard = try store.createRegisterBin(name: "Other", color: .blue, at: base)
         _ = try save(
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: otherBoard.id,
+                registerBinID: otherBoard.id,
                 kind: .text,
                 text: "Other board",
                 isSyncEligible: true,
@@ -123,17 +123,17 @@ struct LocalRegisterLoaderTests {
 
         for query in ["", "CAFE", "unique-path", "safari", "missing"] {
             let expected = try await production.summaries(
-                onPutboard: historyID,
+                onRegisterBin: historyID,
                 matching: query
             )
             let actual = try await local.summaries(
-                onPutboard: historyID,
+                onRegisterBin: historyID,
                 matching: query
             )
             #expect(actual == expected)
         }
         #expect(
-            try await local.summaries(onPutboard: otherBoard.id, matching: "").active
+            try await local.summaries(onRegisterBin: otherBoard.id, matching: "").active
                 .count == 1
         )
 
@@ -174,7 +174,7 @@ struct LocalRegisterLoaderTests {
         let fileRegister = try save(
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: historyID,
+                registerBinID: historyID,
                 kind: .files,
                 localMetadataPayload: try JSONEncoder().encode(metadata),
                 isSyncEligible: false,
@@ -214,7 +214,7 @@ struct LocalRegisterLoaderTests {
         let id = UUID()
         let snapshot = RegisterSnapshot(
             id: id,
-            putboardID: historyID,
+            registerBinID: historyID,
             kind: .text,
             text: "Gated",
             isSyncEligible: true,
@@ -257,10 +257,10 @@ struct LocalRegisterLoaderTests {
         #expect(await healthTask.value == false)
     }
 
-    @Test func localAdapterMatchesProductionMultiPutboardSearchOrder() async throws {
+    @Test func localAdapterMatchesProductionMultiRegisterBinSearchOrder() async throws {
         let store = try makeStore()
-        let boardA = try store.createPutboard(name: "A", color: .red, at: base)
-        let boardB = try store.createPutboard(name: "B", color: .blue, at: base)
+        let boardA = try store.createRegisterBin(name: "A", color: .red, at: base)
+        let boardB = try store.createRegisterBin(name: "B", color: .blue, at: base)
         let entries: [(String, UUID, TimeInterval)] = [
             ("Feedback", historyID, 10),
             ("Feedback A tie", boardA.id, 20),
@@ -273,7 +273,7 @@ struct LocalRegisterLoaderTests {
             _ = try save(
                 RegisterSnapshot(
                     id: UUID(),
-                    putboardID: boardID,
+                    registerBinID: boardID,
                     kind: .text,
                     text: text,
                     sourceAppName: "Notes",
@@ -292,26 +292,26 @@ struct LocalRegisterLoaderTests {
 
         for query in ["", "feedback", "FEEDBACK", "missing"] {
             let expected = try await production.summaries(
-                onPutboards: scope,
+                onRegisterBins: scope,
                 matching: query
             )
             let actual = try await local.summaries(
-                onPutboards: scope,
+                onRegisterBins: scope,
                 matching: query
             )
             #expect(actual == expected)
         }
         let subset = [boardA.id, boardB.id]
         #expect(
-            try await local.summaries(onPutboards: subset, matching: "feedback")
-                == (try await production.summaries(onPutboards: subset, matching: "feedback"))
+            try await local.summaries(onRegisterBins: subset, matching: "feedback")
+                == (try await production.summaries(onRegisterBins: subset, matching: "feedback"))
         )
     }
 
     @Test func previewFixturesLoadWithoutSwiftDataContainer() async throws {
         let loader = LocalRegisterLoader.preview()
         let summaries = try await loader.summaries(
-            onPutboard: PutboardIdentifiers.clipboardHistory,
+            onRegisterBin: RegisterBinIdentifiers.clipboardHistory,
             matching: ""
         )
         #expect(summaries.active.count == 3)
@@ -322,7 +322,7 @@ struct LocalRegisterLoaderTests {
 
     @Test func localAdapterMatchesProductionFilteredSearchAndSourceApps() async throws {
         let store = try makeStore()
-        let boardA = try store.createPutboard(name: "A", color: .red, at: base)
+        let boardA = try store.createRegisterBin(name: "A", color: .red, at: base)
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
         calendar.locale = Locale(identifier: "en_US_POSIX")
@@ -338,7 +338,7 @@ struct LocalRegisterLoaderTests {
         let fixtures: [RegisterSnapshot] = [
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: historyID,
+                registerBinID: historyID,
                 kind: .link,
                 text: "Café Link",
                 sourceAppBundleID: "com.apple.Safari",
@@ -350,7 +350,7 @@ struct LocalRegisterLoaderTests {
             ),
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: historyID,
+                registerBinID: historyID,
                 kind: .text,
                 text: "Café Text",
                 sourceAppName: "Notes",
@@ -361,7 +361,7 @@ struct LocalRegisterLoaderTests {
             ),
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: boardA.id,
+                registerBinID: boardA.id,
                 kind: .link,
                 text: "Café A Link",
                 sourceAppName: "Safari",
@@ -372,7 +372,7 @@ struct LocalRegisterLoaderTests {
             ),
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: boardA.id,
+                registerBinID: boardA.id,
                 kind: .image,
                 text: "Café A Image",
                 isSyncEligible: false,
@@ -390,19 +390,19 @@ struct LocalRegisterLoaderTests {
         let scope = [historyID, boardA.id]
 
         var filterVariants: [SearchFilters] = []
-        var kinds = SearchFilters(putboardIDs: Set(scope))
+        var kinds = SearchFilters(registerBinIDs: Set(scope))
         kinds.kinds = [.link]
         filterVariants.append(kinds)
 
-        var source = SearchFilters(putboardIDs: Set(scope))
+        var source = SearchFilters(registerBinIDs: Set(scope))
         source.sourceAppFilterIDs = [SourceAppFilterID(bundleID: nil, sourceAppName: "Safari")]
         filterVariants.append(source)
 
-        var date = SearchFilters(putboardIDs: Set(scope))
+        var date = SearchFilters(registerBinIDs: Set(scope))
         date.dateFilter = .today
         filterVariants.append(date)
 
-        var combined = SearchFilters(putboardIDs: Set(scope))
+        var combined = SearchFilters(registerBinIDs: Set(scope))
         combined.kinds = [.link]
         combined.sourceAppFilterIDs = [
             SourceAppFilterID(bundleID: "com.apple.Safari", sourceAppName: "Safari")
@@ -413,14 +413,14 @@ struct LocalRegisterLoaderTests {
         for query in ["", "cafe", "missing"] {
             for filters in filterVariants {
                 let expected = try await production.summaries(
-                    onPutboards: scope,
+                    onRegisterBins: scope,
                     matching: query,
                     filters: filters,
                     now: now,
                     calendar: calendar
                 )
                 let actual = try await local.summaries(
-                    onPutboards: scope,
+                    onRegisterBins: scope,
                     matching: query,
                     filters: filters,
                     now: now,
@@ -431,8 +431,8 @@ struct LocalRegisterLoaderTests {
         }
 
         #expect(
-            try await local.sourceApps(onPutboards: scope)
-                == (try await production.sourceApps(onPutboards: scope))
+            try await local.sourceApps(onRegisterBins: scope)
+                == (try await production.sourceApps(onRegisterBins: scope))
         )
     }
 }

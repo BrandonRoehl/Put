@@ -8,7 +8,7 @@ struct RegisterCardView: View {
     let isFocused: Bool
     var quickPasteBadge: String? = nil
     var plainTextModifierGlyph: String? = nil
-    var putboardContext: RegisterCardPutboardContext? = nil
+    var registerBinContext: RegisterCardRegisterBinContext? = nil
     var onLocate: ((Int) -> Void)? = nil
     let onTap: (RegisterCardTapAction) -> Void
 
@@ -22,8 +22,8 @@ struct RegisterCardView: View {
     }
 
     private var accessibilityLabel: String {
-        guard let putboardContext else { return metadata.accessibilityLabel }
-        return "\(metadata.accessibilityLabel), \(putboardContext.name)"
+        guard let registerBinContext else { return metadata.accessibilityLabel }
+        return "\(metadata.accessibilityLabel), \(registerBinContext.name)"
     }
 
     private var cardShape: RoundedRectangle {
@@ -152,12 +152,12 @@ struct RegisterCardView: View {
                     .resizable()
                     .interpolation(.high)
                     .frame(
-                        width: putboardContext == nil ? 44 : 32,
-                        height: putboardContext == nil ? 44 : 32
+                        width: registerBinContext == nil ? 44 : 32,
+                        height: registerBinContext == nil ? 44 : 32
                     )
                     .accessibilityHidden(true)
-                if let putboardContext {
-                    putboardChip(putboardContext)
+                if let registerBinContext {
+                    registerBinChip(registerBinContext)
                 }
             }
         }
@@ -167,10 +167,10 @@ struct RegisterCardView: View {
         .background(headerTint.color(in: colorScheme))
     }
 
-    private func putboardChip(_ context: RegisterCardPutboardContext) -> some View {
+    private func registerBinChip(_ context: RegisterCardRegisterBinContext) -> some View {
         let tint =
             context.palette?.color
-            ?? PutboardPalette.clipboardHistoryColor
+            ?? RegisterBinPalette.clipboardHistoryColor
         return HStack(spacing: 3) {
             Image(systemName: "clipboard.fill")
                 .font(.system(size: 9, weight: .semibold))

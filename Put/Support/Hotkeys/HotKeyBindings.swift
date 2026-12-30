@@ -4,14 +4,14 @@ import Foundation
 /// Global shortcut actions with device-local persisted bindings.
 enum HotKeyAction: String, CaseIterable, Sendable {
     case activatePut
-    case showNextPutboard
-    case showPreviousPutboard
+    case showNextRegisterBin
+    case showPreviousRegisterBin
 
     var displayName: String {
         switch self {
         case .activatePut: "Activate Put"
-        case .showNextPutboard: "Show next Putboard"
-        case .showPreviousPutboard: "Show previous Putboard"
+        case .showNextRegisterBin: "Show next Bin"
+        case .showPreviousRegisterBin: "Show previous Bin"
         }
     }
 
@@ -22,16 +22,16 @@ enum HotKeyAction: String, CaseIterable, Sendable {
     var globalHotKeyID: UInt32 {
         switch self {
         case .activatePut: GlobalHotKeyID.activatePut
-        case .showNextPutboard: GlobalHotKeyID.showNextPutboard
-        case .showPreviousPutboard: GlobalHotKeyID.showPreviousPutboard
+        case .showNextRegisterBin: GlobalHotKeyID.showNextRegisterBin
+        case .showPreviousRegisterBin: GlobalHotKeyID.showPreviousRegisterBin
         }
     }
 
     var defaultBinding: HotKeyBinding {
         switch self {
         case .activatePut: .activatePutDefault
-        case .showNextPutboard: .showNextPutboardDefault
-        case .showPreviousPutboard: .showPreviousPutboardDefault
+        case .showNextRegisterBin: .showNextRegisterBinDefault
+        case .showPreviousRegisterBin: .showPreviousRegisterBinDefault
         }
     }
 }
@@ -39,8 +39,8 @@ enum HotKeyAction: String, CaseIterable, Sendable {
 /// Stable Carbon hotkey IDs so multiple bindings register independently.
 enum GlobalHotKeyID {
     static let activatePut: UInt32 = 1
-    static let showNextPutboard: UInt32 = 2
-    static let showPreviousPutboard: UInt32 = 3
+    static let showNextRegisterBin: UInt32 = 2
+    static let showPreviousRegisterBin: UInt32 = 3
     static let quickPasteBase: UInt32 = 100
 
     static func quickPaste(slot: Int) -> UInt32 {

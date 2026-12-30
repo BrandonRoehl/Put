@@ -1,6 +1,6 @@
 import Foundation
 
-/// App Intents break ties by Putboard order. MCP breaks ties by UUID alone.
+/// App Intents break ties by RegisterBin order. MCP breaks ties by UUID alone.
 nonisolated struct RegisterSearchRequest: Sendable {
     enum Scope: Sendable {
         case ordered([UUID])
@@ -28,10 +28,10 @@ nonisolated struct RegisterSearchRequest: Sendable {
     }
 
     func precedes(_ lhs: RegisterSnapshot, _ rhs: RegisterSnapshot) -> Bool {
-        StorageSnapshotSorting.multiPutboardRegisterOrder(
-            lhsEntry: lhs.entryTime, lhsPutboardIndex: lhs.putboardID.flatMap { rank[$0] } ?? 0,
+        StorageSnapshotSorting.multiRegisterBinRegisterOrder(
+            lhsEntry: lhs.entryTime, lhsRegisterBinIndex: lhs.registerBinID.flatMap { rank[$0] } ?? 0,
             lhsID: lhs.id, rhsEntry: rhs.entryTime,
-            rhsPutboardIndex: rhs.putboardID.flatMap { rank[$0] } ?? 0, rhsID: rhs.id
+            rhsRegisterBinIndex: rhs.registerBinID.flatMap { rank[$0] } ?? 0, rhsID: rhs.id
         )
     }
 }

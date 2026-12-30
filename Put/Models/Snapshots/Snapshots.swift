@@ -1,7 +1,7 @@
 import Foundation
 
-/// Stable-ID snapshot of a canonical Putboard, safe to project.
-nonisolated struct PutboardSnapshot: Equatable, Sendable {
+/// Stable-ID snapshot of a canonical RegisterBin, safe to project.
+nonisolated struct RegisterBinSnapshot: Equatable, Sendable {
     var id: UUID
     var isClipboardHistory: Bool
     var name: String
@@ -25,9 +25,9 @@ nonisolated struct PutboardSnapshot: Equatable, Sendable {
         self.updatedAt = updatedAt
     }
 
-    static func clipboardHistory(updatedAt: Date? = nil) -> PutboardSnapshot {
-        PutboardSnapshot(
-            id: PutboardIdentifiers.clipboardHistory,
+    static func clipboardHistory(updatedAt: Date? = nil) -> RegisterBinSnapshot {
+        RegisterBinSnapshot(
+            id: RegisterBinIdentifiers.clipboardHistory,
             isClipboardHistory: true,
             name: "Clipboard History",
             orderIndex: 0,
@@ -39,7 +39,7 @@ nonisolated struct PutboardSnapshot: Equatable, Sendable {
 /// Canonical Register snapshot, including local-only fields that never project.
 nonisolated struct RegisterSnapshot: Equatable, Sendable {
     var id: UUID
-    var putboardID: UUID?
+    var registerBinID: UUID?
     var kind: RegisterKind
     var text: String?
     var sourceAppBundleID: String?
@@ -54,7 +54,7 @@ nonisolated struct RegisterSnapshot: Equatable, Sendable {
 
     init(
         id: UUID,
-        putboardID: UUID?,
+        registerBinID: UUID?,
         kind: RegisterKind,
         text: String? = nil,
         sourceAppBundleID: String? = nil,
@@ -68,7 +68,7 @@ nonisolated struct RegisterSnapshot: Equatable, Sendable {
         updatedAt: Date? = nil
     ) {
         self.id = id
-        self.putboardID = putboardID
+        self.registerBinID = registerBinID
         self.kind = kind
         self.text = text
         self.sourceAppBundleID = sourceAppBundleID
@@ -109,7 +109,7 @@ nonisolated struct RegisterSnapshot: Equatable, Sendable {
 /// Snapshot of a sync-eligible Register; carries no local-only payload.
 nonisolated struct ProjectedRegisterSnapshot: Equatable, Sendable {
     var id: UUID
-    var putboardID: UUID?
+    var registerBinID: UUID?
     var kind: RegisterKind
     var text: String?
     var payloadData: Data?
@@ -119,7 +119,7 @@ nonisolated struct ProjectedRegisterSnapshot: Equatable, Sendable {
 
     init(
         id: UUID,
-        putboardID: UUID?,
+        registerBinID: UUID?,
         kind: RegisterKind,
         text: String? = nil,
         payloadData: Data? = nil,
@@ -128,7 +128,7 @@ nonisolated struct ProjectedRegisterSnapshot: Equatable, Sendable {
         updatedAt: Date? = nil
     ) {
         self.id = id
-        self.putboardID = putboardID
+        self.registerBinID = registerBinID
         self.kind = kind
         self.text = text
         self.payloadData = payloadData
@@ -138,20 +138,20 @@ nonisolated struct ProjectedRegisterSnapshot: Equatable, Sendable {
     }
 }
 
-/// Complete projection payload: eligible Putboards, Registers, and history capacity.
+/// Complete projection payload: eligible RegisterBins, Registers, and history capacity.
 nonisolated struct ProjectionSnapshot: Equatable, Sendable {
-    var putboards: [PutboardSnapshot]
+    var registerBins: [RegisterBinSnapshot]
     var registers: [ProjectedRegisterSnapshot]
     var historyCapacity: Int
     var historyCapacityUpdatedAt: Date?
 
     init(
-        putboards: [PutboardSnapshot],
+        registerBins: [RegisterBinSnapshot],
         registers: [ProjectedRegisterSnapshot],
         historyCapacity: Int = HistoryCapacity.defaultCount,
         historyCapacityUpdatedAt: Date? = nil
     ) {
-        self.putboards = putboards
+        self.registerBins = registerBins
         self.registers = registers
         self.historyCapacity = historyCapacity
         self.historyCapacityUpdatedAt = historyCapacityUpdatedAt

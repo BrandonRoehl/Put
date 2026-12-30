@@ -9,11 +9,11 @@ import Testing
 
 struct SwiftDataRegisterLoaderTests {
     private let base = CaptureTestSupport.baseTime
-    private let historyID = PutboardIdentifiers.clipboardHistory
+    private let historyID = RegisterBinIdentifiers.clipboardHistory
 
     private func makeStore() throws -> SwiftDataPutStore {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         return store
     }
 
@@ -34,7 +34,7 @@ struct SwiftDataRegisterLoaderTests {
         let date = base.addingTimeInterval(time)
         return RegisterSnapshot(
             id: UUID(),
-            putboardID: historyID,
+            registerBinID: historyID,
             kind: .text,
             text: text,
             sourceAppBundleID: sourceAppBundleID,
@@ -60,7 +60,7 @@ struct SwiftDataRegisterLoaderTests {
         let link = try save(
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: historyID,
+                registerBinID: historyID,
                 kind: .link,
                 snapshotPayload: try JSONEncoder().encode(linkSnapshot),
                 isSyncEligible: true,
@@ -86,7 +86,7 @@ struct SwiftDataRegisterLoaderTests {
         let file = try save(
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: historyID,
+                registerBinID: historyID,
                 kind: .files,
                 localMetadataPayload: try JSONEncoder().encode(metadata),
                 isSyncEligible: false,
@@ -97,12 +97,12 @@ struct SwiftDataRegisterLoaderTests {
             in: store
         )
         let newest = try save(textRegister("Café Newest", time: 4), in: store)
-        let otherBoard = try store.createPutboard(name: "Other", color: .blue, at: base)
+        let otherBoard = try store.createRegisterBin(name: "Other", color: .blue, at: base)
         let otherDate = base.addingTimeInterval(5)
         _ = try save(
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: otherBoard.id,
+                registerBinID: otherBoard.id,
                 kind: .text,
                 text: "Other Board",
                 captureTime: otherDate,
@@ -113,27 +113,27 @@ struct SwiftDataRegisterLoaderTests {
         )
 
         let loader = SwiftDataRegisterLoader(container: store.container)
-        let all = try await loader.summaries(onPutboard: historyID, matching: "")
+        let all = try await loader.summaries(onRegisterBin: historyID, matching: "")
         #expect(all.active.map(\.id) == [newest.id, file.id, link.id, oldest.id])
         #expect(all.visible.map(\.id) == [newest.id, file.id, link.id, oldest.id])
 
-        let cafe = try await loader.summaries(onPutboard: historyID, matching: "CAFE")
+        let cafe = try await loader.summaries(onRegisterBin: historyID, matching: "CAFE")
         #expect(cafe.active.map(\.id) == [newest.id, file.id, link.id, oldest.id])
         #expect(cafe.visible.map(\.id) == [newest.id])
 
         let linkMatch = try await loader.summaries(
-            onPutboard: historyID,
+            onRegisterBin: historyID,
             matching: "unique-path"
         )
         #expect(linkMatch.visible.map(\.id) == [link.id])
 
         let fileMatch = try await loader.summaries(
-            onPutboard: historyID,
+            onRegisterBin: historyID,
             matching: "reference doc"
         )
         #expect(fileMatch.visible.map(\.id) == [file.id])
 
-        let appMatch = try await loader.summaries(onPutboard: historyID, matching: "notes")
+        let appMatch = try await loader.summaries(onRegisterBin: historyID, matching: "notes")
         #expect(appMatch.visible.map(\.id) == [oldest.id])
     }
 
@@ -158,7 +158,7 @@ struct SwiftDataRegisterLoaderTests {
         let link = try save(
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: historyID,
+                registerBinID: historyID,
                 kind: .link,
                 snapshotPayload: try JSONEncoder().encode(linkSnapshot),
                 isSyncEligible: true,
@@ -184,7 +184,7 @@ struct SwiftDataRegisterLoaderTests {
         let file = try save(
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: historyID,
+                registerBinID: historyID,
                 kind: .files,
                 localMetadataPayload: try JSONEncoder().encode(metadata),
                 isSyncEligible: false,
@@ -200,7 +200,7 @@ struct SwiftDataRegisterLoaderTests {
         _ = try save(
             RegisterSnapshot(
                 id: tieHighID,
-                putboardID: historyID,
+                registerBinID: historyID,
                 kind: .text,
                 text: "Tie Match High",
                 isSyncEligible: true,
@@ -213,7 +213,7 @@ struct SwiftDataRegisterLoaderTests {
         _ = try save(
             RegisterSnapshot(
                 id: tieLowID,
-                putboardID: historyID,
+                registerBinID: historyID,
                 kind: .text,
                 text: "Tie match Low",
                 isSyncEligible: true,
@@ -225,7 +225,7 @@ struct SwiftDataRegisterLoaderTests {
         )
 
         let loader = SwiftDataRegisterLoader(container: store.container)
-        let all = try await loader.summaries(onPutboard: historyID, matching: "")
+        let all = try await loader.summaries(onRegisterBin: historyID, matching: "")
         #expect(
             all.active.map(\.id) == [
                 composed.id, decomposed.id, link.id, file.id, tieLowID, tieHighID,
@@ -233,45 +233,45 @@ struct SwiftDataRegisterLoaderTests {
         )
         #expect(all.visible == all.active)
 
-        let cafe = try await loader.summaries(onPutboard: historyID, matching: "CAFE")
+        let cafe = try await loader.summaries(onRegisterBin: historyID, matching: "CAFE")
         #expect(cafe.visible.map(\.id) == [composed.id, decomposed.id])
         #expect(cafe.active.map(\.id) == all.active.map(\.id))
 
         let decomposedQuery = try await loader.summaries(
-            onPutboard: historyID,
+            onRegisterBin: historyID,
             matching: "cafe\u{301}"
         )
         #expect(decomposedQuery.visible.map(\.id) == [composed.id, decomposed.id])
 
         let punctuation = try await loader.summaries(
-            onPutboard: historyID,
+            onRegisterBin: historyID,
             matching: "100% [x] unique?"
         )
         #expect(punctuation.visible.map(\.id) == [composed.id])
-        let percent = try await loader.summaries(onPutboard: historyID, matching: "%")
+        let percent = try await loader.summaries(onRegisterBin: historyID, matching: "%")
         #expect(percent.visible.map(\.id) == [composed.id])
-        let brackets = try await loader.summaries(onPutboard: historyID, matching: "[x]")
+        let brackets = try await loader.summaries(onRegisterBin: historyID, matching: "[x]")
         #expect(brackets.visible.map(\.id) == [composed.id])
 
         let linkMatch = try await loader.summaries(
-            onPutboard: historyID,
+            onRegisterBin: historyID,
             matching: "unique-path?x=1&y=2"
         )
         #expect(linkMatch.visible.map(\.id) == [link.id])
 
         let fileMatch = try await loader.summaries(
-            onPutboard: historyID,
+            onRegisterBin: historyID,
             matching: "re\u{301}sume\u{301}.pdf"
         )
         #expect(fileMatch.visible.map(\.id) == [file.id])
 
         let sourceMatch = try await loader.summaries(
-            onPutboard: historyID,
+            onRegisterBin: historyID,
             matching: "cafe\u{301} source"
         )
         #expect(sourceMatch.visible.map(\.id) == [decomposed.id])
 
-        let tieMatch = try await loader.summaries(onPutboard: historyID, matching: "tie match")
+        let tieMatch = try await loader.summaries(onRegisterBin: historyID, matching: "tie match")
         #expect(tieMatch.visible.map(\.id) == [tieLowID, tieHighID])
     }
 
@@ -289,7 +289,7 @@ struct SwiftDataRegisterLoaderTests {
             fetchObserver: { fetches.record($0) }
         )
 
-        let unsearched = try await loader.summaries(onPutboard: historyID, matching: "")
+        let unsearched = try await loader.summaries(onRegisterBin: historyID, matching: "")
         let unsearchedSummaries = fetches.observations.filter {
             if case .summaries = $0.purpose { return true }
             return false
@@ -298,7 +298,7 @@ struct SwiftDataRegisterLoaderTests {
         #expect(unsearchedSummaries.first?.properties == ["id", "entryTime"])
         #expect(unsearched.active.count == 3)
 
-        let searched = try await loader.summaries(onPutboard: historyID, matching: "needle")
+        let searched = try await loader.summaries(onRegisterBin: historyID, matching: "needle")
         #expect(searched.visible.map(\.id) == [matching.id])
         #expect(searched.active.map(\.id).contains(other.id))
         let searchedFetches = fetches.observations.filter {
@@ -330,7 +330,7 @@ struct SwiftDataRegisterLoaderTests {
             context.insert(
                 Register(
                     id: index == targetIndex ? targetID : UUID(),
-                    putboardID: historyID,
+                    registerBinID: historyID,
                     kindRawValue: RegisterKind.text.rawValue,
                     text: nil,
                     searchableText: index == targetIndex
@@ -351,7 +351,7 @@ struct SwiftDataRegisterLoaderTests {
             fetchObserver: { fetches.record($0) }
         )
         let result = try await loader.summaries(
-            onPutboard: historyID,
+            onRegisterBin: historyID,
             matching: "unique scale needle"
         )
 
@@ -368,13 +368,13 @@ struct SwiftDataRegisterLoaderTests {
 
     @Test func movingLegacyRegisterPreservesSearchableText() async throws {
         let store = try makeStore()
-        let board = try store.createPutboard(name: "Custom", color: .green, at: base)
+        let board = try store.createRegisterBin(name: "Custom", color: .green, at: base)
         let registerID = UUID()
         let snapshot = PasteboardSnapshot.plainText("Moved Legacy Needle")
         store.context.insert(
             Register(
                 id: registerID,
-                putboardID: historyID,
+                registerBinID: historyID,
                 kindRawValue: RegisterKind.text.rawValue,
                 text: "Moved Legacy Needle",
                 snapshotPayload: try JSONEncoder().encode(snapshot),
@@ -388,10 +388,10 @@ struct SwiftDataRegisterLoaderTests {
         try store.context.save()
 
         let loader = SwiftDataRegisterLoader(container: store.container)
-        _ = try await loader.summaries(onPutboard: historyID, matching: "")
-        _ = try store.moveRegister(id: registerID, toPutboard: board.id, at: base)
+        _ = try await loader.summaries(onRegisterBin: historyID, matching: "")
+        _ = try store.moveRegister(id: registerID, toRegisterBin: board.id, at: base)
 
-        let moved = try await loader.summaries(onPutboard: board.id, matching: "moved legacy")
+        let moved = try await loader.summaries(onRegisterBin: board.id, matching: "moved legacy")
         #expect(moved.visible.map(\.id) == [registerID])
     }
 
@@ -482,7 +482,7 @@ struct SwiftDataRegisterLoaderTests {
         )
         let register = RegisterSnapshot(
             id: UUID(),
-            putboardID: historyID,
+            registerBinID: historyID,
             kind: .image,
             text: "first\nsecond",
             sourceAppBundleID: "com.example.app",
@@ -536,7 +536,7 @@ struct SwiftDataRegisterLoaderTests {
 
     @Test func missingReferencesAreComputedForLoadedSnapshots() async throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         let harness = try FileCaptureHarness(store: store)
         let root = try FileTestFixtures.makeTempDirectory()
         let file = try FileTestFixtures.writeFile("doc.txt", in: root)
@@ -563,7 +563,7 @@ struct SwiftDataRegisterLoaderTests {
         let payload = try JSONEncoder().encode(snapshot)
         let model = Register(
             id: registerID,
-            putboardID: historyID,
+            registerBinID: historyID,
             kindRawValue: RegisterKind.text.rawValue,
             text: "Legacy Backfill Needle",
             snapshotPayload: payload,
@@ -577,14 +577,14 @@ struct SwiftDataRegisterLoaderTests {
         try store.context.save()
 
         let loader = SwiftDataRegisterLoader(container: store.container)
-        let matching = try await loader.summaries(onPutboard: historyID, matching: "backfill")
+        let matching = try await loader.summaries(onRegisterBin: historyID, matching: "backfill")
         #expect(matching.visible.map(\.id) == [registerID])
     }
 
     @Test func imageAndRichTextPresentationDecodingHappensOffMain() throws {
         let register = RegisterSnapshot(
             id: UUID(),
-            putboardID: historyID,
+            registerBinID: historyID,
             kind: .image,
             snapshotPayload: try JSONEncoder().encode(
                 PasteboardSnapshot(items: [
@@ -615,7 +615,7 @@ struct SwiftDataRegisterLoaderTests {
         )
         let rich = RegisterSnapshot(
             id: UUID(),
-            putboardID: historyID,
+            registerBinID: historyID,
             kind: .richText,
             snapshotPayload: try JSONEncoder().encode(
                 PasteboardSnapshot(items: [

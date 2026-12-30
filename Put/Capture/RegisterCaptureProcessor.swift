@@ -126,7 +126,7 @@ final class RegisterCaptureProcessor {
             snapshot.containsLocalOnlyContent || stagedFiles?.metadata != nil
         let register = RegisterSnapshot(
             id: registerID,
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: kind,
             text: plainText,
             sourceAppBundleID: sourceApp?.bundleID,

@@ -3,17 +3,17 @@ import Testing
 @testable import Put
 
 struct SyncEligibilityTests {
-    @Test func putboardsAndEligibleRegisterKindsProjectWithOwnershipAndTimestamps() throws {
+    @Test func registerBinsAndEligibleRegisterKindsProjectWithOwnershipAndTimestamps() throws {
         let store = try StorageFixtures.makeStore()
         let base = StorageFixtures.timestamp
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
-        let custom = try store.createPutboard(name: "Work", color: .blue, at: base)
-        try store.recolorPutboard(id: custom.id, color: .purple, at: base.addingTimeInterval(1))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
+        let custom = try store.createRegisterBin(name: "Work", color: .blue, at: base)
+        try store.recolorRegisterBin(id: custom.id, color: .purple, at: base.addingTimeInterval(1))
 
         let text = SyncTestFixtures.textRegister(text: "text", at: base)
         let rich = RegisterSnapshot(
             id: UUID(),
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: .richText,
             text: "rich",
             isSyncEligible: true,
@@ -23,7 +23,7 @@ struct SyncEligibilityTests {
         )
         let link = RegisterSnapshot(
             id: UUID(),
-            putboardID: custom.id,
+            registerBinID: custom.id,
             kind: .link,
             text: "https://example.com",
             isSyncEligible: true,
@@ -37,14 +37,14 @@ struct SyncEligibilityTests {
         try store.setHistoryCapacity(10_000)
 
         let snapshot = try store.projectionSnapshot()
-        #expect(snapshot.putboards.map(\.id) == [PutboardIdentifiers.clipboardHistory, custom.id])
-        let projectedBoard = try #require(snapshot.putboards.first { $0.id == custom.id })
+        #expect(snapshot.registerBins.map(\.id) == [RegisterBinIdentifiers.clipboardHistory, custom.id])
+        let projectedBoard = try #require(snapshot.registerBins.first { $0.id == custom.id })
         #expect(projectedBoard.name == "Work")
-        #expect(projectedBoard.colorName == PutboardPalette.purple.rawValue)
+        #expect(projectedBoard.colorName == RegisterBinPalette.purple.rawValue)
         #expect(projectedBoard.orderIndex == 1)
         #expect(projectedBoard.updatedAt == base.addingTimeInterval(1))
         #expect(Set(snapshot.registers.map(\.id)) == [text.id, rich.id, link.id])
-        #expect(snapshot.registers.first { $0.id == link.id }?.putboardID == custom.id)
+        #expect(snapshot.registers.first { $0.id == link.id }?.registerBinID == custom.id)
         #expect(
             snapshot.registers.first { $0.id == rich.id }?.entryTime == base.addingTimeInterval(1))
         #expect(
@@ -56,12 +56,12 @@ struct SyncEligibilityTests {
     @Test func localOnlyVariantsAndNonCapacitySettingsNeverEnterProjection() throws {
         let store = try StorageFixtures.makeStore()
         let base = StorageFixtures.timestamp
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
-        let custom = try store.createPutboard(name: "Local", color: .red, at: base)
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
+        let custom = try store.createRegisterBin(name: "Local", color: .red, at: base)
         let localOnlyRegisters: [RegisterSnapshot] = [
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: PutboardIdentifiers.clipboardHistory,
+                registerBinID: RegisterBinIdentifiers.clipboardHistory,
                 kind: .image,
                 localPayload: Data([1]),
                 isSyncEligible: true,
@@ -70,7 +70,7 @@ struct SyncEligibilityTests {
             ),
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: custom.id,
+                registerBinID: custom.id,
                 kind: .files,
                 localMetadataPayload: Data([2]),
                 isSyncEligible: true,
@@ -79,7 +79,7 @@ struct SyncEligibilityTests {
             ),
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: PutboardIdentifiers.clipboardHistory,
+                registerBinID: RegisterBinIdentifiers.clipboardHistory,
                 kind: .richText,
                 text: "embedded attachment",
                 localPayload: Data([3]),
@@ -89,7 +89,7 @@ struct SyncEligibilityTests {
             ),
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: custom.id,
+                registerBinID: custom.id,
                 kind: .link,
                 text: "https://local.example",
                 isSyncEligible: false,
@@ -113,7 +113,7 @@ struct SyncEligibilityTests {
         try store.setShowMenuBarIcon(false)
         try store.setDirectPasteEnabled(false)
         try store.setFileStorageMode(.storeCopies)
-        try store.setLastViewedPutboardID(custom.id)
+        try store.setLastViewedRegisterBinID(custom.id)
         try store.setRulesSettings(
             RulesSettings(
                 ignoreConfidentialData: false,
@@ -163,7 +163,7 @@ struct SyncEligibilityTests {
         let remoteSecondID = UUID()
         let remoteFirst = ProjectedRegisterSnapshot(
             id: remoteFirstID,
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: .text,
             text: "same remote content",
             captureTime: base.addingTimeInterval(10),
@@ -172,7 +172,7 @@ struct SyncEligibilityTests {
         )
         let remoteSecond = ProjectedRegisterSnapshot(
             id: remoteSecondID,
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: .text,
             text: "same remote content",
             captureTime: base.addingTimeInterval(10),
@@ -193,7 +193,7 @@ struct SyncEligibilityTests {
 
         let projected = try store.projectionSnapshot()
         let transport = SyncTestTransport(
-            remoteSnapshot: ProjectionSnapshot(putboards: [], registers: [])
+            remoteSnapshot: ProjectionSnapshot(registerBins: [], registers: [])
         )
         try transport.upload(projected)
         try transport.upload(projected)

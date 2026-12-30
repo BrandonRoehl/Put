@@ -3,8 +3,8 @@ import Foundation
 /// Request observed by a local loading hook so tests can gate or cancel work
 /// deterministically without a SwiftData container.
 nonisolated enum LocalRegisterLoadRequest: Equatable, Sendable {
-    case summaries(index: Int, putboardID: UUID, query: String)
-    case sourceApps(index: Int, putboardIDs: [UUID])
+    case summaries(index: Int, registerBinID: UUID, query: String)
+    case sourceApps(index: Int, registerBinIDs: [UUID])
     case loadRegisters(index: Int, ids: [UUID])
     case loadSnapshot(id: UUID)
     case canCommit(id: UUID)
@@ -53,18 +53,18 @@ actor LocalRegisterLoader: RegisterLoading {
     }
 
     func summaries(
-        onPutboard putboardID: UUID,
+        onRegisterBin registerBinID: UUID,
         matching query: String
     ) async throws -> RegisterSummaryList {
-        try await summaries(onPutboards: [putboardID], matching: query)
+        try await summaries(onRegisterBins: [registerBinID], matching: query)
     }
 
     func summaries(
-        onPutboards putboardIDs: [UUID],
+        onRegisterBins registerBinIDs: [UUID],
         matching query: String
     ) async throws -> RegisterSummaryList {
         try await summariesWithOptionalFilters(
-            onPutboards: putboardIDs,
+            onRegisterBins: registerBinIDs,
             matching: query,
             filters: nil,
             now: Date(),
@@ -73,7 +73,7 @@ actor LocalRegisterLoader: RegisterLoading {
     }
 
     func summaries(
-        onPutboards putboardIDs: [UUID],
+        onRegisterBins registerBinIDs: [UUID],
         matching query: String,
         filters: SearchFilters,
         now: Date,
@@ -81,7 +81,7 @@ actor LocalRegisterLoader: RegisterLoading {
         cachedActive: [RegisterSummary]? = nil
     ) async throws -> RegisterSummaryList {
         try await summariesWithOptionalFilters(
-            onPutboards: putboardIDs,
+            onRegisterBins: registerBinIDs,
             matching: query,
             filters: filters,
             now: now,
@@ -91,7 +91,7 @@ actor LocalRegisterLoader: RegisterLoading {
     }
 
     private func summariesWithOptionalFilters(
-        onPutboards putboardIDs: [UUID],
+        onRegisterBins registerBinIDs: [UUID],
         matching query: String,
         filters: SearchFilters?,
         now: Date,
@@ -99,19 +99,19 @@ actor LocalRegisterLoader: RegisterLoading {
         cachedActive: [RegisterSummary]? = nil
     ) async throws -> RegisterSummaryList {
         try Task.checkCancellation()
-        let boards = deduplicated(putboardIDs)
+        let boards = deduplicated(registerBinIDs)
         guard !boards.isEmpty else {
             return RegisterSummaryList(active: [], visible: [])
         }
         summaryCount += 1
         try await onRequest?(
-            .summaries(index: summaryCount, putboardID: boards[0], query: query)
+            .summaries(index: summaryCount, registerBinID: boards[0], query: query)
         )
         try Task.checkCancellation()
-        let active = cachedActive ?? orderedSnapshots(onPutboards: boards).map { snapshot in
+        let active = cachedActive ?? orderedSnapshots(onRegisterBins: boards).map { snapshot in
             RegisterSummary(
                 id: snapshot.id,
-                putboardID: snapshot.putboardID,
+                registerBinID: snapshot.registerBinID,
                 entryTime: snapshot.entryTime
             )
         }
@@ -133,17 +133,17 @@ actor LocalRegisterLoader: RegisterLoading {
     }
 
     func sourceApps(
-        onPutboards putboardIDs: [UUID]
+        onRegisterBins registerBinIDs: [UUID]
     ) async throws -> [SearchSourceAppOption] {
         try Task.checkCancellation()
-        let boards = deduplicated(putboardIDs)
+        let boards = deduplicated(registerBinIDs)
         guard !boards.isEmpty else { return [] }
         sourceAppCount += 1
-        try await onRequest?(.sourceApps(index: sourceAppCount, putboardIDs: boards))
+        try await onRequest?(.sourceApps(index: sourceAppCount, registerBinIDs: boards))
         try Task.checkCancellation()
         let selected = Set(boards)
         let scoped = snapshots.values.filter { snapshot in
-            snapshot.putboardID.map(selected.contains) ?? false
+            snapshot.registerBinID.map(selected.contains) ?? false
         }
         try Task.checkCancellation()
         return SearchSourceAppOption.options(from: Array(scoped))
@@ -211,28 +211,28 @@ actor LocalRegisterLoader: RegisterLoading {
         healthResults[id] = healthy
     }
 
-    private func orderedSnapshots(onPutboards putboardIDs: [UUID]) -> [RegisterSnapshot] {
-        if putboardIDs.count == 1 {
-            let putboardID = putboardIDs[0]
+    private func orderedSnapshots(onRegisterBins registerBinIDs: [UUID]) -> [RegisterSnapshot] {
+        if registerBinIDs.count == 1 {
+            let registerBinID = registerBinIDs[0]
             return snapshots.values
-                .filter { $0.putboardID == putboardID }
+                .filter { $0.registerBinID == registerBinID }
                 .sorted { StorageSnapshotSorting.registers($0, $1) }
         }
-        let putboardOrder = Dictionary(
-            uniqueKeysWithValues: putboardIDs.enumerated().map { ($1, $0) }
+        let registerBinOrder = Dictionary(
+            uniqueKeysWithValues: registerBinIDs.enumerated().map { ($1, $0) }
         )
-        let selected = Set(putboardIDs)
+        let selected = Set(registerBinIDs)
         return snapshots.values
             .filter { snapshot in
-                snapshot.putboardID.map(selected.contains) ?? false
+                snapshot.registerBinID.map(selected.contains) ?? false
             }
             .sorted { lhs, rhs in
-                StorageSnapshotSorting.multiPutboardRegisterOrder(
+                StorageSnapshotSorting.multiRegisterBinRegisterOrder(
                     lhsEntry: lhs.entryTime,
-                    lhsPutboardIndex: lhs.putboardID.flatMap { putboardOrder[$0] } ?? Int.max,
+                    lhsRegisterBinIndex: lhs.registerBinID.flatMap { registerBinOrder[$0] } ?? Int.max,
                     lhsID: lhs.id,
                     rhsEntry: rhs.entryTime,
-                    rhsPutboardIndex: rhs.putboardID.flatMap { putboardOrder[$0] } ?? Int.max,
+                    rhsRegisterBinIndex: rhs.registerBinID.flatMap { registerBinOrder[$0] } ?? Int.max,
                     rhsID: rhs.id
                 )
             }
@@ -246,11 +246,11 @@ actor LocalRegisterLoader: RegisterLoading {
     /// Small in-memory fixtures for SwiftUI previews.
     static func preview() -> LocalRegisterLoader {
         let now = Date()
-        let history = PutboardIdentifiers.clipboardHistory
+        let history = RegisterBinIdentifiers.clipboardHistory
         let registers = [
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: history,
+                registerBinID: history,
                 kind: .text,
                 text: "Copied from Notes",
                 sourceAppName: "Notes",
@@ -261,7 +261,7 @@ actor LocalRegisterLoader: RegisterLoading {
             ),
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: history,
+                registerBinID: history,
                 kind: .text,
                 text: "https://put.app",
                 sourceAppName: "Safari",
@@ -272,7 +272,7 @@ actor LocalRegisterLoader: RegisterLoading {
             ),
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: history,
+                registerBinID: history,
                 kind: .text,
                 text: "A small preview fixture",
                 sourceAppName: "Terminal",

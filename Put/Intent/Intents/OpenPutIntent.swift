@@ -1,13 +1,13 @@
 import AppIntents
 import Foundation
 
-/// Opens the Putboard overlay through the app delegate's existing presentation path.
+/// Opens the RegisterBin overlay through the app delegate's existing presentation path.
 nonisolated struct OpenPutIntent: AppIntent {
     static let title: LocalizedStringResource = "Open Put"
     static let description = IntentDescription(
-        "Opens the Putboard overlay.",
-        categoryName: "Putboards",
-        searchKeywords: ["Put", "Putboard", "clipboard", "overlay"]
+        "Opens the Bin overlay.",
+        categoryName: "Bins",
+        searchKeywords: ["Put", "Bin", "clipboard", "overlay"]
     )
     static let openAppWhenRun = false
 

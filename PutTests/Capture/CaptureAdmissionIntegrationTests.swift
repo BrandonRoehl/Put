@@ -26,32 +26,32 @@ private final class TrimThrowingPutStore: PutStore {
         return try base.clipboardHistoryRegisters()
     }
 
-    func savePutboard(_ board: PutboardSnapshot) throws { try base.savePutboard(board) }
-    func deletePutboard(id: UUID) throws { try base.deletePutboard(id: id) }
-    func putboard(id: UUID) throws -> PutboardSnapshot? { try base.putboard(id: id) }
-    func putboards() throws -> [PutboardSnapshot] { try base.putboards() }
-    func createPutboard(
+    func saveRegisterBin(_ board: RegisterBinSnapshot) throws { try base.saveRegisterBin(board) }
+    func deleteRegisterBin(id: UUID) throws { try base.deleteRegisterBin(id: id) }
+    func registerBin(id: UUID) throws -> RegisterBinSnapshot? { try base.registerBin(id: id) }
+    func registerBins() throws -> [RegisterBinSnapshot] { try base.registerBins() }
+    func createRegisterBin(
         name: String,
-        color: PutboardPalette,
+        color: RegisterBinPalette,
         at date: Date
-    ) throws -> PutboardSnapshot {
-        try base.createPutboard(name: name, color: color, at: date)
+    ) throws -> RegisterBinSnapshot {
+        try base.createRegisterBin(name: name, color: color, at: date)
     }
-    func renamePutboard(id: UUID, to name: String, at date: Date) throws -> PutboardSnapshot? {
-        try base.renamePutboard(id: id, to: name, at: date)
+    func renameRegisterBin(id: UUID, to name: String, at date: Date) throws -> RegisterBinSnapshot? {
+        try base.renameRegisterBin(id: id, to: name, at: date)
     }
-    func recolorPutboard(
+    func recolorRegisterBin(
         id: UUID,
-        color: PutboardPalette,
+        color: RegisterBinPalette,
         at date: Date
-    ) throws -> PutboardSnapshot? {
-        try base.recolorPutboard(id: id, color: color, at: date)
+    ) throws -> RegisterBinSnapshot? {
+        try base.recolorRegisterBin(id: id, color: color, at: date)
     }
-    func reorderPutboards(_ orderedCustomIDs: [UUID], at date: Date) throws {
-        try base.reorderPutboards(orderedCustomIDs, at: date)
+    func reorderRegisterBins(_ orderedCustomIDs: [UUID], at date: Date) throws {
+        try base.reorderRegisterBins(orderedCustomIDs, at: date)
     }
-    func deleteCustomPutboard(id: UUID, at date: Date) throws {
-        try base.deleteCustomPutboard(id: id, at: date)
+    func deleteCustomRegisterBin(id: UUID, at date: Date) throws {
+        try base.deleteCustomRegisterBin(id: id, at: date)
     }
     func saveRegister(_ register: RegisterSnapshot) throws {
         try base.saveRegister(register)
@@ -65,18 +65,18 @@ private final class TrimThrowingPutStore: PutStore {
     func registers() throws -> [RegisterSnapshot] { try base.registers() }
     func moveRegister(
         id: UUID,
-        toPutboard destinationID: UUID,
+        toRegisterBin destinationID: UUID,
         at date: Date
     ) throws -> RegisterSnapshot? {
-        try base.moveRegister(id: id, toPutboard: destinationID, at: date)
+        try base.moveRegister(id: id, toRegisterBin: destinationID, at: date)
     }
     func moveRegisters(
         ids: [UUID],
-        toPutboard destinationID: UUID,
+        toRegisterBin destinationID: UUID,
         at date: Date,
         accessible: Set<UUID>
     ) throws -> [UUID] {
-        try base.moveRegisters(ids: ids, toPutboard: destinationID, at: date, accessible: accessible)
+        try base.moveRegisters(ids: ids, toRegisterBin: destinationID, at: date, accessible: accessible)
     }
     func refreshEntryTime(id: UUID, at date: Date) throws -> RegisterSnapshot? {
         try base.refreshEntryTime(id: id, at: date)
@@ -91,8 +91,8 @@ private final class TrimThrowingPutStore: PutStore {
     func canonicalProjectionSource() throws -> CanonicalProjectionSource {
         try base.canonicalProjectionSource()
     }
-    func applyRemotePutboard(_ board: PutboardSnapshot) throws {
-        try base.applyRemotePutboard(board)
+    func applyRemoteRegisterBin(_ board: RegisterBinSnapshot) throws {
+        try base.applyRemoteRegisterBin(board)
     }
     func applyRemoteRegister(_ register: ProjectedRegisterSnapshot) throws {
         try base.applyRemoteRegister(register)
@@ -112,7 +112,7 @@ struct CaptureAdmissionIntegrationTests {
 
     @Test func captureAndCoalescingCompleteWithoutCallingTrim() async throws {
         let canonical = try StorageFixtures.makeStore()
-        try canonical.savePutboard(.clipboardHistory(updatedAt: base))
+        try canonical.saveRegisterBin(.clipboardHistory(updatedAt: base))
         try canonical.setSetting("1", forKey: HistoryCapacity.settingKey)
         let store = TrimThrowingPutStore(base: canonical)
         let harness = try FileCaptureHarness(storageMode: .reference, store: store)
@@ -138,7 +138,7 @@ struct CaptureAdmissionIntegrationTests {
 
     @Test func captureCoalescingReadsOnlyTheNewestHistoryRegister() async throws {
         let canonical = try StorageFixtures.makeStore()
-        try canonical.savePutboard(.clipboardHistory(updatedAt: base))
+        try canonical.saveRegisterBin(.clipboardHistory(updatedAt: base))
         let store = TrimThrowingPutStore(base: canonical)
         let harness = try FileCaptureHarness(storageMode: .reference, store: store)
 
@@ -183,15 +183,15 @@ struct CaptureAdmissionIntegrationTests {
         #expect(persisted.map(\.text) == ["C", "B"])
     }
 
-    @Test func captureOverflowEvictsOldestAndLeavesCustomPutboardsUntouched() async throws {
+    @Test func captureOverflowEvictsOldestAndLeavesCustomRegisterBinsUntouched() async throws {
         let harness = try CaptureHarness()
-        let custom = try harness.store.createPutboard(name: "Keep", color: .purple, at: base)
+        let custom = try harness.store.createRegisterBin(name: "Keep", color: .purple, at: base)
         try harness.store.setSetting("2", forKey: HistoryCapacity.settingKey)
         for index in 0..<3 {
             try harness.store.saveRegister(
                 RegisterSnapshot(
                     id: UUID(),
-                    putboardID: custom.id,
+                    registerBinID: custom.id,
                     kind: .text,
                     text: "custom \(index)",
                     isSyncEligible: true,
@@ -211,10 +211,10 @@ struct CaptureAdmissionIntegrationTests {
 
         #expect(
             try StorageFixtures.persistedRegisters(of: harness.store)
-                .filter { $0.putboardID == PutboardIdentifiers.clipboardHistory }
+                .filter { $0.registerBinID == RegisterBinIdentifiers.clipboardHistory }
                 .map(\.id) == [newest, keep]
         )
         #expect(try harness.store.register(id: old) == nil)
-        #expect(try harness.store.registers(onPutboard: custom.id).count == 3)
+        #expect(try harness.store.registers(onRegisterBin: custom.id).count == 3)
     }
 }

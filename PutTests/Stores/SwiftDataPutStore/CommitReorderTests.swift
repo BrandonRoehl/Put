@@ -14,7 +14,7 @@ struct CommitReorderTests {
         let time = base.addingTimeInterval(offset)
         let register = RegisterSnapshot(
             id: UUID(),
-            putboardID: boardID,
+            registerBinID: boardID,
             kind: .text,
             text: text,
             isSyncEligible: true,
@@ -28,10 +28,10 @@ struct CommitReorderTests {
 
     @Test func refreshEntryTimeMovesRegisterToFrontAndKeepsCaptureTime() throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
-        let oldest = try seed(store, boardID: PutboardIdentifiers.clipboardHistory, text: "Oldest", offset: 0)
-        _ = try seed(store, boardID: PutboardIdentifiers.clipboardHistory, text: "Middle", offset: 1)
-        let newest = try seed(store, boardID: PutboardIdentifiers.clipboardHistory, text: "Newest", offset: 2)
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
+        let oldest = try seed(store, boardID: RegisterBinIdentifiers.clipboardHistory, text: "Oldest", offset: 0)
+        _ = try seed(store, boardID: RegisterBinIdentifiers.clipboardHistory, text: "Middle", offset: 1)
+        let newest = try seed(store, boardID: RegisterBinIdentifiers.clipboardHistory, text: "Newest", offset: 2)
         let commitTime = base.addingTimeInterval(100)
 
         let refreshed = try #require(
@@ -39,7 +39,7 @@ struct CommitReorderTests {
         )
 
         #expect(refreshed.id == oldest.id)
-        #expect(refreshed.putboardID == PutboardIdentifiers.clipboardHistory)
+        #expect(refreshed.registerBinID == RegisterBinIdentifiers.clipboardHistory)
         #expect(refreshed.captureTime == oldest.captureTime)
         #expect(refreshed.entryTime == commitTime)
         #expect(refreshed.updatedAt == commitTime)
@@ -47,9 +47,9 @@ struct CommitReorderTests {
         #expect(try store.register(id: newest.id)?.entryTime == newest.entryTime)
     }
 
-    @Test func refreshEntryTimeWorksOnCustomPutboardAndOrdersAheadOfFutureEntries() throws {
+    @Test func refreshEntryTimeWorksOnCustomRegisterBinAndOrdersAheadOfFutureEntries() throws {
         let store = try StorageFixtures.makeStore()
-        let board = try store.createPutboard(name: "Work", color: .blue, at: base)
+        let board = try store.createRegisterBin(name: "Work", color: .blue, at: base)
         let first = try seed(store, boardID: board.id, text: "First", offset: 0)
         let second = try seed(store, boardID: board.id, text: "Second", offset: 1)
         let future = try seed(store, boardID: board.id, text: "Future", offset: 500)
@@ -61,7 +61,7 @@ struct CommitReorderTests {
         #expect(refreshed.entryTime == future.entryTime!.addingTimeInterval(store.entryStep))
         #expect(refreshed.captureTime == first.captureTime)
         #expect(
-            try store.registers(onPutboard: board.id).map(\.id) == [
+            try store.registers(onRegisterBin: board.id).map(\.id) == [
                 first.id, future.id, second.id,
             ]
         )
@@ -74,11 +74,11 @@ struct CommitReorderTests {
 
     @Test func refreshEntryTimeAdvancesUpdatedAtPastClockSkewedPreviousValue() throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         let future = base.addingTimeInterval(500)
         let register = RegisterSnapshot(
             id: UUID(),
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: .text,
             text: "Skewed",
             isSyncEligible: true,
@@ -98,12 +98,12 @@ struct CommitReorderTests {
 
     @Test func moveRegistersAdvancesUpdatedAtPastClockSkewedPreviousValue() throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
-        let board = try store.createPutboard(name: "Work", color: .blue, at: base)
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
+        let board = try store.createRegisterBin(name: "Work", color: .blue, at: base)
         let future = base.addingTimeInterval(500)
         let register = RegisterSnapshot(
             id: UUID(),
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: .text,
             text: "Skewed",
             isSyncEligible: true,
@@ -114,7 +114,7 @@ struct CommitReorderTests {
         try store.saveRegister(register)
 
         let moved = try #require(
-            try store.moveRegister(id: register.id, toPutboard: board.id, at: base.addingTimeInterval(100))
+            try store.moveRegister(id: register.id, toRegisterBin: board.id, at: base.addingTimeInterval(100))
         )
 
         #expect(moved.updatedAt == future.addingTimeInterval(store.entryStep))
@@ -122,10 +122,10 @@ struct CommitReorderTests {
 
     @Test func directPasteCommitRefreshesEntryTimeAndOrder() async throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         let oldest = try seed(
-            store, boardID: PutboardIdentifiers.clipboardHistory, text: "Oldest", offset: 0)
-        _ = try seed(store, boardID: PutboardIdentifiers.clipboardHistory, text: "Newest", offset: 1)
+            store, boardID: RegisterBinIdentifiers.clipboardHistory, text: "Oldest", offset: 0)
+        _ = try seed(store, boardID: RegisterBinIdentifiers.clipboardHistory, text: "Newest", offset: 1)
         let harness = try DirectPasteHarness(store: store)
         harness.accessibility.trusted = true
         harness.previousApp.frontmost = true
@@ -154,10 +154,10 @@ struct CommitReorderTests {
 
     @Test func quickPasteCommitRefreshesEntryTimeAndOrder() async throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         let oldest = try seed(
-            store, boardID: PutboardIdentifiers.clipboardHistory, text: "Oldest", offset: 0)
-        _ = try seed(store, boardID: PutboardIdentifiers.clipboardHistory, text: "Newest", offset: 1)
+            store, boardID: RegisterBinIdentifiers.clipboardHistory, text: "Oldest", offset: 0)
+        _ = try seed(store, boardID: RegisterBinIdentifiers.clipboardHistory, text: "Newest", offset: 1)
 
         let pasteboard = FakePasteboard()
         let executor = CommitExecutor(
@@ -188,10 +188,10 @@ struct CommitReorderTests {
 
     @Test func lazyCommitRefreshesEntryTimeAndOrder() async throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         let oldest = try seed(
-            store, boardID: PutboardIdentifiers.clipboardHistory, text: "Oldest", offset: 0)
-        _ = try seed(store, boardID: PutboardIdentifiers.clipboardHistory, text: "Newest", offset: 1)
+            store, boardID: RegisterBinIdentifiers.clipboardHistory, text: "Oldest", offset: 0)
+        _ = try seed(store, boardID: RegisterBinIdentifiers.clipboardHistory, text: "Newest", offset: 1)
 
         let pasteboard = FakePasteboard()
         let executor = CommitExecutor(
@@ -232,13 +232,13 @@ struct CommitReorderTests {
             (oldestID, "Oldest", 0), (newestID, "Newest", 1),
         ]
         for store in [storeA, storeB] {
-            try store.savePutboard(.clipboardHistory(updatedAt: base))
+            try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
             for (id, text, offset) in seeded {
                 let time = base.addingTimeInterval(offset)
                 try store.saveRegister(
                     RegisterSnapshot(
                         id: id,
-                        putboardID: PutboardIdentifiers.clipboardHistory,
+                        registerBinID: RegisterBinIdentifiers.clipboardHistory,
                         kind: .text,
                         text: text,
                         isSyncEligible: true,
@@ -270,9 +270,9 @@ struct CommitReorderTests {
 
     @Test func failedRefreshEntryTimeSaveLeavesOrderUnchanged() throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
-        let oldest = try seed(store, boardID: PutboardIdentifiers.clipboardHistory, text: "Oldest", offset: 0)
-        let newest = try seed(store, boardID: PutboardIdentifiers.clipboardHistory, text: "Newest", offset: 1)
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
+        let oldest = try seed(store, boardID: RegisterBinIdentifiers.clipboardHistory, text: "Oldest", offset: 0)
+        let newest = try seed(store, boardID: RegisterBinIdentifiers.clipboardHistory, text: "Newest", offset: 1)
 
         store.injectedSaveFailure = SaveError.failed
         #expect(throws: SaveError.failed) {
@@ -285,12 +285,12 @@ struct CommitReorderTests {
         #expect(registers.first(where: { $0.id == oldest.id })?.updatedAt == oldest.updatedAt)
     }
 
-    @Test func commitMovesRegisterToFrontOfItsPutboard() async throws {
+    @Test func commitMovesRegisterToFrontOfItsRegisterBin() async throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
-        let oldest = try seed(store, boardID: PutboardIdentifiers.clipboardHistory, text: "Oldest", offset: 0)
-        _ = try seed(store, boardID: PutboardIdentifiers.clipboardHistory, text: "Middle", offset: 1)
-        _ = try seed(store, boardID: PutboardIdentifiers.clipboardHistory, text: "Newest", offset: 2)
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
+        let oldest = try seed(store, boardID: RegisterBinIdentifiers.clipboardHistory, text: "Oldest", offset: 0)
+        _ = try seed(store, boardID: RegisterBinIdentifiers.clipboardHistory, text: "Middle", offset: 1)
+        _ = try seed(store, boardID: RegisterBinIdentifiers.clipboardHistory, text: "Newest", offset: 2)
 
         let pasteboard = FakePasteboard()
         let executor = CommitExecutor(
@@ -317,9 +317,9 @@ struct CommitReorderTests {
 
     @Test func failedCommitWriteLeavesOrderUnchanged() async throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
-        let oldest = try seed(store, boardID: PutboardIdentifiers.clipboardHistory, text: "Oldest", offset: 0)
-        let newest = try seed(store, boardID: PutboardIdentifiers.clipboardHistory, text: "Newest", offset: 1)
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
+        let oldest = try seed(store, boardID: RegisterBinIdentifiers.clipboardHistory, text: "Oldest", offset: 0)
+        let newest = try seed(store, boardID: RegisterBinIdentifiers.clipboardHistory, text: "Newest", offset: 1)
 
         let pasteboard = FakePasteboard()
         pasteboard.writeError = .representationRejected(PasteboardTypeName.utf8PlainText)

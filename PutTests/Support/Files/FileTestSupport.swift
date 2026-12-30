@@ -99,7 +99,7 @@ final class FileCaptureHarness {
             store = providedStore
         } else {
             let swiftStore = try StorageFixtures.makeStore()
-            try swiftStore.savePutboard(.clipboardHistory(updatedAt: CaptureTestSupport.baseTime))
+            try swiftStore.saveRegisterBin(.clipboardHistory(updatedAt: CaptureTestSupport.baseTime))
             store = swiftStore
         }
         pasteboard = FakePasteboard()

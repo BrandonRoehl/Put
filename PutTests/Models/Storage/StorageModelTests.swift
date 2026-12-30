@@ -23,7 +23,7 @@ struct StorageModelTests {
         let names = Set(schema.entities.map(\.name))
         #expect(
             names == [
-                "ProjectedPutboard",
+                "ProjectedRegisterBin",
                 "ProjectedRegister",
                 "ProjectedHistoryCapacity",
             ]
@@ -38,7 +38,7 @@ struct StorageModelTests {
         #expect(register.attributesByName["sourceAppName"] == nil)
         #expect(register.attributesByName["snapshotPayload"] == nil)
         #expect(register.attributesByName["localMetadataPayload"] == nil)
-        #expect(register.attributesByName["putboardID"] != nil)
+        #expect(register.attributesByName["registerBinID"] != nil)
 
         let canonicalRegister = try #require(
             CanonicalSchema.schema.entities.first { $0.name == "Register" }
@@ -94,11 +94,11 @@ struct StorageModelTests {
         let configuration = PutStoreConfiguration.canonical(url: url)
         do {
             let store = try SwiftDataPutStore(configuration: configuration)
-            try store.savePutboard(.clipboardHistory(updatedAt: StorageFixtures.timestamp))
+            try store.saveRegisterBin(.clipboardHistory(updatedAt: StorageFixtures.timestamp))
             try store.saveRegister(
                 RegisterSnapshot(
                     id: StorageFixtures.historyRegisterID,
-                    putboardID: PutboardIdentifiers.clipboardHistory,
+                    registerBinID: RegisterBinIdentifiers.clipboardHistory,
                     kind: .text,
                     text: "Persisted",
                     sourceAppBundleID: "com.apple.Safari",
@@ -115,7 +115,7 @@ struct StorageModelTests {
         let reopened = try SwiftDataPutStore(
             configuration: PutStoreConfiguration.canonical(url: url)
         )
-        #expect(try reopened.putboard(id: PutboardIdentifiers.clipboardHistory) != nil)
+        #expect(try reopened.registerBin(id: RegisterBinIdentifiers.clipboardHistory) != nil)
         let persisted = try #require(try reopened.register(id: StorageFixtures.historyRegisterID))
         #expect(persisted.text == "Persisted")
         #expect(persisted.sourceAppBundleID == "com.apple.Safari")

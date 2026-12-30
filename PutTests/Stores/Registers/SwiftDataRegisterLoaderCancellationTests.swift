@@ -68,11 +68,11 @@ private nonisolated final class PresentationBuilderRecorder: @unchecked Sendable
 
 struct SwiftDataRegisterLoaderCancellationTests {
     private let base = CaptureTestSupport.baseTime
-    private let historyID = PutboardIdentifiers.clipboardHistory
+    private let historyID = RegisterBinIdentifiers.clipboardHistory
 
     private func makeStore() throws -> SwiftDataPutStore {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         return store
     }
 
@@ -82,7 +82,7 @@ struct SwiftDataRegisterLoaderCancellationTests {
         let date = base.addingTimeInterval(time)
         let snapshot = RegisterSnapshot(
             id: UUID(),
-            putboardID: historyID,
+            registerBinID: historyID,
             kind: .text,
             text: text,
             isSyncEligible: true,
@@ -101,7 +101,7 @@ struct SwiftDataRegisterLoaderCancellationTests {
         store.context.insert(
             Register(
                 id: legacyID,
-                putboardID: historyID,
+                registerBinID: historyID,
                 kindRawValue: RegisterKind.text.rawValue,
                 text: "Legacy Cancelled",
                 snapshotPayload: try JSONEncoder().encode(snapshot),
@@ -125,7 +125,7 @@ struct SwiftDataRegisterLoaderCancellationTests {
         let summaryGate = RegisterLoadGate()
         let summaryTask = Task {
             await summaryGate.hold()
-            return try await loader.summaries(onPutboard: historyID, matching: "")
+            return try await loader.summaries(onRegisterBin: historyID, matching: "")
         }
         await summaryGate.waitUntilHeld()
         summaryTask.cancel()
@@ -168,7 +168,7 @@ struct SwiftDataRegisterLoaderCancellationTests {
 
         await #expect(throws: CancellationError.self) {
             _ = try await Task {
-                try await loader.summaries(onPutboard: historyID, matching: "needle")
+                try await loader.summaries(onRegisterBin: historyID, matching: "needle")
             }.value
         }
         let searches = fetches.observations.filter {
@@ -186,7 +186,7 @@ struct SwiftDataRegisterLoaderCancellationTests {
         store.context.insert(
             Register(
                 id: legacyID,
-                putboardID: historyID,
+                registerBinID: historyID,
                 kindRawValue: RegisterKind.text.rawValue,
                 text: "Legacy Pending Search",
                 snapshotPayload: try JSONEncoder().encode(snapshot),
@@ -206,7 +206,7 @@ struct SwiftDataRegisterLoaderCancellationTests {
         let gate = RegisterLoadGate()
         let searchTask = Task {
             await gate.hold()
-            return try await loader.summaries(onPutboard: historyID, matching: "pending")
+            return try await loader.summaries(onRegisterBin: historyID, matching: "pending")
         }
         await gate.waitUntilHeld()
         searchTask.cancel()

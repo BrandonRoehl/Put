@@ -3,13 +3,13 @@ import Testing
 
 @testable import Put
 
-struct OverlayPutboardTests {
+struct OverlayRegisterBinTests {
     private let base = CaptureTestSupport.baseTime
-    private let historyID = PutboardIdentifiers.clipboardHistory
+    private let historyID = RegisterBinIdentifiers.clipboardHistory
 
     private func makeStore() throws -> SwiftDataPutStore {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         return store
     }
 
@@ -28,7 +28,7 @@ struct OverlayPutboardTests {
     ) throws -> RegisterSnapshot {
         let register = RegisterSnapshot(
             id: UUID(),
-            putboardID: boardID,
+            registerBinID: boardID,
             kind: .text,
             text: text,
             isSyncEligible: true,
@@ -42,14 +42,14 @@ struct OverlayPutboardTests {
 
     private func seedThreeBoards() throws -> (
         store: SwiftDataPutStore,
-        boardA: PutboardSnapshot,
-        boardB: PutboardSnapshot
+        boardA: RegisterBinSnapshot,
+        boardB: RegisterBinSnapshot
     ) {
         let store = try makeStore()
-        let boardA = try store.createPutboard(
+        let boardA = try store.createRegisterBin(
             name: "A", color: .red, at: base.addingTimeInterval(1)
         )
-        let boardB = try store.createPutboard(
+        let boardB = try store.createRegisterBin(
             name: "B", color: .blue, at: base.addingTimeInterval(2)
         )
         _ = try saveText("H1", on: historyID, at: base, in: store)
@@ -62,77 +62,77 @@ struct OverlayPutboardTests {
         return (store, boardA, boardB)
     }
 
-    @Test func cyclingWrapsAndClosedShortcutOpensOverlayOnTargetPutboard() async throws {
+    @Test func cyclingWrapsAndClosedShortcutOpensOverlayOnTargetRegisterBin() async throws {
         let (store, boardA, boardB) = try seedThreeBoards()
         let overlay = makeOverlay(store: store)
 
         await overlay.presentForTesting()
-        #expect(overlay.activePutboardID == historyID)
+        #expect(overlay.activeRegisterBinID == historyID)
         #expect(overlay.registers.map(\.text) == ["H1"])
         #expect(overlay.selectedRegister?.text == "H1")
 
-        overlay.showNextPutboard()
+        overlay.showNextRegisterBin()
         await overlay.loadVisibleRegistersForTesting()
-        #expect(overlay.activePutboardID == boardA.id)
+        #expect(overlay.activeRegisterBinID == boardA.id)
         #expect(overlay.registers.map(\.text) == ["A1"])
         #expect(overlay.selectedRegister?.text == "A1")
 
-        overlay.showNextPutboard()
+        overlay.showNextRegisterBin()
         await overlay.loadVisibleRegistersForTesting()
-        #expect(overlay.activePutboardID == boardB.id)
-        overlay.showNextPutboard()
+        #expect(overlay.activeRegisterBinID == boardB.id)
+        overlay.showNextRegisterBin()
         await overlay.loadVisibleRegistersForTesting()
-        #expect(overlay.activePutboardID == historyID)
-        overlay.showPreviousPutboard()
+        #expect(overlay.activeRegisterBinID == historyID)
+        overlay.showPreviousRegisterBin()
         await overlay.loadVisibleRegistersForTesting()
-        #expect(overlay.activePutboardID == boardB.id)
+        #expect(overlay.activeRegisterBinID == boardB.id)
 
         overlay.markDismissed()
         #expect(!overlay.isPresented)
-        overlay.showNextPutboard()
+        overlay.showNextRegisterBin()
         await overlay.loadVisibleRegistersForTesting()
         #expect(overlay.isPresented)
-        #expect(overlay.activePutboardID == historyID)
+        #expect(overlay.activeRegisterBinID == historyID)
         #expect(overlay.registers.map(\.text) == ["H1"])
         #expect(overlay.selectedRegister?.text == "H1")
-        #expect(try store.lastViewedPutboardID() == historyID)
+        #expect(try store.lastViewedRegisterBinID() == historyID)
     }
 
-    @Test func lastViewedPutboardPersistsDeviceLocallyAndDefaultsToHistory() async throws {
+    @Test func lastViewedRegisterBinPersistsDeviceLocallyAndDefaultsToHistory() async throws {
         let (store, boardA, _) = try seedThreeBoards()
         let overlay = makeOverlay(store: store)
         await overlay.presentForTesting()
-        #expect(overlay.activePutboardID == historyID)
-        overlay.selectPutboard(id: boardA.id)
+        #expect(overlay.activeRegisterBinID == historyID)
+        overlay.selectRegisterBin(id: boardA.id)
         await overlay.loadVisibleRegistersForTesting()
-        #expect(try store.lastViewedPutboardID() == boardA.id)
+        #expect(try store.lastViewedRegisterBinID() == boardA.id)
 
         overlay.markDismissed()
         let reopened = makeOverlay(store: store)
         await reopened.presentForTesting()
-        #expect(reopened.activePutboardID == boardA.id)
+        #expect(reopened.activeRegisterBinID == boardA.id)
         #expect(reopened.registers.map(\.text) == ["A1"])
         #expect(reopened.selectedRegister?.text == "A1")
 
         let freshStore = try makeStore()
-        _ = try freshStore.createPutboard(name: "X", color: .gray, at: base)
+        _ = try freshStore.createRegisterBin(name: "X", color: .gray, at: base)
         let freshOverlay = makeOverlay(store: freshStore)
         await freshOverlay.presentForTesting()
-        #expect(freshOverlay.activePutboardID == historyID)
+        #expect(freshOverlay.activeRegisterBinID == historyID)
         #expect(freshOverlay.emptyState == .clipboardHistory)
 
         let manualLaunch = makeOverlay(store: store)
         await manualLaunch.presentForTesting(preferClipboardHistory: true)
-        #expect(manualLaunch.activePutboardID == historyID)
-        #expect(try store.lastViewedPutboardID() == historyID)
+        #expect(manualLaunch.activeRegisterBinID == historyID)
+        #expect(try store.lastViewedRegisterBinID() == historyID)
     }
 
     @Test func switchingBoardsResetsSelectionScrollSearchAndEmptyStates() async throws {
         let store = try makeStore()
-        let boardA = try store.createPutboard(
+        let boardA = try store.createRegisterBin(
             name: "A", color: .green, at: base.addingTimeInterval(1)
         )
-        let emptyBoard = try store.createPutboard(
+        let emptyBoard = try store.createRegisterBin(
             name: "Empty", color: .gray, at: base.addingTimeInterval(2)
         )
         _ = try saveText("H Old", on: historyID, at: base, in: store)
@@ -150,19 +150,19 @@ struct OverlayPutboardTests {
         let searchToken = overlay.searchResetToken
         let scrollToken = overlay.scrollToStartToken
 
-        overlay.selectPutboard(id: boardA.id)
+        overlay.selectRegisterBin(id: boardA.id)
         await overlay.loadVisibleRegistersForTesting()
-        #expect(overlay.activePutboardID == boardA.id)
+        #expect(overlay.activeRegisterBinID == boardA.id)
         #expect(overlay.registers.map(\.text) == ["A1"])
         #expect(overlay.selectedRegister?.text == "A1")
         #expect(overlay.searchResetToken > searchToken)
         #expect(overlay.scrollToStartToken > scrollToken)
 
-        overlay.selectPutboard(id: emptyBoard.id)
+        overlay.selectRegisterBin(id: emptyBoard.id)
         await overlay.loadVisibleRegistersForTesting()
         #expect(overlay.registers.isEmpty)
         #expect(overlay.selectedRegisterID == nil)
-        #expect(overlay.emptyState == .customPutboard)
+        #expect(overlay.emptyState == .customRegisterBin)
         #expect(overlay.emptyState?.symbolName == "square.stack.fill")
         #expect(overlay.emptyState?.message == "Move Registers here to keep them.")
 
@@ -177,71 +177,71 @@ struct OverlayPutboardTests {
 
     @Test func addBoardDefaultsInlineEditingAndDeletingActiveSwitchesToHistory() async throws {
         let store = try makeStore()
-        let existing = try store.createPutboard(
+        let existing = try store.createRegisterBin(
             name: "Existing", color: .orange, at: base
         )
         let overlay = makeOverlay(store: store)
         await overlay.presentForTesting()
 
-        let newBoard = try #require(overlay.addPutboard(at: base.addingTimeInterval(1)))
+        let newBoard = try #require(overlay.addRegisterBin(at: base.addingTimeInterval(1)))
         await overlay.loadVisibleRegistersForTesting()
-        #expect(newBoard.name == "New Putboard")
+        #expect(newBoard.name == "New Bin")
         #expect(newBoard.color == .gray)
-        #expect(newBoard.colorName == PutboardPalette.gray.rawValue)
-        #expect(overlay.putboards.last?.id == newBoard.id)
-        #expect(overlay.activePutboardID == newBoard.id)
-        #expect(overlay.editingPutboardID == newBoard.id)
-        #expect(try store.lastViewedPutboardID() == newBoard.id)
+        #expect(newBoard.colorName == RegisterBinPalette.gray.rawValue)
+        #expect(overlay.registerBins.last?.id == newBoard.id)
+        #expect(overlay.activeRegisterBinID == newBoard.id)
+        #expect(overlay.editingRegisterBinID == newBoard.id)
+        #expect(try store.lastViewedRegisterBinID() == newBoard.id)
 
         overlay.commitRename(
             of: newBoard.id,
             to: "   \n",
             at: base.addingTimeInterval(2)
         )
-        #expect(overlay.editingPutboardID == nil)
-        #expect(overlay.activePutboard.name == "New Putboard")
+        #expect(overlay.editingRegisterBinID == nil)
+        #expect(overlay.activeRegisterBin.name == "New Bin")
 
-        overlay.beginRenamingPutboard(id: newBoard.id)
-        #expect(overlay.editingPutboardID == newBoard.id)
+        overlay.beginRenamingRegisterBin(id: newBoard.id)
+        #expect(overlay.editingRegisterBinID == newBoard.id)
         overlay.commitRename(
             of: newBoard.id,
             to: "  Keep  ",
             at: base.addingTimeInterval(3)
         )
-        #expect(overlay.activePutboard.name == "Keep")
+        #expect(overlay.activeRegisterBin.name == "Keep")
 
-        try overlay.recolorPutboard(
+        try overlay.recolorRegisterBin(
             id: newBoard.id,
             color: .blue,
             at: base.addingTimeInterval(4)
         )
-        #expect(overlay.activePutboard.color == .blue)
+        #expect(overlay.activeRegisterBin.color == .blue)
 
-        overlay.movePutboardTab(
+        overlay.moveRegisterBinTab(
             id: newBoard.id,
             to: existing.id,
             at: base.addingTimeInterval(5)
         )
         #expect(
-            overlay.putboards.filter(\.isCustom).map(\.id) == [newBoard.id, existing.id]
+            overlay.registerBins.filter(\.isCustom).map(\.id) == [newBoard.id, existing.id]
         )
 
-        try overlay.deletePutboard(id: newBoard.id, at: base.addingTimeInterval(6))
+        try overlay.deleteRegisterBin(id: newBoard.id, at: base.addingTimeInterval(6))
         await overlay.loadVisibleRegistersForTesting()
-        #expect(overlay.activePutboardID == historyID)
-        #expect(!overlay.putboards.contains { $0.id == newBoard.id })
-        #expect(try store.lastViewedPutboardID() == historyID)
-        #expect(try store.putboard(id: newBoard.id) == nil)
+        #expect(overlay.activeRegisterBinID == historyID)
+        #expect(!overlay.registerBins.contains { $0.id == newBoard.id })
+        #expect(try store.lastViewedRegisterBinID() == historyID)
+        #expect(try store.registerBin(id: newBoard.id) == nil)
     }
 
     @Test func fitOverflowTransitionsPreserveActiveEditingAndRegisterSelection()
         async throws
     {
         let store = try makeStore()
-        let active = try store.createPutboard(
+        let active = try store.createRegisterBin(
             name: "Alpha", color: .blue, at: base.addingTimeInterval(1)
         )
-        let editing = try store.createPutboard(
+        let editing = try store.createRegisterBin(
             name: "Beta", color: .green, at: base.addingTimeInterval(2)
         )
         let selected = try saveText(
@@ -249,85 +249,85 @@ struct OverlayPutboardTests {
         )
         let overlay = makeOverlay(store: store)
         await overlay.presentForTesting()
-        overlay.selectPutboard(id: active.id)
+        overlay.selectRegisterBin(id: active.id)
         await overlay.loadVisibleRegistersForTesting()
-        overlay.beginRenamingPutboard(id: editing.id)
-        #expect(overlay.activePutboardID == active.id)
-        #expect(overlay.editingPutboardID == editing.id)
+        overlay.beginRenamingRegisterBin(id: editing.id)
+        #expect(overlay.activeRegisterBinID == active.id)
+        #expect(overlay.editingRegisterBinID == editing.id)
         #expect(overlay.selectedRegisterID == selected.id)
 
         let leadingWidth: CGFloat = 28
         let tabsWidth =
-            overlay.putboards.reduce(CGFloat(0)) { total, board in
-                let width = PutboardTabLayout.tabWidth(
+            overlay.registerBins.reduce(CGFloat(0)) { total, board in
+                let width = RegisterBinTabLayout.tabWidth(
                     name: board.name,
-                    isEditing: board.id == overlay.editingPutboardID
+                    isEditing: board.id == overlay.editingRegisterBinID
                 )
                 return total + width
-            } + CGFloat(max(0, overlay.putboards.count - 1))
-            * PutboardTabLayout.tabSpacing
+            } + CGFloat(max(0, overlay.registerBins.count - 1))
+            * RegisterBinTabLayout.tabSpacing
         let availableWidth =
-            leadingWidth + PutboardTabLayout.outerSpacing * 2
-            + PutboardTabLayout.plusWidth + tabsWidth + 24
+            leadingWidth + RegisterBinTabLayout.outerSpacing * 2
+            + RegisterBinTabLayout.plusWidth + tabsWidth + 24
         #expect(
-            PutboardTabLayout.fits(
-                putboards: overlay.putboards,
-                editingPutboardID: overlay.editingPutboardID,
+            RegisterBinTabLayout.fits(
+                registerBins: overlay.registerBins,
+                editingRegisterBinID: overlay.editingRegisterBinID,
                 leadingWidth: 28,
                 availableWidth: availableWidth
             )
         )
 
-        var extras: [PutboardSnapshot] = []
+        var extras: [RegisterBinSnapshot] = []
         for index in 0..<20 {
             extras.append(
-                try store.createPutboard(
-                    name: "A very long custom Putboard name \(index)",
+                try store.createRegisterBin(
+                    name: "A very long custom Bin name \(index)",
                     color: .gray,
                     at: base.addingTimeInterval(Double(10 + index))
                 )
             )
         }
-        overlay.loadPutboards()
+        overlay.loadRegisterBins()
         #expect(
-            !PutboardTabLayout.fits(
-                putboards: overlay.putboards,
-                editingPutboardID: overlay.editingPutboardID,
+            !RegisterBinTabLayout.fits(
+                registerBins: overlay.registerBins,
+                editingRegisterBinID: overlay.editingRegisterBinID,
                 leadingWidth: 28,
                 availableWidth: availableWidth
             )
         )
-        #expect(overlay.activePutboardID == active.id)
-        #expect(overlay.editingPutboardID == editing.id)
+        #expect(overlay.activeRegisterBinID == active.id)
+        #expect(overlay.editingRegisterBinID == editing.id)
         #expect(overlay.selectedRegisterID == selected.id)
 
         for (index, extra) in extras.enumerated() {
-            try store.deleteCustomPutboard(
+            try store.deleteCustomRegisterBin(
                 id: extra.id,
                 at: base.addingTimeInterval(Double(100 + index))
             )
         }
-        overlay.loadPutboards()
+        overlay.loadRegisterBins()
         #expect(
-            PutboardTabLayout.fits(
-                putboards: overlay.putboards,
-                editingPutboardID: overlay.editingPutboardID,
+            RegisterBinTabLayout.fits(
+                registerBins: overlay.registerBins,
+                editingRegisterBinID: overlay.editingRegisterBinID,
                 leadingWidth: 28,
                 availableWidth: availableWidth
             )
         )
-        #expect(overlay.activePutboardID == active.id)
-        #expect(overlay.editingPutboardID == editing.id)
+        #expect(overlay.activeRegisterBinID == active.id)
+        #expect(overlay.editingRegisterBinID == editing.id)
         #expect(overlay.selectedRegisterID == selected.id)
         #expect(
-            overlay.putboards.map(\.id) == [
+            overlay.registerBins.map(\.id) == [
                 historyID, active.id, editing.id,
             ])
     }
 
     @Test func moveAndDeleteFromOverlayAdjustSelectionToValidNeighbor() async throws {
         let store = try makeStore()
-        let custom = try store.createPutboard(name: "Custom", color: .purple, at: base)
+        let custom = try store.createRegisterBin(name: "Custom", color: .purple, at: base)
         let newest = try saveText(
             "Newest", on: historyID, at: base.addingTimeInterval(2), in: store
         )
@@ -348,7 +348,7 @@ struct OverlayPutboardTests {
         await overlay.loadVisibleRegistersForTesting()
         #expect(overlay.registers.map(\.text) == ["Newest", "Oldest"])
         #expect(overlay.selectedRegister?.text == "Oldest")
-        #expect(try store.registers(onPutboard: custom.id).map(\.text) == ["Middle"])
+        #expect(try store.registers(onRegisterBin: custom.id).map(\.text) == ["Middle"])
 
         try overlay.deleteSelectedRegister()
         await overlay.loadVisibleRegistersForTesting()
@@ -359,10 +359,10 @@ struct OverlayPutboardTests {
         #expect(overlay.selectedRegisterID == nil)
 
         let middleSnapshot = try #require(try store.register(id: middle.id))
-        #expect(overlay.otherPutboards(for: middleSnapshot).map(\.id) == [historyID])
+        #expect(overlay.otherRegisterBins(for: middleSnapshot).map(\.id) == [historyID])
     }
 
-    @Test func customBoardCommitAndRelinkWorkForActivePutboard() async throws {
+    @Test func customBoardCommitAndRelinkWorkForActiveRegisterBin() async throws {
         let root = try FileTestFixtures.makeTempDirectory()
         let file = try FileTestFixtures.writeFile("doc.txt", in: root)
         let harness = try FileCaptureHarness(storageMode: .reference)
@@ -371,14 +371,14 @@ struct OverlayPutboardTests {
                 FileTestFixtures.snapshot(files: [file])
             ))?.registerID
         )
-        let custom = try harness.store.createPutboard(
+        let custom = try harness.store.createRegisterBin(
             name: "Files",
             color: .green,
             at: base
         )
         _ = try harness.store.moveRegister(
             id: registerID,
-            toPutboard: custom.id,
+            toRegisterBin: custom.id,
             at: base.addingTimeInterval(10)
         )
         try FileManager.default.removeItem(at: file)
@@ -394,8 +394,8 @@ struct OverlayPutboardTests {
         )
         overlay.onCommit = { committed.append($0.id) }
         await overlay.presentForTesting()
-        #expect(overlay.activePutboardID == historyID)
-        overlay.selectPutboard(id: custom.id)
+        #expect(overlay.activeRegisterBinID == historyID)
+        overlay.selectRegisterBin(id: custom.id)
         await overlay.loadVisibleRegistersForTesting()
         #expect(overlay.registers.map(\.id) == [registerID])
         #expect(overlay.selectedRegisterID == registerID)

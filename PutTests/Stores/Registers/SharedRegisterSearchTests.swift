@@ -12,7 +12,7 @@ struct SharedRegisterSearchTests {
             into: store, id: id, text: "Résumé [v1]", entryTime: IntentFixtures.baseTime
         )
         try store.context.save()
-        let access = FakePutboardAccess()
+        let access = FakeRegisterBinAccess()
         let intents = PutIntentService(store: store, access: access)
         let mcp = PutMCPToolService(store: store, access: access)
         let query = "RESUME ["
@@ -32,7 +32,7 @@ struct SharedRegisterSearchTests {
         #expect(try SearchBackfillFixtures.hasCompletionMarker(in: store))
         let loader = SwiftDataRegisterLoader(container: store.container, search: store.search)
         let result = try await loader.summaries(
-            onPutboard: PutboardIdentifiers.clipboardHistory, matching: query
+            onRegisterBin: RegisterBinIdentifiers.clipboardHistory, matching: query
         )
         #expect(result.visible.map(\.id) == [id])
         #expect(try await intents.searchRegisters(query: query).map(\.id) == [id])
@@ -43,16 +43,16 @@ struct SharedRegisterSearchTests {
     func accessIsRecheckedAfterSearchSuspends(useMCP: Bool) async throws {
         let store = try IntentFixtures.makeStore()
         let date = IntentFixtures.baseTime
-        let board = try store.createPutboard(name: "Work", color: .blue, at: date)
+        let board = try store.createRegisterBin(name: "Work", color: .blue, at: date)
         try SearchBackfillFixtures.insertLegacy(
-            into: store, id: UUID(), putboardID: board.id, text: "Private", entryTime: date
+            into: store, id: UUID(), registerBinID: board.id, text: "Private", entryTime: date
         )
         try store.context.save()
         let gate = BackfillGate()
         store.search = SwiftDataRegisterSearch(
             container: store.container, observer: { _ in try await gate.pause() }
         )
-        let access = FakePutboardAccess()
+        let access = FakeRegisterBinAccess()
         let task = Task {
             if useMCP {
                 let mcp = PutMCPToolService(store: store, access: access)

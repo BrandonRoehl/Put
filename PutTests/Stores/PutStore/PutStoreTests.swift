@@ -4,10 +4,10 @@ import Testing
 @testable import Put
 
 struct PutStoreTests {
-    @Test func newestHistoryRegisterMatchesPutboardOrderAndIgnoresCustomPutboards() throws {
+    @Test func newestHistoryRegisterMatchesRegisterBinOrderAndIgnoresCustomRegisterBins() throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory())
-        let custom = try store.createPutboard(
+        try store.saveRegisterBin(.clipboardHistory())
+        let custom = try store.createRegisterBin(
             name: "Custom",
             color: .blue,
             at: StorageFixtures.timestamp
@@ -25,7 +25,7 @@ struct PutStoreTests {
         ) -> RegisterSnapshot {
             RegisterSnapshot(
                 id: id,
-                putboardID: owner,
+                registerBinID: owner,
                 kind: .text,
                 text: id.uuidString,
                 captureTime: StorageFixtures.timestamp,
@@ -35,18 +35,18 @@ struct PutStoreTests {
         }
 
         #expect(try store.newestClipboardHistoryRegister() == nil)
-        try store.saveRegister(makeRegister(id: legacyID, owner: PutboardIdentifiers.clipboardHistory, entryTime: nil))
+        try store.saveRegister(makeRegister(id: legacyID, owner: RegisterBinIdentifiers.clipboardHistory, entryTime: nil))
         try store.saveRegister(
             makeRegister(
                 id: secondID,
-                owner: PutboardIdentifiers.clipboardHistory,
+                owner: RegisterBinIdentifiers.clipboardHistory,
                 entryTime: StorageFixtures.timestamp
             )
         )
         try store.saveRegister(
             makeRegister(
                 id: firstID,
-                owner: PutboardIdentifiers.clipboardHistory,
+                owner: RegisterBinIdentifiers.clipboardHistory,
                 entryTime: StorageFixtures.timestamp
             )
         )
@@ -63,7 +63,7 @@ struct PutStoreTests {
         try store.saveRegister(
             makeRegister(
                 id: newestID,
-                owner: PutboardIdentifiers.clipboardHistory,
+                owner: RegisterBinIdentifiers.clipboardHistory,
                 entryTime: StorageFixtures.timestamp.addingTimeInterval(1)
             )
         )
@@ -81,8 +81,8 @@ struct PutStoreTests {
 
         let snapshot = try store.projectionSnapshot()
         #expect(
-            snapshot.putboards.map(\.id) == [
-                PutboardIdentifiers.clipboardHistory,
+            snapshot.registerBins.map(\.id) == [
+                RegisterBinIdentifiers.clipboardHistory,
                 StorageFixtures.customBoardID,
             ])
         #expect(
@@ -93,17 +93,17 @@ struct PutStoreTests {
                 ].sorted()
         )
         #expect(snapshot.historyCapacity == 100)
-        #expect(snapshot.registers.allSatisfy { $0.putboardID != nil })
+        #expect(snapshot.registers.allSatisfy { $0.registerBinID != nil })
     }
 
     @Test func payloadBearingRegisterNeverProjects() throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory())
+        try store.saveRegisterBin(.clipboardHistory())
         let payloadID = UUID()
         try store.saveRegister(
             RegisterSnapshot(
                 id: payloadID,
-                putboardID: PutboardIdentifiers.clipboardHistory,
+                registerBinID: RegisterBinIdentifiers.clipboardHistory,
                 kind: .text,
                 text: "has local bytes",
                 localPayload: Data([1, 2, 3]),
@@ -117,12 +117,12 @@ struct PutStoreTests {
 
     @Test func remoteApplicationIsIdempotentByStableIDWithoutContentDedupe() throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory())
+        try store.saveRegisterBin(.clipboardHistory())
         let firstID = UUID()
         let secondID = UUID()
         let first = ProjectedRegisterSnapshot(
             id: firstID,
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: .text,
             text: "identical content",
             captureTime: StorageFixtures.timestamp,
@@ -131,7 +131,7 @@ struct PutStoreTests {
         )
         let second = ProjectedRegisterSnapshot(
             id: secondID,
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: .text,
             text: "identical content",
             captureTime: StorageFixtures.timestamp,
@@ -156,7 +156,7 @@ struct PutStoreTests {
 
         let updated = ProjectedRegisterSnapshot(
             id: firstID,
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: .text,
             text: "updated by ID",
             captureTime: StorageFixtures.timestamp,
@@ -174,7 +174,7 @@ struct PutStoreTests {
 
     @Test func remoteUpsertPreservesLocalFields() async throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory())
+        try store.saveRegisterBin(.clipboardHistory())
         let eligibleID = UUID()
         let localOnlyID = UUID()
         let payload = try JSONEncoder().encode(PasteboardSnapshot.plainText("local text"))
@@ -182,7 +182,7 @@ struct PutStoreTests {
         try store.saveRegister(
             RegisterSnapshot(
                 id: eligibleID,
-                putboardID: PutboardIdentifiers.clipboardHistory,
+                registerBinID: RegisterBinIdentifiers.clipboardHistory,
                 kind: .text,
                 text: "local text",
                 sourceAppBundleID: "com.example.App",
@@ -197,7 +197,7 @@ struct PutStoreTests {
         try store.saveRegister(
             RegisterSnapshot(
                 id: localOnlyID,
-                putboardID: PutboardIdentifiers.clipboardHistory,
+                registerBinID: RegisterBinIdentifiers.clipboardHistory,
                 kind: .text,
                 text: "local-only text",
                 sourceAppBundleID: "com.example.Local",
@@ -215,7 +215,7 @@ struct PutStoreTests {
         let remoteSnapshot = PasteboardSnapshot.plainText("remote text")
         let remote = ProjectedRegisterSnapshot(
             id: eligibleID,
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: .text,
             text: "remote text",
             payloadData: try JSONEncoder().encode(remoteSnapshot),
@@ -237,7 +237,7 @@ struct PutStoreTests {
 
         let collision = ProjectedRegisterSnapshot(
             id: localOnlyID,
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: .text,
             text: "remote collision",
             captureTime: StorageFixtures.timestamp,
@@ -256,7 +256,7 @@ struct PutStoreTests {
 
     @Test func linkPayloadProjectsAndSurvivesRemoteUpsert() async throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory())
+        try store.saveRegisterBin(.clipboardHistory())
         let id = UUID()
         let localSnapshot = PasteboardSnapshot(
             items: [
@@ -277,7 +277,7 @@ struct PutStoreTests {
         try store.saveRegister(
             RegisterSnapshot(
                 id: id,
-                putboardID: PutboardIdentifiers.clipboardHistory,
+                registerBinID: RegisterBinIdentifiers.clipboardHistory,
                 kind: .link,
                 text: "https://example.com/one",
                 sourceAppBundleID: "com.example.Browser",
@@ -315,7 +315,7 @@ struct PutStoreTests {
         )
         let remote = ProjectedRegisterSnapshot(
             id: id,
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: .link,
             text: "https://example.com/two",
             payloadData: try JSONEncoder().encode(remoteSnapshot),
@@ -336,7 +336,7 @@ struct PutStoreTests {
 
     @Test func richTextPayloadProjectsAndSurvivesRemoteUpsert() async throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory())
+        try store.saveRegisterBin(.clipboardHistory())
         let id = UUID()
         let localSnapshot = PasteboardSnapshot(
             items: [
@@ -359,7 +359,7 @@ struct PutStoreTests {
         try store.saveRegister(
             RegisterSnapshot(
                 id: id,
-                putboardID: PutboardIdentifiers.clipboardHistory,
+                registerBinID: RegisterBinIdentifiers.clipboardHistory,
                 kind: .richText,
                 text: "Local",
                 snapshotPayload: try JSONEncoder().encode(localSnapshot),
@@ -396,7 +396,7 @@ struct PutStoreTests {
         )
         let remote = ProjectedRegisterSnapshot(
             id: id,
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: .richText,
             text: "Remote",
             payloadData: try JSONEncoder().encode(remoteSnapshot),
@@ -414,17 +414,17 @@ struct PutStoreTests {
 
     @Test func remoteBoardsAndHistoryCapacityApplyIdempotently() throws {
         let store = try StorageFixtures.makeStore()
-        let board = PutboardSnapshot(
+        let board = RegisterBinSnapshot(
             id: StorageFixtures.customBoardID,
             name: "Remote Board",
-            colorName: PutboardPalette.orange.rawValue,
+            colorName: RegisterBinPalette.orange.rawValue,
             orderIndex: 2,
             updatedAt: StorageFixtures.timestamp
         )
-        try store.applyRemotePutboard(board)
-        try store.applyRemotePutboard(board)
-        #expect(try store.putboards().count == 1)
-        #expect(try store.putboard(id: board.id) == board)
+        try store.applyRemoteRegisterBin(board)
+        try store.applyRemoteRegisterBin(board)
+        #expect(try store.registerBins().count == 1)
+        #expect(try store.registerBin(id: board.id) == board)
 
         try store.applyRemoteHistoryCapacity(10_000, updatedAt: StorageFixtures.timestamp)
         try store.applyRemoteHistoryCapacity(10_000, updatedAt: StorageFixtures.timestamp)

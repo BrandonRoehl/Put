@@ -1,15 +1,15 @@
 import SwiftUI
 
-/// One Putboard tab with tinted glyph, active pill, lock state, inline rename, and context menu.
-struct PutboardTabView: View {
-    let board: PutboardSnapshot
+/// One RegisterBin tab with tinted glyph, active pill, lock state, inline rename, and context menu.
+struct RegisterBinTabView: View {
+    let board: RegisterBinSnapshot
     let isActive: Bool
     let isEditing: Bool
     let isLocked: Bool
     let store: OverlayStore
-    @Binding var renameDraft: PutboardRenameDraft
+    @Binding var renameDraft: RegisterBinRenameDraft
     @FocusState.Binding var isNameFocused: Bool
-    let onRequestDelete: (PutboardSnapshot) -> Void
+    let onRequestDelete: (RegisterBinSnapshot) -> Void
 
     @State private var isHovered = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -20,7 +20,7 @@ struct PutboardTabView: View {
 
     private var tint: Color {
         board.isClipboardHistory
-            ? PutboardPalette.clipboardHistoryColor
+            ? RegisterBinPalette.clipboardHistoryColor
             : board.color.color
     }
 
@@ -35,7 +35,7 @@ struct PutboardTabView: View {
                     .contextMenu {
                         tabMenu
                     }
-                    .draggable(PutDragPayload.putboardTab(board.id))
+                    .draggable(PutDragPayload.registerBinTab(board.id))
             } else {
                 tabContent
             }
@@ -50,7 +50,7 @@ struct PutboardTabView: View {
         let config = store.tabMenuConfiguration(for: board)
         if config.offersRename {
             Button("Rename") {
-                store.beginRenamingPutboard(id: board.id)
+                store.beginRenamingRegisterBin(id: board.id)
             }
         }
         if config.offersChangeColor {
@@ -66,14 +66,14 @@ struct PutboardTabView: View {
         }
         if config.offersLock {
             Divider()
-            Button("Lock Putboard") {
-                _ = store.lockPutboard(id: board.id)
+            Button("Lock Bin") {
+                _ = store.lockRegisterBin(id: board.id)
             }
             .disabled(!config.isLockEnabled)
         }
         if config.offersUnlock {
-            Button("Unlock Putboard…") {
-                store.unlockPutboard(id: board.id)
+            Button("Unlock Bin…") {
+                store.unlockRegisterBin(id: board.id)
             }
             .disabled(!config.isUnlockEnabled)
         }
@@ -98,7 +98,7 @@ struct PutboardTabView: View {
             tabBody
         } else {
             Button {
-                store.selectPutboard(id: board.id)
+                store.selectRegisterBin(id: board.id)
             } label: {
                 tabBody
             }
@@ -119,31 +119,31 @@ struct PutboardTabView: View {
     }
 
     private var tabBody: some View {
-        HStack(spacing: PutboardTabLayout.contentSpacing) {
+        HStack(spacing: RegisterBinTabLayout.contentSpacing) {
             Image(systemName: iconName)
                 .font(.system(size: 12, weight: .medium))
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(tint)
-                .frame(width: PutboardTabLayout.iconWidth)
+                .frame(width: RegisterBinTabLayout.iconWidth)
                 .accessibilityHidden(true)
             if isEditing {
                 nameField
                 colorChoices
             } else {
                 Text(board.name)
-                    .font(.system(size: PutboardTabLayout.baseFontSize, weight: .medium))
+                    .font(.system(size: RegisterBinTabLayout.baseFontSize, weight: .medium))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                 if isLocked {
                     Image(systemName: "lock.fill")
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(.secondary)
-                        .frame(width: PutboardTabLayout.lockIconWidth)
+                        .frame(width: RegisterBinTabLayout.lockIconWidth)
                         .accessibilityHidden(true)
                 }
             }
         }
-        .padding(.horizontal, PutboardTabLayout.horizontalPadding)
+        .padding(.horizontal, RegisterBinTabLayout.horizontalPadding)
         .padding(.vertical, 6)
         .background(Color.primary.opacity(backgroundOpacity), in: Capsule())
         .contentShape(Capsule())
@@ -159,13 +159,13 @@ struct PutboardTabView: View {
     }
 
     private var colorChoices: some View {
-        HStack(spacing: PutboardTabLayout.colorDotSpacing) {
+        HStack(spacing: RegisterBinTabLayout.colorDotSpacing) {
             colorOptions(inline: true) { color in
                 Circle()
                     .fill(color.color)
                     .frame(
-                        width: PutboardTabLayout.colorDotWidth,
-                        height: PutboardTabLayout.colorDotWidth
+                        width: RegisterBinTabLayout.colorDotWidth,
+                        height: RegisterBinTabLayout.colorDotWidth
                     )
                     .overlay {
                         if board.color == color {
@@ -179,16 +179,16 @@ struct PutboardTabView: View {
     @ViewBuilder
     private func colorOptions<Label: View>(
         inline: Bool = false,
-        @ViewBuilder label: @escaping (PutboardPalette) -> Label
+        @ViewBuilder label: @escaping (RegisterBinPalette) -> Label
     ) -> some View {
-        ForEach(PutboardPalette.allCases, id: \.self) { color in
+        ForEach(RegisterBinPalette.allCases, id: \.self) { color in
             colorButton(for: color, inline: inline, label: { label(color) })
         }
     }
 
     @ViewBuilder
     private func colorButton<Label: View>(
-        for color: PutboardPalette,
+        for color: RegisterBinPalette,
         inline: Bool,
         @ViewBuilder label: () -> Label
     ) -> some View {
@@ -214,22 +214,22 @@ struct PutboardTabView: View {
         }
     }
 
-    private func recolor(_ color: PutboardPalette) {
+    private func recolor(_ color: RegisterBinPalette) {
         do {
-            try store.recolorPutboard(id: board.id, color: color)
+            try store.recolorRegisterBin(id: board.id, color: color)
         } catch {
-            store.showNotice("Could not change Putboard color.")
+            store.showNotice("Could not change Bin color.")
         }
     }
 
     private var nameField: some View {
         TextField("", text: $renameDraft.name)
             .textFieldStyle(.plain)
-            .font(.system(size: PutboardTabLayout.baseFontSize, weight: .medium))
+            .font(.system(size: RegisterBinTabLayout.baseFontSize, weight: .medium))
             .foregroundStyle(.primary)
-            .frame(width: PutboardTabLayout.nameFieldWidth)
+            .frame(width: RegisterBinTabLayout.nameFieldWidth)
             .focused($isNameFocused)
-            .accessibilityLabel("Putboard name")
+            .accessibilityLabel("Bin name")
             .onSubmit {
                 commitName()
             }
@@ -244,7 +244,7 @@ struct PutboardTabView: View {
     private func startEditing() {
         renameDraft.sync(
             editingBoardID: board.id,
-            putboards: store.putboards
+            registerBins: store.registerBins
         )
         Task {
             isNameFocused = true
@@ -252,7 +252,7 @@ struct PutboardTabView: View {
     }
 
     private func commitName() {
-        guard isEditing, store.editingPutboardID == board.id else { return }
+        guard isEditing, store.editingRegisterBinID == board.id else { return }
         store.commitRename(of: board.id, to: renameDraft.name)
     }
 }

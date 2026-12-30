@@ -6,7 +6,7 @@ import Testing
 struct CaptureTests {
     @Test func monitorUsesInjectedClockOnPollingLoop() async throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: CaptureTestSupport.baseTime))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: CaptureTestSupport.baseTime))
         let pasteboard = FakePasteboard()
         let clock = OneShotClipboardClock()
         let sourceApps = FakeFrontmostAppProvider()
@@ -49,7 +49,7 @@ struct CaptureTests {
         #expect(registers.count == 1)
         let register = try #require(registers.first)
         #expect(register.id == registerID)
-        #expect(register.putboardID == PutboardIdentifiers.clipboardHistory)
+        #expect(register.registerBinID == RegisterBinIdentifiers.clipboardHistory)
         #expect(register.kind == .text)
         #expect(register.text == "Hello, Put")
         #expect(register.sourceAppBundleID == "com.apple.Safari")

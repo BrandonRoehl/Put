@@ -5,14 +5,14 @@ extension SwiftDataPutStore {
     @discardableResult
     func moveRegisters(
         ids: [UUID],
-        toPutboard destinationID: UUID,
+        toRegisterBin destinationID: UUID,
         at date: Date,
         accessible: Set<UUID>
     ) throws -> [UUID] {
         guard accessible.contains(destinationID) else {
-            throw PutboardAccessError.inaccessiblePutboard(destinationID)
+            throw RegisterBinAccessError.inaccessibleRegisterBin(destinationID)
         }
-        try requirePutboardExists(destinationID)
+        try requireRegisterBinExists(destinationID)
         let rows = try mutationModels(ids: ids, accessible: accessible)
         var byID = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
         var seen = Set<UUID>()
@@ -21,7 +21,7 @@ extension SwiftDataPutStore {
             guard let model = byID.removeValue(forKey: id) else {
                 throw PutStoreError.registerNotFound(id)
             }
-            if model.putboardID != destinationID { moving.append(model) }
+            if model.registerBinID != destinationID { moving.append(model) }
         }
         guard !moving.isEmpty else { return [] }
         return try applyMove(moving, to: destinationID, at: date)
@@ -30,18 +30,18 @@ extension SwiftDataPutStore {
     private func applyMove(_ moving: [Register], to destinationID: UUID, at date: Date) throws -> [UUID] {
         let movingIDs = moving.map(\.id)
         let destinationLatest = try latestOtherEntryTime(
-            onPutboard: destinationID,
+            onRegisterBin: destinationID,
             excluding: movingIDs
         )
         let base = freshEntryBase(after: destinationLatest, now: date)
         for (index, model) in moving.enumerated() {
-            model.putboardID = destinationID
+            model.registerBinID = destinationID
             model.entryTime = base.addingTimeInterval(-Double(index) * entryStep)
             model.updatedAt = freshUpdatedAt(after: model.updatedAt, now: date)
             model.searchableText = RegisterSnapshot(model: model).searchableText
         }
         let evictedIDs: [UUID]
-        if destinationID == PutboardIdentifiers.clipboardHistory {
+        if destinationID == RegisterBinIdentifiers.clipboardHistory {
             evictedIDs = try evictOverflowingHistory(at: date)
         } else {
             evictedIDs = []
@@ -53,12 +53,12 @@ extension SwiftDataPutStore {
 
     func moveRegister(
         id: UUID,
-        toPutboard destinationID: UUID,
+        toRegisterBin destinationID: UUID,
         at date: Date
     ) throws -> RegisterSnapshot? {
-        try requirePutboardExists(destinationID)
+        try requireRegisterBinExists(destinationID)
         guard let model = try fetchRegister(id: id) else { throw PutStoreError.registerNotFound(id) }
-        if model.putboardID != destinationID {
+        if model.registerBinID != destinationID {
             _ = try applyMove([model], to: destinationID, at: date)
         }
         return RegisterSnapshot(model: model)
@@ -71,7 +71,7 @@ extension SwiftDataPutStore {
     ) throws -> RegisterSnapshot? {
         guard let model = try fetchRegister(id: id) else { return nil }
         let latestOtherEntry = try latestOtherEntryTime(
-            onPutboard: model.putboardID,
+            onRegisterBin: model.registerBinID,
             excluding: [model.id]
         )
         model.entryTime = freshEntryBase(after: latestOtherEntry, now: date)
@@ -93,11 +93,11 @@ extension SwiftDataPutStore {
         return evicted
     }
 
-    /// Deletes canonical Clipboard History Registers in one save; custom Putboards stay intact.
+    /// Deletes canonical Clipboard History Registers in one save; custom RegisterBins stay intact.
     @discardableResult
     func clearClipboardHistory() throws -> Int {
         let all = try context.fetch(FetchDescriptor<Register>())
-        let history = all.filter { $0.putboardID == PutboardIdentifiers.clipboardHistory }
+        let history = all.filter { $0.registerBinID == RegisterBinIdentifiers.clipboardHistory }
         guard !history.isEmpty else { return 0 }
         let registerIDs = history.map(\.id)
         for model in history {

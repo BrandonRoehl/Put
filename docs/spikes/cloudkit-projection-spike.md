@@ -28,16 +28,16 @@ Canonical schema (`CanonicalSchema` in `Put/Models/Storage/CanonicalModels.swift
 
 | Model | Purpose | Key fields |
 | --- | --- | --- |
-| `Putboard` | Clipboard History and custom Putboards | `id: UUID` (Clipboard History fixed to `00000000-0000-0000-0000-000000000001`), `isClipboardHistory`, `name`, `colorName`, `orderIndex`, `updatedAt` |
-| `Register` | Canonical snapshot record | `id: UUID`, `putboardID: UUID?` (stable-ID ownership), `kindRawValue`, `text`, `localPayload: Data?`, `isSyncEligible`, `captureTime`, `entryTime`, `updatedAt` |
+| `RegisterBin` | Clipboard History and custom Register Bins | `id: UUID` (Clipboard History fixed to `00000000-0000-0000-0000-000000000001`), `isClipboardHistory`, `name`, `colorName`, `orderIndex`, `updatedAt` |
+| `Register` | Canonical snapshot record | `id: UUID`, `registerBinID: UUID?` (stable-ID ownership), `kindRawValue`, `text`, `localPayload: Data?`, `isSyncEligible`, `captureTime`, `entryTime`, `updatedAt` |
 | `AppSetting` | Local settings, including history capacity | `key`, `value`, `updatedAt` |
 
 Projection schema (`ProjectionSchema` in `Put/Models/Storage/ProjectedModels.swift`):
 
 | Model | Purpose | Key fields |
 | --- | --- | --- |
-| `ProjectedPutboard` | CloudKit Putboard projection | `id: UUID`, `isClipboardHistory`, `name`, `colorName`, `orderIndex`, `updatedAt` |
-| `ProjectedRegister` | CloudKit Register projection | `id: UUID`, `putboardID: UUID?`, `kindRawValue`, `text`, `captureTime`, `entryTime`, `updatedAt` |
+| `ProjectedRegisterBin` | CloudKit Register Bin projection | `id: UUID`, `isClipboardHistory`, `name`, `colorName`, `orderIndex`, `updatedAt` |
+| `ProjectedRegister` | CloudKit Register projection | `id: UUID`, `registerBinID: UUID?`, `kindRawValue`, `text`, `captureTime`, `entryTime`, `updatedAt` |
 | `ProjectedHistoryCapacity` | Shared history capacity singleton | fixed `id: UUID` (`...0002`), `capacity: Int`, `updatedAt` |
 
 All stored attributes are optional or have defaults; there are no relationships and no unique
@@ -50,7 +50,7 @@ without changing the container topology.
 ### Seams
 
 - `PutStore` (`Put/Stores/PutStore/PutStore.swift`) is the canonical-store protocol for capture/UI code:
-  Putboard/Register CRUD by stable ID, setting read/write, history capacity, `projectionSnapshot()`,
+  Register Bin/Register CRUD by stable ID, setting read/write, history capacity, `projectionSnapshot()`,
   and idempotent `applyRemote*` methods. `SwiftDataPutStore` is the SwiftData implementation.
 - `PutStoreConfiguration.canonical(...)` always passes `cloudKitDatabase: .none`.
   `PutStoreConfiguration.projection(...)` passes `.automatic` when enabled and `.none` for
@@ -65,17 +65,17 @@ without changing the container topology.
   implementation: full-snapshot upsert by stable ID, pruning records absent from the canonical
   snapshot, plus `currentSnapshot()` and `stop()`. Tests use a fake transport or an in-memory
   `.none` SwiftData container.
-- Remote application lives on `PutStore` (`applyRemotePutboard`, `applyRemoteRegister`,
+- Remote application lives on `PutStore` (`applyRemoteRegisterBin`, `applyRemoteRegister`,
   `applyRemoteHistoryCapacity`, `applyRemote`); `SyncProjectionController.applyRemote` delegates
   to it. Upserts match only by stable UUID: reapplying is idempotent, distinct IDs with identical
   content both survive, and no capture/coalescing rules run. `ProjectionSnapshot` carries only
-  eligible Putboards, eligible Register payloads with `putboardID`, and history capacity.
+  eligible Register Bins, eligible Register payloads with `registerBinID`, and history capacity.
 
 ### Standard automatic merge behavior
 
 SwiftData/CloudKit's standard automatic merging is the only conflict behavior. Put does not
 present Keep iCloud / Keep Local prompts and does not expose Synchronize Now, Last sync, or
-transfer progress. The projection contract is stable-ID upsert and `putboardID` ownership;
+transfer progress. The projection contract is stable-ID upsert and `registerBinID` ownership;
 remote imports never content-deduplicate. #13 resolves the spike's full-snapshot prune limitation
 with a device-local projection baseline (`ProjectionSyncBaseline`): before each upload,
 `SyncProjectionReconciler` merges remote additions/updates/deletions into canonical storage by
@@ -164,13 +164,13 @@ Tests added in `PutTests/Models/Storage/StorageModelTests.swift`,
 - Canonical config is `.none`; projection config is `.automatic` only when enabled and `.none`
   in-memory tests.
 - File-backed canonical store persists across reopening with CloudKit disabled.
-- Enabling uploads existing eligible Clipboard History/custom Putboards, eligible Registers with
-  stable `putboardID` ownership, and history capacity.
+- Enabling uploads existing eligible Clipboard History/custom Register Bins, eligible Registers with
+  stable `registerBinID` ownership, and history capacity.
 - Disabling stops transport while canonical data survives; local changes while disabled are
   retained and projected on re-enable (including updates, additions, deletions, and capacity).
 - Local-only Registers, payload-bearing Registers, and settings other than history capacity never
   enter the projection snapshot or in-memory projection store.
-- Remote Putboard/Register/capacity application is idempotent by stable UUID, updates by ID,
+- Remote Register Bin/Register/capacity application is idempotent by stable UUID, updates by ID,
   never content-deduplicates distinct IDs, and runs no capture rules.
 - Failed enable reverts to off and leaves canonical storage intact; stopped transports reject
   uploads.
@@ -209,9 +209,9 @@ profiles, and a signed-in iCloud account; #13 wires the app's toggle/status UI a
 2. Sign in to iCloud on two Macs (or two user accounts/devices) and run the signed app build.
    Check the Sync tab reports Off by default, On after enabling with an available account, and
    iCloud unavailable when signed out.
-3. Seed canonical data on Mac A: Clipboard History, a custom Putboard, an eligible text/link
+3. Seed canonical data on Mac A: Clipboard History, a custom Register Bin, an eligible text/link
    Register, a Local-only image/file Register, a non-capacity setting, and a changed history
-   capacity. Enable sync and confirm in CloudKit Dashboard that only eligible Putboards,
+   capacity. Enable sync and confirm in CloudKit Dashboard that only eligible Register Bins,
    Registers with ownership, and the capacity record appear after initial upload; local-only
    and other settings must be absent.
 4. Disable sync on Mac A, add/update/delete eligible data and change capacity while disabled,

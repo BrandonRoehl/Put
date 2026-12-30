@@ -12,11 +12,11 @@ struct GeneralSettingsCapacityTests {
 
     private func seededStore(historyCount: Int) throws -> SwiftDataPutStore {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         for index in 0..<historyCount {
             _ = try GeneralSettingsFixtures.saveText(
                 "item \(index)",
-                on: PutboardIdentifiers.clipboardHistory,
+                on: RegisterBinIdentifiers.clipboardHistory,
                 at: base.addingTimeInterval(Double(index)),
                 in: store
             )
@@ -51,7 +51,7 @@ struct GeneralSettingsCapacityTests {
     @Test func failedCapacityChangeRefreshesDisplayFromCanonicalAndSkipsDataChange() throws {
         let store = try seededStore(historyCount: 105)
         let registersBefore = try StorageFixtures.persistedRegisters(of: store)
-        let boardsBefore = try StorageFixtures.persistedPutboards(of: store)
+        let boardsBefore = try StorageFixtures.persistedRegisterBins(of: store)
         var dataChanges = 0
         let model = GeneralSettingsFixtures.makeModel(
             store: store,
@@ -66,7 +66,7 @@ struct GeneralSettingsCapacityTests {
         #expect(dataChanges == 0)
         #expect(try store.historyCapacity() == 1_000)
         #expect(try StorageFixtures.persistedRegisters(of: store) == registersBefore)
-        #expect(try StorageFixtures.persistedPutboards(of: store) == boardsBefore)
+        #expect(try StorageFixtures.persistedRegisterBins(of: store) == boardsBefore)
         #expect(
             try StorageFixtures.persistedSetting(
                 forKey: HistoryCapacity.settingKey,

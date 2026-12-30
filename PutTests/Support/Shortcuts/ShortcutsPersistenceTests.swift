@@ -69,11 +69,11 @@ struct ShortcutsPersistenceTests {
             keyCode: UInt16(kVK_ANSI_P),
             modifierFlags: [.command, .option]
         )
-        first.clearBinding(for: .showNextPutboard)
+        first.clearBinding(for: .showNextRegisterBin)
         first.setQuickPasteModifier(.option)
         first.setPlainTextModifier(.control)
         #expect(firstRegistrar.activeBindings[GlobalHotKeyID.activatePut] == custom)
-        #expect(firstRegistrar.activeBindings[GlobalHotKeyID.showNextPutboard] == nil)
+        #expect(firstRegistrar.activeBindings[GlobalHotKeyID.showNextRegisterBin] == nil)
         #expect(try store.projectionSnapshot() == baseline)
 
         let relaunchedRegistrar = FakeShortcutRegistrar()
@@ -83,13 +83,13 @@ struct ShortcutsPersistenceTests {
             onHotKeyAction: { _ in }
         )
         #expect(relaunched.bindings[.activatePut] == custom)
-        #expect(relaunched.bindings[.showNextPutboard] == nil)
-        #expect(relaunched.bindings[.showPreviousPutboard] == .showPreviousPutboardDefault)
+        #expect(relaunched.bindings[.showNextRegisterBin] == nil)
+        #expect(relaunched.bindings[.showPreviousRegisterBin] == .showPreviousRegisterBinDefault)
         #expect(relaunchedRegistrar.activeBindings[GlobalHotKeyID.activatePut] == custom)
-        #expect(relaunchedRegistrar.activeBindings[GlobalHotKeyID.showNextPutboard] == nil)
+        #expect(relaunchedRegistrar.activeBindings[GlobalHotKeyID.showNextRegisterBin] == nil)
         #expect(
-            relaunchedRegistrar.activeBindings[GlobalHotKeyID.showPreviousPutboard]
-                == .showPreviousPutboardDefault
+            relaunchedRegistrar.activeBindings[GlobalHotKeyID.showPreviousRegisterBin]
+                == .showPreviousRegisterBinDefault
         )
         #expect(relaunched.quickPasteModifier == .option)
         #expect(relaunched.plainTextModifier == .control)

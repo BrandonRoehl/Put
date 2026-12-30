@@ -16,7 +16,7 @@ struct OverlayLazyLoadingTests {
     ) -> LoadedRegister {
         let snapshot = RegisterSnapshot(
             id: id,
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: .text,
             text: text,
             isSyncEligible: true,
@@ -239,13 +239,13 @@ struct OverlayLazyLoadingTests {
         ])
     }
 
-    @Test func overscanClampsWithinSearchResultsAndPutboardBoundaries() async throws {
+    @Test func overscanClampsWithinSearchResultsAndRegisterBinBoundaries() async throws {
         let (a, b, c, d) = (UUID(), UUID(), UUID(), UUID())
         let otherBoardID = UUID()
         let (x, y, z) = (UUID(), UUID(), UUID())
         let loader = FakeRegisterLoader(
             active: [summary(a), summary(b), summary(c), summary(d)],
-            summariesByPutboard: [otherBoardID: [summary(x), summary(y), summary(z)]],
+            summariesByRegisterBin: [otherBoardID: [summary(x), summary(y), summary(z)]],
             searchResults: ["bc": [summary(b), summary(c)]],
             loaded: Dictionary(uniqueKeysWithValues: [a, b, c, d, x, y, z].enumerated().map {
                 index, id in
@@ -266,11 +266,11 @@ struct OverlayLazyLoadingTests {
         #expect(overlay.loadedRegister(for: a) == nil)
         #expect(overlay.loadedRegister(for: d) == nil)
 
-        overlay.setPutboards([
+        overlay.setRegisterBins([
             .clipboardHistory(),
-            PutboardSnapshot(id: otherBoardID, name: "Other"),
+            RegisterBinSnapshot(id: otherBoardID, name: "Other"),
         ])
-        overlay.selectPutboard(id: otherBoardID)
+        overlay.selectRegisterBin(id: otherBoardID)
         await overlay.waitForPendingSummaryLoad()
         await overlay.setVisibleRange(1..<2)
         #expect(overlay.visibleRegisterSummaries.map(\.id) == [x, y, z])
@@ -679,7 +679,7 @@ struct OverlayLazyLoadingTests {
         async throws
     {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: CaptureTestSupport.baseTime))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: CaptureTestSupport.baseTime))
         var ids: [UUID] = []
         for index in 0..<5 {
             let id = UUID()
@@ -1076,7 +1076,7 @@ struct OverlayLazyLoadingTests {
         let metadata = LocalRegisterMetadata(storageMode: .reference, files: [])
         return RegisterSnapshot(
             id: id,
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: .text,
             text: "first\nsecond",
             sourceAppBundleID: "com.example.app",

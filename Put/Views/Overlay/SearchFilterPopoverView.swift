@@ -23,7 +23,7 @@ struct SearchFilterPopoverView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    putboardsSection
+                    registerBinsSection
                     Divider()
                     kindsSection
                     Divider()
@@ -39,7 +39,7 @@ struct SearchFilterPopoverView: View {
             Divider()
 
             HStack {
-                Text("\(store.selectedSearchPutboardCount) Putboards selected")
+                Text("\(store.selectedSearchRegisterBinCount) Bins selected")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -49,21 +49,21 @@ struct SearchFilterPopoverView: View {
                 }
                 .disabled(!store.hasActiveSearchFilters)
                 .accessibilityLabel("Reset search filters")
-                .help("Reset to the active Putboard and clear filters")
+                .help("Reset to the active Bin and clear filters")
             }
         }
         .padding(12)
         .frame(width: 248)
     }
 
-    private var putboardsSection: some View {
+    private var registerBinsSection: some View {
         VStack(alignment: .leading, spacing: 7) {
-            sectionHeader("Putboards")
-            ForEach(store.searchablePutboards, id: \.id) { board in
+            sectionHeader("Bins")
+            ForEach(store.searchableRegisterBins, id: \.id) { board in
                 Toggle(
                     isOn: Binding(
-                        get: { store.isSearchPutboardSelected(board.id) },
-                        set: { store.setSearchPutboardSelected(board.id, $0) }
+                        get: { store.isSearchRegisterBinSelected(board.id) },
+                        set: { store.setSearchRegisterBinSelected(board.id, $0) }
                     )
                 ) {
                     HStack(spacing: 6) {
@@ -81,7 +81,7 @@ struct SearchFilterPopoverView: View {
                 }
                 .toggleStyle(.checkbox)
                 .accessibilityLabel(board.name)
-                .accessibilityHint("Include this Putboard in Search")
+                .accessibilityHint("Include this Bin in Search")
             }
         }
     }
@@ -163,8 +163,8 @@ struct SearchFilterPopoverView: View {
             .accessibilityAddTraits(.isHeader)
     }
 
-    private func tint(for board: PutboardSnapshot) -> Color {
-        board.isClipboardHistory ? PutboardPalette.clipboardHistoryColor : board.color.color
+    private func tint(for board: RegisterBinSnapshot) -> Color {
+        board.isClipboardHistory ? RegisterBinPalette.clipboardHistoryColor : board.color.color
     }
 }
 

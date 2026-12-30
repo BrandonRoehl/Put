@@ -9,26 +9,26 @@ private struct LeadingWidthKey: PreferenceKey {
 }
 
 /// Centered tab strip that scrolls horizontally with edge fades when overflowing.
-struct PutboardTabStrip<Leading: View>: View {
+struct RegisterBinTabStrip<Leading: View>: View {
     let store: OverlayStore
     let leading: Leading
-    let onRequestDelete: (PutboardSnapshot) -> Void
+    let onRequestDelete: (RegisterBinSnapshot) -> Void
 
     @State private var leadingWidth: CGFloat = 0
-    @State private var renameDraft = PutboardRenameDraft()
+    @State private var renameDraft = RegisterBinRenameDraft()
     @State private var focusLossCommitToken = 0
     @State private var isPlusHovered = false
     @State private var renameFocusTask: Task<Void, Never>?
     @FocusState private var isRenameFieldFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private let spacing = PutboardTabLayout.outerSpacing
-    private let plusWidth = PutboardTabLayout.plusWidth
+    private let spacing = RegisterBinTabLayout.outerSpacing
+    private let plusWidth = RegisterBinTabLayout.plusWidth
 
     init(
         store: OverlayStore,
         leading: Leading,
-        onRequestDelete: @escaping (PutboardSnapshot) -> Void
+        onRequestDelete: @escaping (RegisterBinSnapshot) -> Void
     ) {
         self.store = store
         self.leading = leading
@@ -37,10 +37,10 @@ struct PutboardTabStrip<Leading: View>: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let fits = PutboardTabLayout.fits(
-                putboards: store.putboards,
-                editingPutboardID: store.editingPutboardID,
-                lockedPutboardIDs: store.lockedPutboardIDs,
+            let fits = RegisterBinTabLayout.fits(
+                registerBins: store.registerBins,
+                editingRegisterBinID: store.editingRegisterBinID,
+                lockedRegisterBinIDs: store.lockedRegisterBinIDs,
                 leadingWidth: leadingWidth,
                 availableWidth: geometry.size.width
             )
@@ -73,17 +73,17 @@ struct PutboardTabStrip<Leading: View>: View {
                 alignment: .center
             )
         }
-        .onChange(of: store.editingPutboardID, initial: true) { _, id in
+        .onChange(of: store.editingRegisterBinID, initial: true) { _, id in
             renameDraft.sync(
                 editingBoardID: id,
-                putboards: store.putboards
+                registerBins: store.registerBins
             )
         }
         .onChange(of: isRenameFieldFocused) { _, focused in
             renameFocusTask?.cancel()
             renameFocusTask = nil
             focusLossCommitToken += 1
-            guard !focused, let editingID = store.editingPutboardID else {
+            guard !focused, let editingID = store.editingRegisterBinID else {
                 return
             }
             let token = focusLossCommitToken
@@ -92,7 +92,7 @@ struct PutboardTabStrip<Leading: View>: View {
                 guard !Task.isCancelled,
                     token == focusLossCommitToken,
                     !isRenameFieldFocused,
-                    store.editingPutboardID == editingID
+                    store.editingRegisterBinID == editingID
                 else {
                     return
                 }
@@ -106,8 +106,8 @@ struct PutboardTabStrip<Leading: View>: View {
     }
 
     private var tabsRow: some View {
-        HStack(spacing: PutboardTabLayout.tabSpacing) {
-            ForEach(store.putboards, id: \.id) { board in
+        HStack(spacing: RegisterBinTabLayout.tabSpacing) {
+            ForEach(store.registerBins, id: \.id) { board in
                 tabView(for: board)
             }
         }
@@ -117,17 +117,17 @@ struct PutboardTabStrip<Leading: View>: View {
     private var scrollingTabs: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: PutboardTabLayout.tabSpacing) {
-                    ForEach(store.putboards, id: \.id) { board in
+                LazyHStack(spacing: RegisterBinTabLayout.tabSpacing) {
+                    ForEach(store.registerBins, id: \.id) { board in
                         tabView(for: board)
                     }
                 }
             }
             .mask(edgeFadeMask)
             .onAppear {
-                proxy.scrollTo(store.activePutboardID, anchor: .center)
+                proxy.scrollTo(store.activeRegisterBinID, anchor: .center)
             }
-            .onChange(of: store.activePutboardID) { _, newID in
+            .onChange(of: store.activeRegisterBinID) { _, newID in
                 if reduceMotion {
                     proxy.scrollTo(newID, anchor: .center)
                 } else {
@@ -139,12 +139,12 @@ struct PutboardTabStrip<Leading: View>: View {
         }
     }
 
-    private func tabView(for board: PutboardSnapshot) -> some View {
-        let isEditing = board.id == store.editingPutboardID
-        let isLocked = store.isPutboardLocked(board.id)
-        return PutboardTabView(
+    private func tabView(for board: RegisterBinSnapshot) -> some View {
+        let isEditing = board.id == store.editingRegisterBinID
+        let isLocked = store.isRegisterBinLocked(board.id)
+        return RegisterBinTabView(
             board: board,
-            isActive: board.id == store.activePutboardID,
+            isActive: board.id == store.activeRegisterBinID,
             isEditing: isEditing,
             isLocked: isLocked,
             store: store,
@@ -153,7 +153,7 @@ struct PutboardTabStrip<Leading: View>: View {
             onRequestDelete: onRequestDelete
         )
         .frame(
-            width: PutboardTabLayout.tabWidth(
+            width: RegisterBinTabLayout.tabWidth(
                 name: board.name,
                 isEditing: isEditing,
                 isLocked: isLocked
@@ -169,7 +169,7 @@ struct PutboardTabStrip<Leading: View>: View {
                 startPoint: .leading,
                 endPoint: .trailing
             )
-            .frame(width: PutboardTabLayout.edgeFadeWidth)
+            .frame(width: RegisterBinTabLayout.edgeFadeWidth)
             Rectangle()
                 .fill(Color.black)
             LinearGradient(
@@ -177,13 +177,13 @@ struct PutboardTabStrip<Leading: View>: View {
                 startPoint: .leading,
                 endPoint: .trailing
             )
-            .frame(width: PutboardTabLayout.edgeFadeWidth)
+            .frame(width: RegisterBinTabLayout.edgeFadeWidth)
         }
     }
 
     private var plusButton: some View {
         Button {
-            _ = store.addPutboard()
+            _ = store.addRegisterBin()
         } label: {
             Image(systemName: "plus")
                 .font(.system(size: 13, weight: .semibold))
@@ -203,7 +203,7 @@ struct PutboardTabStrip<Leading: View>: View {
             reduceMotion ? nil : .easeOut(duration: 0.12),
             value: isPlusHovered
         )
-        .accessibilityLabel("Add Putboard")
-        .help("Add Putboard")
+        .accessibilityLabel("Add Bin")
+        .help("Add Bin")
     }
 }

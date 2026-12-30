@@ -6,16 +6,16 @@ import Testing
 struct SyncRemoteOwnershipTests {
     private let base = SyncRemoteFixtures.base
 
-    @Test func completeSnapshotAppliesPutboardsBeforeRegistersOwnedByThem() throws {
+    @Test func completeSnapshotAppliesRegisterBinsBeforeRegistersOwnedByThem() throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         let board = SyncRemoteFixtures.board(name: "Fresh Board")
         let register = SyncRemoteFixtures.register(
             owner: board.id,
             text: "owned by fresh board"
         )
         let snapshot = ProjectionSnapshot(
-            putboards: [board],
+            registerBins: [board],
             registers: [register],
             historyCapacity: 100,
             historyCapacityUpdatedAt: base.addingTimeInterval(10)
@@ -23,19 +23,19 @@ struct SyncRemoteOwnershipTests {
 
         try store.applyRemote(snapshot)
 
-        #expect(try StorageFixtures.persistedPutboards(of: store).contains(board))
+        #expect(try StorageFixtures.persistedRegisterBins(of: store).contains(board))
         let persisted = try #require(try store.register(id: register.id))
-        #expect(persisted.putboardID == board.id)
+        #expect(persisted.registerBinID == board.id)
         #expect(persisted.text == "owned by fresh board")
         #expect(try store.historyCapacity() == 100)
     }
 
     @Test func individualRemoteRegisterAcceptsHistoryAndCustomOwners() throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
-        let custom = try store.createPutboard(name: "Custom", color: .blue, at: base)
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
+        let custom = try store.createRegisterBin(name: "Custom", color: .blue, at: base)
         let historyRegister = SyncRemoteFixtures.register(
-            owner: PutboardIdentifiers.clipboardHistory,
+            owner: RegisterBinIdentifiers.clipboardHistory,
             text: "history"
         )
         let customRegister = SyncRemoteFixtures.register(owner: custom.id, text: "custom")
@@ -44,9 +44,9 @@ struct SyncRemoteOwnershipTests {
         try store.applyRemoteRegister(customRegister)
 
         #expect(
-            try store.register(id: historyRegister.id)?.putboardID
-                == PutboardIdentifiers.clipboardHistory)
-        #expect(try store.register(id: customRegister.id)?.putboardID == custom.id)
+            try store.register(id: historyRegister.id)?.registerBinID
+                == RegisterBinIdentifiers.clipboardHistory)
+        #expect(try store.register(id: customRegister.id)?.registerBinID == custom.id)
         let persisted = try StorageFixtures.persistedRegisters(of: store)
         #expect(persisted.contains { $0.id == historyRegister.id })
         #expect(persisted.contains { $0.id == customRegister.id })
@@ -56,29 +56,29 @@ struct SyncRemoteOwnershipTests {
         let store = try StorageFixtures.makeStore()
         let withoutHistory = SyncRemoteFixtures.register(owner: nil, text: "orphan")
 
-        #expect(throws: PutStoreError.putboardNotFound(PutboardIdentifiers.clipboardHistory)) {
+        #expect(throws: PutStoreError.registerBinNotFound(RegisterBinIdentifiers.clipboardHistory)) {
             try store.applyRemoteRegister(withoutHistory)
         }
         #expect(try StorageFixtures.persistedRegisters(of: store).isEmpty)
 
-        let custom = try store.createPutboard(name: "Only custom", color: .green, at: base)
+        let custom = try store.createRegisterBin(name: "Only custom", color: .green, at: base)
         let stillMissing = SyncRemoteFixtures.register(owner: nil, text: "still")
-        #expect(throws: PutStoreError.putboardNotFound(PutboardIdentifiers.clipboardHistory)) {
+        #expect(throws: PutStoreError.registerBinNotFound(RegisterBinIdentifiers.clipboardHistory)) {
             try store.applyRemoteRegister(stillMissing)
         }
-        #expect(try store.putboard(id: custom.id) != nil)
+        #expect(try store.registerBin(id: custom.id) != nil)
         #expect(try store.register(id: stillMissing.id) == nil)
         #expect(try StorageFixtures.persistedRegisters(of: store).isEmpty)
 
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         let normalized = SyncRemoteFixtures.register(owner: nil, text: "normalized")
         try store.applyRemoteRegister(normalized)
 
         let saved = try #require(try store.register(id: normalized.id))
-        #expect(saved.putboardID == PutboardIdentifiers.clipboardHistory)
+        #expect(saved.registerBinID == RegisterBinIdentifiers.clipboardHistory)
         #expect(
-            try StorageFixtures.persistedRegisters(of: store).first?.putboardID
-                == PutboardIdentifiers.clipboardHistory
+            try StorageFixtures.persistedRegisters(of: store).first?.registerBinID
+                == RegisterBinIdentifiers.clipboardHistory
         )
     }
 
@@ -86,30 +86,30 @@ struct SyncRemoteOwnershipTests {
         let store = try StorageFixtures.makeStore()
         try StorageFixtures.seed(store)
         let registersBefore = try StorageFixtures.persistedRegisters(of: store)
-        let boardsBefore = try StorageFixtures.persistedPutboards(of: store)
+        let boardsBefore = try StorageFixtures.persistedRegisterBins(of: store)
         let unknown = UUID()
         let incoming = SyncRemoteFixtures.register(owner: unknown, text: "unknown owner")
 
-        #expect(throws: PutStoreError.putboardNotFound(unknown)) {
+        #expect(throws: PutStoreError.registerBinNotFound(unknown)) {
             try store.applyRemoteRegister(incoming)
         }
 
         #expect(try StorageFixtures.persistedRegisters(of: store) == registersBefore)
-        #expect(try StorageFixtures.persistedPutboards(of: store) == boardsBefore)
+        #expect(try StorageFixtures.persistedRegisterBins(of: store) == boardsBefore)
         #expect(try store.register(id: incoming.id) == nil)
     }
 
     @Test func completeSnapshotWithUnknownOwnerRollsBackEveryStagedChange() throws {
         let store = try StorageFixtures.makeStore()
         try StorageFixtures.seed(store)
-        let boardsBefore = try StorageFixtures.persistedPutboards(of: store)
+        let boardsBefore = try StorageFixtures.persistedRegisterBins(of: store)
         let registersBefore = try StorageFixtures.persistedRegisters(of: store)
         let capacityBefore = try store.historyCapacity()
         let capacityUpdatedAtBefore = try SyncRemoteFixtures.persistedCapacityUpdatedAt(
             of: store
         )
         var renamedBoard = try #require(
-            try store.putboard(id: StorageFixtures.customBoardID)
+            try store.registerBin(id: StorageFixtures.customBoardID)
         )
         renamedBoard.name = "Staged Rename"
         renamedBoard.orderIndex = 9
@@ -129,19 +129,19 @@ struct SyncRemoteOwnershipTests {
         let unknown = UUID()
         let invalidRegister = SyncRemoteFixtures.register(owner: unknown, text: "invalid")
         let snapshot = ProjectionSnapshot(
-            putboards: [renamedBoard, newBoard],
+            registerBins: [renamedBoard, newBoard],
             registers: [updatedExisting, validRegister, invalidRegister],
             historyCapacity: 100,
             historyCapacityUpdatedAt: base.addingTimeInterval(20)
         )
 
-        #expect(throws: PutStoreError.putboardNotFound(unknown)) {
+        #expect(throws: PutStoreError.registerBinNotFound(unknown)) {
             try store.applyRemote(snapshot)
         }
 
-        #expect(try StorageFixtures.persistedPutboards(of: store) == boardsBefore)
+        #expect(try StorageFixtures.persistedRegisterBins(of: store) == boardsBefore)
         #expect(try StorageFixtures.persistedRegisters(of: store) == registersBefore)
-        #expect(try store.putboard(id: newBoard.id) == nil)
+        #expect(try store.registerBin(id: newBoard.id) == nil)
         #expect(try store.register(id: validRegister.id) == nil)
         #expect(try store.register(id: invalidRegister.id) == nil)
         #expect(try store.historyCapacity() == capacityBefore)
@@ -159,7 +159,7 @@ struct SyncRemoteOwnershipTests {
         )
         let collision = ProjectedRegisterSnapshot(
             id: StorageFixtures.localOnlyRegisterID,
-            putboardID: StorageFixtures.customBoardID,
+            registerBinID: StorageFixtures.customBoardID,
             kind: .text,
             text: "remote collision",
             captureTime: base.addingTimeInterval(100),
@@ -169,7 +169,7 @@ struct SyncRemoteOwnershipTests {
 
         try store.applyRemoteRegister(collision)
         let snapshot = ProjectionSnapshot(
-            putboards: [],
+            registerBins: [],
             registers: [collision],
             historyCapacity: 100,
             historyCapacityUpdatedAt: base.addingTimeInterval(101)

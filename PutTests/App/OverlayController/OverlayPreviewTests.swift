@@ -7,11 +7,11 @@ import Testing
 
 struct OverlayPreviewTests {
     private let base = CaptureTestSupport.baseTime
-    private let historyID = PutboardIdentifiers.clipboardHistory
+    private let historyID = RegisterBinIdentifiers.clipboardHistory
 
     private func makeStore() throws -> SwiftDataPutStore {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         return store
     }
 
@@ -23,7 +23,7 @@ struct OverlayPreviewTests {
         let date = base.addingTimeInterval(time)
         let register = RegisterSnapshot(
             id: UUID(),
-            putboardID: historyID,
+            registerBinID: historyID,
             kind: .text,
             text: text,
             isSyncEligible: true,
@@ -246,10 +246,10 @@ struct OverlayPreviewTests {
         #expect(!overlay.isPreviewPresented)
     }
 
-    @Test func putboardRenameFieldReceivesSpaceAsText() async throws {
+    @Test func registerBinRenameFieldReceivesSpaceAsText() async throws {
         let store = try makeStore()
         let (overlay, _) = try await makeOverlay(store)
-        overlay.setEditingPutboardID(UUID())
+        overlay.setEditingRegisterBinID(UUID())
         let controller = makeController(store: overlay)
 
         let space = try keyEvent(keyCode: 49, characters: " ")

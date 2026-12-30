@@ -4,12 +4,12 @@ import Testing
 
 @testable import Put
 
-struct PutboardTabLayoutTests {
+struct RegisterBinTabLayoutTests {
     private func board(
         _ name: String,
         id: UUID = UUID()
-    ) -> PutboardSnapshot {
-        PutboardSnapshot(id: id, name: name)
+    ) -> RegisterBinSnapshot {
+        RegisterBinSnapshot(id: id, name: name)
     }
 
     private func fixedMeasure(_ width: CGFloat) -> (String, CGFloat) -> CGFloat {
@@ -18,7 +18,7 @@ struct PutboardTabLayoutTests {
 
     @Test func fitThresholdIncludesExactWidthAndRejectsOnePointLess() {
         let boards = [board("One")]
-        let tabWidth = PutboardTabLayout.tabWidth(
+        let tabWidth = RegisterBinTabLayout.tabWidth(
             name: "One",
             isEditing: false,
             scale: 1,
@@ -26,14 +26,14 @@ struct PutboardTabLayoutTests {
         )
         let leadingWidth: CGFloat = 28
         let chrome =
-            leadingWidth + PutboardTabLayout.outerSpacing * 2
-            + PutboardTabLayout.plusWidth
+            leadingWidth + RegisterBinTabLayout.outerSpacing * 2
+            + RegisterBinTabLayout.plusWidth
         let exactWidth = chrome + tabWidth
 
         #expect(
-            PutboardTabLayout.fits(
-                putboards: boards,
-                editingPutboardID: nil,
+            RegisterBinTabLayout.fits(
+                registerBins: boards,
+                editingRegisterBinID: nil,
                 leadingWidth: leadingWidth,
                 availableWidth: exactWidth,
                 scale: 1,
@@ -41,9 +41,9 @@ struct PutboardTabLayoutTests {
             )
         )
         #expect(
-            !PutboardTabLayout.fits(
-                putboards: boards,
-                editingPutboardID: nil,
+            !RegisterBinTabLayout.fits(
+                registerBins: boards,
+                editingRegisterBinID: nil,
                 leadingWidth: leadingWidth,
                 availableWidth: exactWidth - 0.5,
                 scale: 1,
@@ -54,7 +54,7 @@ struct PutboardTabLayoutTests {
 
     @Test func fitIncludesTabSpacingBetweenEachTab() {
         let boards = [board("A"), board("B"), board("C")]
-        let tabWidth = PutboardTabLayout.tabWidth(
+        let tabWidth = RegisterBinTabLayout.tabWidth(
             name: "A",
             isEditing: false,
             scale: 1,
@@ -62,15 +62,15 @@ struct PutboardTabLayoutTests {
         )
         let leadingWidth: CGFloat = 28
         let chrome =
-            leadingWidth + PutboardTabLayout.outerSpacing * 2
-            + PutboardTabLayout.plusWidth
+            leadingWidth + RegisterBinTabLayout.outerSpacing * 2
+            + RegisterBinTabLayout.plusWidth
         let exactWidth =
-            chrome + tabWidth * 3 + PutboardTabLayout.tabSpacing * 2
+            chrome + tabWidth * 3 + RegisterBinTabLayout.tabSpacing * 2
 
         #expect(
-            PutboardTabLayout.fits(
-                putboards: boards,
-                editingPutboardID: nil,
+            RegisterBinTabLayout.fits(
+                registerBins: boards,
+                editingRegisterBinID: nil,
                 leadingWidth: leadingWidth,
                 availableWidth: exactWidth,
                 scale: 1,
@@ -78,9 +78,9 @@ struct PutboardTabLayoutTests {
             )
         )
         #expect(
-            !PutboardTabLayout.fits(
-                putboards: boards,
-                editingPutboardID: nil,
+            !RegisterBinTabLayout.fits(
+                registerBins: boards,
+                editingRegisterBinID: nil,
                 leadingWidth: leadingWidth,
                 availableWidth: exactWidth - 0.5,
                 scale: 1,
@@ -93,20 +93,20 @@ struct PutboardTabLayoutTests {
         let measure: (String, CGFloat) -> CGFloat = { name, scale in
             CGFloat(name.count) * 10 * scale
         }
-        let shortWidth = PutboardTabLayout.tabWidth(
+        let shortWidth = RegisterBinTabLayout.tabWidth(
             name: "A",
             isEditing: false,
             scale: 1,
             measureText: measure
         )
-        let longWidth = PutboardTabLayout.tabWidth(
-            name: "A much longer Putboard name",
+        let longWidth = RegisterBinTabLayout.tabWidth(
+            name: "A much longer Bin name",
             isEditing: false,
             scale: 1,
             measureText: measure
         )
-        let scaledWidth = PutboardTabLayout.tabWidth(
-            name: "A much longer Putboard name",
+        let scaledWidth = RegisterBinTabLayout.tabWidth(
+            name: "A much longer Bin name",
             isEditing: false,
             scale: 2,
             measureText: measure
@@ -115,12 +115,12 @@ struct PutboardTabLayoutTests {
         #expect(scaledWidth > longWidth)
 
         let shortBoard = [board("A")]
-        let longBoard = [board("A much longer Putboard name")]
+        let longBoard = [board("A much longer Bin name")]
         let availableWidth = shortWidth + 120
         #expect(
-            PutboardTabLayout.fits(
-                putboards: shortBoard,
-                editingPutboardID: nil,
+            RegisterBinTabLayout.fits(
+                registerBins: shortBoard,
+                editingRegisterBinID: nil,
                 leadingWidth: 28,
                 availableWidth: availableWidth,
                 scale: 1,
@@ -128,9 +128,9 @@ struct PutboardTabLayoutTests {
             )
         )
         #expect(
-            !PutboardTabLayout.fits(
-                putboards: longBoard,
-                editingPutboardID: nil,
+            !RegisterBinTabLayout.fits(
+                registerBins: longBoard,
+                editingRegisterBinID: nil,
                 leadingWidth: 28,
                 availableWidth: availableWidth,
                 scale: 1,
@@ -138,9 +138,9 @@ struct PutboardTabLayoutTests {
             )
         )
         #expect(
-            PutboardTabLayout.fits(
-                putboards: longBoard,
-                editingPutboardID: nil,
+            RegisterBinTabLayout.fits(
+                registerBins: longBoard,
+                editingRegisterBinID: nil,
                 leadingWidth: 28,
                 availableWidth: longWidth + 120,
                 scale: 1,
@@ -148,9 +148,9 @@ struct PutboardTabLayoutTests {
             )
         )
         #expect(
-            !PutboardTabLayout.fits(
-                putboards: longBoard,
-                editingPutboardID: nil,
+            !RegisterBinTabLayout.fits(
+                registerBins: longBoard,
+                editingRegisterBinID: nil,
                 leadingWidth: 28,
                 availableWidth: longWidth + 120,
                 scale: 2,
@@ -160,13 +160,13 @@ struct PutboardTabLayoutTests {
     }
 
     @Test func measuredTextWidthsGrowWithContentAndScale() {
-        let short = PutboardTabLayout.tabWidth(name: "A", isEditing: false)
-        let long = PutboardTabLayout.tabWidth(
-            name: "A very long Putboard name with wide characters",
+        let short = RegisterBinTabLayout.tabWidth(name: "A", isEditing: false)
+        let long = RegisterBinTabLayout.tabWidth(
+            name: "A very long Bin name with wide characters",
             isEditing: false
         )
-        let scaled = PutboardTabLayout.tabWidth(
-            name: "A very long Putboard name with wide characters",
+        let scaled = RegisterBinTabLayout.tabWidth(
+            name: "A very long Bin name with wide characters",
             isEditing: false,
             scale: 2
         )
@@ -176,19 +176,19 @@ struct PutboardTabLayoutTests {
     }
 
     @Test func editingTabUsesFixedAccessoryWidth() {
-        let normalWidth = PutboardTabLayout.tabWidth(
-            name: "New Putboard",
+        let normalWidth = RegisterBinTabLayout.tabWidth(
+            name: "New Bin",
             isEditing: false,
             scale: 1,
             measureText: fixedMeasure(10)
         )
-        let editingWidth = PutboardTabLayout.tabWidth(
-            name: "New Putboard",
+        let editingWidth = RegisterBinTabLayout.tabWidth(
+            name: "New Bin",
             isEditing: true,
             scale: 1,
             measureText: fixedMeasure(10)
         )
-        let longEditingWidth = PutboardTabLayout.tabWidth(
+        let longEditingWidth = RegisterBinTabLayout.tabWidth(
             name: "A much longer name that should not widen the field",
             isEditing: true,
             scale: 1,
@@ -196,20 +196,20 @@ struct PutboardTabLayoutTests {
         )
         #expect(editingWidth == longEditingWidth)
         #expect(editingWidth > normalWidth)
-        #expect(editingWidth == PutboardTabLayout.editingAccessoryWidth)
+        #expect(editingWidth == RegisterBinTabLayout.editingAccessoryWidth)
 
-        let editingBoard = board("New Putboard")
-        let fitsNormal = PutboardTabLayout.fits(
-            putboards: [editingBoard],
-            editingPutboardID: nil,
+        let editingBoard = board("New Bin")
+        let fitsNormal = RegisterBinTabLayout.fits(
+            registerBins: [editingBoard],
+            editingRegisterBinID: nil,
             leadingWidth: 28,
             availableWidth: normalWidth + 120,
             scale: 1,
             measureText: fixedMeasure(10)
         )
-        let fitsEditing = PutboardTabLayout.fits(
-            putboards: [editingBoard],
-            editingPutboardID: editingBoard.id,
+        let fitsEditing = RegisterBinTabLayout.fits(
+            registerBins: [editingBoard],
+            editingRegisterBinID: editingBoard.id,
             leadingWidth: 28,
             availableWidth: normalWidth + 120,
             scale: 1,
@@ -226,9 +226,9 @@ struct PutboardTabLayoutTests {
             measuredCount += 1
             return 20
         }
-        let fits = PutboardTabLayout.fits(
-            putboards: boards,
-            editingPutboardID: nil,
+        let fits = RegisterBinTabLayout.fits(
+            registerBins: boards,
+            editingRegisterBinID: nil,
             leadingWidth: 28,
             availableWidth: 250,
             scale: 1,
@@ -242,9 +242,9 @@ struct PutboardTabLayoutTests {
     @Test func fitDetectionSkipsMeasurementWhenChromeAlreadyOverflows() {
         let boards = (0..<20).map { board("Board \($0)") }
         var measuredCount = 0
-        let fits = PutboardTabLayout.fits(
-            putboards: boards,
-            editingPutboardID: nil,
+        let fits = RegisterBinTabLayout.fits(
+            registerBins: boards,
+            editingRegisterBinID: nil,
             leadingWidth: 224,
             availableWidth: 200,
             scale: 1,
@@ -261,7 +261,7 @@ struct PutboardTabLayoutTests {
         let activeID = UUID()
         let editingID = UUID()
         let initial = [
-            board("Clipboard History", id: PutboardIdentifiers.clipboardHistory),
+            board("Clipboard History", id: RegisterBinIdentifiers.clipboardHistory),
             board("Alpha", id: activeID),
             board("Beta", id: editingID),
         ]
@@ -269,9 +269,9 @@ struct PutboardTabLayoutTests {
             CGFloat(name.count) * 8 * scale
         }
         let availableWidth: CGFloat = 420
-        let fitsInitially = PutboardTabLayout.fits(
-            putboards: initial,
-            editingPutboardID: nil,
+        let fitsInitially = RegisterBinTabLayout.fits(
+            registerBins: initial,
+            editingRegisterBinID: nil,
             leadingWidth: 28,
             availableWidth: availableWidth,
             scale: 1,
@@ -279,16 +279,16 @@ struct PutboardTabLayoutTests {
         )
         #expect(fitsInitially)
 
-        var draft = PutboardRenameDraft()
-        draft.sync(editingBoardID: editingID, putboards: initial)
+        var draft = RegisterBinRenameDraft()
+        draft.sync(editingBoardID: editingID, registerBins: initial)
         draft.name = "Beta in progress"
 
         let overflow =
             initial
-            + (0..<12).map { board("Long custom Putboard \($0)") }
-        let fitsAfterGrowth = PutboardTabLayout.fits(
-            putboards: overflow,
-            editingPutboardID: editingID,
+            + (0..<12).map { board("Long custom Bin \($0)") }
+        let fitsAfterGrowth = RegisterBinTabLayout.fits(
+            registerBins: overflow,
+            editingRegisterBinID: editingID,
             leadingWidth: 28,
             availableWidth: availableWidth,
             scale: 1,
@@ -298,49 +298,49 @@ struct PutboardTabLayoutTests {
 
         // Crossing the layout boundary keeps the active and editing identities
         // and must not reset the in-progress rename draft.
-        draft.sync(editingBoardID: editingID, putboards: overflow)
+        draft.sync(editingBoardID: editingID, registerBins: overflow)
         #expect(draft.boardID == editingID)
         #expect(draft.name == "Beta in progress")
         #expect(activeID != editingID)
 
-        let fitsAfterShrinking = PutboardTabLayout.fits(
-            putboards: initial,
-            editingPutboardID: nil,
+        let fitsAfterShrinking = RegisterBinTabLayout.fits(
+            registerBins: initial,
+            editingRegisterBinID: nil,
             leadingWidth: 28,
             availableWidth: availableWidth,
             scale: 1,
             measureText: measure
         )
         #expect(fitsAfterShrinking)
-        draft.sync(editingBoardID: editingID, putboards: initial)
+        draft.sync(editingBoardID: editingID, registerBins: initial)
         #expect(draft.name == "Beta in progress")
     }
 
     @Test func renameDraftResetsOnlyForANewEditingSession() {
         let alpha = board("Alpha")
         let beta = board("Beta")
-        var draft = PutboardRenameDraft()
+        var draft = RegisterBinRenameDraft()
 
-        draft.sync(editingBoardID: alpha.id, putboards: [alpha, beta])
+        draft.sync(editingBoardID: alpha.id, registerBins: [alpha, beta])
         #expect(draft.boardID == alpha.id)
         #expect(draft.name == "Alpha")
         draft.name = "Alpha typed"
 
-        draft.sync(editingBoardID: alpha.id, putboards: [alpha, beta])
+        draft.sync(editingBoardID: alpha.id, registerBins: [alpha, beta])
         #expect(draft.name == "Alpha typed")
 
-        draft.sync(editingBoardID: nil, putboards: [alpha, beta])
+        draft.sync(editingBoardID: nil, registerBins: [alpha, beta])
         #expect(draft.boardID == nil)
         #expect(draft.name == "")
 
-        draft.sync(editingBoardID: beta.id, putboards: [alpha, beta])
+        draft.sync(editingBoardID: beta.id, registerBins: [alpha, beta])
         #expect(draft.boardID == beta.id)
         #expect(draft.name == "Beta")
     }
 
     @Test func activeTabChangeDoesNotAffectTabWidthsOrFit() {
         let boards = [
-            board("Clipboard History", id: PutboardIdentifiers.clipboardHistory),
+            board("Clipboard History", id: RegisterBinIdentifiers.clipboardHistory),
             board("Alpha"),
             board("Beta"),
         ]
@@ -348,38 +348,38 @@ struct PutboardTabLayoutTests {
             CGFloat(name.count) * 9
         }
         let overlay = OverlayStore(loader: LocalRegisterLoader())
-        overlay.setPutboards(boards)
-        overlay.setActivePutboardID(boards[0].id)
-        let widths = overlay.putboards.map {
-            PutboardTabLayout.tabWidth(
+        overlay.setRegisterBins(boards)
+        overlay.setActiveRegisterBinID(boards[0].id)
+        let widths = overlay.registerBins.map {
+            RegisterBinTabLayout.tabWidth(
                 name: $0.name,
                 isEditing: false,
                 scale: 1,
                 measureText: measure
             )
         }
-        let fitsBefore = PutboardTabLayout.fits(
-            putboards: overlay.putboards,
-            editingPutboardID: nil,
+        let fitsBefore = RegisterBinTabLayout.fits(
+            registerBins: overlay.registerBins,
+            editingRegisterBinID: nil,
             leadingWidth: 28,
             availableWidth: 400,
             scale: 1,
             measureText: measure
         )
 
-        overlay.selectPutboard(id: boards[2].id)
-        #expect(overlay.activePutboardID == boards[2].id)
-        let widthsAfter = overlay.putboards.map {
-            PutboardTabLayout.tabWidth(
+        overlay.selectRegisterBin(id: boards[2].id)
+        #expect(overlay.activeRegisterBinID == boards[2].id)
+        let widthsAfter = overlay.registerBins.map {
+            RegisterBinTabLayout.tabWidth(
                 name: $0.name,
                 isEditing: false,
                 scale: 1,
                 measureText: measure
             )
         }
-        let fitsAfter = PutboardTabLayout.fits(
-            putboards: overlay.putboards,
-            editingPutboardID: nil,
+        let fitsAfter = RegisterBinTabLayout.fits(
+            registerBins: overlay.registerBins,
+            editingRegisterBinID: nil,
             leadingWidth: 28,
             availableWidth: 400,
             scale: 1,
@@ -390,20 +390,20 @@ struct PutboardTabLayoutTests {
     }
 
     @Test func lockedTabReservesLockIconWidthAndUpdatesFit() {
-        let board = PutboardSnapshot(
+        let board = RegisterBinSnapshot(
             id: UUID(),
             name: "Private",
-            colorName: PutboardPalette.red.rawValue,
+            colorName: RegisterBinPalette.red.rawValue,
             orderIndex: 1
         )
         let measure: (String, CGFloat) -> CGFloat = { _, _ in 50 }
-        let unlocked = PutboardTabLayout.tabWidth(
+        let unlocked = RegisterBinTabLayout.tabWidth(
             name: board.name,
             isEditing: false,
             scale: 1,
             measureText: measure
         )
-        let locked = PutboardTabLayout.tabWidth(
+        let locked = RegisterBinTabLayout.tabWidth(
             name: board.name,
             isEditing: false,
             isLocked: true,
@@ -412,25 +412,25 @@ struct PutboardTabLayoutTests {
         )
         #expect(
             locked
-                == unlocked + PutboardTabLayout.contentSpacing
-                + PutboardTabLayout.lockIconWidth
+                == unlocked + RegisterBinTabLayout.contentSpacing
+                + RegisterBinTabLayout.lockIconWidth
         )
 
-        let boards = [PutboardSnapshot.clipboardHistory(), board]
+        let boards = [RegisterBinSnapshot.clipboardHistory(), board]
         let chrome =
-            28 + PutboardTabLayout.outerSpacing * 2 + PutboardTabLayout.plusWidth
-        let unlockedHistoryWidth = PutboardTabLayout.tabWidth(
+            28 + RegisterBinTabLayout.outerSpacing * 2 + RegisterBinTabLayout.plusWidth
+        let unlockedHistoryWidth = RegisterBinTabLayout.tabWidth(
             name: "Clipboard History",
             isEditing: false,
             scale: 1,
             measureText: measure
         )
         let available =
-            chrome + unlockedHistoryWidth + PutboardTabLayout.tabSpacing + unlocked + 2
+            chrome + unlockedHistoryWidth + RegisterBinTabLayout.tabSpacing + unlocked + 2
         #expect(
-            PutboardTabLayout.fits(
-                putboards: boards,
-                editingPutboardID: nil,
+            RegisterBinTabLayout.fits(
+                registerBins: boards,
+                editingRegisterBinID: nil,
                 leadingWidth: 28,
                 availableWidth: available,
                 scale: 1,
@@ -438,10 +438,10 @@ struct PutboardTabLayoutTests {
             )
         )
         #expect(
-            !PutboardTabLayout.fits(
-                putboards: boards,
-                editingPutboardID: nil,
-                lockedPutboardIDs: [board.id],
+            !RegisterBinTabLayout.fits(
+                registerBins: boards,
+                editingRegisterBinID: nil,
+                lockedRegisterBinIDs: [board.id],
                 leadingWidth: 28,
                 availableWidth: available,
                 scale: 1,

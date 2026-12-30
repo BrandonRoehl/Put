@@ -2,11 +2,11 @@
 
 Search matches the persisted derived `Register.searchableText` projection
 inside SwiftData/CoreData storage with a `localizedStandardContains` predicate.
-It is scoped to the active Putboard by default, and the Putboard filter can
-widen that scope to the accessible selected Putboards in a single storage
+It is scoped to the active Register Bin by default, and the Register Bin filter can
+widen that scope to the accessible selected Register Bins in a single storage
 query. Summary queries fetch only lightweight `id` and `entryTime` properties
 for the full ordered active identity list and for the matching visible
-identity list (plus `putboardID` for a multi-Putboard scope); they never
+identity list (plus `registerBinID` for a multi-Register Bin scope); they never
 materialize `searchableText`, snapshot payloads, or local payloads in Swift.
 When Register kind, Source app, or capture-date filters are active, the visible
 matching query also fetches only the lightweight filter fields
@@ -32,33 +32,33 @@ bounded and schema changes out of the canonical/projection model.
 
 ## Ordering and cancellation
 
-Single-Putboard summary rows are sorted with the same Putboard order as
+Single-Register Bin summary rows are sorted with the same Register Bin order as
 unsearched summaries: newest `entryTime` first, then `id.uuidString` ascending
-as the stable tie-breaker. Multi-Putboard results sort by `entryTime`
-descending, then the selected Putboards' order, then stable `id.uuidString`
-ascending. An empty query always shows the active Putboard's normal list and
+as the stable tie-breaker. Multi-Register Bin results sort by `entryTime`
+descending, then the selected Register Bins' order, then stable `id.uuidString`
+ascending. An empty query always shows the active Register Bin's normal list and
 ignores every filter group. Filter groups do not alter ordering.
 
 Cancellation is checked before each storage fetch, after each fetch, and
 between lightweight row collection and sorting so an obsolete query, filter,
-or scope change stops before the next phase. A Putboard filter change runs one
-query over the selected Putboards rather than one fetch per Putboard or per
+or scope change stops before the next phase. A Register Bin filter change runs one
+query over the selected Register Bins rather than one fetch per Register Bin or per
 keystroke of another query. Distinct Source app filter choices are loaded from
-the selected accessible Putboard scope with lightweight Source app fields once
+the selected accessible Register Bin scope with lightweight Source app fields once
 per scope load; ordinary query keystrokes reuse those choices.
 
 ## Consequences
 
 - Search requests remain storage-driven without fetching every document's full
   searchable text.
-- Putboard scope changes, including filter selections, are consumed from the
-  shared accessible-Putboard seam so inaccessible/locked Putboards never enter
+- Register Bin scope changes, including filter selections, are consumed from the
+  shared accessible-Register Bin seam so inaccessible/locked Register Bins never enter
   the predicate, Source app choices, or other filter choices. Search never
   reads lock storage directly; overlay session unlocking exposes a locked
-  Putboard to search until overlay dismissal re-locks it and refreshes the
+  Register Bin to search until overlay dismissal re-locks it and refreshes the
   scope and filter choices.
 - Kind, Source app, and capture-date filters combine with the query and
-  Putboard scope under one pure Sendable `SearchFilters` model; missing Source
+  Register Bin scope under one pure Sendable `SearchFilters` model; missing Source
   app or capture time excludes a Register only while that filter group is
   active, and date presets use local calendar day boundaries.
 - Query or filter replacement cancels obsolete loader work, and generation plus

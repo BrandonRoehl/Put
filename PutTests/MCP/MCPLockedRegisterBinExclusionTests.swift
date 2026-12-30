@@ -3,9 +3,9 @@ import Testing
 
 @testable import Put
 
-struct MCPLockedPutboardExclusionTests {
+struct MCPLockedRegisterBinExclusionTests {
     private let base = MCPTestSupport.base
-    private let historyID = PutboardIdentifiers.clipboardHistory
+    private let historyID = RegisterBinIdentifiers.clipboardHistory
 
     private final class RefreshCounter {
         private(set) var value = 0
@@ -17,8 +17,8 @@ struct MCPLockedPutboardExclusionTests {
 
     private struct Fixture {
         let store: SwiftDataPutStore
-        let visibleBoard: PutboardSnapshot
-        let lockedBoard: PutboardSnapshot
+        let visibleBoard: RegisterBinSnapshot
+        let lockedBoard: RegisterBinSnapshot
         let historyRegister: RegisterSnapshot
         let visibleRegister: RegisterSnapshot
         let lockedRegister: RegisterSnapshot
@@ -80,8 +80,8 @@ struct MCPLockedPutboardExclusionTests {
         let lockedID = fixture.lockedBoard.id.uuidString
         let lockedRegisterID = fixture.lockedRegister.id.uuidString
 
-        let listResult = try await service.callTool(name: "list_putboards", arguments: [:])
-        let boards = try #require(listResult.objectValue?["putboards"]?.arrayValue)
+        let listResult = try await service.callTool(name: "list_register_bins", arguments: [:])
+        let boards = try #require(listResult.objectValue?["registerBins"]?.arrayValue)
         let boardIDs = boards.compactMap { $0.objectValue?["id"]?.stringValue }
         #expect(boardIDs.contains(historyID.uuidString))
         #expect(boardIDs.contains(fixture.visibleBoard.id.uuidString))
@@ -105,11 +105,11 @@ struct MCPLockedPutboardExclusionTests {
         #expect(searchIDs.contains(fixture.visibleRegister.id.uuidString))
         #expect(!searchIDs.contains(lockedRegisterID))
         await #expect(
-            throws: MCPToolServiceError.toolError("Putboard not found")
+            throws: MCPToolServiceError.toolError("Bin not found")
         ) {
             try await service.callTool(
                 name: "search_registers",
-                arguments: ["putboard_id": .string(lockedID)]
+                arguments: ["register_bin_id": .string(lockedID)]
             )
         }
 
@@ -123,10 +123,10 @@ struct MCPLockedPutboardExclusionTests {
         #expect(recentIDs.contains(fixture.visibleRegister.id.uuidString))
         #expect(!recentIDs.contains(lockedRegisterID))
         try assertJSONDoesNotContain(recentResult, "Confidential locked item")
-        await #expect(throws: MCPToolServiceError.toolError("Putboard not found")) {
+        await #expect(throws: MCPToolServiceError.toolError("Bin not found")) {
             try await service.callTool(
                 name: "list_recent_registers",
-                arguments: ["putboard_id": .string(lockedID)]
+                arguments: ["register_bin_id": .string(lockedID)]
             )
         }
 
@@ -142,12 +142,12 @@ struct MCPLockedPutboardExclusionTests {
         )
         #expect(visibleDetail.objectValue?["text"]?.stringValue == "Public visible item")
 
-        await #expect(throws: MCPToolServiceError.toolError("Putboard not found")) {
+        await #expect(throws: MCPToolServiceError.toolError("Bin not found")) {
             try await service.callTool(
                 name: "move_register",
                 arguments: [
                     "register_id": .string(fixture.visibleRegister.id.uuidString),
-                    "putboard_id": .string(lockedID),
+                    "register_bin_id": .string(lockedID),
                 ]
             )
         }
@@ -156,12 +156,12 @@ struct MCPLockedPutboardExclusionTests {
                 name: "move_register",
                 arguments: [
                     "register_id": .string(lockedRegisterID),
-                    "putboard_id": .string(fixture.visibleBoard.id.uuidString),
+                    "register_bin_id": .string(fixture.visibleBoard.id.uuidString),
                 ]
             )
         }
-        #expect(try fixture.store.register(id: fixture.visibleRegister.id)?.putboardID == fixture.visibleBoard.id)
-        #expect(try fixture.store.register(id: fixture.lockedRegister.id)?.putboardID == fixture.lockedBoard.id)
+        #expect(try fixture.store.register(id: fixture.visibleRegister.id)?.registerBinID == fixture.visibleBoard.id)
+        #expect(try fixture.store.register(id: fixture.lockedRegister.id)?.registerBinID == fixture.lockedBoard.id)
     }
 
     private func assertUnlockedAccess(
@@ -172,8 +172,8 @@ struct MCPLockedPutboardExclusionTests {
         let lockedID = fixture.lockedBoard.id.uuidString
         let lockedRegisterID = fixture.lockedRegister.id.uuidString
 
-        let listResult = try await service.callTool(name: "list_putboards", arguments: [:])
-        let boardIDs = try #require(listResult.objectValue?["putboards"]?.arrayValue)
+        let listResult = try await service.callTool(name: "list_register_bins", arguments: [:])
+        let boardIDs = try #require(listResult.objectValue?["registerBins"]?.arrayValue)
             .compactMap { $0.objectValue?["id"]?.stringValue }
         #expect(boardIDs.contains(lockedID))
 
@@ -186,7 +186,7 @@ struct MCPLockedPutboardExclusionTests {
         #expect(searchIDs == [lockedRegisterID])
         let boardSearch = try await service.callTool(
             name: "search_registers",
-            arguments: ["putboard_id": .string(lockedID)]
+            arguments: ["register_bin_id": .string(lockedID)]
         )
         let boardSearchIDs = try #require(boardSearch.objectValue?["registers"]?.arrayValue)
             .compactMap { $0.objectValue?["id"]?.stringValue }
@@ -194,7 +194,7 @@ struct MCPLockedPutboardExclusionTests {
 
         let recent = try await service.callTool(
             name: "list_recent_registers",
-            arguments: ["putboard_id": .string(lockedID)]
+            arguments: ["register_bin_id": .string(lockedID)]
         )
         let recentIDs = try #require(recent.objectValue?["registers"]?.arrayValue)
             .compactMap { $0.objectValue?["id"]?.stringValue }
@@ -206,7 +206,7 @@ struct MCPLockedPutboardExclusionTests {
         )
         #expect(detail.objectValue?["text"]?.stringValue == "Confidential locked item")
         #expect(
-            detail.objectValue?["putboard"]?.objectValue?["id"]?.stringValue == lockedID
+            detail.objectValue?["registerBin"]?.objectValue?["id"]?.stringValue == lockedID
         )
         let sourceApp = try #require(detail.objectValue?["source_app"]?.objectValue)
         #expect(sourceApp["bundle_id"]?.stringValue == "com.example.Secret")
@@ -216,63 +216,63 @@ struct MCPLockedPutboardExclusionTests {
             name: "move_register",
             arguments: [
                 "register_id": .string(lockedRegisterID),
-                "putboard_id": .string(fixture.visibleBoard.id.uuidString),
+                "register_bin_id": .string(fixture.visibleBoard.id.uuidString),
             ]
         )
         #expect(
-            movedToVisible.objectValue?["putboard"]?.objectValue?["id"]?.stringValue
+            movedToVisible.objectValue?["registerBin"]?.objectValue?["id"]?.stringValue
                 == fixture.visibleBoard.id.uuidString
         )
         #expect(refreshCounter.value == 1)
-        #expect(try fixture.store.register(id: fixture.lockedRegister.id)?.putboardID == fixture.visibleBoard.id)
+        #expect(try fixture.store.register(id: fixture.lockedRegister.id)?.registerBinID == fixture.visibleBoard.id)
 
         let movedBack = try await service.callTool(
             name: "move_register",
             arguments: [
                 "register_id": .string(lockedRegisterID),
-                "putboard_id": .string(lockedID),
+                "register_bin_id": .string(lockedID),
             ]
         )
         #expect(
-            movedBack.objectValue?["putboard"]?.objectValue?["id"]?.stringValue == lockedID
+            movedBack.objectValue?["registerBin"]?.objectValue?["id"]?.stringValue == lockedID
         )
         #expect(refreshCounter.value == 2)
-        #expect(try fixture.store.register(id: fixture.lockedRegister.id)?.putboardID == fixture.lockedBoard.id)
+        #expect(try fixture.store.register(id: fixture.lockedRegister.id)?.registerBinID == fixture.lockedBoard.id)
     }
 
     @Test func lockAwareProviderExcludesLockedBoardsAndIgnoresStaleOrHistoryEntries() throws {
         let fixture = try makeFixture()
-        let provider = LockedPutboardAccessProvider()
-        try fixture.store.setLockedPutboardIDs([fixture.lockedBoard.id])
+        let provider = LockedRegisterBinAccessProvider()
+        try fixture.store.setLockedRegisterBinIDs([fixture.lockedBoard.id])
 
-        let accessible = try provider.accessiblePutboards(in: fixture.store)
+        let accessible = try provider.accessibleRegisterBins(in: fixture.store)
         #expect(
             accessible.map(\.id) == [
                 historyID, fixture.visibleBoard.id,
             ])
-        #expect(try provider.isPutboardAccessible(fixture.lockedBoard.id, in: fixture.store) == false)
-        #expect(try provider.isPutboardAccessible(fixture.visibleBoard.id, in: fixture.store))
-        #expect(try provider.isPutboardAccessible(historyID, in: fixture.store))
-        #expect(try provider.isPutboardAccessible(UUID(), in: fixture.store) == false)
+        #expect(try provider.isRegisterBinAccessible(fixture.lockedBoard.id, in: fixture.store) == false)
+        #expect(try provider.isRegisterBinAccessible(fixture.visibleBoard.id, in: fixture.store))
+        #expect(try provider.isRegisterBinAccessible(historyID, in: fixture.store))
+        #expect(try provider.isRegisterBinAccessible(UUID(), in: fixture.store) == false)
 
         // Stale IDs and Clipboard History cannot hide a board.
-        try fixture.store.setLockedPutboardIDs([UUID(), historyID])
-        let allBoards = try provider.accessiblePutboards(in: fixture.store)
+        try fixture.store.setLockedRegisterBinIDs([UUID(), historyID])
+        let allBoards = try provider.accessibleRegisterBins(in: fixture.store)
         #expect(
             allBoards.map(\.id) == [
                 historyID, fixture.visibleBoard.id, fixture.lockedBoard.id,
             ])
-        #expect(try provider.isPutboardAccessible(historyID, in: fixture.store))
+        #expect(try provider.isRegisterBinAccessible(historyID, in: fixture.store))
 
-        try fixture.store.setLockedPutboardIDs([])
-        #expect(try provider.isPutboardAccessible(fixture.lockedBoard.id, in: fixture.store))
+        try fixture.store.setLockedRegisterBinIDs([])
+        #expect(try provider.isRegisterBinAccessible(fixture.lockedBoard.id, in: fixture.store))
     }
 
-    @Test func fakeLockStateExcludesLockedPutboardFromEveryMCPToolAndRestoresWhenUnlocked() async
+    @Test func fakeLockStateExcludesLockedRegisterBinFromEveryMCPToolAndRestoresWhenUnlocked() async
         throws
     {
         let fixture = try makeFixture()
-        let access = FakePutboardAccess()
+        let access = FakeRegisterBinAccess()
         access.lockedBoardIDs = [fixture.lockedBoard.id]
         let refreshCounter = RefreshCounter()
         let service = PutMCPToolService(
@@ -284,9 +284,9 @@ struct MCPLockedPutboardExclusionTests {
 
         try await assertLockedExclusion(service: service, fixture: fixture)
 
-        // create_putboard is unaffected and the new Putboard is unlocked.
+        // create_register_bin is unaffected and the new RegisterBin is unlocked.
         let created = try await service.callTool(
-            name: "create_putboard",
+            name: "create_register_bin",
             arguments: [
                 "name": .string("Created While Locked"),
                 "color": .string("pink"),
@@ -298,9 +298,9 @@ struct MCPLockedPutboardExclusionTests {
         #expect(created.objectValue?["name"]?.stringValue == "Created While Locked")
         #expect(created.objectValue?["color"]?.stringValue == "pink")
         #expect(refreshCounter.value == 1)
-        #expect(try fixture.store.lockedPutboardIDs().contains(createdID) == false)
-        let listAfterCreate = try await service.callTool(name: "list_putboards", arguments: [:])
-        let boardIDs = try #require(listAfterCreate.objectValue?["putboards"]?.arrayValue)
+        #expect(try fixture.store.lockedRegisterBinIDs().contains(createdID) == false)
+        let listAfterCreate = try await service.callTool(name: "list_register_bins", arguments: [:])
+        let boardIDs = try #require(listAfterCreate.objectValue?["registerBins"]?.arrayValue)
             .compactMap { $0.objectValue?["id"]?.stringValue }
         #expect(boardIDs.contains(createdID.uuidString))
         #expect(boardIDs.contains(fixture.lockedBoard.id.uuidString) == false)
@@ -320,15 +320,15 @@ struct MCPLockedPutboardExclusionTests {
         )
     }
 
-    @Test func realLockStateExcludesLockedPutboardFromEveryMCPToolAndRestoresWhenUnlocked() async
+    @Test func realLockStateExcludesLockedRegisterBinFromEveryMCPToolAndRestoresWhenUnlocked() async
         throws
     {
         let fixture = try makeFixture()
-        try fixture.store.setLockedPutboardIDs([fixture.lockedBoard.id])
+        try fixture.store.setLockedRegisterBinIDs([fixture.lockedBoard.id])
         let refreshCounter = RefreshCounter()
         let service = PutMCPToolService(
             store: fixture.store,
-            access: LockedPutboardAccessProvider(),
+            access: LockedRegisterBinAccessProvider(),
             now: { [base] in base.addingTimeInterval(100) },
             onStoreMutated: { refreshCounter.increment() }
         )
@@ -336,21 +336,21 @@ struct MCPLockedPutboardExclusionTests {
         try await assertLockedExclusion(service: service, fixture: fixture)
 
         let created = try await service.callTool(
-            name: "create_putboard",
+            name: "create_register_bin",
             arguments: ["name": .string("Also Created")]
         )
         #expect(created.objectValue?["color"]?.stringValue == "gray")
         #expect(refreshCounter.value == 1)
-        #expect(try fixture.store.lockedPutboardIDs() == [fixture.lockedBoard.id])
+        #expect(try fixture.store.lockedRegisterBinIDs() == [fixture.lockedBoard.id])
 
         let unlockedCounter = RefreshCounter()
         let unlockedService = PutMCPToolService(
             store: fixture.store,
-            access: LockedPutboardAccessProvider(),
+            access: LockedRegisterBinAccessProvider(),
             now: { [base] in base.addingTimeInterval(100) },
             onStoreMutated: { unlockedCounter.increment() }
         )
-        try fixture.store.setLockedPutboardIDs([])
+        try fixture.store.setLockedRegisterBinIDs([])
         try await assertUnlockedAccess(
             service: unlockedService,
             fixture: fixture,
@@ -373,14 +373,14 @@ struct MCPLockedPutboardExclusionTests {
             in: fixture.store
         )
         // Store lock hides visibleBoard; injected fake hides lockedBoard instead.
-        try fixture.store.setLockedPutboardIDs([fixture.visibleBoard.id])
-        let access = FakePutboardAccess()
+        try fixture.store.setLockedRegisterBinIDs([fixture.visibleBoard.id])
+        let access = FakeRegisterBinAccess()
         access.lockedBoardIDs = [fixture.lockedBoard.id]
         let service = PutMCPToolService(store: fixture.store, access: access)
 
         // The service follows the injected seam, not the store's lock setting.
-        let list = try await service.callTool(name: "list_putboards", arguments: [:])
-        let boardIDs = try #require(list.objectValue?["putboards"]?.arrayValue)
+        let list = try await service.callTool(name: "list_register_bins", arguments: [:])
+        let boardIDs = try #require(list.objectValue?["registerBins"]?.arrayValue)
             .compactMap { $0.objectValue?["id"]?.stringValue }
         #expect(!boardIDs.contains(fixture.lockedBoard.id.uuidString))
         #expect(boardIDs.contains(fixture.visibleBoard.id.uuidString))
@@ -412,11 +412,11 @@ struct MCPLockedPutboardExclusionTests {
             name: "move_register",
             arguments: [
                 "register_id": .string(fixture.visibleRegister.id.uuidString),
-                "putboard_id": .string(otherBoard.id.uuidString),
+                "register_bin_id": .string(otherBoard.id.uuidString),
             ]
         )
         #expect(
-            moved.objectValue?["putboard"]?.objectValue?["id"]?.stringValue
+            moved.objectValue?["registerBin"]?.objectValue?["id"]?.stringValue
                 == otherBoard.id.uuidString
         )
 
@@ -428,22 +428,22 @@ struct MCPLockedPutboardExclusionTests {
             arguments: ["id": .string(fixture.lockedRegister.id.uuidString)]
         )
         #expect(unlockedDetail.objectValue?["id"]?.stringValue == fixture.lockedRegister.id.uuidString)
-        #expect(try fixture.store.lockedPutboardIDs() == [fixture.visibleBoard.id])
+        #expect(try fixture.store.lockedRegisterBinIDs() == [fixture.visibleBoard.id])
     }
 
     @Test func productionWiringAndDefaultSettingsModelUseRealLockAwareAccess() async throws {
         let fixture = try makeFixture()
-        try fixture.store.setLockedPutboardIDs([fixture.lockedBoard.id])
+        try fixture.store.setLockedRegisterBinIDs([fixture.lockedBoard.id])
 
         let services = PutAppServices(store: fixture.store)
-        let servicesBoardIDs = try services.access.accessiblePutboards(in: fixture.store).map(\.id)
+        let servicesBoardIDs = try services.access.accessibleRegisterBins(in: fixture.store).map(\.id)
         #expect(!servicesBoardIDs.contains(fixture.lockedBoard.id))
         #expect(
-            try services.intentService.accessiblePutboards().map(\.id)
+            try services.intentService.accessibleRegisterBins().map(\.id)
                 == servicesBoardIDs)
         let service = PutMCPToolService(store: services.store, access: services.access)
-        let list = try await service.callTool(name: "list_putboards", arguments: [:])
-        let boardIDs = try #require(list.objectValue?["putboards"]?.arrayValue)
+        let list = try await service.callTool(name: "list_register_bins", arguments: [:])
+        let boardIDs = try #require(list.objectValue?["registerBins"]?.arrayValue)
             .compactMap { $0.objectValue?["id"]?.stringValue }
         #expect(!boardIDs.contains(fixture.lockedBoard.id.uuidString))
 
@@ -459,7 +459,7 @@ struct MCPLockedPutboardExclusionTests {
                 id: .integer(1),
                 method: "tools/call",
                 params: .object([
-                    "name": .string("list_putboards"),
+                    "name": .string("list_register_bins"),
                     "arguments": .object([:]),
                 ])
             )
@@ -469,7 +469,7 @@ struct MCPLockedPutboardExclusionTests {
         let result = try #require(root["result"]?.objectValue)
         #expect(result["isError"]?.boolValue == false)
         let payload = try #require(result["structuredContent"]?.objectValue)
-        let boards = try #require(payload["putboards"]?.arrayValue)
+        let boards = try #require(payload["registerBins"]?.arrayValue)
         let IDs = boards.compactMap { $0.objectValue?["id"]?.stringValue }
         #expect(!IDs.contains(fixture.lockedBoard.id.uuidString))
         #expect(IDs.contains(fixture.visibleBoard.id.uuidString))

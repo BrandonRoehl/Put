@@ -1,7 +1,7 @@
 import Foundation
 
-/// JSON encoding for the device-local locked Putboard UUID list.
-nonisolated enum PutboardLockStateCoding {
+/// JSON encoding for the device-local locked RegisterBin UUID list.
+nonisolated enum RegisterBinLockStateCoding {
     static func decode(_ raw: String?) -> Set<UUID> {
         guard let raw, let data = raw.data(using: .utf8) else { return [] }
         guard let strings = try? JSONDecoder().decode([String].self, from: data) else {
@@ -19,44 +19,44 @@ nonisolated enum PutboardLockStateCoding {
 
 extension PutStore {
     /// Device-local only; never part of the CloudKit projection.
-    func lastViewedPutboardID() throws -> UUID? {
-        guard let raw = try setting(forKey: PutboardSettingKeys.lastViewedPutboardID) else {
+    func lastViewedRegisterBinID() throws -> UUID? {
+        guard let raw = try setting(forKey: RegisterBinSettingKeys.lastViewedRegisterBinID) else {
             return nil
         }
         return UUID(uuidString: raw)
     }
 
-    func setLastViewedPutboardID(_ id: UUID?) throws {
-        try setSetting(id?.uuidString ?? "", forKey: PutboardSettingKeys.lastViewedPutboardID)
+    func setLastViewedRegisterBinID(_ id: UUID?) throws {
+        try setSetting(id?.uuidString ?? "", forKey: RegisterBinSettingKeys.lastViewedRegisterBinID)
     }
 
-    /// Device-local locked Putboard UUIDs; never part of canonical Putboard snapshots
+    /// Device-local locked RegisterBin UUIDs; never part of canonical RegisterBin snapshots
     /// or the CloudKit projection. Unknown/malformed entries are ignored.
-    func lockedPutboardIDs() throws -> Set<UUID> {
-        PutboardLockStateCoding.decode(try setting(forKey: PutboardSettingKeys.lockedPutboardIDs))
+    func lockedRegisterBinIDs() throws -> Set<UUID> {
+        RegisterBinLockStateCoding.decode(try setting(forKey: RegisterBinSettingKeys.lockedRegisterBinIDs))
     }
 
-    func setLockedPutboardIDs(_ ids: Set<UUID>) throws {
+    func setLockedRegisterBinIDs(_ ids: Set<UUID>) throws {
         try setSetting(
-            PutboardLockStateCoding.encode(ids),
-            forKey: PutboardSettingKeys.lockedPutboardIDs
+            RegisterBinLockStateCoding.encode(ids),
+            forKey: RegisterBinSettingKeys.lockedRegisterBinIDs
         )
     }
 
-    func isPutboardLocked(_ id: UUID) throws -> Bool {
-        try lockedPutboardIDs().contains(id)
+    func isRegisterBinLocked(_ id: UUID) throws -> Bool {
+        try lockedRegisterBinIDs().contains(id)
     }
 
-    func addLockedPutboardID(_ id: UUID) throws {
-        var locked = try lockedPutboardIDs()
+    func addLockedRegisterBinID(_ id: UUID) throws {
+        var locked = try lockedRegisterBinIDs()
         locked.insert(id)
-        try setLockedPutboardIDs(locked)
+        try setLockedRegisterBinIDs(locked)
     }
 
-    func removeLockedPutboardID(_ id: UUID) throws {
-        var locked = try lockedPutboardIDs()
+    func removeLockedRegisterBinID(_ id: UUID) throws {
+        var locked = try lockedRegisterBinIDs()
         guard locked.remove(id) != nil else { return }
-        try setLockedPutboardIDs(locked)
+        try setLockedRegisterBinIDs(locked)
     }
 
     /// Device-local Direct Paste toggle; defaults ON in supported builds.
@@ -78,8 +78,8 @@ extension PutStore {
         try setSetting(enabled ? "true" : "false", forKey: DirectPasteSettings.settingKey)
     }
 
-    func registers(onPutboard boardID: UUID) throws -> [RegisterSnapshot] {
-        try registers().filter { $0.putboardID == boardID }
+    func registers(onRegisterBin boardID: UUID) throws -> [RegisterSnapshot] {
+        try registers().filter { $0.registerBinID == boardID }
     }
 
     /// Device-local launch-at-login preference. The live status comes from the service.

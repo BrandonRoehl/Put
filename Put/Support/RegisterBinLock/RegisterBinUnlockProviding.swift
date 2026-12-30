@@ -2,7 +2,7 @@ import Foundation
 @preconcurrency import LocalAuthentication
 
 /// Whether device-owner authentication can be presented on this Mac.
-nonisolated enum PutboardUnlockAvailability: Equatable, Sendable {
+nonisolated enum RegisterBinUnlockAvailability: Equatable, Sendable {
     case available
     case unavailable(reason: String)
 
@@ -18,25 +18,25 @@ nonisolated enum PutboardUnlockAvailability: Equatable, Sendable {
 }
 
 /// Result of a device-owner authentication attempt.
-nonisolated enum PutboardUnlockOutcome: Equatable, Sendable {
+nonisolated enum RegisterBinUnlockOutcome: Equatable, Sendable {
     case unlocked
     case cancelled
     case failed(String)
     case unavailable(String)
 }
 
-/// Injectable authentication seam for locking and unlocking Putboards.
+/// Injectable authentication seam for locking and unlocking RegisterBins.
 @MainActor
-protocol PutboardUnlockProviding: AnyObject {
-    func availability() -> PutboardUnlockAvailability
-    func authenticate(reason: String) async -> PutboardUnlockOutcome
+protocol RegisterBinUnlockProviding: AnyObject {
+    func availability() -> RegisterBinUnlockAvailability
+    func authenticate(reason: String) async -> RegisterBinUnlockOutcome
 }
 
 /// System LocalAuthentication implementation using device-owner authentication
 /// (Touch ID/biometrics with Mac login password fallback).
 @MainActor
-final class SystemPutboardUnlockProvider: PutboardUnlockProviding {
-    func availability() -> PutboardUnlockAvailability {
+final class SystemRegisterBinUnlockProvider: RegisterBinUnlockProviding {
+    func availability() -> RegisterBinUnlockAvailability {
         let context = LAContext()
         var error: NSError?
         if context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) {
@@ -45,7 +45,7 @@ final class SystemPutboardUnlockProvider: PutboardUnlockProviding {
         return .unavailable(reason: Self.explanation(for: error))
     }
 
-    func authenticate(reason: String) async -> PutboardUnlockOutcome {
+    func authenticate(reason: String) async -> RegisterBinUnlockOutcome {
         let context = LAContext()
         var error: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
@@ -54,7 +54,7 @@ final class SystemPutboardUnlockProvider: PutboardUnlockProviding {
         let gate = UnlockPromptGate()
         return await withTaskCancellationHandler {
             await withCheckedContinuation {
-                (continuation: CheckedContinuation<PutboardUnlockOutcome, Never>) in
+                (continuation: CheckedContinuation<RegisterBinUnlockOutcome, Never>) in
                 gate.install(continuation)
                 if Task.isCancelled {
                     context.invalidate()
@@ -85,7 +85,7 @@ final class SystemPutboardUnlockProvider: PutboardUnlockProviding {
         return LAError.Code(rawValue: nsError.code)
     }
 
-    nonisolated private static func outcome(for error: Error?) -> PutboardUnlockOutcome {
+    nonisolated private static func outcome(for error: Error?) -> RegisterBinUnlockOutcome {
         guard let code = laCode(for: error) else {
             return .failed("Authentication failed.")
         }
@@ -112,14 +112,14 @@ final class SystemPutboardUnlockProvider: PutboardUnlockProviding {
         switch code {
         case .biometryNotAvailable:
             return
-                "Touch ID is not available on this Mac. Set up Touch ID or a Mac login password to lock Putboards."
+                "Touch ID is not available on this Mac. Set up Touch ID or a Mac login password to lock Bins."
         case .biometryNotEnrolled:
             return
                 "Touch ID is not set up on this Mac. Set up Touch ID or use your Mac password in System Settings."
         case .biometryLockout:
             return "Touch ID is locked. Unlock your Mac with your password to try again."
         case .passcodeNotSet:
-            return "A Mac login password or Touch ID is required to lock Putboards."
+            return "A Mac login password or Touch ID is required to lock Bins."
         case .notInteractive:
             return "Device-owner authentication requires an active session."
         case .authenticationFailed:
@@ -134,11 +134,11 @@ final class SystemPutboardUnlockProvider: PutboardUnlockProviding {
 /// `@unchecked Sendable` invariant: `NSLock` guards `continuation`, `outcome`, and `isResolved`.
 private nonisolated final class UnlockPromptGate: @unchecked Sendable {
     private let lock = NSLock()
-    private var continuation: CheckedContinuation<PutboardUnlockOutcome, Never>?
-    private var outcome: PutboardUnlockOutcome?
+    private var continuation: CheckedContinuation<RegisterBinUnlockOutcome, Never>?
+    private var outcome: RegisterBinUnlockOutcome?
     private var isResolved = false
 
-    func install(_ continuation: CheckedContinuation<PutboardUnlockOutcome, Never>) {
+    func install(_ continuation: CheckedContinuation<RegisterBinUnlockOutcome, Never>) {
         lock.lock()
         if isResolved {
             let resolvedOutcome = outcome ?? .cancelled
@@ -150,7 +150,7 @@ private nonisolated final class UnlockPromptGate: @unchecked Sendable {
         lock.unlock()
     }
 
-    func resolve(_ outcome: PutboardUnlockOutcome) {
+    func resolve(_ outcome: RegisterBinUnlockOutcome) {
         lock.lock()
         guard !isResolved else {
             lock.unlock()

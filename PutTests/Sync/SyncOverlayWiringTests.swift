@@ -3,7 +3,7 @@ import Testing
 @testable import Put
 
 struct SyncOverlayWiringTests {
-    @Test func overlayPutboardAndRegisterActionsRefreshProjectionWhileEnabled() async throws {
+    @Test func overlayRegisterBinAndRegisterActionsRefreshProjectionWhileEnabled() async throws {
         let store = try StorageFixtures.makeStore()
         try StorageFixtures.seed(store)
         let factory = SyncTestTransportFactory()
@@ -19,37 +19,37 @@ struct SyncOverlayWiringTests {
         let base = StorageFixtures.timestamp.addingTimeInterval(100)
 
         let board = try #require(
-            overlay.addPutboard(at: base)
+            overlay.addRegisterBin(at: base)
         )
         await model.waitForRefresh()
-        #expect(transport.remoteSnapshot.putboards.contains { $0.id == board.id })
+        #expect(transport.remoteSnapshot.registerBins.contains { $0.id == board.id })
         overlay.commitRename(of: board.id, to: "Wired", at: base.addingTimeInterval(1))
         await model.waitForRefresh()
         #expect(
-            transport.remoteSnapshot.putboards.first { $0.id == board.id }?.name == "Wired"
+            transport.remoteSnapshot.registerBins.first { $0.id == board.id }?.name == "Wired"
         )
-        try overlay.recolorPutboard(
+        try overlay.recolorRegisterBin(
             id: board.id,
             color: .blue,
             at: base.addingTimeInterval(2)
         )
         await model.waitForRefresh()
         #expect(
-            transport.remoteSnapshot.putboards.first { $0.id == board.id }?.colorName
-                == PutboardPalette.blue.rawValue
+            transport.remoteSnapshot.registerBins.first { $0.id == board.id }?.colorName
+                == RegisterBinPalette.blue.rawValue
         )
 
         let second = try #require(
-            overlay.addPutboard(at: base.addingTimeInterval(3))
+            overlay.addRegisterBin(at: base.addingTimeInterval(3))
         )
         await model.waitForRefresh()
-        try overlay.movePutboardTab(
+        try overlay.moveRegisterBinTab(
             id: second.id,
             to: board.id,
             at: base.addingTimeInterval(4)
         )
         await model.waitForRefresh()
-        let projectedOrder = transport.remoteSnapshot.putboards
+        let projectedOrder = transport.remoteSnapshot.registerBins
             .filter(\.isCustom)
             .map(\.id)
         #expect(projectedOrder == [StorageFixtures.customBoardID, second.id, board.id])
@@ -62,7 +62,7 @@ struct SyncOverlayWiringTests {
         await model.waitForRefresh()
         #expect(
             transport.remoteSnapshot.registers.first { $0.id == StorageFixtures.customRegisterID }?
-                .putboardID == board.id
+                .registerBinID == board.id
         )
         try overlay.deleteRegister(id: StorageFixtures.customRegisterID)
         await model.waitForRefresh()
@@ -71,9 +71,9 @@ struct SyncOverlayWiringTests {
                 $0.id == StorageFixtures.customRegisterID
             }
         )
-        try overlay.deletePutboard(id: board.id, at: base.addingTimeInterval(6))
+        try overlay.deleteRegisterBin(id: board.id, at: base.addingTimeInterval(6))
         await model.waitForRefresh()
-        #expect(!transport.remoteSnapshot.putboards.contains { $0.id == board.id })
-        #expect(try store.putboard(id: StorageFixtures.customBoardID) != nil)
+        #expect(!transport.remoteSnapshot.registerBins.contains { $0.id == board.id })
+        #expect(try store.registerBin(id: StorageFixtures.customBoardID) != nil)
     }
 }

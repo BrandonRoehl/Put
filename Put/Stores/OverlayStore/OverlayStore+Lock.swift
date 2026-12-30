@@ -1,43 +1,43 @@
 import Foundation
 
 extension OverlayStore {
-    // MARK: - Shared accessible-Putboard query
+    // MARK: - Shared accessible-RegisterBin query
 
-    /// Putboards whose Registers may be loaded and displayed in this presentation.
-    /// Other surfaces without an overlay session should use `isPutboardLocked` or
+    /// RegisterBins whose Registers may be loaded and displayed in this presentation.
+    /// Other surfaces without an overlay session should use `isRegisterBinLocked` or
     /// pass an empty session set to the same accessibility rule.
-    var accessiblePutboards: [PutboardSnapshot] {
-        putboards.filter { isPutboardAccessible($0.id) }
+    var accessibleRegisterBins: [RegisterBinSnapshot] {
+        registerBins.filter { isRegisterBinAccessible($0.id) }
     }
 
-    var accessiblePutboardIDs: Set<UUID> {
-        Set(accessiblePutboards.map(\.id))
+    var accessibleRegisterBinIDs: Set<UUID> {
+        Set(accessibleRegisterBins.map(\.id))
     }
 
-    func isPutboardLocked(_ id: UUID) -> Bool {
-        lockedPutboardIDs.contains(id)
+    func isRegisterBinLocked(_ id: UUID) -> Bool {
+        lockedRegisterBinIDs.contains(id)
     }
 
-    func isPutboardSessionUnlocked(_ id: UUID) -> Bool {
-        sessionUnlockedPutboardIDs.contains(id)
+    func isRegisterBinSessionUnlocked(_ id: UUID) -> Bool {
+        sessionUnlockedRegisterBinIDs.contains(id)
     }
 
-    /// The single Putboard access rule: Clipboard History is always accessible;
-    /// a custom Putboard is accessible only when unlocked or session-unlocked,
+    /// The single RegisterBin access rule: Clipboard History is always accessible;
+    /// a custom RegisterBin is accessible only when unlocked or session-unlocked,
     /// and only when the injected shared access seam allows it.
-    func isPutboardAccessible(_ id: UUID) -> Bool {
+    func isRegisterBinAccessible(_ id: UUID) -> Bool {
         let lockAccessible: Bool
-        if id == PutboardIdentifiers.clipboardHistory {
+        if id == RegisterBinIdentifiers.clipboardHistory {
             lockAccessible = true
-        } else if let board = putboards.first(where: { $0.id == id }), board.isClipboardHistory {
+        } else if let board = registerBins.first(where: { $0.id == id }), board.isClipboardHistory {
             lockAccessible = true
         } else {
             lockAccessible =
-                !lockedPutboardIDs.contains(id) || sessionUnlockedPutboardIDs.contains(id)
+                !lockedRegisterBinIDs.contains(id) || sessionUnlockedRegisterBinIDs.contains(id)
         }
         guard lockAccessible else { return false }
         if let store {
-            if let allowed = try? putboardAccess.isPutboardAccessible(id, in: store),
+            if let allowed = try? registerBinAccess.isRegisterBinAccessible(id, in: store),
                 !allowed
             {
                 return false
@@ -48,34 +48,34 @@ extension OverlayStore {
 
     // MARK: - Availability and lock actions
 
-    var putboardUnlockAvailability: PutboardUnlockAvailability {
+    var registerBinUnlockAvailability: RegisterBinUnlockAvailability {
         unlockProvider.availability()
     }
 
-    var isPutboardAuthenticationAvailable: Bool {
-        putboardUnlockAvailability.isAvailable
+    var isRegisterBinAuthenticationAvailable: Bool {
+        registerBinUnlockAvailability.isAvailable
     }
 
-    var putboardUnlockUnavailableReason: String? {
-        putboardUnlockAvailability.unavailableReason
+    var registerBinUnlockUnavailableReason: String? {
+        registerBinUnlockAvailability.unavailableReason
     }
 
-    func canLockPutboard(id: UUID) -> Bool {
-        guard let board = putboards.first(where: { $0.id == id }), board.isCustom else {
+    func canLockRegisterBin(id: UUID) -> Bool {
+        guard let board = registerBins.first(where: { $0.id == id }), board.isCustom else {
             return false
         }
-        guard isPutboardAccessible(id) else { return false }
-        return isPutboardAuthenticationAvailable
+        guard isRegisterBinAccessible(id) else { return false }
+        return isRegisterBinAuthenticationAvailable
     }
 
-    /// Locks a custom Putboard device-locally. Locking the active Putboard
+    /// Locks a custom RegisterBin device-locally. Locking the active RegisterBin
     /// immediately returns the overlay to Clipboard History with reset presentation.
     @discardableResult
-    func lockPutboard(id: UUID) -> Bool {
-        guard let board = putboards.first(where: { $0.id == id }), board.isCustom else {
+    func lockRegisterBin(id: UUID) -> Bool {
+        guard let board = registerBins.first(where: { $0.id == id }), board.isCustom else {
             return false
         }
-        guard isPutboardAccessible(id) else { return false }
+        guard isRegisterBinAccessible(id) else { return false }
         let availability = unlockProvider.availability()
         guard availability.isAvailable else {
             showNotice(
@@ -85,30 +85,30 @@ extension OverlayStore {
             return false
         }
         invalidatePendingUnlockAction()
-        insertLockedPutboardID(id)
-        removeSessionUnlockedPutboardID(id)
-        persistLockedPutboards()
-        if editingPutboardID == id {
-            setEditingPutboardID(nil)
+        insertLockedRegisterBinID(id)
+        removeSessionUnlockedRegisterBinID(id)
+        persistLockedRegisterBins()
+        if editingRegisterBinID == id {
+            setEditingRegisterBinID(nil)
         }
-        if activePutboardID == id {
-            setActivePutboardID(PutboardIdentifiers.clipboardHistory)
-            persistLastViewedPutboard(PutboardIdentifiers.clipboardHistory)
+        if activeRegisterBinID == id {
+            setActiveRegisterBinID(RegisterBinIdentifiers.clipboardHistory)
+            persistLastViewedRegisterBin(RegisterBinIdentifiers.clipboardHistory)
             resetBoardPresentationAndLoadRegisters()
         }
-        normalizeSearchFiltersAfterPutboardChange()
+        normalizeSearchFiltersAfterRegisterBinChange()
         return true
     }
 
-    /// Authenticates and unlocks a locked custom Putboard for this overlay session.
-    func unlockPutboard(id: UUID) {
-        guard let board = putboards.first(where: { $0.id == id }), board.isCustom else { return }
-        guard !isPutboardAccessible(id) else { return }
+    /// Authenticates and unlocks a locked custom RegisterBin for this overlay session.
+    func unlockRegisterBin(id: UUID) {
+        guard let board = registerBins.first(where: { $0.id == id }), board.isCustom else { return }
+        guard !isRegisterBinAccessible(id) else { return }
         beginUnlock(of: id)
     }
 
-    func unlockReason(forPutboardWithID id: UUID) -> String {
-        let name = putboards.first { $0.id == id }?.name ?? "Putboard"
+    func unlockReason(forRegisterBinWithID id: UUID) -> String {
+        let name = registerBins.first { $0.id == id }?.name ?? "Bin"
         return "Unlock “\(name)” to view its Registers."
     }
 
@@ -123,7 +123,7 @@ extension OverlayStore {
         }
         invalidatePendingUnlockAction()
         let generation = unlockActionGeneration
-        let reason = unlockReason(forPutboardWithID: id)
+        let reason = unlockReason(forRegisterBinWithID: id)
         let provider = unlockProvider
         let task = Task { @MainActor [weak self] in
             let outcome = await provider.authenticate(reason: reason)
@@ -141,22 +141,22 @@ extension OverlayStore {
 
     private func completeUnlock(
         of id: UUID,
-        outcome: PutboardUnlockOutcome,
+        outcome: RegisterBinUnlockOutcome,
         generation: Int
     ) {
         guard generation == unlockActionGeneration, isPresented else { return }
         switch outcome {
         case .unlocked:
-            guard putboards.contains(where: { $0.id == id && $0.isCustom }) else { return }
-            if lockedPutboardIDs.contains(id) {
-                insertSessionUnlockedPutboardID(id)
+            guard registerBins.contains(where: { $0.id == id && $0.isCustom }) else { return }
+            if lockedRegisterBinIDs.contains(id) {
+                insertSessionUnlockedRegisterBinID(id)
             }
-            guard isPutboardAccessible(id) else { return }
-            performPutboardActivation(id)
+            guard isRegisterBinAccessible(id) else { return }
+            performRegisterBinActivation(id)
         case .cancelled:
             break
         case .failed(let message):
-            showNotice(message.isEmpty ? "Could not unlock Putboard." : message)
+            showNotice(message.isEmpty ? "Could not unlock Bin." : message)
         case .unavailable(let reason):
             showNotice(reason)
         }
@@ -166,33 +166,33 @@ extension OverlayStore {
 
     /// Loads locked UUIDs from device-local settings, ignoring/pruning stale IDs,
     /// Clipboard History, and malformed values.
-    func loadLockedPutboards(enforcingActiveAccessibility: Bool) {
+    func loadLockedRegisterBins(enforcingActiveAccessibility: Bool) {
         guard let store else {
-            setLockedPutboardIDs([])
-            setSessionUnlockedPutboardIDs([])
+            setLockedRegisterBinIDs([])
+            setSessionUnlockedRegisterBinIDs([])
             return
         }
-        let stored = (try? store.lockedPutboardIDs()) ?? []
-        let validCustomIDs = Set(putboards.filter(\.isCustom).map(\.id))
+        let stored = (try? store.lockedRegisterBinIDs()) ?? []
+        let validCustomIDs = Set(registerBins.filter(\.isCustom).map(\.id))
         let pruned = stored.intersection(validCustomIDs)
         if pruned != stored {
-            try? store.setLockedPutboardIDs(pruned)
+            try? store.setLockedRegisterBinIDs(pruned)
         }
-        setLockedPutboardIDs(pruned)
-        intersectSessionUnlockedPutboardIDs(with: pruned)
-        if let editingID = editingPutboardID, !isPutboardAccessible(editingID) {
-            setEditingPutboardID(nil)
+        setLockedRegisterBinIDs(pruned)
+        intersectSessionUnlockedRegisterBinIDs(with: pruned)
+        if let editingID = editingRegisterBinID, !isRegisterBinAccessible(editingID) {
+            setEditingRegisterBinID(nil)
         }
-        if enforcingActiveAccessibility, isPresented, !isPutboardAccessible(activePutboardID) {
-            setActivePutboardID(PutboardIdentifiers.clipboardHistory)
-            persistLastViewedPutboard(PutboardIdentifiers.clipboardHistory)
+        if enforcingActiveAccessibility, isPresented, !isRegisterBinAccessible(activeRegisterBinID) {
+            setActiveRegisterBinID(RegisterBinIdentifiers.clipboardHistory)
+            persistLastViewedRegisterBin(RegisterBinIdentifiers.clipboardHistory)
             resetBoardPresentationAndLoadRegisters()
         }
-        normalizeSearchFiltersAfterPutboardChange()
+        normalizeSearchFiltersAfterRegisterBinChange()
     }
 
-    func persistLockedPutboards() {
-        try? store?.setLockedPutboardIDs(lockedPutboardIDs)
+    func persistLockedRegisterBins() {
+        try? store?.setLockedRegisterBinIDs(lockedRegisterBinIDs)
     }
 
     func invalidatePendingUnlockAction() {

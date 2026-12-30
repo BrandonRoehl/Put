@@ -17,7 +17,7 @@ protocol HotKeyRegistering: AnyObject {
 
 extension GlobalHotKeyCenter: HotKeyRegistering {}
 
-/// Registers Quick Paste digit hotkeys only while the Putboard overlay is open.
+/// Registers Quick Paste digit hotkeys only while the RegisterBin overlay is open.
 final class QuickPasteHotKeyManager {
     static let slotCount = 9
     private static let digitKeyCodes: [Int] = [

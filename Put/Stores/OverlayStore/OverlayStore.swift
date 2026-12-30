@@ -2,22 +2,22 @@ import AppKit
 import Foundation
 import Observation
 
-/// Presentation, Putboard, and selection state for the Putboard overlay.
+/// Presentation, RegisterBin, and selection state for the RegisterBin overlay.
 ///
 /// The app composition injects a background `RegisterLoading` so the overlay
 /// lists lightweight summaries and loads full Register payloads only for the
 /// visible viewport. Previews and deterministic tests inject a local adapter
-/// through the same seam. `store` remains optional for Putboard mutations and
+/// through the same seam. `store` remains optional for RegisterBin mutations and
 /// store-free previews.
 @Observable
 final class OverlayStore {
     private(set) var isPresented = false
-    private(set) var putboards: [PutboardSnapshot] = [.clipboardHistory()]
-    /// Device-local locked Putboard UUIDs. Never part of canonical snapshots or CloudKit projection.
-    private(set) var lockedPutboardIDs: Set<UUID> = []
+    private(set) var registerBins: [RegisterBinSnapshot] = [.clipboardHistory()]
+    /// Device-local locked RegisterBin UUIDs. Never part of canonical snapshots or CloudKit projection.
+    private(set) var lockedRegisterBinIDs: Set<UUID> = []
     /// Session-only unlocks, cleared on every overlay dismissal.
-    private(set) var sessionUnlockedPutboardIDs: Set<UUID> = []
-    private(set) var activePutboardID: UUID = PutboardIdentifiers.clipboardHistory
+    private(set) var sessionUnlockedRegisterBinIDs: Set<UUID> = []
+    private(set) var activeRegisterBinID: UUID = RegisterBinIdentifiers.clipboardHistory
     private(set) var activeRegisterSummaries: [RegisterSummary] = []
     private(set) var visibleRegisterSummaries: [RegisterSummary] = []
     private(set) var isLoadingSummaries = false
@@ -64,7 +64,7 @@ final class OverlayStore {
     private(set) var isQuickPasteModifierHeld = false
     private(set) var isSearchExpanded = false
     private(set) var isSearchFieldFocused = false
-    private(set) var editingPutboardID: UUID?
+    private(set) var editingRegisterBinID: UUID?
     private(set) var searchResetToken = 0
     private(set) var scrollToStartToken = 0
     private(set) var scrollToSelectionToken = 0
@@ -72,7 +72,7 @@ final class OverlayStore {
     var searchFilters: SearchFilters { search.filters }
     var searchSourceApps: [SearchSourceAppOption] { search.sourceApps }
     private var searchScope: OverlaySearch.Scope {
-        .init(active: activePutboardID, accessible: accessiblePutboards.map(\.id))
+        .init(active: activeRegisterBinID, accessible: accessibleRegisterBins.map(\.id))
     }
 
     var searchKindOptions: [RegisterKind] {
@@ -97,7 +97,7 @@ final class OverlayStore {
     let loader: any RegisterLoading
 
     @ObservationIgnored
-    let unlockProvider: any PutboardUnlockProviding
+    let unlockProvider: any RegisterBinUnlockProviding
 
     @ObservationIgnored
     var pendingUnlockTask: Task<Void, Never>?
@@ -106,7 +106,7 @@ final class OverlayStore {
     var unlockActionGeneration = 0
 
     @ObservationIgnored
-    let putboardAccess: any PutboardAccessProviding
+    let registerBinAccess: any RegisterBinAccessProviding
 
     @ObservationIgnored
     let dragProvider: RegisterDragProvider
@@ -173,8 +173,8 @@ final class OverlayStore {
         store: (any PutStore)? = nil,
         fileReferences: (any FileReferenceServicing)? = nil,
         loader: any RegisterLoading,
-        unlockProvider: (any PutboardUnlockProviding)? = nil,
-        putboardAccess: (any PutboardAccessProviding)? = nil,
+        unlockProvider: (any RegisterBinUnlockProviding)? = nil,
+        registerBinAccess: (any RegisterBinAccessProviding)? = nil,
         imageExporter: (any ImageFileExporting)? = nil,
         onCommit: ((RegisterSnapshot) -> Void)? = nil,
         now: @escaping @Sendable () -> Date = Date.init,
@@ -183,44 +183,44 @@ final class OverlayStore {
         self.store = store
         self.fileReferences = fileReferences
         self.loader = loader
-        self.unlockProvider = unlockProvider ?? SystemPutboardUnlockProvider()
-        self.putboardAccess = putboardAccess ?? UnrestrictedPutboardAccess()
+        self.unlockProvider = unlockProvider ?? SystemRegisterBinUnlockProvider()
+        self.registerBinAccess = registerBinAccess ?? UnrestrictedRegisterBinAccess()
         self.dragProvider = RegisterDragProvider(imageExporter: imageExporter)
         self.onCommit = onCommit
         self.search = OverlaySearch(loader: loader, now: now, calendar: calendar)
     }
 
-    var activePutboard: PutboardSnapshot {
-        putboards.first { $0.id == activePutboardID } ?? .clipboardHistory()
+    var activeRegisterBin: RegisterBinSnapshot {
+        registerBins.first { $0.id == activeRegisterBinID } ?? .clipboardHistory()
     }
 
-    /// Accessible Putboards in Putboard order for the Search filter popover.
-    var searchablePutboards: [PutboardSnapshot] {
-        accessiblePutboards
+    /// Accessible RegisterBins in RegisterBin order for the Search filter popover.
+    var searchableRegisterBins: [RegisterBinSnapshot] {
+        accessibleRegisterBins
     }
 
-    var selectedSearchPutboards: [PutboardSnapshot] {
-        let selected = normalizedSearchPutboardIDs(searchFilters.putboardIDs)
-        return accessiblePutboards.filter { selected.contains($0.id) }
+    var selectedSearchRegisterBins: [RegisterBinSnapshot] {
+        let selected = normalizedSearchRegisterBinIDs(searchFilters.registerBinIDs)
+        return accessibleRegisterBins.filter { selected.contains($0.id) }
     }
 
     var hasActiveSearchFilters: Bool {
-        !searchFilters.isDefault(activePutboardID: activePutboardID)
+        !searchFilters.isDefault(activeRegisterBinID: activeRegisterBinID)
     }
 
     var activeSearchFilterCount: Int {
-        searchFilters.activeFilterGroupCount(activePutboardID: activePutboardID)
+        searchFilters.activeFilterGroupCount(activeRegisterBinID: activeRegisterBinID)
     }
 
-    var selectedSearchPutboardCount: Int {
-        normalizedSearchPutboardIDs(searchFilters.putboardIDs).count
+    var selectedSearchRegisterBinCount: Int {
+        normalizedSearchRegisterBinIDs(searchFilters.registerBinIDs).count
     }
 
     /// VoiceOver summary of every active filter group for the filter button.
     var searchFilterAccessibilitySummary: String {
         var parts: [String] = []
-        let putboardCount = selectedSearchPutboardCount
-        parts.append(putboardCount == 1 ? "1 Putboard" : "\(putboardCount) Putboards")
+        let registerBinCount = selectedSearchRegisterBinCount
+        parts.append(registerBinCount == 1 ? "1 Bin" : "\(registerBinCount) Bins")
         if !searchFilters.kinds.isEmpty {
             let names = RegisterKind.allCases
                 .filter { searchFilters.kinds.contains($0) }
@@ -237,8 +237,8 @@ final class OverlayStore {
         return parts.joined(separator: ", ")
     }
 
-    func isSearchPutboardSelected(_ id: UUID) -> Bool {
-        normalizedSearchPutboardIDs(searchFilters.putboardIDs).contains(id)
+    func isSearchRegisterBinSelected(_ id: UUID) -> Bool {
+        normalizedSearchRegisterBinIDs(searchFilters.registerBinIDs).contains(id)
     }
 
     func isSearchKindSelected(_ kind: RegisterKind) -> Bool {
@@ -253,39 +253,39 @@ final class OverlayStore {
         searchFilters.dateFilter == filter
     }
 
-    /// Whether the current visible Search results come from more than one Putboard.
-    var searchResultsSpanMultiplePutboards: Bool {
-        var putboardIDs = Set<UUID>()
+    /// Whether the current visible Search results come from more than one RegisterBin.
+    var searchResultsSpanMultipleRegisterBins: Bool {
+        var registerBinIDs = Set<UUID>()
         for summary in visibleRegisterSummaries {
-            if let id = summary.putboardID ?? loadedRegisters[summary.id]?.snapshot.putboardID {
-                putboardIDs.insert(id)
+            if let id = summary.registerBinID ?? loadedRegisters[summary.id]?.snapshot.registerBinID {
+                registerBinIDs.insert(id)
             }
         }
-        return putboardIDs.count > 1
+        return registerBinIDs.count > 1
     }
 
-    /// Card context input for a visible Search result; nil for single-Putboard results.
-    func putboardContext(for summary: RegisterSummary) -> RegisterCardPutboardContext? {
-        guard searchResultsSpanMultiplePutboards else { return nil }
+    /// Card context input for a visible Search result; nil for single-RegisterBin results.
+    func registerBinContext(for summary: RegisterSummary) -> RegisterCardRegisterBinContext? {
+        guard searchResultsSpanMultipleRegisterBins else { return nil }
         guard
-            let putboardID = summary.putboardID
-                ?? loadedRegisters[summary.id]?.snapshot.putboardID,
-            let board = accessiblePutboards.first(where: { $0.id == putboardID })
+            let registerBinID = summary.registerBinID
+                ?? loadedRegisters[summary.id]?.snapshot.registerBinID,
+            let board = accessibleRegisterBins.first(where: { $0.id == registerBinID })
         else {
             return nil
         }
-        return RegisterCardPutboardContext(
-            putboardID: board.id,
+        return RegisterCardRegisterBinContext(
+            registerBinID: board.id,
             name: board.name,
             colorName: board.colorName
         )
     }
 
-    func putboardContext(forRegisterID id: UUID) -> RegisterCardPutboardContext? {
+    func registerBinContext(forRegisterID id: UUID) -> RegisterCardRegisterBinContext? {
         guard let summary = visibleRegisterSummaries.first(where: { $0.id == id }) else {
             return nil
         }
-        return putboardContext(for: summary)
+        return registerBinContext(for: summary)
     }
 
     var searchQuery: String {
@@ -293,12 +293,12 @@ final class OverlayStore {
         set { updateSearchQuery(newValue) }
     }
 
-    /// Registers in the active Putboard currently loaded for the visible viewport.
+    /// Registers in the active RegisterBin currently loaded for the visible viewport.
     var registers: [RegisterSnapshot] {
         activeRegisterSummaries.compactMap { loadedRegisters[$0.id]?.snapshot }
     }
 
-    /// Registers in the active Putboard matching the current query, in order.
+    /// Registers in the active RegisterBin matching the current query, in order.
     var visibleRegisters: [RegisterSnapshot] {
         visibleRegisterSummaries.compactMap { loadedRegisters[$0.id]?.snapshot }
     }
@@ -307,8 +307,8 @@ final class OverlayStore {
         visibleRegisters
     }
 
-    var isEditingPutboardName: Bool {
-        editingPutboardID != nil
+    var isEditingRegisterBinName: Bool {
+        editingRegisterBinID != nil
     }
 
     var isPreviewPresented: Bool {
@@ -383,7 +383,7 @@ final class OverlayStore {
         isPlainTextModifierHeld ? plainTextModifier.displayGlyph : nil
     }
 
-    var emptyState: PutboardEmptyState? {
+    var emptyState: RegisterBinEmptyState? {
         if isLoadingSummaries && activeRegisterSummaries.isEmpty {
             return nil
         }
@@ -391,30 +391,30 @@ final class OverlayStore {
             return .noSearchResults
         }
         guard activeRegisterSummaries.isEmpty else { return nil }
-        return activePutboard.isClipboardHistory ? .clipboardHistory : .customPutboard
+        return activeRegisterBin.isClipboardHistory ? .clipboardHistory : .customRegisterBin
     }
 
     func markPresented(preferClipboardHistory: Bool = false) {
         invalidatePendingUnlockAction()
-        sessionUnlockedPutboardIDs.removeAll()
+        sessionUnlockedRegisterBinIDs.removeAll()
         isPresented = true
-        loadPutboards(enforceActiveAccessibility: false)
+        loadRegisterBins(enforceActiveAccessibility: false)
         if preferClipboardHistory {
-            activePutboardID = PutboardIdentifiers.clipboardHistory
-            let storedLastViewed = (try? store?.lastViewedPutboardID()) ?? nil
+            activeRegisterBinID = RegisterBinIdentifiers.clipboardHistory
+            let storedLastViewed = (try? store?.lastViewedRegisterBinID()) ?? nil
             let storedLastViewedIsLocked: Bool
             if let storedLastViewed,
-                putboards.contains(where: { $0.id == storedLastViewed })
+                registerBins.contains(where: { $0.id == storedLastViewed })
             {
-                storedLastViewedIsLocked = !isPutboardAccessible(storedLastViewed)
+                storedLastViewedIsLocked = !isRegisterBinAccessible(storedLastViewed)
             } else {
                 storedLastViewedIsLocked = false
             }
             if !storedLastViewedIsLocked {
-                persistLastViewedPutboard(activePutboardID)
+                persistLastViewedRegisterBin(activeRegisterBinID)
             }
         } else {
-            restoreLastViewedPutboard()
+            restoreLastViewedRegisterBin()
         }
         isSearchFieldFocused = false
         resetBoardPresentationAndLoadRegisters()
@@ -422,7 +422,7 @@ final class OverlayStore {
 
     func markDismissed() {
         invalidatePendingUnlockAction()
-        sessionUnlockedPutboardIDs.removeAll()
+        sessionUnlockedRegisterBinIDs.removeAll()
         registerActionGeneration += 1
         pendingRegisterActionTask?.cancel()
         pendingRegisterActionTask = nil
@@ -437,7 +437,7 @@ final class OverlayStore {
         search.reset(in: searchScope)
         searchSelectionBeforeSearch = nil
         searchSessionDidMutate = false
-        editingPutboardID = nil
+        editingRegisterBinID = nil
         searchResetToken += 1
         scrollToStartToken += 1
         // Keep the outgoing presentation stable for dismissal. These rows
@@ -476,7 +476,7 @@ final class OverlayStore {
         isSearchFieldFocused = true
         searchSelectionBeforeSearch = selectedRegisterID
         searchSessionDidMutate = false
-        let defaultFilters = SearchFilters(putboardIDs: defaultSearchPutboardIDs())
+        let defaultFilters = SearchFilters(registerBinIDs: defaultSearchRegisterBinIDs())
         if searchFilters != defaultFilters {
             search.filters = defaultFilters
             if !search.query.isEmpty {
@@ -496,7 +496,7 @@ final class OverlayStore {
         let shouldReload =
             searchSessionDidMutate
             || !search.query.isEmpty
-            || !searchFilters.isDefault(activePutboardID: activePutboardID)
+            || !searchFilters.isDefault(activeRegisterBinID: activeRegisterBinID)
         search.reset(in: searchScope)
         searchSelectionBeforeSearch = nil
         searchSessionDidMutate = false
@@ -513,7 +513,7 @@ final class OverlayStore {
         dismissPreview()
         selection.collapseToFocus()
         if search.query.isEmpty && !newValue.isEmpty
-            && searchFilters.isDefault(activePutboardID: activePutboardID)
+            && searchFilters.isDefault(activeRegisterBinID: activeRegisterBinID)
         {
             searchSelectionBeforeSearch = selectedRegisterID
         }
@@ -522,21 +522,21 @@ final class OverlayStore {
         scheduleLazySummaryLoad(completion: .selectFirstVisibleAndScrollToStart)
     }
 
-    func setSearchPutboardSelected(_ id: UUID, _ selected: Bool) {
-        let accessible = accessiblePutboards
+    func setSearchRegisterBinSelected(_ id: UUID, _ selected: Bool) {
+        let accessible = accessibleRegisterBins
         guard accessible.contains(where: { $0.id == id }) else { return }
         var updated = searchFilters
-        updated.putboardIDs.formIntersection(Set(accessible.map(\.id)))
-        updated.setPutboard(id, selected: selected)
+        updated.registerBinIDs.formIntersection(Set(accessible.map(\.id)))
+        updated.setRegisterBin(id, selected: selected)
         updateSearchFilters(updated)
     }
 
-    func toggleSearchPutboard(id: UUID) {
-        let accessible = accessiblePutboards
+    func toggleSearchRegisterBin(id: UUID) {
+        let accessible = accessibleRegisterBins
         guard accessible.contains(where: { $0.id == id }) else { return }
         var updated = searchFilters
-        updated.putboardIDs.formIntersection(Set(accessible.map(\.id)))
-        updated.togglePutboard(id)
+        updated.registerBinIDs.formIntersection(Set(accessible.map(\.id)))
+        updated.toggleRegisterBin(id)
         updateSearchFilters(updated)
     }
 
@@ -575,7 +575,7 @@ final class OverlayStore {
     }
 
     func resetSearchFilters() {
-        let updated = SearchFilters(putboardIDs: defaultSearchPutboardIDs())
+        let updated = SearchFilters(registerBinIDs: defaultSearchRegisterBinIDs())
         updateSearchFilters(updated)
     }
 
@@ -604,7 +604,7 @@ final class OverlayStore {
         return "\(quickPasteModifier.displayGlyph)\(index + 1)"
     }
 
-    /// Reloads the active Putboard while keeping selection when it still exists.
+    /// Reloads the active RegisterBin while keeping selection when it still exists.
     func reloadRegisters() {
         // Capture and Sync also notify us while closed. Opening always reloads.
         guard isPresented else { return }
@@ -731,11 +731,11 @@ final class OverlayStore {
     }
 
     private func loadSnapshotsForVisibleRangeIfNeeded() async {
-        guard isPutboardAccessible(activePutboardID) else { return }
+        guard isRegisterBinAccessible(activeRegisterBinID) else { return }
         viewportLoadGeneration += 1
         let viewportGeneration = viewportLoadGeneration
         let dataGeneration = registerDataGeneration
-        let putboardID = activePutboardID
+        let registerBinID = activeRegisterBinID
 
         while !Task.isCancelled {
             let ids = currentPreparedIDs()
@@ -772,16 +772,16 @@ final class OverlayStore {
             for request in requests.values.sorted(by: { $0.id < $1.id }) {
                 guard viewportGeneration == viewportLoadGeneration,
                     dataGeneration == registerDataGeneration,
-                    putboardID == activePutboardID,
-                    isPutboardAccessible(putboardID)
+                    registerBinID == activeRegisterBinID,
+                    isRegisterBinAccessible(registerBinID)
                 else {
                     return
                 }
                 let outcome = await request.task.value
                 guard viewportGeneration == viewportLoadGeneration,
                     dataGeneration == registerDataGeneration,
-                    putboardID == activePutboardID,
-                    isPutboardAccessible(putboardID)
+                    registerBinID == activeRegisterBinID,
+                    isRegisterBinAccessible(registerBinID)
                 else {
                     return
                 }
@@ -887,7 +887,7 @@ final class OverlayStore {
 
     private func scheduleLazySummaryLoad(completion: SelectionAfterSummaryLoad) {
         let query = search.query
-        let scope = summaryPutboardIDs(for: query)
+        let scope = summaryRegisterBinIDs(for: query)
         guard !scope.isEmpty else {
             clearLazyRegisterData()
             setSelectedRegisterID(nil)
@@ -895,7 +895,7 @@ final class OverlayStore {
         }
         isLoadingSummaries = true
         search.load(scope: scope) { [weak self] in
-            self?.summaryPutboardIDs(for: query) ?? []
+            self?.summaryRegisterBinIDs(for: query) ?? []
         } deliver: { [weak self] result in
             await self?.applyLazySummaryLoad(result, completion: completion)
         }
@@ -969,35 +969,35 @@ final class OverlayStore {
 
     // MARK: - Internal state updates for extensions
 
-    func setLockedPutboardIDs(_ ids: Set<UUID>) {
-        lockedPutboardIDs = ids
+    func setLockedRegisterBinIDs(_ ids: Set<UUID>) {
+        lockedRegisterBinIDs = ids
     }
 
-    func insertLockedPutboardID(_ id: UUID) {
-        lockedPutboardIDs.insert(id)
+    func insertLockedRegisterBinID(_ id: UUID) {
+        lockedRegisterBinIDs.insert(id)
     }
 
-    func setSessionUnlockedPutboardIDs(_ ids: Set<UUID>) {
-        sessionUnlockedPutboardIDs = ids
+    func setSessionUnlockedRegisterBinIDs(_ ids: Set<UUID>) {
+        sessionUnlockedRegisterBinIDs = ids
     }
 
-    func insertSessionUnlockedPutboardID(_ id: UUID) {
-        sessionUnlockedPutboardIDs.insert(id)
+    func insertSessionUnlockedRegisterBinID(_ id: UUID) {
+        sessionUnlockedRegisterBinIDs.insert(id)
     }
 
-    func removeSessionUnlockedPutboardID(_ id: UUID) {
-        sessionUnlockedPutboardIDs.remove(id)
+    func removeSessionUnlockedRegisterBinID(_ id: UUID) {
+        sessionUnlockedRegisterBinIDs.remove(id)
     }
 
-    func intersectSessionUnlockedPutboardIDs(with ids: Set<UUID>) {
-        sessionUnlockedPutboardIDs.formIntersection(ids)
+    func intersectSessionUnlockedRegisterBinIDs(with ids: Set<UUID>) {
+        sessionUnlockedRegisterBinIDs.formIntersection(ids)
     }
 
-    func setPutboards(_ boards: [PutboardSnapshot]) {
-        let previous = sourceAppScopePutboardIDs()
-        putboards = boards
-        normalizeSearchFiltersAfterPutboardChange(
-            reloadWhenScopeUnchanged: previous != sourceAppScopePutboardIDs()
+    func setRegisterBins(_ boards: [RegisterBinSnapshot]) {
+        let previous = sourceAppScopeRegisterBinIDs()
+        registerBins = boards
+        normalizeSearchFiltersAfterRegisterBinChange(
+            reloadWhenScopeUnchanged: previous != sourceAppScopeRegisterBinIDs()
         )
     }
 
@@ -1010,12 +1010,12 @@ final class OverlayStore {
         onNotice?(.notice(message: message))
     }
 
-    func setActivePutboardID(_ id: UUID) {
-        activePutboardID = id
+    func setActiveRegisterBinID(_ id: UUID) {
+        activeRegisterBinID = id
     }
 
-    func setEditingPutboardID(_ id: UUID?) {
-        editingPutboardID = id
+    func setEditingRegisterBinID(_ id: UUID?) {
+        editingRegisterBinID = id
     }
 
     func setSelectedRegisterID(_ id: UUID?) {
@@ -1051,31 +1051,31 @@ final class OverlayStore {
 
     // MARK: - Search scope and filters
 
-    private func defaultSearchPutboardIDs() -> Set<UUID> {
-        normalizedSearchPutboardIDs([])
+    private func defaultSearchRegisterBinIDs() -> Set<UUID> {
+        normalizedSearchRegisterBinIDs([])
     }
 
-    private func normalizedSearchPutboardIDs(_ ids: Set<UUID>) -> Set<UUID> {
+    private func normalizedSearchRegisterBinIDs(_ ids: Set<UUID>) -> Set<UUID> {
         Set(searchScope.selected(ids))
     }
 
-    func summaryPutboardIDs(for query: String) -> [UUID] {
+    func summaryRegisterBinIDs(for query: String) -> [UUID] {
         searchScope.results(for: query, filters: searchFilters)
     }
 
     private func updateSearchFilters(_ proposed: SearchFilters) {
         let next = search.normalized(proposed, in: searchScope)
         guard next != searchFilters else { return }
-        let previousScope = sourceAppScopePutboardIDs()
+        let previousScope = sourceAppScopeRegisterBinIDs()
         dismissPreview()
         if search.query.isEmpty
-            && searchFilters.isDefault(activePutboardID: activePutboardID)
+            && searchFilters.isDefault(activeRegisterBinID: activeRegisterBinID)
         {
             searchSelectionBeforeSearch = selectedRegisterID
         }
         search.filters = next
         searchSessionDidMutate = true
-        if sourceAppScopePutboardIDs() != previousScope, isSearchExpanded {
+        if sourceAppScopeRegisterBinIDs() != previousScope, isSearchExpanded {
             scheduleSearchSourceAppsLoad()
         }
         if !search.query.isEmpty {
@@ -1086,13 +1086,13 @@ final class OverlayStore {
         }
     }
 
-    /// Re-queries the shared accessible-Putboard seam after lock/session state
-    /// changes so filters and results never retain an inaccessible Putboard.
-    func refreshAccessiblePutboards() {
-        normalizeSearchFiltersAfterPutboardChange(reloadWhenScopeUnchanged: true)
+    /// Re-queries the shared accessible-RegisterBin seam after lock/session state
+    /// changes so filters and results never retain an inaccessible RegisterBin.
+    func refreshAccessibleRegisterBins() {
+        normalizeSearchFiltersAfterRegisterBinChange(reloadWhenScopeUnchanged: true)
     }
 
-    func normalizeSearchFiltersAfterPutboardChange(
+    func normalizeSearchFiltersAfterRegisterBinChange(
         reloadWhenScopeUnchanged: Bool = false
     ) {
         search.invalidate()
@@ -1105,13 +1105,13 @@ final class OverlayStore {
         if isSearchExpanded { scheduleSearchSourceAppsLoad() }
     }
 
-    private func sourceAppScopePutboardIDs() -> [UUID] {
-        searchScope.selected(searchFilters.putboardIDs)
+    private func sourceAppScopeRegisterBinIDs() -> [UUID] {
+        searchScope.selected(searchFilters.registerBinIDs)
     }
 
     private func scheduleSearchSourceAppsLoad() {
-        search.loadChoices(scope: sourceAppScopePutboardIDs()) { [weak self] in
-            self?.sourceAppScopePutboardIDs() ?? []
+        search.loadChoices(scope: sourceAppScopeRegisterBinIDs()) { [weak self] in
+            self?.sourceAppScopeRegisterBinIDs() ?? []
         }
     }
 

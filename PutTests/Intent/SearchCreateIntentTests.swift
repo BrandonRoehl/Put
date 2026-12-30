@@ -6,14 +6,14 @@ import Testing
 private struct IntentSaveFailure: Error {}
 
 struct SearchCreateIntentTests {
-    private let historyID = PutboardIdentifiers.clipboardHistory
+    private let historyID = RegisterBinIdentifiers.clipboardHistory
     private let base = IntentFixtures.baseTime
 
-    @Test func searchFiltersByQueryKindPutboardAndExcludesLockedBoards() async throws {
+    @Test func searchFiltersByQueryKindRegisterBinAndExcludesLockedBoards() async throws {
         let store = try IntentFixtures.makeStore()
-        let access = FakePutboardAccess()
-        let work = try store.createPutboard(name: "Work", color: .blue, at: base)
-        let locked = try store.createPutboard(name: "Locked", color: .red, at: base)
+        let access = FakeRegisterBinAccess()
+        let work = try store.createRegisterBin(name: "Work", color: .blue, at: base)
+        let locked = try store.createRegisterBin(name: "Locked", color: .red, at: base)
         access.lockedBoardIDs.insert(locked.id)
 
         let accentedID = UUID()
@@ -76,25 +76,25 @@ struct SearchCreateIntentTests {
             try await service.searchRegisters(query: "resume", kind: .link).map(\.id) == [linkID]
         )
         #expect(
-            try await service.searchRegisters(query: "resume", putboardID: work.id).map(\.id)
+            try await service.searchRegisters(query: "resume", registerBinID: work.id).map(\.id)
                 == [linkID, plainID]
         )
         #expect(
             try await service.searchRegisters(
                 query: "resume",
                 kind: .text,
-                putboardID: work.id
+                registerBinID: work.id
             ).map(\.id) == [plainID]
         )
         #expect(try await service.searchRegisters(query: "secret").isEmpty)
 
         let lockedIDForError = locked.id
-        await #expect(throws: PutIntentError.putboardInaccessible(lockedIDForError)) {
-            try await service.searchRegisters(query: "resume", putboardID: lockedIDForError)
+        await #expect(throws: PutIntentError.registerBinInaccessible(lockedIDForError)) {
+            try await service.searchRegisters(query: "resume", registerBinID: lockedIDForError)
         }
         let missingID = UUID()
-        await #expect(throws: PutIntentError.putboardNotFound(missingID)) {
-            try await service.searchRegisters(query: "resume", putboardID: missingID)
+        await #expect(throws: PutIntentError.registerBinNotFound(missingID)) {
+            try await service.searchRegisters(query: "resume", registerBinID: missingID)
         }
     }
 
@@ -158,7 +158,7 @@ struct SearchCreateIntentTests {
         let register = try service.createTextRegister(text: text)
         #expect(register.kind == .text)
         #expect(register.text == text)
-        #expect(register.putboardID == historyID)
+        #expect(register.registerBinID == historyID)
         #expect(register.captureTime == timestamp)
         #expect(register.entryTime == timestamp)
         #expect(register.updatedAt == timestamp)
@@ -195,8 +195,8 @@ struct SearchCreateIntentTests {
 
     @Test func createTextRegisterRejectsInvalidInputAndInaccessibleTargets() throws {
         let store = try IntentFixtures.makeStore()
-        let access = FakePutboardAccess()
-        let locked = try store.createPutboard(name: "Locked", color: .red, at: base)
+        let access = FakeRegisterBinAccess()
+        let locked = try store.createRegisterBin(name: "Locked", color: .red, at: base)
         access.lockedBoardIDs.insert(locked.id)
         let service = PutIntentService(store: store, access: access, now: { self.base })
         var refreshCount = 0
@@ -208,27 +208,27 @@ struct SearchCreateIntentTests {
             }
         }
         let lockedID = locked.id
-        #expect(throws: PutIntentError.putboardInaccessible(lockedID)) {
-            try service.createTextRegister(text: "hello", putboardID: lockedID)
+        #expect(throws: PutIntentError.registerBinInaccessible(lockedID)) {
+            try service.createTextRegister(text: "hello", registerBinID: lockedID)
         }
         let missingID = UUID()
-        #expect(throws: PutIntentError.putboardNotFound(missingID)) {
-            try service.createTextRegister(text: "hello", putboardID: missingID)
+        #expect(throws: PutIntentError.registerBinNotFound(missingID)) {
+            try service.createTextRegister(text: "hello", registerBinID: missingID)
         }
         #expect(try store.registers().isEmpty)
         #expect(refreshCount == 0)
 
-        let custom = try store.createPutboard(name: "Custom", color: .green, at: base)
-        let register = try service.createTextRegister(text: "custom target", putboardID: custom.id)
-        #expect(register.putboardID == custom.id)
-        #expect(try store.register(id: register.id)?.putboardID == custom.id)
+        let custom = try store.createRegisterBin(name: "Custom", color: .green, at: base)
+        let register = try service.createTextRegister(text: "custom target", registerBinID: custom.id)
+        #expect(register.registerBinID == custom.id)
+        #expect(try store.register(id: register.id)?.registerBinID == custom.id)
         #expect(refreshCount == 1)
     }
 
     @Test func createTextRegisterDefaultsToHistoryAndAppliesCapacityEviction() throws {
         let store = try IntentFixtures.makeStore()
         try store.setSetting("2", forKey: HistoryCapacity.settingKey)
-        let custom = try store.createPutboard(name: "Keep", color: .blue, at: base)
+        let custom = try store.createRegisterBin(name: "Keep", color: .blue, at: base)
         let oldID = UUID()
         try IntentFixtures.saveRegister(
             in: store,
@@ -256,17 +256,17 @@ struct SearchCreateIntentTests {
         service.onStoreMutated = { refreshCount += 1 }
         let created = try service.createTextRegister(text: "new")
 
-        #expect(created.putboardID == historyID)
+        #expect(created.registerBinID == historyID)
         #expect(created.entryTime == now)
         #expect(try store.register(id: oldID) == nil)
         #expect(try store.clipboardHistoryRegisters().map(\.id) == [created.id, middle.id])
-        #expect(try store.registers(onPutboard: custom.id).count == 1)
+        #expect(try store.registers(onRegisterBin: custom.id).count == 1)
         #expect(refreshCount == 1)
     }
 
     @Test func createLinkRegisterEncodesURLSnapshotAndRefreshes() throws {
         let store = try IntentFixtures.makeStore()
-        let custom = try store.createPutboard(name: "Links", color: .orange, at: base)
+        let custom = try store.createRegisterBin(name: "Links", color: .orange, at: base)
         let timestamp = base.addingTimeInterval(100)
         let service = PutIntentService(store: store, now: { timestamp })
         var refreshCount = 0
@@ -276,7 +276,7 @@ struct SearchCreateIntentTests {
         let register = try service.createLinkRegister(url: url)
         #expect(register.kind == .link)
         #expect(register.text == url.absoluteString)
-        #expect(register.putboardID == historyID)
+        #expect(register.registerBinID == historyID)
         #expect(register.captureTime == timestamp)
         #expect(register.entryTime == timestamp)
         #expect(register.updatedAt == timestamp)
@@ -304,8 +304,8 @@ struct SearchCreateIntentTests {
         #expect(projection.registers.first?.payloadData == register.syncSafeSnapshotPayload)
         #expect(refreshCount == 1)
 
-        let customRegister = try service.createLinkRegister(url: url, putboardID: custom.id)
-        #expect(customRegister.putboardID == custom.id)
+        let customRegister = try service.createLinkRegister(url: url, registerBinID: custom.id)
+        #expect(customRegister.registerBinID == custom.id)
         #expect(
             try store.fetchRegister(id: customRegister.id)?.searchableText?
                 .contains("example.com") == true
@@ -389,7 +389,7 @@ struct SearchCreateIntentTests {
 
         let empty = try await SearchRegistersIntent.resolve(
             query: "anything",
-            putboard: nil,
+            registerBin: nil,
             kind: .any,
             services: services
         )
@@ -398,15 +398,15 @@ struct SearchCreateIntentTests {
         #expect(reloadCount == 0)
         #expect(syncCount == 0)
 
-        let work = try store.createPutboard(name: "Work", color: .purple, at: base)
-        let workEntity = PutboardEntity(snapshot: work)
+        let work = try store.createRegisterBin(name: "Work", color: .purple, at: base)
+        let workEntity = RegisterBinEntity(snapshot: work)
         let textEntity = try CreateTextRegisterIntent.resolve(
             text: "Roadmap résumé",
-            putboard: nil,
+            registerBin: nil,
             services: services
         )
         #expect(textEntity.kind == .text)
-        #expect(textEntity.putboardName == "Clipboard History")
+        #expect(textEntity.registerBinName == "Clipboard History")
         #expect(textEntity.summary == "Roadmap résumé")
         #expect(textEntity.captureTime == timestamp)
         #expect(textEntity.entryTime == timestamp)
@@ -416,11 +416,11 @@ struct SearchCreateIntentTests {
         let url = try #require(URL(string: "https://example.com/roadmap"))
         let linkEntity = try CreateLinkRegisterIntent.resolve(
             url: url,
-            putboard: workEntity,
+            registerBin: workEntity,
             services: services
         )
         #expect(linkEntity.kind == .link)
-        #expect(linkEntity.putboardName == "Work")
+        #expect(linkEntity.registerBinName == "Work")
         #expect(linkEntity.summary == url.absoluteString)
         #expect(linkEntity.entryTime == timestamp)
         #expect(reloadCount == 2)
@@ -428,28 +428,28 @@ struct SearchCreateIntentTests {
 
         let all = try await SearchRegistersIntent.resolve(
             query: "roadmap",
-            putboard: nil,
+            registerBin: nil,
             kind: .any,
             services: services
         )
         #expect(all.map(\.id) == [textEntity.id, linkEntity.id])
         let linksOnly = try await SearchRegistersIntent.resolve(
             query: "roadmap",
-            putboard: nil,
+            registerBin: nil,
             kind: .link,
             services: services
         )
         #expect(linksOnly.map(\.id) == [linkEntity.id])
         let workOnly = try await SearchRegistersIntent.resolve(
             query: "roadmap",
-            putboard: workEntity,
+            registerBin: workEntity,
             kind: .any,
             services: services
         )
         #expect(workOnly.map(\.id) == [linkEntity.id])
         let limited = try await SearchRegistersIntent.resolve(
             query: "roadmap",
-            putboard: nil,
+            registerBin: nil,
             kind: .any,
             limit: 1,
             services: services
@@ -471,7 +471,7 @@ struct SearchCreateIntentTests {
         #expect(throws: PutIntentError.blankText) {
             try CreateTextRegisterIntent.resolve(
                 text: "   ",
-                putboard: nil,
+                registerBin: nil,
                 services: services
             )
         }
@@ -479,7 +479,7 @@ struct SearchCreateIntentTests {
         #expect(throws: PutIntentError.relativeURL) {
             try CreateLinkRegisterIntent.resolve(
                 url: relative,
-                putboard: nil,
+                registerBin: nil,
                 services: services
             )
         }
@@ -487,7 +487,7 @@ struct SearchCreateIntentTests {
         #expect(throws: PutIntentError.storageFailure) {
             try CreateTextRegisterIntent.resolve(
                 text: "save fails",
-                putboard: nil,
+                registerBin: nil,
                 services: services
             )
         }
@@ -497,14 +497,14 @@ struct SearchCreateIntentTests {
         #expect(syncCount == 0)
     }
 
-    @Test func searchAndCreateIntentsRejectLockedPutboardTargets() async throws {
+    @Test func searchAndCreateIntentsRejectLockedRegisterBinTargets() async throws {
         let store = try StorageFixtures.makeStore()
-        let access = FakePutboardAccess()
+        let access = FakeRegisterBinAccess()
         let services = PutAppServices(store: store, access: access, now: { self.base })
         try services.prepare()
-        let locked = try store.createPutboard(name: "Locked", color: .red, at: base)
+        let locked = try store.createRegisterBin(name: "Locked", color: .red, at: base)
         access.lockedBoardIDs.insert(locked.id)
-        let lockedEntity = PutboardEntity(snapshot: locked)
+        let lockedEntity = RegisterBinEntity(snapshot: locked)
         try IntentFixtures.saveRegister(
             in: store,
             on: locked.id,
@@ -520,32 +520,32 @@ struct SearchCreateIntentTests {
         )
 
         let lockedID = locked.id
-        #expect(throws: PutIntentError.putboardInaccessible(lockedID)) {
+        #expect(throws: PutIntentError.registerBinInaccessible(lockedID)) {
             try CreateTextRegisterIntent.resolve(
                 text: "new text",
-                putboard: lockedEntity,
+                registerBin: lockedEntity,
                 services: services
             )
         }
         let url = try #require(URL(string: "https://example.com"))
-        #expect(throws: PutIntentError.putboardInaccessible(lockedID)) {
+        #expect(throws: PutIntentError.registerBinInaccessible(lockedID)) {
             try CreateLinkRegisterIntent.resolve(
                 url: url,
-                putboard: lockedEntity,
+                registerBin: lockedEntity,
                 services: services
             )
         }
-        await #expect(throws: PutIntentError.putboardInaccessible(lockedID)) {
+        await #expect(throws: PutIntentError.registerBinInaccessible(lockedID)) {
             try await SearchRegistersIntent.resolve(
                 query: "needle",
-                putboard: lockedEntity,
+                registerBin: lockedEntity,
                 kind: .any,
                 services: services
             )
         }
         let unfiltered = try await SearchRegistersIntent.resolve(
             query: "needle",
-            putboard: nil,
+            registerBin: nil,
             kind: .any,
             services: services
         )

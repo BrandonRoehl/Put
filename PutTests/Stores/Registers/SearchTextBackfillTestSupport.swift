@@ -121,12 +121,12 @@ actor BackfillGate {
 }
 
 enum SearchBackfillFixtures {
-    static let historyID = PutboardIdentifiers.clipboardHistory
+    static let historyID = RegisterBinIdentifiers.clipboardHistory
 
     static func insertLegacy(
         into store: SwiftDataPutStore,
         id: UUID = UUID(),
-        putboardID: UUID? = nil,
+        registerBinID: UUID? = nil,
         text: String,
         sourceAppName: String? = nil,
         entryTime: Date,
@@ -137,7 +137,7 @@ enum SearchBackfillFixtures {
         store.context.insert(
             Register(
                 id: id,
-                putboardID: putboardID ?? historyID,
+                registerBinID: registerBinID ?? historyID,
                 kindRawValue: RegisterKind.text.rawValue,
                 text: text,
                 sourceAppName: sourceAppName,

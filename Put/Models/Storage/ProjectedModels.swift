@@ -1,9 +1,9 @@
 import Foundation
 import SwiftData
 
-/// CloudKit-compatible projection of a sync-eligible Putboard.
+/// CloudKit-compatible projection of a sync-eligible RegisterBin.
 @Model
-final class ProjectedPutboard {
+final class ProjectedRegisterBin {
     var id: UUID = UUID()
     var isClipboardHistory: Bool = false
     var name: String = ""
@@ -33,7 +33,7 @@ final class ProjectedPutboard {
 @Model
 final class ProjectedRegister {
     var id: UUID = UUID()
-    var putboardID: UUID?
+    var registerBinID: UUID?
     var kindRawValue: String = "text"
     var text: String?
     var payloadData: Data?
@@ -43,7 +43,7 @@ final class ProjectedRegister {
 
     init(
         id: UUID = UUID(),
-        putboardID: UUID? = nil,
+        registerBinID: UUID? = nil,
         kindRawValue: String = RegisterKind.text.rawValue,
         text: String? = nil,
         payloadData: Data? = nil,
@@ -52,7 +52,7 @@ final class ProjectedRegister {
         updatedAt: Date? = nil
     ) {
         self.id = id
-        self.putboardID = putboardID
+        self.registerBinID = registerBinID
         self.kindRawValue = kindRawValue
         self.text = text
         self.payloadData = payloadData
@@ -83,6 +83,6 @@ final class ProjectedHistoryCapacity {
 /// Projection schema; opened with CloudKit automatic in production and `.none` in tests.
 enum ProjectionSchema {
     static var schema: Schema {
-        Schema([ProjectedPutboard.self, ProjectedRegister.self, ProjectedHistoryCapacity.self])
+        Schema([ProjectedRegisterBin.self, ProjectedRegister.self, ProjectedHistoryCapacity.self])
     }
 }

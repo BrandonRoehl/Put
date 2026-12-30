@@ -25,7 +25,7 @@ struct FileAccountingTests {
         let localPayload = Data([1, 2, 3])
         let register = RegisterSnapshot(
             id: UUID(),
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: .files,
             text: "x",
             sourceAppBundleID: "com.apple.finder",
@@ -81,7 +81,7 @@ struct FileAccountingTests {
 
     @Test func metadataBearingFileRegisterNeverProjectsEvenIfMarkedEligible() throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory())
+        try store.saveRegisterBin(.clipboardHistory())
         let metadata = LocalRegisterMetadata(
             storageMode: .reference,
             files: [
@@ -98,7 +98,7 @@ struct FileAccountingTests {
         try store.saveRegister(
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: PutboardIdentifiers.clipboardHistory,
+                registerBinID: RegisterBinIdentifiers.clipboardHistory,
                 kind: .files,
                 text: "/tmp/doc.txt",
                 localMetadataPayload: try JSONEncoder().encode(metadata),

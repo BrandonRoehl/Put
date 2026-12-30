@@ -125,8 +125,8 @@ struct ShortcutsIntegrationTests {
 
     @Test func controllerTogglesAndCyclesWithReboundBindingsViaFakeRegistrar() async throws {
         let store = try ShortcutFixtures.makeStore()
-        _ = try store.createPutboard(name: "One", color: .blue, at: ShortcutFixtures.base)
-        _ = try store.createPutboard(
+        _ = try store.createRegisterBin(name: "One", color: .blue, at: ShortcutFixtures.base)
+        _ = try store.createRegisterBin(
             name: "Two",
             color: .green,
             at: ShortcutFixtures.base.addingTimeInterval(1)
@@ -153,10 +153,10 @@ struct ShortcutsIntegrationTests {
                 switch action {
                 case .activatePut:
                     controller.toggle()
-                case .showNextPutboard:
-                    controller.showNextPutboard()
-                case .showPreviousPutboard:
-                    controller.showPreviousPutboard()
+                case .showNextRegisterBin:
+                    controller.showNextRegisterBin()
+                case .showPreviousRegisterBin:
+                    controller.showPreviousRegisterBin()
                 }
             }
         )
@@ -176,23 +176,23 @@ struct ShortcutsIntegrationTests {
         await overlay.waitForPendingSummaryLoad()
         #expect(controller.isOpen)
 
-        let boardIDs = overlay.putboards.map(\.id)
+        let boardIDs = overlay.registerBins.map(\.id)
         #expect(boardIDs.count == 3)
-        registrar.fire(id: GlobalHotKeyID.showNextPutboard)
+        registrar.fire(id: GlobalHotKeyID.showNextRegisterBin)
         await overlay.waitForPendingSummaryLoad()
-        #expect(overlay.activePutboardID == boardIDs[1])
-        registrar.fire(id: GlobalHotKeyID.showNextPutboard)
+        #expect(overlay.activeRegisterBinID == boardIDs[1])
+        registrar.fire(id: GlobalHotKeyID.showNextRegisterBin)
         await overlay.waitForPendingSummaryLoad()
-        #expect(overlay.activePutboardID == boardIDs[2])
-        registrar.fire(id: GlobalHotKeyID.showPreviousPutboard)
+        #expect(overlay.activeRegisterBinID == boardIDs[2])
+        registrar.fire(id: GlobalHotKeyID.showPreviousRegisterBin)
         await overlay.waitForPendingSummaryLoad()
-        #expect(overlay.activePutboardID == boardIDs[1])
+        #expect(overlay.activeRegisterBinID == boardIDs[1])
 
         registrar.fire(id: GlobalHotKeyID.activatePut)
         #expect(!controller.isOpen)
-        registrar.fire(id: GlobalHotKeyID.showNextPutboard)
+        registrar.fire(id: GlobalHotKeyID.showNextRegisterBin)
         await overlay.waitForPendingSummaryLoad()
         #expect(controller.isOpen)
-        #expect(overlay.activePutboardID == boardIDs[2])
+        #expect(overlay.activeRegisterBinID == boardIDs[2])
     }
 }

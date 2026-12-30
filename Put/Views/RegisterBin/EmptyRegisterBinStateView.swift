@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Empty state for Clipboard History or a custom Putboard.
-struct EmptyPutboardStateView: View {
-    let state: PutboardEmptyState
+/// Empty state for Clipboard History or a custom RegisterBin.
+struct EmptyRegisterBinStateView: View {
+    let state: RegisterBinEmptyState
 
     var body: some View {
         VStack(spacing: 12) {
@@ -26,7 +26,7 @@ struct EmptyPutboardStateView: View {
                 .resizable()
                 .scaledToFit()
                 .frame(width: 42, height: 42)
-        case .customPutboard:
+        case .customRegisterBin:
             Image(systemName: "square.stack.fill")
                 .font(.system(size: 38, weight: .regular))
                 .symbolRenderingMode(.hierarchical)

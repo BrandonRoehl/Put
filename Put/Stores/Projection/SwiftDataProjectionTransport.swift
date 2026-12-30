@@ -21,7 +21,7 @@ final class SwiftDataProjectionTransport: ProjectionTransport {
 
     func upload(_ snapshot: ProjectionSnapshot) throws {
         let context = try requireContext()
-        try upsertBoards(snapshot.putboards, using: context)
+        try upsertBoards(snapshot.registerBins, using: context)
         try upsertRegisters(snapshot.registers, using: context)
         try upsertHistoryCapacity(
             snapshot.historyCapacity,
@@ -33,8 +33,8 @@ final class SwiftDataProjectionTransport: ProjectionTransport {
 
     func currentSnapshot() throws -> ProjectionSnapshot {
         let context = try requireContext()
-        let boards = try context.fetch(FetchDescriptor<ProjectedPutboard>())
-            .map { PutboardSnapshot(projected: $0) }
+        let boards = try context.fetch(FetchDescriptor<ProjectedRegisterBin>())
+            .map { RegisterBinSnapshot(projected: $0) }
             .sorted { StorageSnapshotSorting.boards($0, $1) }
         let registers = try context.fetch(FetchDescriptor<ProjectedRegister>())
             .map { ProjectedRegisterSnapshot(projected: $0) }
@@ -42,7 +42,7 @@ final class SwiftDataProjectionTransport: ProjectionTransport {
         let capacity = try context.fetch(FetchDescriptor<ProjectedHistoryCapacity>())
             .first { $0.id == HistoryCapacity.projectedRecordID }
         return ProjectionSnapshot(
-            putboards: boards,
+            registerBins: boards,
             registers: registers,
             historyCapacity: capacity?.capacity ?? HistoryCapacity.defaultCount,
             historyCapacityUpdatedAt: capacity?.updatedAt
@@ -61,9 +61,9 @@ private extension SwiftDataProjectionTransport {
         return context
     }
 
-    func upsertBoards(_ boards: [PutboardSnapshot], using context: ModelContext) throws {
-        let existing = try context.fetch(FetchDescriptor<ProjectedPutboard>())
-        var byID: [UUID: ProjectedPutboard] = [:]
+    func upsertBoards(_ boards: [RegisterBinSnapshot], using context: ModelContext) throws {
+        let existing = try context.fetch(FetchDescriptor<ProjectedRegisterBin>())
+        var byID: [UUID: ProjectedRegisterBin] = [:]
         for model in existing {
             if byID[model.id] == nil {
                 byID[model.id] = model
@@ -78,11 +78,11 @@ private extension SwiftDataProjectionTransport {
             }
         }
         for board in boards {
-            let model: ProjectedPutboard
+            let model: ProjectedRegisterBin
             if let found = byID[board.id] {
                 model = found
             } else {
-                model = ProjectedPutboard(id: board.id)
+                model = ProjectedRegisterBin(id: board.id)
                 context.insert(model)
                 byID[board.id] = model
             }
@@ -122,7 +122,7 @@ private extension SwiftDataProjectionTransport {
                 context.insert(model)
                 byID[register.id] = model
             }
-            model.putboardID = register.putboardID
+            model.registerBinID = register.registerBinID
             model.kindRawValue = register.kind.rawValue
             model.text = register.text
             model.payloadData = register.payloadData
@@ -157,8 +157,8 @@ private extension SwiftDataProjectionTransport {
 
 }
 
-private extension PutboardSnapshot {
-    init(projected model: ProjectedPutboard) {
+private extension RegisterBinSnapshot {
+    init(projected model: ProjectedRegisterBin) {
         self.init(
             id: model.id,
             isClipboardHistory: model.isClipboardHistory,
@@ -174,7 +174,7 @@ private extension ProjectedRegisterSnapshot {
     init(projected model: ProjectedRegister) {
         self.init(
             id: model.id,
-            putboardID: model.putboardID,
+            registerBinID: model.registerBinID,
             kind: RegisterKind(rawValue: model.kindRawValue) ?? .text,
             text: model.text,
             payloadData: model.payloadData,

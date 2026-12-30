@@ -116,7 +116,7 @@ struct FileReferenceHealthTests {
 
     @Test func lazyCachedActionRechecksReferencedFileHealthBeforeCommit() async throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: CaptureTestSupport.baseTime))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: CaptureTestSupport.baseTime))
         let harness = try FileCaptureHarness(store: store)
         let root = try FileTestFixtures.makeTempDirectory()
         let fileA = try FileTestFixtures.writeFile("a.txt", in: root)

@@ -8,7 +8,7 @@ struct MCPReadToolsTests {
 
     private func service(
         store: any PutStore,
-        access: any PutboardAccessProviding = UnrestrictedPutboardAccess()
+        access: any RegisterBinAccessProviding = UnrestrictedRegisterBinAccess()
     ) -> PutMCPToolService {
         PutMCPToolService(store: store, access: access)
     }
@@ -50,7 +50,7 @@ struct MCPReadToolsTests {
         let detail = try await getRegister(id, service: service(store: store))
         #expect(
             Set(detail.keys) == [
-                "id", "kind", "text", "urls", "file_names", "source_app", "putboard",
+                "id", "kind", "text", "urls", "file_names", "source_app", "registerBin",
                 "capture_time", "entry_time", "is_local_only", "has_image_data",
                 "has_file_data",
             ])
@@ -62,12 +62,12 @@ struct MCPReadToolsTests {
         let sourceApp = try #require(detail["source_app"]?.objectValue)
         #expect(sourceApp["bundle_id"]?.stringValue == "com.apple.Notes")
         #expect(sourceApp["name"]?.stringValue == "Notes")
-        let putboard = try #require(detail["putboard"]?.objectValue)
-        #expect(putboard["id"]?.stringValue == work.id.uuidString)
-        #expect(putboard["name"]?.stringValue == "Work")
-        #expect(putboard["color"]?.stringValue == "green")
-        #expect(putboard["is_clipboard_history"]?.boolValue == false)
-        #expect(putboard["register_count"]?.intValue == 1)
+        let registerBin = try #require(detail["registerBin"]?.objectValue)
+        #expect(registerBin["id"]?.stringValue == work.id.uuidString)
+        #expect(registerBin["name"]?.stringValue == "Work")
+        #expect(registerBin["color"]?.stringValue == "green")
+        #expect(registerBin["is_clipboard_history"]?.boolValue == false)
+        #expect(registerBin["register_count"]?.intValue == 1)
         #expect(parseISO(detail["capture_time"]) == base.addingTimeInterval(10))
         #expect(parseISO(detail["entry_time"]) == base.addingTimeInterval(20))
         #expect(detail["is_local_only"]?.boolValue == false)
@@ -87,7 +87,7 @@ struct MCPReadToolsTests {
 
         _ = try MCPTestSupport.saveRegister(
             id: linkID,
-            boardID: PutboardIdentifiers.clipboardHistory,
+            boardID: RegisterBinIdentifiers.clipboardHistory,
             kind: .link,
             text: urlString,
             snapshotPayload: try JSONEncoder().encode(
@@ -119,7 +119,7 @@ struct MCPReadToolsTests {
         )
         _ = try MCPTestSupport.saveRegister(
             id: fileID,
-            boardID: PutboardIdentifiers.clipboardHistory,
+            boardID: RegisterBinIdentifiers.clipboardHistory,
             kind: .files,
             text: "Report.pdf",
             snapshotPayload: try JSONEncoder().encode(
@@ -140,7 +140,7 @@ struct MCPReadToolsTests {
         )
         _ = try MCPTestSupport.saveRegister(
             id: imageID,
-            boardID: PutboardIdentifiers.clipboardHistory,
+            boardID: RegisterBinIdentifiers.clipboardHistory,
             kind: .image,
             snapshotPayload: try JSONEncoder().encode(
                 PasteboardSnapshot(items: [
@@ -159,7 +159,7 @@ struct MCPReadToolsTests {
         )
         _ = try MCPTestSupport.saveRegister(
             id: mixedID,
-            boardID: PutboardIdentifiers.clipboardHistory,
+            boardID: RegisterBinIdentifiers.clipboardHistory,
             kind: .text,
             text: "caption",
             snapshotPayload: try JSONEncoder().encode(
@@ -247,7 +247,7 @@ struct MCPReadToolsTests {
             in: store
         )
         let missingID = UUID(uuidString: "30000000-0000-0000-0000-00000000FFFF")!
-        let access = FakePutboardAccess()
+        let access = FakeRegisterBinAccess()
         access.lockedBoardIDs = [locked.id]
         let mcp = service(store: store, access: access)
 
@@ -282,7 +282,7 @@ struct MCPReadToolsTests {
 
         _ = try MCPTestSupport.saveRegister(
             id: highID,
-            boardID: PutboardIdentifiers.clipboardHistory,
+            boardID: RegisterBinIdentifiers.clipboardHistory,
             kind: .text,
             text: "Tie high",
             entryTime: base.addingTimeInterval(10),
@@ -322,7 +322,7 @@ struct MCPReadToolsTests {
             entryTime: base.addingTimeInterval(100),
             in: store
         )
-        let access = FakePutboardAccess()
+        let access = FakeRegisterBinAccess()
         access.lockedBoardIDs = [locked.id]
         let mcp = service(store: store, access: access)
 
@@ -343,7 +343,7 @@ struct MCPReadToolsTests {
         #expect(firstSummary["kind"]?.stringValue == "link")
         #expect(firstSummary["text_preview"]?.stringValue == "https://example.com/recent")
         #expect(firstSummary["source_app"]?.objectValue != nil)
-        #expect(firstSummary["putboard"]?.objectValue?["id"]?.stringValue == work.id.uuidString)
+        #expect(firstSummary["registerBin"]?.objectValue?["id"]?.stringValue == work.id.uuidString)
         #expect(firstSummary["capture_time"] != nil)
         #expect(firstSummary["entry_time"] != nil)
         let json = String(
@@ -353,7 +353,7 @@ struct MCPReadToolsTests {
         #expect(!json.contains(secret))
         #expect(!json.contains("Locked newest"))
 
-        #expect(ids(try await recent(["putboard_id": .string(work.id.uuidString)])) == [
+        #expect(ids(try await recent(["register_bin_id": .string(work.id.uuidString)])) == [
             linkID.uuidString, lowID.uuidString,
         ])
         #expect(ids(try await recent(["kind": .string("text")])) == [
@@ -367,22 +367,22 @@ struct MCPReadToolsTests {
         #expect(
             ids(
                 try await recent([
-                    "putboard_id": .string(work.id.uuidString),
+                    "register_bin_id": .string(work.id.uuidString),
                     "kind": .string("text"),
                     "limit": .integer(1),
                 ])
             ) == [lowID.uuidString])
 
-        await #expect(throws: MCPToolServiceError.toolError("Putboard not found")) {
+        await #expect(throws: MCPToolServiceError.toolError("Bin not found")) {
             try await mcp.callTool(
                 name: MCPToolNames.listRecentRegisters,
-                arguments: ["putboard_id": .string(locked.id.uuidString)]
+                arguments: ["register_bin_id": .string(locked.id.uuidString)]
             )
         }
-        await #expect(throws: MCPToolServiceError.toolError("Putboard not found")) {
+        await #expect(throws: MCPToolServiceError.toolError("Bin not found")) {
             try await mcp.callTool(
                 name: MCPToolNames.listRecentRegisters,
-                arguments: ["putboard_id": .string(UUID().uuidString)]
+                arguments: ["register_bin_id": .string(UUID().uuidString)]
             )
         }
     }
@@ -391,7 +391,7 @@ struct MCPReadToolsTests {
         let store = try MCPTestSupport.makeStore()
         for index in 0..<25 {
             _ = try MCPTestSupport.saveRegister(
-                boardID: PutboardIdentifiers.clipboardHistory,
+                boardID: RegisterBinIdentifiers.clipboardHistory,
                 text: "Recent \(index)",
                 captureTime: base.addingTimeInterval(Double(index)),
                 entryTime: base.addingTimeInterval(Double(index)),
@@ -446,7 +446,7 @@ struct MCPReadToolsTests {
         )
         await expectInvalidParams(
             tool: MCPToolNames.listRecentRegisters,
-            arguments: ["putboard_id": .string("not-a-uuid")]
+            arguments: ["register_bin_id": .string("not-a-uuid")]
         )
         await expectInvalidParams(
             tool: MCPToolNames.listRecentRegisters,
@@ -460,7 +460,7 @@ struct MCPReadToolsTests {
         await expectInvalidParams(
             tool: MCPToolNames.getRegister,
             arguments: [
-                "id": .string(PutboardIdentifiers.clipboardHistory.uuidString),
+                "id": .string(RegisterBinIdentifiers.clipboardHistory.uuidString),
                 "unexpected": .bool(true),
             ]
         )

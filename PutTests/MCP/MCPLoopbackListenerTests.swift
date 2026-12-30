@@ -8,12 +8,12 @@ struct MCPLoopbackListenerTests {
     @Test func loopbackListenerServesAuthenticatedRequestsAndRejectsBadAuth() async throws {
         let store = try MCPTestSupport.makeStore()
         _ = try MCPTestSupport.saveRegister(
-            boardID: PutboardIdentifiers.clipboardHistory,
+            boardID: RegisterBinIdentifiers.clipboardHistory,
             text: "Loopback text",
             in: store
         )
         let handler = MCPJSONRPCHandler(
-            toolService: PutMCPToolService(store: store, access: UnrestrictedPutboardAccess()),
+            toolService: PutMCPToolService(store: store, access: UnrestrictedRegisterBinAccess()),
             appVersion: "1.0"
         )
         let listener = MCPLoopbackListener()

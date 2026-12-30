@@ -1,6 +1,6 @@
 import AppKit
 
-/// Shared app-branding image helpers. Content and Putboard iconography uses SF Symbols.
+/// Shared app-branding image helpers. Content and RegisterBin iconography uses SF Symbols.
 enum AppSymbols {
     static let appTitlebarImageName = "AppTitlebar"
 

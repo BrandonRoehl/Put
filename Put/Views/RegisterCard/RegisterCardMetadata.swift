@@ -1,15 +1,15 @@
 import Foundation
 
-/// Optional Putboard context shown on a card when Search results span more
-/// than one Putboard. Supplied by the overlay; card rendering never reads
-/// Putboard data itself.
-nonisolated struct RegisterCardPutboardContext: Equatable, Sendable {
-    var putboardID: UUID
+/// Optional RegisterBin context shown on a card when Search results span more
+/// than one RegisterBin. Supplied by the overlay; card rendering never reads
+/// RegisterBin data itself.
+nonisolated struct RegisterCardRegisterBinContext: Equatable, Sendable {
+    var registerBinID: UUID
     var name: String
     var colorName: String?
 
-    var palette: PutboardPalette? {
-        colorName.flatMap(PutboardPalette.init(rawValue:))
+    var palette: RegisterBinPalette? {
+        colorName.flatMap(RegisterBinPalette.init(rawValue:))
     }
 }
 
@@ -28,7 +28,7 @@ nonisolated struct RegisterCardMetadata: Equatable, Sendable {
     var isMultiItem: Bool
     var missingReferences: [MissingFileReference]
     var hasMissingReference: Bool
-    var putboardContext: RegisterCardPutboardContext?
+    var registerBinContext: RegisterCardRegisterBinContext?
 
     static func make(
         for register: RegisterSnapshot,
@@ -36,7 +36,7 @@ nonisolated struct RegisterCardMetadata: Equatable, Sendable {
         plainTextModifierGlyph: String? = nil,
         missingFileNames: [String] = [],
         missingReferences: [MissingFileReference] = [],
-        putboardContext: RegisterCardPutboardContext? = nil
+        registerBinContext: RegisterCardRegisterBinContext? = nil
     ) -> RegisterCardMetadata {
         let snapshot = register.capturedSnapshot
         let snapshotItems = snapshot?.items ?? []
@@ -116,7 +116,7 @@ nonisolated struct RegisterCardMetadata: Equatable, Sendable {
         )
         let appName = register.sourceAppName ?? "Unknown app"
         let baseAccessibilityLabel = "\(kindLabel), \(footerText), \(appName)"
-        let accessibilityLabel = putboardContext.map {
+        let accessibilityLabel = registerBinContext.map {
             "\(baseAccessibilityLabel), \($0.name)"
         } ?? baseAccessibilityLabel
         return RegisterCardMetadata(
@@ -133,7 +133,7 @@ nonisolated struct RegisterCardMetadata: Equatable, Sendable {
             isMultiItem: isMultiItem,
             missingReferences: missingReferences,
             hasMissingReference: hasMissing,
-            putboardContext: putboardContext
+            registerBinContext: registerBinContext
         )
     }
 

@@ -1,4 +1,4 @@
-# Share Register Search across the Putboard overlay, App Intents and MCP
+# Share Register Search across the Register Bin overlay, App Intents and MCP
 
 The three consumers use the same background Search actor for a canonical
 store. It reads committed data through independent SwiftData contexts on
@@ -13,7 +13,7 @@ matches. Empty queries can list Registers without waiting for migration.
 
 Each consumer supplies its accessible scope and rechecks access after
 suspension. Only the overlay honors Session unlock. The overlay and App
-Intents break equal entry times by Putboard order then UUID. MCP uses
+Intents break equal entry times by Register Bin order then UUID. MCP uses
 UUID directly. Each consumer retains its own filters, limits and result
 shape. Matching is shared even when the projections differ.
 

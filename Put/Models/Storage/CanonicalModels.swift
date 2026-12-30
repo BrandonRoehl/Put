@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 /// Stable identities shared by the canonical store and the sync projection.
-nonisolated enum PutboardIdentifiers {
+nonisolated enum RegisterBinIdentifiers {
     static let clipboardHistory = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
 }
 
@@ -61,9 +61,9 @@ nonisolated enum HistoryCapacity {
     }
 }
 
-/// Canonical local Putboard: Clipboard History or a custom Putboard.
+/// Canonical local RegisterBin: Clipboard History or a custom RegisterBin.
 @Model
-nonisolated final class Putboard {
+nonisolated final class RegisterBin {
     var id: UUID = UUID()
     var isClipboardHistory: Bool = false
     var name: String = ""
@@ -88,11 +88,11 @@ nonisolated final class Putboard {
     }
 }
 
-/// Canonical local Register. Ownership uses a stable Putboard UUID, not a relationship.
+/// Canonical local Register. Ownership uses a stable RegisterBin UUID, not a relationship.
 @Model
 nonisolated final class Register {
     var id: UUID = UUID()
-    var putboardID: UUID?
+    var registerBinID: UUID?
     var kindRawValue: String = "text"
     var text: String?
     var sourceAppBundleID: String?
@@ -109,7 +109,7 @@ nonisolated final class Register {
 
     init(
         id: UUID = UUID(),
-        putboardID: UUID? = nil,
+        registerBinID: UUID? = nil,
         kindRawValue: String = RegisterKind.text.rawValue,
         text: String? = nil,
         sourceAppBundleID: String? = nil,
@@ -124,7 +124,7 @@ nonisolated final class Register {
         updatedAt: Date? = nil
     ) {
         self.id = id
-        self.putboardID = putboardID
+        self.registerBinID = registerBinID
         self.kindRawValue = kindRawValue
         self.text = text
         self.sourceAppBundleID = sourceAppBundleID
@@ -157,6 +157,6 @@ nonisolated final class AppSetting {
 /// Canonical local schema; always opened with CloudKit disabled.
 nonisolated enum CanonicalSchema {
     static var schema: Schema {
-        Schema([Putboard.self, Register.self, AppSetting.self])
+        Schema([RegisterBin.self, Register.self, AppSetting.self])
     }
 }

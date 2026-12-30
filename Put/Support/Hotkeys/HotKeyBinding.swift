@@ -11,12 +11,12 @@ struct HotKeyBinding: Equatable, Hashable, Sendable {
         modifiers: UInt32(cmdKey | shiftKey)
     )
 
-    static let showNextPutboardDefault = HotKeyBinding(
+    static let showNextRegisterBinDefault = HotKeyBinding(
         keyCode: UInt32(kVK_ANSI_RightBracket),
         modifiers: UInt32(cmdKey)
     )
 
-    static let showPreviousPutboardDefault = HotKeyBinding(
+    static let showPreviousRegisterBinDefault = HotKeyBinding(
         keyCode: UInt32(kVK_ANSI_LeftBracket),
         modifiers: UInt32(cmdKey)
     )

@@ -3,10 +3,10 @@ import Testing
 @testable import Put
 
 struct SyncCapacityAndClearTests {
-    @Test func localCapacityChangeUploadsTrimsAndLeavesCustomPutboardsUntouched() async throws {
+    @Test func localCapacityChangeUploadsTrimsAndLeavesCustomRegisterBinsUntouched() async throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: StorageFixtures.timestamp))
-        let custom = try store.createPutboard(
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: StorageFixtures.timestamp))
+        let custom = try store.createRegisterBin(
             name: "Keep",
             color: .green,
             at: StorageFixtures.timestamp
@@ -45,22 +45,22 @@ struct SyncCapacityAndClearTests {
         #expect(history.count == 100)
         #expect(history.first?.text == "history 104")
         #expect(history.last?.text == "history 5")
-        #expect(try store.registers(onPutboard: custom.id).count == 3)
+        #expect(try store.registers(onRegisterBin: custom.id).count == 3)
         let projected = try #require(factory.transports[0].uploads.last)
         #expect(projected.historyCapacity == 100)
         #expect(projected.registers.count == 103)
         let projectedHistoryIDs = Set(
             projected.registers
-                .filter { $0.putboardID == PutboardIdentifiers.clipboardHistory }
+                .filter { $0.registerBinID == RegisterBinIdentifiers.clipboardHistory }
                 .map(\.id)
         )
         #expect(projectedHistoryIDs == Set(history.map(\.id)))
-        #expect(projected.registers.contains { $0.putboardID == custom.id })
+        #expect(projected.registers.contains { $0.registerBinID == custom.id })
     }
 
     @Test func remoteCapacityAppliesAndTrimsEvictedEligibleRegistersFromProjection() async throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: StorageFixtures.timestamp))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: StorageFixtures.timestamp))
         var registerIDs: [UUID] = []
         for index in 0..<105 {
             let register = SyncTestFixtures.textRegister(
@@ -94,7 +94,7 @@ struct SyncCapacityAndClearTests {
 
     @Test func evictionPropagatesSyncEligibleAndKeepsLocalOnlyOutOfProjection() async throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: StorageFixtures.timestamp))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: StorageFixtures.timestamp))
         try store.setSetting("3", forKey: HistoryCapacity.settingKey)
         let old = SyncTestFixtures.textRegister(
             text: "old",
@@ -106,7 +106,7 @@ struct SyncCapacityAndClearTests {
         )
         let localOnly = RegisterSnapshot(
             id: UUID(),
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: .image,
             localPayload: Data([1, 2, 3]),
             isSyncEligible: false,
@@ -168,12 +168,12 @@ struct SyncCapacityAndClearTests {
         await syncModel.waitForRefresh()
 
         #expect(try store.clipboardHistoryRegisters().isEmpty)
-        #expect(try store.putboard(id: StorageFixtures.customBoardID) != nil)
+        #expect(try store.registerBin(id: StorageFixtures.customBoardID) != nil)
         #expect(try store.register(id: StorageFixtures.customRegisterID) != nil)
         let projected = try #require(transport.uploads.last)
         #expect(!projected.registers.contains { $0.id == StorageFixtures.historyRegisterID })
         #expect(!projected.registers.contains { $0.id == StorageFixtures.localOnlyRegisterID })
         #expect(projected.registers.contains { $0.id == StorageFixtures.customRegisterID })
-        #expect(projected.putboards.contains { $0.id == StorageFixtures.customBoardID })
+        #expect(projected.registerBins.contains { $0.id == StorageFixtures.customBoardID })
     }
 }

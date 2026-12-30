@@ -7,11 +7,11 @@ import Testing
 /// `@unchecked Sendable` invariant: `NSLock` guards the continuation and outcome.
 nonisolated final class FakeUnlockContinuationGate: @unchecked Sendable {
     private let lock = NSLock()
-    private var continuation: CheckedContinuation<PutboardUnlockOutcome, Never>?
-    private var outcome: PutboardUnlockOutcome?
+    private var continuation: CheckedContinuation<RegisterBinUnlockOutcome, Never>?
+    private var outcome: RegisterBinUnlockOutcome?
     private var isResolved = false
 
-    func install(_ continuation: CheckedContinuation<PutboardUnlockOutcome, Never>) {
+    func install(_ continuation: CheckedContinuation<RegisterBinUnlockOutcome, Never>) {
         lock.lock()
         if isResolved {
             let resolvedOutcome = outcome ?? .cancelled
@@ -24,7 +24,7 @@ nonisolated final class FakeUnlockContinuationGate: @unchecked Sendable {
     }
 
     @discardableResult
-    func resolve(_ outcome: PutboardUnlockOutcome) -> Bool {
+    func resolve(_ outcome: RegisterBinUnlockOutcome) -> Bool {
         lock.lock()
         guard !isResolved else {
             lock.unlock()
@@ -40,23 +40,23 @@ nonisolated final class FakeUnlockContinuationGate: @unchecked Sendable {
     }
 }
 
-/// Fake Putboard unlock provider with gated, deterministic authentication outcomes.
+/// Fake RegisterBin unlock provider with gated, deterministic authentication outcomes.
 @MainActor
-final class FakePutboardUnlockProvider: PutboardUnlockProviding {
-    var unlockAvailability: PutboardUnlockAvailability = .available
+final class FakeRegisterBinUnlockProvider: RegisterBinUnlockProviding {
+    var unlockAvailability: RegisterBinUnlockAvailability = .available
     /// When set, `authenticate` returns immediately without waiting for `respond`.
-    var immediateOutcome: PutboardUnlockOutcome?
+    var immediateOutcome: RegisterBinUnlockOutcome?
     /// Simulates a provider that ignores cancellation so tests can deliver late success.
     var ignoresCancellation = false
     private(set) var requestedReasons: [String] = []
     private var pendingGate: FakeUnlockContinuationGate?
     private var waiters: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
 
-    func availability() -> PutboardUnlockAvailability {
+    func availability() -> RegisterBinUnlockAvailability {
         unlockAvailability
     }
 
-    func authenticate(reason: String) async -> PutboardUnlockOutcome {
+    func authenticate(reason: String) async -> RegisterBinUnlockOutcome {
         requestedReasons.append(reason)
         notifyWaiters()
         if let immediateOutcome {
@@ -76,7 +76,7 @@ final class FakePutboardUnlockProvider: PutboardUnlockProviding {
         }
     }
 
-    func respond(_ outcome: PutboardUnlockOutcome) {
+    func respond(_ outcome: RegisterBinUnlockOutcome) {
         pendingGate?.resolve(outcome)
         pendingGate = nil
     }

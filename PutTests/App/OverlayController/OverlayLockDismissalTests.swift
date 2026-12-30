@@ -14,7 +14,7 @@ struct OverlayLockDismissalTests {
     }
 
     private let base = CaptureTestSupport.baseTime
-    private let historyID = PutboardIdentifiers.clipboardHistory
+    private let historyID = RegisterBinIdentifiers.clipboardHistory
 
     private func makeFixture() throws -> (
         store: SwiftDataPutStore,
@@ -23,15 +23,15 @@ struct OverlayLockDismissalTests {
         boardID: UUID
     ) {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
-        let board = try store.createPutboard(
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
+        let board = try store.createRegisterBin(
             name: "Private",
             color: .purple,
             at: base.addingTimeInterval(1)
         )
         let register = RegisterSnapshot(
             id: UUID(),
-            putboardID: board.id,
+            registerBinID: board.id,
             kind: .text,
             text: "Secret register",
             snapshotPayload: try JSONEncoder().encode(
@@ -43,10 +43,10 @@ struct OverlayLockDismissalTests {
             updatedAt: base.addingTimeInterval(2)
         )
         try store.saveRegister(register)
-        try store.setLockedPutboardIDs([board.id])
-        try store.setLastViewedPutboardID(board.id)
+        try store.setLockedRegisterBinIDs([board.id])
+        try store.setLastViewedRegisterBinID(board.id)
 
-        let provider = FakePutboardUnlockProvider()
+        let provider = FakeRegisterBinUnlockProvider()
         provider.immediateOutcome = .unlocked
         let overlay = OverlayStore(
             store: store,
@@ -78,13 +78,13 @@ struct OverlayLockDismissalTests {
 
             controller.present()
             await overlay.loadVisibleRegistersForTesting()
-            overlay.selectPutboard(id: boardID)
+            overlay.selectRegisterBin(id: boardID)
             await overlay.waitForPendingUnlock()
             await overlay.loadVisibleRegistersForTesting()
 
-            #expect(overlay.activePutboardID == boardID)
-            #expect(overlay.sessionUnlockedPutboardIDs == [boardID])
-            #expect(overlay.isPutboardAccessible(boardID))
+            #expect(overlay.activeRegisterBinID == boardID)
+            #expect(overlay.sessionUnlockedRegisterBinIDs == [boardID])
+            #expect(overlay.isRegisterBinAccessible(boardID))
 
             switch path {
             case .markDismissed:
@@ -109,18 +109,18 @@ struct OverlayLockDismissalTests {
                 #expect(!controller.isOpen)
             }
             #expect(!overlay.isPresented)
-            #expect(overlay.sessionUnlockedPutboardIDs.isEmpty)
-            #expect(!overlay.isPutboardAccessible(boardID))
-            #expect(overlay.lockedPutboardIDs == [boardID])
-            #expect(try store.lockedPutboardIDs() == [boardID])
+            #expect(overlay.sessionUnlockedRegisterBinIDs.isEmpty)
+            #expect(!overlay.isRegisterBinAccessible(boardID))
+            #expect(overlay.lockedRegisterBinIDs == [boardID])
+            #expect(try store.lockedRegisterBinIDs() == [boardID])
 
             // Reopening falls back to Clipboard History and keeps last-viewed intact.
             controller.present()
             await overlay.loadVisibleRegistersForTesting()
-            #expect(overlay.activePutboardID == historyID)
-            #expect(overlay.sessionUnlockedPutboardIDs.isEmpty)
-            #expect(!overlay.isPutboardAccessible(boardID))
-            #expect(try store.lastViewedPutboardID() == boardID)
+            #expect(overlay.activeRegisterBinID == historyID)
+            #expect(overlay.sessionUnlockedRegisterBinIDs.isEmpty)
+            #expect(!overlay.isRegisterBinAccessible(boardID))
+            #expect(try store.lastViewedRegisterBinID() == boardID)
             controller.dismiss()
         }
     }

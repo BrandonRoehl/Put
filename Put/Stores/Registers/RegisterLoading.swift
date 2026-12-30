@@ -2,17 +2,17 @@ import Foundation
 
 /// Lightweight ordered identity of a Register, without payload blobs.
 ///
-/// `putboardID` and `entryTime` are optional so focused test fixtures and
-/// legacy single-Putboard call sites can construct an identity with only `id`.
-/// Production summaries populate both for cross-Putboard ordering and context.
+/// `registerBinID` and `entryTime` are optional so focused test fixtures and
+/// legacy single-RegisterBin call sites can construct an identity with only `id`.
+/// Production summaries populate both for cross-RegisterBin ordering and context.
 nonisolated struct RegisterSummary: Equatable, Hashable, Identifiable, Sendable {
     let id: UUID
-    let putboardID: UUID?
+    let registerBinID: UUID?
     let entryTime: Date?
 
-    init(id: UUID, putboardID: UUID? = nil, entryTime: Date? = nil) {
+    init(id: UUID, registerBinID: UUID? = nil, entryTime: Date? = nil) {
         self.id = id
-        self.putboardID = putboardID
+        self.registerBinID = registerBinID
         self.entryTime = entryTime
     }
 }
@@ -49,26 +49,26 @@ nonisolated struct RegisterFetchObservation: Equatable, Sendable {
 /// card presentation, and snapshot-only reads for actions.
 nonisolated protocol RegisterLoading: Sendable {
     func summaries(
-        onPutboard putboardID: UUID,
+        onRegisterBin registerBinID: UUID,
         matching query: String
     ) async throws -> RegisterSummaryList
-    /// Searches the ordered Putboard scope in one storage query, never one query
-    /// per Putboard. A single-element scope preserves that Putboard's order.
+    /// Searches the ordered RegisterBin scope in one storage query, never one query
+    /// per RegisterBin. A single-element scope preserves that RegisterBin's order.
     func summaries(
-        onPutboards putboardIDs: [UUID],
+        onRegisterBins registerBinIDs: [UUID],
         matching query: String
     ) async throws -> RegisterSummaryList
-    /// Storage-driven filtered Search over the selected accessible Putboard
+    /// Storage-driven filtered Search over the selected accessible RegisterBin
     /// scope. An empty query ignores filter groups and returns the normal list.
     /// Cached identities must belong to this exact ordered scope and revision.
     func summaries(
-        onPutboards ids: [UUID], matching query: String, filters: SearchFilters,
+        onRegisterBins ids: [UUID], matching query: String, filters: SearchFilters,
         now: Date, calendar: Calendar, cachedActive: [RegisterSummary]?
     ) async throws -> RegisterSummaryList
-    /// Distinct Source apps present in the selected Putboard scope, for the
+    /// Distinct Source apps present in the selected RegisterBin scope, for the
     /// Search filter popover. One bounded storage read per scope load.
     func sourceApps(
-        onPutboards putboardIDs: [UUID]
+        onRegisterBins registerBinIDs: [UUID]
     ) async throws -> [SearchSourceAppOption]
     func loadRegisters(ids: [UUID]) async throws -> [LoadedRegister]
     func loadSnapshot(id: UUID) async throws -> RegisterSnapshot?
@@ -81,29 +81,29 @@ extension RegisterLoading {
     }
 
     /// Compatibility fallback for lightweight test adapters that only implement
-    /// active-Putboard summaries. Production loaders override this with one
+    /// active-RegisterBin summaries. Production loaders override this with one
     /// storage predicate over the full selected scope.
     func summaries(
-        onPutboards putboardIDs: [UUID],
+        onRegisterBins registerBinIDs: [UUID],
         matching query: String
     ) async throws -> RegisterSummaryList {
-        let boards = deduplicatedPutboardIDs(putboardIDs)
+        let boards = deduplicatedRegisterBinIDs(registerBinIDs)
         guard !boards.isEmpty else {
             return RegisterSummaryList(active: [], visible: [])
         }
         if boards.count == 1 {
-            return try await summaries(onPutboard: boards[0], matching: query)
+            return try await summaries(onRegisterBin: boards[0], matching: query)
         }
         var active: [RegisterSummary] = []
         var visible: [RegisterSummary] = []
         for boardID in boards {
             try Task.checkCancellation()
-            let list = try await summaries(onPutboard: boardID, matching: query)
+            let list = try await summaries(onRegisterBin: boardID, matching: query)
             active.append(
                 contentsOf: list.active.map {
                     RegisterSummary(
                         id: $0.id,
-                        putboardID: $0.putboardID ?? boardID,
+                        registerBinID: $0.registerBinID ?? boardID,
                         entryTime: $0.entryTime
                     )
                 }
@@ -112,7 +112,7 @@ extension RegisterLoading {
                 contentsOf: list.visible.map {
                     RegisterSummary(
                         id: $0.id,
-                        putboardID: $0.putboardID ?? boardID,
+                        registerBinID: $0.registerBinID ?? boardID,
                         entryTime: $0.entryTime
                     )
                 }
@@ -122,12 +122,12 @@ extension RegisterLoading {
             uniqueKeysWithValues: boards.enumerated().map { ($1, $0) }
         )
         let sort: (RegisterSummary, RegisterSummary) -> Bool = { lhs, rhs in
-            StorageSnapshotSorting.multiPutboardRegisterOrder(
+            StorageSnapshotSorting.multiRegisterBinRegisterOrder(
                 lhsEntry: lhs.entryTime,
-                lhsPutboardIndex: boardOrder[lhs.putboardID ?? boards[0]] ?? Int.max,
+                lhsRegisterBinIndex: boardOrder[lhs.registerBinID ?? boards[0]] ?? Int.max,
                 lhsID: lhs.id,
                 rhsEntry: rhs.entryTime,
-                rhsPutboardIndex: boardOrder[rhs.putboardID ?? boards[0]] ?? Int.max,
+                rhsRegisterBinIndex: boardOrder[rhs.registerBinID ?? boards[0]] ?? Int.max,
                 rhsID: rhs.id
             )
         }
@@ -140,31 +140,31 @@ extension RegisterLoading {
     /// Compatibility fallback for lightweight test adapters that only implement
     /// the unfiltered summary overloads.
     func summaries(
-        onPutboards putboardIDs: [UUID],
+        onRegisterBins registerBinIDs: [UUID],
         matching query: String,
         filters: SearchFilters,
         now: Date,
         calendar: Calendar,
         cachedActive: [RegisterSummary]? = nil
     ) async throws -> RegisterSummaryList {
-        try await summaries(onPutboards: putboardIDs, matching: query)
+        try await summaries(onRegisterBins: registerBinIDs, matching: query)
     }
 
     /// Compatibility fallback for lightweight test adapters without Source app
     /// metadata; production and local adapters provide distinct options.
     func sourceApps(
-        onPutboards putboardIDs: [UUID]
+        onRegisterBins registerBinIDs: [UUID]
     ) async throws -> [SearchSourceAppOption] {
         []
     }
 
     func sourceApps(
-        onPutboard putboardID: UUID
+        onRegisterBin registerBinID: UUID
     ) async throws -> [SearchSourceAppOption] {
-        try await sourceApps(onPutboards: [putboardID])
+        try await sourceApps(onRegisterBins: [registerBinID])
     }
 
-    private func deduplicatedPutboardIDs(_ ids: [UUID]) -> [UUID] {
+    private func deduplicatedRegisterBinIDs(_ ids: [UUID]) -> [UUID] {
         var seen = Set<UUID>()
         return ids.filter { seen.insert($0).inserted }
     }

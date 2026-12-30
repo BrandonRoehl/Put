@@ -7,7 +7,7 @@ import Testing
 struct GeneralSettingsModelTests {
     @Test func defaultsPersistDeviceLocallyAndOnlyHistoryCapacityProjects() throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: GeneralSettingsFixtures.base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: GeneralSettingsFixtures.base))
         let launch = FakeLaunchAtLoginService(isEnabled: false)
         let model = GeneralSettingsFixtures.makeModel(store: store, launch: launch)
 
@@ -150,7 +150,7 @@ struct GeneralSettingsModelTests {
 
     @Test func alwaysPastePlainTextPersistsAndChangesCommitPlanningLive() async throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: GeneralSettingsFixtures.base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: GeneralSettingsFixtures.base))
         let snapshot = CaptureTestSupport.snapshot(
             text: "Hello",
             extraRepresentations: [
@@ -162,7 +162,7 @@ struct GeneralSettingsModelTests {
         )
         let register = RegisterSnapshot(
             id: UUID(),
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: .richText,
             text: "Hello",
             snapshotPayload: try JSONEncoder().encode(snapshot),
@@ -240,10 +240,10 @@ struct GeneralSettingsModelTests {
         #expect(registrar.unregisteredIDs.isEmpty)
     }
 
-    @Test func historyCapacitySnapsTrimImmediatelyAndPreserveCustomPutboards() throws {
+    @Test func historyCapacitySnapsTrimImmediatelyAndPreserveCustomRegisterBins() throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: GeneralSettingsFixtures.base))
-        let custom = try store.createPutboard(
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: GeneralSettingsFixtures.base))
+        let custom = try store.createRegisterBin(
             name: "Keep",
             color: .blue,
             at: GeneralSettingsFixtures.base
@@ -251,7 +251,7 @@ struct GeneralSettingsModelTests {
         for index in 0..<105 {
             _ = try GeneralSettingsFixtures.saveText(
                 "item \(index)",
-                on: PutboardIdentifiers.clipboardHistory,
+                on: RegisterBinIdentifiers.clipboardHistory,
                 at: GeneralSettingsFixtures.base.addingTimeInterval(Double(index)),
                 in: store
             )
@@ -277,12 +277,12 @@ struct GeneralSettingsModelTests {
         #expect(history.count == 100)
         #expect(history.first?.text == "item 104")
         #expect(history.last?.text == "item 5")
-        #expect(try store.registers(onPutboard: custom.id).count == 3)
+        #expect(try store.registers(onRegisterBin: custom.id).count == 3)
 
         for index in 105..<110 {
             _ = try GeneralSettingsFixtures.saveText(
                 "item \(index)",
-                on: PutboardIdentifiers.clipboardHistory,
+                on: RegisterBinIdentifiers.clipboardHistory,
                 at: GeneralSettingsFixtures.base.addingTimeInterval(Double(index)),
                 in: store
             )
@@ -293,22 +293,22 @@ struct GeneralSettingsModelTests {
         for index in 110..<115 {
             _ = try GeneralSettingsFixtures.saveText(
                 "item \(index)",
-                on: PutboardIdentifiers.clipboardHistory,
+                on: RegisterBinIdentifiers.clipboardHistory,
                 at: GeneralSettingsFixtures.base.addingTimeInterval(Double(index)),
                 in: store
             )
         }
         try store.setHistoryCapacity(100)
         #expect(try store.clipboardHistoryRegisters().count == 100)
-        #expect(try store.registers(onPutboard: custom.id).count == 3)
+        #expect(try store.registers(onRegisterBin: custom.id).count == 3)
     }
 
     @Test func clearClipboardHistoryConfirmCopyDeletesOnlyHistoryAndRefreshesOverlay() async throws {
         #expect(ClearClipboardHistoryCopy.message.contains("this device's Clipboard History"))
-        #expect(ClearClipboardHistoryCopy.message.contains("Custom Putboards are untouched"))
+        #expect(ClearClipboardHistoryCopy.message.contains("Custom Bins are untouched"))
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: GeneralSettingsFixtures.base))
-        let custom = try store.createPutboard(
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: GeneralSettingsFixtures.base))
+        let custom = try store.createRegisterBin(
             name: "Keep",
             color: .green,
             at: GeneralSettingsFixtures.base
@@ -316,7 +316,7 @@ struct GeneralSettingsModelTests {
         for index in 0..<3 {
             _ = try GeneralSettingsFixtures.saveText(
                 "history \(index)",
-                on: PutboardIdentifiers.clipboardHistory,
+                on: RegisterBinIdentifiers.clipboardHistory,
                 at: GeneralSettingsFixtures.base.addingTimeInterval(Double(index)),
                 in: store
             )
@@ -344,8 +344,8 @@ struct GeneralSettingsModelTests {
         #expect(model.clearClipboardHistory() == 3)
         await overlay.loadVisibleRegistersForTesting()
         #expect(try store.clipboardHistoryRegisters().isEmpty)
-        #expect(try store.registers(onPutboard: custom.id).map(\.text) == ["custom 1", "custom 0"])
-        #expect(overlay.activePutboardID == PutboardIdentifiers.clipboardHistory)
+        #expect(try store.registers(onRegisterBin: custom.id).map(\.text) == ["custom 1", "custom 0"])
+        #expect(overlay.activeRegisterBinID == RegisterBinIdentifiers.clipboardHistory)
         #expect(overlay.registers.isEmpty)
         #expect(overlay.selectedRegisterID == nil)
         #expect(overlay.emptyState == .clipboardHistory)
@@ -353,16 +353,16 @@ struct GeneralSettingsModelTests {
 
         _ = try GeneralSettingsFixtures.saveText(
             "history again",
-            on: PutboardIdentifiers.clipboardHistory,
+            on: RegisterBinIdentifiers.clipboardHistory,
             at: GeneralSettingsFixtures.base.addingTimeInterval(20),
             in: store
         )
         await overlay.presentForTesting()
-        overlay.selectPutboard(id: custom.id)
+        overlay.selectRegisterBin(id: custom.id)
         await overlay.loadVisibleRegistersForTesting()
         #expect(model.clearClipboardHistory() == 1)
         await overlay.loadVisibleRegistersForTesting()
-        #expect(overlay.activePutboardID == custom.id)
+        #expect(overlay.activeRegisterBinID == custom.id)
         #expect(overlay.registers.map(\.text) == ["custom 1", "custom 0"])
         #expect(try store.clipboardHistoryRegisters().isEmpty)
     }

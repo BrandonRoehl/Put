@@ -5,9 +5,9 @@ import Observation
 @Observable
 final class OverlaySearch {
     var query = ""
-    var filters = SearchFilters(activePutboardID: PutboardIdentifiers.clipboardHistory) {
+    var filters = SearchFilters(activeRegisterBinID: RegisterBinIdentifiers.clipboardHistory) {
         didSet {
-            if filters.putboardIDs != oldValue.putboardIDs { invalidate() }
+            if filters.registerBinIDs != oldValue.registerBinIDs { invalidate() }
         }
     }
     private(set) var sourceApps: [SearchSourceAppOption] = []
@@ -40,19 +40,19 @@ final class OverlaySearch {
 
         func results(for query: String, filters: SearchFilters) -> [UUID] {
             if query.isEmpty { return accessible.contains(active) ? [active] : [] }
-            return selected(filters.putboardIDs)
+            return selected(filters.registerBinIDs)
         }
     }
 
     func reset(in scope: Scope) {
         query = ""
-        filters = SearchFilters(putboardIDs: Set(scope.selected([])))
+        filters = SearchFilters(registerBinIDs: Set(scope.selected([])))
         resetChoices()
     }
 
     func normalized(_ proposed: SearchFilters, in scope: Scope) -> SearchFilters {
         var next = proposed
-        next.putboardIDs = Set(scope.selected(proposed.putboardIDs))
+        next.registerBinIDs = Set(scope.selected(proposed.registerBinIDs))
         return next
     }
 
@@ -80,7 +80,7 @@ final class OverlaySearch {
         let date = now()
         summariesTask = Task { [weak self, loader, query, filters, calendar] in
             let list = try? await loader.summaries(
-                onPutboards: scope, matching: query, filters: filters,
+                onRegisterBins: scope, matching: query, filters: filters,
                 now: date, calendar: calendar, cachedActive: active
             )
             guard let self, !Task.isCancelled, request == generation,
@@ -102,7 +102,7 @@ final class OverlaySearch {
         resetChoices()
         guard !scope.isEmpty else { return }
         choicesTask = Task { [weak self, loader] in
-            let options = try? await loader.sourceApps(onPutboards: scope)
+            let options = try? await loader.sourceApps(onRegisterBins: scope)
             guard let self, !Task.isCancelled, currentScope() == scope else { return }
             sourceApps = options ?? []
             choicesTask = nil

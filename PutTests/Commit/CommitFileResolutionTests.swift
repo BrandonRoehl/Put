@@ -116,7 +116,7 @@ struct CommitFileResolutionTests {
         )
         return RegisterSnapshot(
             id: id,
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: .files,
             text: originalURL.path,
             snapshotPayload: try JSONEncoder().encode(snapshot),

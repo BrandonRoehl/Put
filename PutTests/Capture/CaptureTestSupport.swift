@@ -136,7 +136,7 @@ final class CaptureHarness {
         preparation: any RegisterCapturePreparing = RegisterCapturePreparer()
     ) throws {
         store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: CaptureTestSupport.baseTime))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: CaptureTestSupport.baseTime))
         pasteboard = FakePasteboard()
         clock = FakeClipboardClock()
         sourceApps = FakeFrontmostAppProvider()

@@ -3,13 +3,13 @@ import Testing
 
 @testable import Put
 
-struct SwiftDataRegisterLoaderPutboardSearchTests {
+struct SwiftDataRegisterLoaderRegisterBinSearchTests {
     private let base = CaptureTestSupport.baseTime
-    private let historyID = PutboardIdentifiers.clipboardHistory
+    private let historyID = RegisterBinIdentifiers.clipboardHistory
 
     private func makeStore() throws -> SwiftDataPutStore {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         return store
     }
 
@@ -22,7 +22,7 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
         let date = base.addingTimeInterval(time)
         return RegisterSnapshot(
             id: id,
-            putboardID: boardID,
+            registerBinID: boardID,
             kind: .text,
             text: text,
             isSyncEligible: true,
@@ -32,12 +32,12 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
         )
     }
 
-    @Test func crossPutboardSearchOrdersByEntryTimeThenPutboardOrderThenStableID()
+    @Test func crossRegisterBinSearchOrdersByEntryTimeThenRegisterBinOrderThenStableID()
         async throws
     {
         let store = try makeStore()
-        let boardA = try store.createPutboard(name: "A", color: .blue, at: base)
-        let boardB = try store.createPutboard(name: "B", color: .green, at: base)
+        let boardA = try store.createRegisterBin(name: "A", color: .blue, at: base)
+        let boardB = try store.createRegisterBin(name: "B", color: .green, at: base)
         let lowID = UUID(uuidString: "00000000-0000-0000-0000-000000000011")!
         let highID = UUID(uuidString: "00000000-0000-0000-0000-000000000022")!
 
@@ -71,7 +71,7 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
         )
 
         let multi = try await loader.summaries(
-            onPutboards: [historyID, boardA.id, boardB.id],
+            onRegisterBins: [historyID, boardA.id, boardB.id],
             matching: "needle"
         )
         #expect(
@@ -80,7 +80,7 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
             ]
         )
         #expect([h60.id, a60.id, b60.id, aTieLow.id, aTieHigh.id, b40.id, a20.id, b20.id].allSatisfy { id in
-            multi.visible.first { $0.id == id }?.putboardID != nil
+            multi.visible.first { $0.id == id }?.registerBinID != nil
         })
         #expect(multi.active.count == 9)
         #expect(multi.active.map(\.id) == [noise.id] + multi.visible.map(\.id))
@@ -90,7 +90,7 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
             return false
         }
         #expect(summaryFetches.count == 2)
-        #expect(summaryFetches.allSatisfy { $0.properties == ["id", "entryTime", "putboardID"] })
+        #expect(summaryFetches.allSatisfy { $0.properties == ["id", "entryTime", "registerBinID"] })
         #expect(
             summaryFetches.allSatisfy { observation in
                 let properties = observation.properties ?? []
@@ -103,7 +103,7 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
         #expect(summaryFetches.map(\.resultCount) == [9, 8])
 
         let onlyAB = try await loader.summaries(
-            onPutboards: [boardA.id, boardB.id],
+            onRegisterBins: [boardA.id, boardB.id],
             matching: "needle"
         )
         #expect(
@@ -114,14 +114,14 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
         #expect(!onlyAB.visible.contains { $0.id == h60.id })
 
         let onlyB = try await loader.summaries(
-            onPutboards: [boardB.id],
+            onRegisterBins: [boardB.id],
             matching: "needle"
         )
         #expect(onlyB.visible.map(\.id) == [b60.id, b40.id, b20.id])
-        #expect(onlyB.visible.allSatisfy { $0.putboardID == boardB.id })
+        #expect(onlyB.visible.allSatisfy { $0.registerBinID == boardB.id })
 
         let singleA = try await loader.summaries(
-            onPutboard: boardA.id,
+            onRegisterBin: boardA.id,
             matching: "needle"
         )
         #expect(
@@ -129,15 +129,15 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
                 a60.id, aTieLow.id, aTieHigh.id, a20.id,
             ]
         )
-        #expect(singleA.visible.allSatisfy { $0.putboardID == boardA.id })
+        #expect(singleA.visible.allSatisfy { $0.registerBinID == boardA.id })
     }
 
-    @Test func multiPutboardSearchMatchesAcrossFieldsAndBackfillsLegacyRows()
+    @Test func multiRegisterBinSearchMatchesAcrossFieldsAndBackfillsLegacyRows()
         async throws
     {
         let store = try makeStore()
-        let boardA = try store.createPutboard(name: "A", color: .blue, at: base)
-        let boardB = try store.createPutboard(name: "B", color: .green, at: base)
+        let boardA = try store.createRegisterBin(name: "A", color: .blue, at: base)
+        let boardB = try store.createRegisterBin(name: "B", color: .green, at: base)
         let richData = try #require(
             RichTextCodec.encode(
                 NSAttributedString(string: "Café Rich Needle"),
@@ -146,7 +146,7 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
         )
         let rich = RegisterSnapshot(
             id: UUID(),
-            putboardID: boardA.id,
+            registerBinID: boardA.id,
             kind: .richText,
             snapshotPayload: try JSONEncoder().encode(
                 PasteboardSnapshot(items: [
@@ -181,7 +181,7 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
         try SearchBackfillFixtures.insertLegacy(
             into: store,
             id: legacyID,
-            putboardID: boardB.id,
+            registerBinID: boardB.id,
             text: "Legacy Café Note",
             entryTime: base.addingTimeInterval(4)
         )
@@ -192,17 +192,17 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
             searchTextBackfillBatchSize: 2
         )
         let result = try await loader.summaries(
-            onPutboards: [boardA.id, boardB.id],
+            onRegisterBins: [boardA.id, boardB.id],
             matching: "cafe"
         )
         #expect(result.visible.map(\.id) == [legacyID, rich.id, sourceNote.id])
         #expect(try SearchBackfillFixtures.hasCompletionMarker(in: store))
     }
 
-    @Test func cancelsAfterFirstMultiPutboardFetchBeforeSearchFetch() async throws {
+    @Test func cancelsAfterFirstMultiRegisterBinFetchBeforeSearchFetch() async throws {
         let store = try makeStore()
-        let boardA = try store.createPutboard(name: "A", color: .blue, at: base)
-        let boardB = try store.createPutboard(name: "B", color: .green, at: base)
+        let boardA = try store.createRegisterBin(name: "A", color: .blue, at: base)
+        let boardB = try store.createRegisterBin(name: "B", color: .green, at: base)
         try store.saveRegister(
             textRegister("Needle One", boardID: boardA.id, time: 1)
         )
@@ -223,7 +223,7 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
         await #expect(throws: CancellationError.self) {
             _ = try await Task {
                 try await loader.summaries(
-                    onPutboards: [boardA.id, boardB.id],
+                    onRegisterBins: [boardA.id, boardB.id],
                     matching: "needle"
                 )
             }.value
@@ -233,7 +233,7 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
             return false
         }
         #expect(summaryFetches.count == 1)
-        #expect(summaryFetches.first?.properties == ["id", "entryTime", "putboardID"])
+        #expect(summaryFetches.first?.properties == ["id", "entryTime", "registerBinID"])
     }
 
     @Test func emptyScopeReturnsEmptyWithoutStorageFetches() async throws {
@@ -243,7 +243,7 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
             container: store.container,
             fetchObserver: { fetches.record($0) }
         )
-        let result = try await loader.summaries(onPutboards: [], matching: "needle")
+        let result = try await loader.summaries(onRegisterBins: [], matching: "needle")
         #expect(result.active.isEmpty)
         #expect(result.visible.isEmpty)
         #expect(fetches.observations.isEmpty)
@@ -282,7 +282,7 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
     ) -> RegisterSnapshot {
         RegisterSnapshot(
             id: id,
-            putboardID: boardID,
+            registerBinID: boardID,
             kind: kind,
             text: text,
             sourceAppBundleID: bundleID,
@@ -298,8 +298,8 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
         async throws
     {
         let store = try makeStore()
-        let boardA = try store.createPutboard(name: "A", color: .blue, at: base)
-        let boardB = try store.createPutboard(name: "B", color: .green, at: base)
+        let boardA = try store.createRegisterBin(name: "A", color: .blue, at: base)
+        let boardB = try store.createRegisterBin(name: "B", color: .green, at: base)
         let calendar = filterCalendar()
         let now = localDate(calendar, year: 2026, month: 3, day: 15, hour: 15)
         let todayStart = localDate(calendar, year: 2026, month: 3, day: 15)
@@ -393,10 +393,10 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
             fetchObserver: { fetches.record($0) }
         )
 
-        // Default filters preserve single-Putboard newest-entered order and scope.
-        var filters = SearchFilters(putboardIDs: [historyID])
+        // Default filters preserve single-RegisterBin newest-entered order and scope.
+        var filters = SearchFilters(registerBinIDs: [historyID])
         let unfiltered = try await loader.summaries(
-            onPutboards: [historyID],
+            onRegisterBins: [historyID],
             matching: "needle",
             filters: filters,
             now: now,
@@ -412,7 +412,7 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
         // Kind filter alone (multi-select) excludes other kinds.
         filters.kinds = [.link]
         let linksOnly = try await loader.summaries(
-            onPutboards: [historyID],
+            onRegisterBins: [historyID],
             matching: "needle",
             filters: filters,
             now: now,
@@ -428,7 +428,7 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
             SourceAppFilterID(bundleID: "com.apple.Safari", sourceAppName: "Safari")
         ]
         let bundleSource = try await loader.summaries(
-            onPutboards: [historyID],
+            onRegisterBins: [historyID],
             matching: "needle",
             filters: filters,
             now: now,
@@ -445,7 +445,7 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
             SourceAppFilterID(bundleID: nil, sourceAppName: "Safari")
         ]
         let fallbackSource = try await loader.summaries(
-            onPutboards: [historyID, boardA.id, boardB.id],
+            onRegisterBins: [historyID, boardA.id, boardB.id],
             matching: "needle",
             filters: filters,
             now: now,
@@ -457,7 +457,7 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
         filters.sourceAppFilterIDs = []
         filters.dateFilter = .today
         let todayOnly = try await loader.summaries(
-            onPutboards: [historyID],
+            onRegisterBins: [historyID],
             matching: "needle",
             filters: filters,
             now: now,
@@ -467,7 +467,7 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
 
         filters.dateFilter = .last7Days
         let lastSeven = try await loader.summaries(
-            onPutboards: [historyID],
+            onRegisterBins: [historyID],
             matching: "needle",
             filters: filters,
             now: now,
@@ -479,7 +479,7 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
             ]
         )
 
-        // Multiple filter groups combine with query and selected Putboard scope only.
+        // Multiple filter groups combine with query and selected RegisterBin scope only.
         filters.kinds = [.link]
         filters.sourceAppFilterIDs = [
             SourceAppFilterID(bundleID: "com.apple.Safari", sourceAppName: "Safari")
@@ -487,13 +487,13 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
         filters.dateFilter = .last7Days
         let combinedScope = [historyID, boardA.id]
         let combined = try await loader.summaries(
-            onPutboards: combinedScope,
+            onRegisterBins: combinedScope,
             matching: "needle",
             filters: filters,
             now: now,
             calendar: calendar
         )
-        // Multi-Putboard order: entryTime descending, then Putboard order, then ID.
+        // Multi-RegisterBin order: entryTime descending, then RegisterBin order, then ID.
         #expect(
             combined.visible.map(\.id) == [
                 hLinkToday.id, hBoundaryBefore.id, aLinkRecent.id,
@@ -506,7 +506,7 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
 
         // Combined query mismatch returns no results; empty query ignores all filters.
         let noMatch = try await loader.summaries(
-            onPutboards: combinedScope,
+            onRegisterBins: combinedScope,
             matching: "not-present",
             filters: filters,
             now: now,
@@ -514,7 +514,7 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
         )
         #expect(noMatch.visible.isEmpty)
         let emptyQuery = try await loader.summaries(
-            onPutboards: combinedScope,
+            onRegisterBins: combinedScope,
             matching: "",
             filters: filters,
             now: now,
@@ -524,10 +524,10 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
         #expect(emptyQuery.visible == emptyQuery.active)
 
         // Both midnight boundaries are correct in storage-driven search too.
-        var boundaryFilters = SearchFilters(putboardIDs: [historyID])
+        var boundaryFilters = SearchFilters(registerBinIDs: [historyID])
         boundaryFilters.dateFilter = .today
         let boundary = try await loader.summaries(
-            onPutboards: [historyID],
+            onRegisterBins: [historyID],
             matching: "needle",
             filters: boundaryFilters,
             now: now,
@@ -541,7 +541,7 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
         async throws
     {
         let store = try makeStore()
-        let boardA = try store.createPutboard(name: "A", color: .blue, at: base)
+        let boardA = try store.createRegisterBin(name: "A", color: .blue, at: base)
         let calendar = filterCalendar()
         let now = localDate(calendar, year: 2026, month: 3, day: 15, hour: 15)
         let today = localDate(calendar, year: 2026, month: 3, day: 15, hour: 9)
@@ -566,7 +566,7 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
             container: store.container,
             fetchObserver: { fetches.record($0) }
         )
-        var filters = SearchFilters(putboardIDs: Set(scope))
+        var filters = SearchFilters(registerBinIDs: Set(scope))
         filters.kinds = [.text, .link]
         filters.sourceAppFilterIDs = [
             SourceAppFilterID(bundleID: "com.apple.Safari", sourceAppName: "Safari")
@@ -574,7 +574,7 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
         filters.dateFilter = .today
 
         let first = try await loader.summaries(
-            onPutboards: scope,
+            onRegisterBins: scope,
             matching: "needle",
             filters: filters,
             now: now,
@@ -595,20 +595,20 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
                     && !properties.contains("localMetadataPayload")
                     && properties.contains("id")
                     && properties.contains("entryTime")
-                    && properties.contains("putboardID")
+                    && properties.contains("registerBinID")
             }
         )
-        #expect(summaryFetches.first?.properties == ["id", "entryTime", "putboardID"])
+        #expect(summaryFetches.first?.properties == ["id", "entryTime", "registerBinID"])
         #expect(
             summaryFetches.last?.properties == [
-                "id", "entryTime", "putboardID", "kindRawValue", "sourceAppBundleID",
+                "id", "entryTime", "registerBinID", "kindRawValue", "sourceAppBundleID",
                 "sourceAppName", "captureTime",
             ]
         )
 
         // Another query with unchanged filters still uses one active + one visible fetch.
         _ = try await loader.summaries(
-            onPutboards: scope,
+            onRegisterBins: scope,
             matching: "needle 1",
             filters: filters,
             now: now,
@@ -621,7 +621,7 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
         #expect(afterSecondQuery.count == 4)
 
         // Source app options read only Source app columns once and deduplicate.
-        let options = try await loader.sourceApps(onPutboards: scope)
+        let options = try await loader.sourceApps(onRegisterBins: scope)
         #expect(options.map(\.displayName) == ["Notes", "Safari"])
         let sourceAppFetches = fetches.observations.filter { $0.purpose == .sourceApps }
         #expect(sourceAppFetches.count == 1)
@@ -630,7 +630,7 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
 
         // Empty scope returns nothing without a storage fetch.
         let beforeEmpty = fetches.observations.count
-        #expect(try await loader.sourceApps(onPutboards: []).isEmpty)
+        #expect(try await loader.sourceApps(onRegisterBins: []).isEmpty)
         #expect(fetches.observations.count == beforeEmpty)
     }
 
@@ -655,7 +655,7 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
         )
         await #expect(throws: CancellationError.self) {
             _ = try await Task {
-                try await loader.sourceApps(onPutboards: [historyID])
+                try await loader.sourceApps(onRegisterBins: [historyID])
             }.value
         }
     }

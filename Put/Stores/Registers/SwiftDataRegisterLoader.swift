@@ -43,31 +43,31 @@ actor SwiftDataRegisterLoader: RegisterLoading {
     }
 
     func summaries(
-        onPutboard putboardID: UUID,
+        onRegisterBin registerBinID: UUID,
         matching query: String
     ) async throws -> RegisterSummaryList {
-        try await summaries(onPutboards: [putboardID], matching: query)
+        try await summaries(onRegisterBins: [registerBinID], matching: query)
     }
 
     func summaries(
-        onPutboards putboardIDs: [UUID],
+        onRegisterBins registerBinIDs: [UUID],
         matching query: String
     ) async throws -> RegisterSummaryList {
-        try await search.summaries(onPutboards: putboardIDs, matching: query)
+        try await search.summaries(onRegisterBins: registerBinIDs, matching: query)
     }
 
     func summaries(
-        onPutboards ids: [UUID], matching query: String, filters: SearchFilters,
+        onRegisterBins ids: [UUID], matching query: String, filters: SearchFilters,
         now: Date, calendar: Calendar, cachedActive: [RegisterSummary]? = nil
     ) async throws -> RegisterSummaryList {
         try await search.summaries(
-            onPutboards: ids, matching: query, filters: filters, now: now,
+            onRegisterBins: ids, matching: query, filters: filters, now: now,
             calendar: calendar, cachedActive: cachedActive
         )
     }
 
-    func sourceApps(onPutboards ids: [UUID]) async throws -> [SearchSourceAppOption] {
-        try await search.sourceApps(onPutboards: ids)
+    func sourceApps(onRegisterBins ids: [UUID]) async throws -> [SearchSourceAppOption] {
+        try await search.sourceApps(onRegisterBins: ids)
     }
 
     func loadRegisters(ids: [UUID]) async throws -> [LoadedRegister] {

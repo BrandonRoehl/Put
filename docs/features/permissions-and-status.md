@@ -23,7 +23,7 @@
 - While `.ask` or `.alwaysDeny` applies:
   - Existing Registers remain browsable.
   - General → Privacy shows "Open System Settings…" when Put is listed there.
-  - The Putboard overlay shows a slim Liquid Glass banner between the top bar and cards: "Put can't read the clipboard. Allow Pasteboard access in System Settings." with an Open System Settings button.
+  - The Register Bin overlay shows a slim Liquid Glass banner between the top bar and cards: "Put can't read the clipboard. Allow Pasteboard access in System Settings." with an Open System Settings button.
   - Put never reads or modifies the pasteboard for background monitoring. An explicit user commit may still write its chosen payload and show the normal copy-only toast or perform Direct Paste; this user-originated action is not background capture.
 - When access returns to `.alwaysAllow`, capture resumes automatically and the banner disappears. Put does not clear or alter the pasteboard as part of denial handling or permission recovery.
 

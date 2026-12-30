@@ -20,7 +20,7 @@ struct MCPHTTPRequestProcessorTests {
             MCPTestSupport.requestBody(
                 id: .integer(1),
                 method: "tools/call",
-                params: .object(["name": .string("list_putboards")])
+                params: .object(["name": .string("list_register_bins")])
             ).objectValue ?? [:]
         )
 

@@ -9,7 +9,7 @@ struct CommitTests {
     {
         RegisterSnapshot(
             id: UUID(),
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: .text,
             text: text,
             snapshotPayload: try snapshot.map { try JSONEncoder().encode($0) },

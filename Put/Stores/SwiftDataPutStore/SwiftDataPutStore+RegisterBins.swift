@@ -3,61 +3,61 @@ import SwiftData
 
 extension SwiftDataPutStore {
     @discardableResult
-    func createPutboard(
+    func createRegisterBin(
         name: String,
-        color: PutboardPalette,
+        color: RegisterBinPalette,
         at date: Date
-    ) throws -> PutboardSnapshot {
-        let existing = try context.fetch(FetchDescriptor<Putboard>())
+    ) throws -> RegisterBinSnapshot {
+        let existing = try context.fetch(FetchDescriptor<RegisterBin>())
         let nextOrder =
             (existing.filter { !isHistoryBoard($0) }.map(\.orderIndex).max() ?? 0) + 1
-        let model = Putboard(
+        let model = RegisterBin(
             id: UUID(),
             isClipboardHistory: false,
-            name: PutboardRules.normalizedName(name) ?? PutboardRules.defaultName,
+            name: RegisterBinRules.normalizedName(name) ?? RegisterBinRules.defaultName,
             colorName: color.rawValue,
             orderIndex: max(1, nextOrder),
             updatedAt: date
         )
         context.insert(model)
         try saveOrRollback()
-        return PutboardSnapshot(model: model)
+        return RegisterBinSnapshot(model: model)
     }
 
-    func renamePutboard(
+    func renameRegisterBin(
         id: UUID,
         to name: String,
         at date: Date
-    ) throws -> PutboardSnapshot? {
-        guard let model = try fetchPutboard(id: id) else { return nil }
+    ) throws -> RegisterBinSnapshot? {
+        guard let model = try fetchRegisterBin(id: id) else { return nil }
         guard !isHistoryBoard(model),
-            let normalized = PutboardRules.normalizedName(name)
+            let normalized = RegisterBinRules.normalizedName(name)
         else {
-            return PutboardSnapshot(model: model)
+            return RegisterBinSnapshot(model: model)
         }
         model.name = normalized
         model.updatedAt = date
         try saveOrRollback()
-        return PutboardSnapshot(model: model)
+        return RegisterBinSnapshot(model: model)
     }
 
-    func recolorPutboard(
+    func recolorRegisterBin(
         id: UUID,
-        color: PutboardPalette,
+        color: RegisterBinPalette,
         at date: Date
-    ) throws -> PutboardSnapshot? {
-        guard let model = try fetchPutboard(id: id) else { return nil }
-        guard !isHistoryBoard(model) else { return PutboardSnapshot(model: model) }
+    ) throws -> RegisterBinSnapshot? {
+        guard let model = try fetchRegisterBin(id: id) else { return nil }
+        guard !isHistoryBoard(model) else { return RegisterBinSnapshot(model: model) }
         model.colorName = color.rawValue
         model.updatedAt = date
         try saveOrRollback()
-        return PutboardSnapshot(model: model)
+        return RegisterBinSnapshot(model: model)
     }
 
-    func reorderPutboards(_ orderedCustomIDs: [UUID], at date: Date) throws {
-        let all = try context.fetch(FetchDescriptor<Putboard>())
+    func reorderRegisterBins(_ orderedCustomIDs: [UUID], at date: Date) throws {
+        let all = try context.fetch(FetchDescriptor<RegisterBin>())
         let custom = all.filter { !isHistoryBoard($0) }.sorted(by: boardModelOrder)
-        var ordered: [Putboard] = []
+        var ordered: [RegisterBin] = []
         var seen = Set<UUID>()
         for id in orderedCustomIDs {
             guard let model = custom.first(where: { $0.id == id }),
@@ -80,41 +80,41 @@ extension SwiftDataPutStore {
         try saveOrRollback()
     }
 
-    func deleteCustomPutboard(id: UUID, at date: Date) throws {
-        guard let board = try fetchPutboard(id: id), !isHistoryBoard(board) else {
+    func deleteCustomRegisterBin(id: UUID, at date: Date) throws {
+        guard let board = try fetchRegisterBin(id: id), !isHistoryBoard(board) else {
             return
         }
         let allRegisters = try context.fetch(FetchDescriptor<Register>())
         let modelsByID = Dictionary(uniqueKeysWithValues: allRegisters.map { ($0.id, $0) })
         let boardRegisters =
             allRegisters
-            .filter { $0.putboardID == id }
+            .filter { $0.registerBinID == id }
             .map { RegisterSnapshot(model: $0) }
             .sorted { StorageSnapshotSorting.registers($0, $1) }
         let historyLatest =
             allRegisters
-            .filter { $0.putboardID == PutboardIdentifiers.clipboardHistory }
+            .filter { $0.registerBinID == RegisterBinIdentifiers.clipboardHistory }
             .compactMap(\.entryTime)
             .max()
         let base = freshEntryBase(after: historyLatest, now: date)
         for (index, snapshot) in boardRegisters.enumerated() {
             guard let model = modelsByID[snapshot.id] else { continue }
-            model.putboardID = PutboardIdentifiers.clipboardHistory
+            model.registerBinID = RegisterBinIdentifiers.clipboardHistory
             model.entryTime = base.addingTimeInterval(-Double(index) * entryStep)
             model.updatedAt = date
             model.searchableText = snapshot.searchableText
         }
         let evictedIDs = try evictOverflowingHistory(at: date)
-        let remainingBoards = try context.fetch(FetchDescriptor<Putboard>())
+        let remainingBoards = try context.fetch(FetchDescriptor<RegisterBin>())
             .filter { !isHistoryBoard($0) && $0.id != id }
             .sorted(by: boardModelOrder)
         for (index, model) in remainingBoards.enumerated() where model.orderIndex != index + 1 {
             model.orderIndex = index + 1
         }
-        if let lockSetting = try fetchSetting(key: PutboardSettingKeys.lockedPutboardIDs) {
-            var locked = PutboardLockStateCoding.decode(lockSetting.value)
+        if let lockSetting = try fetchSetting(key: RegisterBinSettingKeys.lockedRegisterBinIDs) {
+            var locked = RegisterBinLockStateCoding.decode(lockSetting.value)
             if locked.remove(id) != nil {
-                lockSetting.value = PutboardLockStateCoding.encode(locked)
+                lockSetting.value = RegisterBinLockStateCoding.encode(locked)
                 lockSetting.updatedAt = date
             }
         }

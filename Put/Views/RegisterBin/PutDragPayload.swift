@@ -8,12 +8,12 @@ extension UTType {
     )
 }
 
-/// Local drag payload for moving Registers and reordering custom Putboard tabs.
+/// Local drag payload for moving Registers and reordering custom RegisterBin tabs.
 nonisolated struct PutDragPayload: Codable, Transferable, Equatable {
     enum Kind: Codable, Equatable {
         case register(UUID)
         case registers([UUID])
-        case putboardTab(UUID)
+        case registerBinTab(UUID)
     }
 
     var kind: Kind
@@ -26,8 +26,8 @@ nonisolated struct PutDragPayload: Codable, Transferable, Equatable {
         PutDragPayload(kind: .registers(ids))
     }
 
-    static func putboardTab(_ id: UUID) -> PutDragPayload {
-        PutDragPayload(kind: .putboardTab(id))
+    static func registerBinTab(_ id: UUID) -> PutDragPayload {
+        PutDragPayload(kind: .registerBinTab(id))
     }
 
     /// Dragging a selected card carries all selected IDs in visible order;

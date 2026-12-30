@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated extension RegisterSnapshot {
-    /// Searchable text for the active Putboard filter; never includes image bytes.
+    /// Searchable text for the active RegisterBin filter; never includes image bytes.
     ///
     /// Decodes the snapshot and file metadata at most once for the computation.
     var searchableText: String {

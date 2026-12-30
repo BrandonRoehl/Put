@@ -4,10 +4,10 @@ import Testing
 
 @testable import Put
 
-struct PutboardStoreTests {
+struct RegisterBinStoreTests {
     private func makeStoreWithHistory() throws -> SwiftDataPutStore {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(
+        try store.saveRegisterBin(
             .clipboardHistory(updatedAt: CaptureTestSupport.baseTime)
         )
         return store
@@ -22,7 +22,7 @@ struct PutboardStoreTests {
     ) throws -> RegisterSnapshot {
         let register = RegisterSnapshot(
             id: UUID(),
-            putboardID: boardID,
+            registerBinID: boardID,
             kind: .text,
             text: text,
             isSyncEligible: true,
@@ -34,27 +34,27 @@ struct PutboardStoreTests {
         return register
     }
 
-    @Test func putboardCRUDPaletteNamesOrderAndClipboardHistoryImmutability() throws {
+    @Test func registerBinCRUDPaletteNamesOrderAndClipboardHistoryImmutability() throws {
         let store = try makeStoreWithHistory()
         let base = CaptureTestSupport.baseTime
-        let historyID = PutboardIdentifiers.clipboardHistory
+        let historyID = RegisterBinIdentifiers.clipboardHistory
 
-        let work = try store.createPutboard(name: "  Work  ", color: .blue, at: base)
+        let work = try store.createRegisterBin(name: "  Work  ", color: .blue, at: base)
         #expect(work.name == "Work")
-        #expect(work.colorName == PutboardPalette.blue.rawValue)
+        #expect(work.colorName == RegisterBinPalette.blue.rawValue)
         #expect(work.orderIndex == 1)
         #expect(!work.isClipboardHistory)
 
-        let blankNamed = try store.createPutboard(
+        let blankNamed = try store.createRegisterBin(
             name: "   \n",
             color: .gray,
             at: base.addingTimeInterval(1)
         )
-        #expect(blankNamed.name == "New Putboard")
-        #expect(blankNamed.colorName == PutboardPalette.gray.rawValue)
+        #expect(blankNamed.name == "New Bin")
+        #expect(blankNamed.colorName == RegisterBinPalette.gray.rawValue)
         #expect(blankNamed.orderIndex == 2)
 
-        let duplicate = try store.createPutboard(
+        let duplicate = try store.createRegisterBin(
             name: "Work",
             color: .red,
             at: base.addingTimeInterval(2)
@@ -63,38 +63,38 @@ struct PutboardStoreTests {
         #expect(duplicate.name == "Work")
         #expect(duplicate.orderIndex == 3)
         #expect(
-            try store.putboards().map(\.id) == [
+            try store.registerBins().map(\.id) == [
                 historyID, work.id, blankNamed.id, duplicate.id,
             ]
         )
 
         let renamed = try #require(
-            try store.renamePutboard(id: work.id, to: "  Home  ", at: base)
+            try store.renameRegisterBin(id: work.id, to: "  Home  ", at: base)
         )
         #expect(renamed.name == "Home")
         let blankRename = try #require(
-            try store.renamePutboard(id: work.id, to: "  \n ", at: base)
+            try store.renameRegisterBin(id: work.id, to: "  \n ", at: base)
         )
         #expect(blankRename.name == "Home")
 
         let recolored = try #require(
-            try store.recolorPutboard(id: work.id, color: .green, at: base)
+            try store.recolorRegisterBin(id: work.id, color: .green, at: base)
         )
-        #expect(recolored.colorName == PutboardPalette.green.rawValue)
+        #expect(recolored.colorName == RegisterBinPalette.green.rawValue)
 
         let historyRename = try #require(
-            try store.renamePutboard(id: historyID, to: "Nope", at: base)
+            try store.renameRegisterBin(id: historyID, to: "Nope", at: base)
         )
         #expect(historyRename.name == "Clipboard History")
         let historyRecolor = try #require(
-            try store.recolorPutboard(id: historyID, color: .pink, at: base)
+            try store.recolorRegisterBin(id: historyID, color: .pink, at: base)
         )
         #expect(historyRecolor.colorName == nil)
-        try store.deleteCustomPutboard(id: historyID, at: base)
-        #expect(try store.putboard(id: historyID) != nil)
+        try store.deleteCustomRegisterBin(id: historyID, at: base)
+        #expect(try store.registerBin(id: historyID) != nil)
 
-        try store.reorderPutboards([duplicate.id, historyID, work.id], at: base)
-        let reordered = try store.putboards()
+        try store.reorderRegisterBins([duplicate.id, historyID, work.id], at: base)
+        let reordered = try store.registerBins()
         #expect(reordered.first?.id == historyID)
         #expect(
             reordered.filter(\.isCustom).map(\.id) == [
@@ -102,20 +102,20 @@ struct PutboardStoreTests {
             ])
         #expect(reordered.filter(\.isCustom).map(\.orderIndex) == [1, 2, 3])
 
-        try store.deleteCustomPutboard(id: blankNamed.id, at: base)
-        #expect(try store.putboard(id: blankNamed.id) == nil)
+        try store.deleteCustomRegisterBin(id: blankNamed.id, at: base)
+        #expect(try store.registerBin(id: blankNamed.id) == nil)
         #expect(
-            try store.putboards().map(\.id) == [historyID, duplicate.id, work.id]
+            try store.registerBins().map(\.id) == [historyID, duplicate.id, work.id]
         )
-        #expect(try store.putboards().filter(\.isCustom).map(\.orderIndex) == [1, 2])
+        #expect(try store.registerBins().filter(\.isCustom).map(\.orderIndex) == [1, 2])
     }
 
     @Test func capturesLandOnlyInClipboardHistoryAndCustomBoardsAreUnlimited() async throws {
         let harness = try CaptureHarness()
         let store = harness.store
         let base = CaptureTestSupport.baseTime
-        let historyID = PutboardIdentifiers.clipboardHistory
-        let custom = try store.createPutboard(name: "Keep", color: .purple, at: base)
+        let historyID = RegisterBinIdentifiers.clipboardHistory
+        let custom = try store.createRegisterBin(name: "Keep", color: .purple, at: base)
         for index in 0..<3 {
             _ = try saveText(
                 "manual \(index)",
@@ -131,24 +131,24 @@ struct PutboardStoreTests {
 
         let history = try store.clipboardHistoryRegisters()
         #expect(history.map(\.text) == ["B"])
-        #expect(history.allSatisfy { $0.putboardID == historyID })
-        let customRegisters = try store.registers(onPutboard: custom.id)
+        #expect(history.allSatisfy { $0.registerBinID == historyID })
+        let customRegisters = try store.registers(onRegisterBin: custom.id)
         #expect(customRegisters.count == 3)
-        #expect(customRegisters.allSatisfy { $0.putboardID == custom.id })
+        #expect(customRegisters.allSatisfy { $0.registerBinID == custom.id })
         let all = try store.registers()
-        #expect(all.allSatisfy { $0.putboardID != nil })
-        let boardIDs = Set(try store.putboards().map(\.id))
+        #expect(all.allSatisfy { $0.registerBinID != nil })
+        let boardIDs = Set(try store.registerBins().map(\.id))
         #expect(
             all.allSatisfy { register in
-                register.putboardID.map(boardIDs.contains) ?? false
+                register.registerBinID.map(boardIDs.contains) ?? false
             })
     }
 
     @Test func singleMoveReassignsOwnershipInsertsFrontAndPreservesCaptureTime() throws {
         let store = try makeStoreWithHistory()
         let base = CaptureTestSupport.baseTime
-        let historyID = PutboardIdentifiers.clipboardHistory
-        let custom = try store.createPutboard(name: "Custom", color: .orange, at: base)
+        let historyID = RegisterBinIdentifiers.clipboardHistory
+        let custom = try store.createRegisterBin(name: "Custom", color: .orange, at: base)
         let first = try saveText("First", on: historyID, entry: base, in: store)
         let second = try saveText(
             "Second", on: historyID, entry: base.addingTimeInterval(1), in: store
@@ -162,32 +162,32 @@ struct PutboardStoreTests {
         let moveTime = base.addingTimeInterval(20)
 
         let moved = try #require(
-            try store.moveRegister(id: second.id, toPutboard: custom.id, at: moveTime)
+            try store.moveRegister(id: second.id, toRegisterBin: custom.id, at: moveTime)
         )
-        #expect(moved.putboardID == custom.id)
+        #expect(moved.registerBinID == custom.id)
         #expect(moved.entryTime == moveTime)
         #expect(moved.captureTime == second.captureTime)
         #expect(moved.updatedAt == moveTime)
-        #expect(try store.register(id: second.id)?.putboardID == custom.id)
+        #expect(try store.register(id: second.id)?.registerBinID == custom.id)
         #expect(try store.clipboardHistoryRegisters().map(\.id) == [third.id, first.id])
         #expect(
-            try store.registers(onPutboard: custom.id).map(\.text) == [
+            try store.registers(onRegisterBin: custom.id).map(\.text) == [
                 "Second", "Existing",
             ]
         )
 
         let later = moveTime.addingTimeInterval(10)
-        _ = try store.moveRegister(id: third.id, toPutboard: custom.id, at: later)
+        _ = try store.moveRegister(id: third.id, toRegisterBin: custom.id, at: later)
         #expect(
-            try store.registers(onPutboard: custom.id).map(\.text) == [
+            try store.registers(onRegisterBin: custom.id).map(\.text) == [
                 "Third", "Second", "Existing",
             ]
         )
 
         let backTime = later.addingTimeInterval(10)
-        _ = try store.moveRegister(id: second.id, toPutboard: historyID, at: backTime)
+        _ = try store.moveRegister(id: second.id, toRegisterBin: historyID, at: backTime)
         #expect(
-            try store.registers(onPutboard: custom.id).map(\.text) == [
+            try store.registers(onRegisterBin: custom.id).map(\.text) == [
                 "Third", "Existing",
             ])
         let history = try store.clipboardHistoryRegisters()
@@ -199,8 +199,8 @@ struct PutboardStoreTests {
     @Test func batchMovePreservesInputOrderAtFrontAndRefreshesEntryTimes() throws {
         let store = try makeStoreWithHistory()
         let base = CaptureTestSupport.baseTime
-        let historyID = PutboardIdentifiers.clipboardHistory
-        let custom = try store.createPutboard(name: "Custom", color: .green, at: base)
+        let historyID = RegisterBinIdentifiers.clipboardHistory
+        let custom = try store.createRegisterBin(name: "Custom", color: .green, at: base)
         let a = try saveText("A", on: historyID, entry: base, in: store)
         let b = try saveText(
             "B", on: historyID, entry: base.addingTimeInterval(1), in: store
@@ -224,10 +224,10 @@ struct PutboardStoreTests {
 
         try store.moveRegisters(
             ids: [b.id, d.id, a.id],
-            toPutboard: custom.id,
+            toRegisterBin: custom.id,
             at: moveTime, accessible: [historyID, custom.id]
         )
-        let destination = try store.registers(onPutboard: custom.id)
+        let destination = try store.registers(onRegisterBin: custom.id)
         #expect(destination.map(\.id) == [b.id, d.id, a.id, existing.id])
         #expect(
             destination.allSatisfy { register in
@@ -239,14 +239,14 @@ struct PutboardStoreTests {
         #expect(movedEntries[1] > movedEntries[2])
         #expect(movedEntries[2] > existing.entryTime!)
         #expect(try store.clipboardHistoryRegisters().map(\.id) == [c.id])
-        #expect(try store.registers().allSatisfy { $0.putboardID != nil })
+        #expect(try store.registers().allSatisfy { $0.registerBinID != nil })
     }
 
     @Test func batchMoveIgnoresRegistersAlreadyInDestinationAndRefreshesOnlyMoved() throws {
         let store = try makeStoreWithHistory()
         let base = CaptureTestSupport.baseTime
-        let historyID = PutboardIdentifiers.clipboardHistory
-        let custom = try store.createPutboard(name: "Custom", color: .orange, at: base)
+        let historyID = RegisterBinIdentifiers.clipboardHistory
+        let custom = try store.createRegisterBin(name: "Custom", color: .orange, at: base)
         let existing = try saveText(
             "Existing",
             on: custom.id,
@@ -261,12 +261,12 @@ struct PutboardStoreTests {
 
         let moved = try store.moveRegisters(
             ids: [existing.id, second.id, first.id],
-            toPutboard: custom.id,
+            toRegisterBin: custom.id,
             at: moveTime, accessible: [historyID, custom.id]
         )
 
         #expect(moved == [second.id, first.id])
-        let destination = try store.registers(onPutboard: custom.id)
+        let destination = try store.registers(onRegisterBin: custom.id)
         #expect(destination.map(\.id) == [second.id, first.id, existing.id])
         #expect(destination[2] == existing)
         #expect(destination[0].captureTime == second.captureTime)
@@ -280,8 +280,8 @@ struct PutboardStoreTests {
     @Test func batchMoveIntoHistoryAppliesCapacityEvictionToOldestEntered() throws {
         let store = try makeStoreWithHistory()
         let base = CaptureTestSupport.baseTime
-        let historyID = PutboardIdentifiers.clipboardHistory
-        let custom = try store.createPutboard(name: "Custom", color: .red, at: base)
+        let historyID = RegisterBinIdentifiers.clipboardHistory
+        let custom = try store.createRegisterBin(name: "Custom", color: .red, at: base)
         try store.setSetting("2", forKey: HistoryCapacity.settingKey)
         let oldHistory = try saveText(
             "Old History", on: historyID, entry: base, in: store
@@ -302,7 +302,7 @@ struct PutboardStoreTests {
 
         let moved = try store.moveRegisters(
             ids: [first.id, second.id, third.id],
-            toPutboard: historyID,
+            toRegisterBin: historyID,
             at: moveTime, accessible: [historyID, custom.id]
         )
 
@@ -311,21 +311,21 @@ struct PutboardStoreTests {
         #expect(try store.register(id: oldHistory.id) == nil)
         #expect(try store.register(id: newerHistory.id) == nil)
         #expect(try store.register(id: third.id) == nil)
-        #expect(try store.registers(onPutboard: custom.id).isEmpty)
+        #expect(try store.registers(onRegisterBin: custom.id).isEmpty)
     }
 
     @Test func moveToHistoryEvictsOldestEnteredAndFailureIsPartialFree() throws {
         let store = try makeStoreWithHistory()
         let base = CaptureTestSupport.baseTime
-        let historyID = PutboardIdentifiers.clipboardHistory
-        let custom = try store.createPutboard(name: "Custom", color: .blue, at: base)
+        let historyID = RegisterBinIdentifiers.clipboardHistory
+        let custom = try store.createRegisterBin(name: "Custom", color: .blue, at: base)
         try store.setSetting("1", forKey: HistoryCapacity.settingKey)
         let history = try saveText("History", on: historyID, entry: base, in: store)
         let moving = try saveText(
             "Moving", on: custom.id, entry: base.addingTimeInterval(1), in: store
         )
         let moveTime = base.addingTimeInterval(10)
-        _ = try store.moveRegister(id: moving.id, toPutboard: historyID, at: moveTime)
+        _ = try store.moveRegister(id: moving.id, toRegisterBin: historyID, at: moveTime)
         let historyAfter = try store.clipboardHistoryRegisters()
         #expect(historyAfter.map(\.id) == [moving.id])
         #expect(try store.register(id: history.id) == nil)
@@ -340,27 +340,27 @@ struct PutboardStoreTests {
         #expect(throws: PutStoreError.registerNotFound(missingID)) {
             try store.moveRegisters(
                 ids: [valid.id, missingID],
-                toPutboard: custom.id,
+                toRegisterBin: custom.id,
                 at: base.addingTimeInterval(30), accessible: [historyID, custom.id]
             )
         }
         #expect(try store.register(id: valid.id) == before)
         let missingBoardID = UUID()
-        #expect(throws: PutStoreError.putboardNotFound(missingBoardID)) {
+        #expect(throws: PutStoreError.registerBinNotFound(missingBoardID)) {
             try store.moveRegister(
                 id: valid.id,
-                toPutboard: missingBoardID,
+                toRegisterBin: missingBoardID,
                 at: base.addingTimeInterval(30)
             )
         }
         #expect(try store.register(id: valid.id) == before)
     }
 
-    @Test func deletingCustomPutboardMovesRegistersBackAndEvictsOldestHistory() throws {
+    @Test func deletingCustomRegisterBinMovesRegistersBackAndEvictsOldestHistory() throws {
         let store = try makeStoreWithHistory()
         let base = CaptureTestSupport.baseTime
-        let historyID = PutboardIdentifiers.clipboardHistory
-        let custom = try store.createPutboard(name: "Custom", color: .pink, at: base)
+        let historyID = RegisterBinIdentifiers.clipboardHistory
+        let custom = try store.createRegisterBin(name: "Custom", color: .pink, at: base)
         try store.setSetting("2", forKey: HistoryCapacity.settingKey)
         let old = try saveText("Old", on: historyID, entry: base, in: store)
         let newer = try saveText(
@@ -382,10 +382,10 @@ struct PutboardStoreTests {
         )
         let deleteTime = base.addingTimeInterval(50)
 
-        try store.deleteCustomPutboard(id: custom.id, at: deleteTime)
+        try store.deleteCustomRegisterBin(id: custom.id, at: deleteTime)
 
-        #expect(try store.putboard(id: custom.id) == nil)
-        #expect(try store.putboards().map(\.id) == [historyID])
+        #expect(try store.registerBin(id: custom.id) == nil)
+        #expect(try store.registerBins().map(\.id) == [historyID])
         let history = try store.clipboardHistoryRegisters()
         #expect(history.map(\.id) == [keptNewest.id, keptOlder.id])
         #expect(history[0].captureTime == keptNewest.captureTime)
@@ -397,10 +397,10 @@ struct PutboardStoreTests {
         #expect(try store.register(id: newer.id) == nil)
         #expect(try store.registers().count == 2)
 
-        let emptyBoard = try store.createPutboard(name: "Empty", color: .gray, at: base)
+        let emptyBoard = try store.createRegisterBin(name: "Empty", color: .gray, at: base)
         let countBefore = try store.registers().count
-        try store.deleteCustomPutboard(id: emptyBoard.id, at: deleteTime)
-        #expect(try store.putboard(id: emptyBoard.id) == nil)
+        try store.deleteCustomRegisterBin(id: emptyBoard.id, at: deleteTime)
+        #expect(try store.registerBin(id: emptyBoard.id) == nil)
         #expect(try store.registers().count == countBefore)
     }
 
@@ -422,70 +422,70 @@ struct PutboardStoreTests {
         #expect(try harness.store.registers().isEmpty)
     }
 
-    @Test func lastViewedPutboardAndHotKeyBindingsAreDeviceLocal() throws {
+    @Test func lastViewedRegisterBinAndHotKeyBindingsAreDeviceLocal() throws {
         let store = try makeStoreWithHistory()
         let base = CaptureTestSupport.baseTime
-        let custom = try store.createPutboard(name: "Custom", color: .blue, at: base)
-        #expect(try store.lastViewedPutboardID() == nil)
+        let custom = try store.createRegisterBin(name: "Custom", color: .blue, at: base)
+        #expect(try store.lastViewedRegisterBinID() == nil)
 
         let projectionBefore = try store.projectionSnapshot()
-        try store.setLastViewedPutboardID(custom.id)
-        #expect(try store.lastViewedPutboardID() == custom.id)
+        try store.setLastViewedRegisterBinID(custom.id)
+        #expect(try store.lastViewedRegisterBinID() == custom.id)
         #expect(try store.projectionSnapshot() == projectionBefore)
 
-        let remoteBoard = PutboardSnapshot(
+        let remoteBoard = RegisterBinSnapshot(
             id: UUID(),
             name: "Remote",
-            colorName: PutboardPalette.red.rawValue,
+            colorName: RegisterBinPalette.red.rawValue,
             orderIndex: 2,
             updatedAt: base
         )
         try store.applyRemote(
             ProjectionSnapshot(
-                putboards: [.clipboardHistory(), remoteBoard],
+                registerBins: [.clipboardHistory(), remoteBoard],
                 registers: [],
                 historyCapacity: 100,
                 historyCapacityUpdatedAt: base
             )
         )
-        #expect(try store.lastViewedPutboardID() == custom.id)
+        #expect(try store.lastViewedRegisterBinID() == custom.id)
         #expect(try store.historyCapacity() == 100)
 
         #expect(HotKeyAction.activatePut.defaultBinding == .activatePutDefault)
         #expect(
-            HotKeyAction.showNextPutboard.defaultBinding == .showNextPutboardDefault
+            HotKeyAction.showNextRegisterBin.defaultBinding == .showNextRegisterBinDefault
         )
         #expect(
-            HotKeyAction.showPreviousPutboard.defaultBinding
-                == .showPreviousPutboardDefault
+            HotKeyAction.showPreviousRegisterBin.defaultBinding
+                == .showPreviousRegisterBinDefault
         )
-        #expect(HotKeyBinding.showNextPutboardDefault.displayString == "⌘]")
-        #expect(HotKeyBinding.showPreviousPutboardDefault.displayString == "⌘[")
+        #expect(HotKeyBinding.showNextRegisterBinDefault.displayString == "⌘]")
+        #expect(HotKeyBinding.showPreviousRegisterBinDefault.displayString == "⌘[")
         #expect(
-            HotKeyBinding.showNextPutboardDefault.keyCode
+            HotKeyBinding.showNextRegisterBinDefault.keyCode
                 == UInt32(kVK_ANSI_RightBracket)
         )
         #expect(
-            HotKeyBinding.showPreviousPutboardDefault.keyCode
+            HotKeyBinding.showPreviousRegisterBinDefault.keyCode
                 == UInt32(kVK_ANSI_LeftBracket)
         )
 
         #expect(try store.hotKeyBinding(for: .activatePut) == .activatePutDefault)
         #expect(
-            try store.hotKeyBinding(for: .showNextPutboard)
-                == .showNextPutboardDefault
+            try store.hotKeyBinding(for: .showNextRegisterBin)
+                == .showNextRegisterBinDefault
         )
         let customBinding = HotKeyBinding(
             keyCode: UInt32(kVK_ANSI_N),
             modifiers: UInt32(cmdKey | optionKey)
         )
-        try store.setHotKeyBinding(customBinding, for: .showNextPutboard)
-        #expect(try store.hotKeyBinding(for: .showNextPutboard) == customBinding)
+        try store.setHotKeyBinding(customBinding, for: .showNextRegisterBin)
+        #expect(try store.hotKeyBinding(for: .showNextRegisterBin) == customBinding)
         #expect(
-            try store.setting(forKey: HotKeyAction.showNextPutboard.settingKey)
+            try store.setting(forKey: HotKeyAction.showNextRegisterBin.settingKey)
                 == customBinding.settingValue
         )
-        try store.setHotKeyBinding(nil, for: .showNextPutboard)
-        #expect(try store.hotKeyBinding(for: .showNextPutboard) == nil)
+        try store.setHotKeyBinding(nil, for: .showNextRegisterBin)
+        #expect(try store.hotKeyBinding(for: .showNextRegisterBin) == nil)
     }
 }

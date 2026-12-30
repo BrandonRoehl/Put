@@ -27,7 +27,7 @@ nonisolated final class BulkDeleteImageExportSpy: ImageExportMaintaining, @unche
 
 struct BulkDeleteTests {
     private let base = CaptureTestSupport.baseTime
-    private let historyID = PutboardIdentifiers.clipboardHistory
+    private let historyID = RegisterBinIdentifiers.clipboardHistory
 
     private func makeStore(
         imageExportMaintenance: (any ImageExportMaintaining)? = nil
@@ -35,7 +35,7 @@ struct BulkDeleteTests {
         let store = try StorageFixtures.makeStore(
             imageExportMaintenance: imageExportMaintenance
         )
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         return store
     }
 
@@ -48,7 +48,7 @@ struct BulkDeleteTests {
         let date = base.addingTimeInterval(offset)
         let register = RegisterSnapshot(
             id: UUID(),
-            putboardID: boardID,
+            registerBinID: boardID,
             kind: .text,
             text: text,
             isSyncEligible: true,
@@ -63,7 +63,7 @@ struct BulkDeleteTests {
     @Test func deleteRegistersDeletesAllExistingInOneSaveAndIgnoresMissingIDs() throws {
         let spy = BulkDeleteImageExportSpy()
         let store = try makeStore(imageExportMaintenance: spy)
-        let custom = try store.createPutboard(name: "Custom", color: .blue, at: base)
+        let custom = try store.createRegisterBin(name: "Custom", color: .blue, at: base)
         let first = try saveText("First", on: historyID, offset: 0, in: store)
         let second = try saveText("Second", on: historyID, offset: 1, in: store)
         let third = try saveText("Third", on: historyID, offset: 2, in: store)
@@ -81,7 +81,7 @@ struct BulkDeleteTests {
         #expect(try store.register(id: untouched.id) == untouched)
         #expect(try store.register(id: missingID) == nil)
         #expect(try store.clipboardHistoryRegisters().map(\.id) == [second.id])
-        #expect(try store.registers(onPutboard: custom.id).map(\.id) == [untouched.id])
+        #expect(try store.registers(onRegisterBin: custom.id).map(\.id) == [untouched.id])
 
         let persisted = try StorageFixtures.persistedRegisters(of: store)
         #expect(persisted == (try store.registers()))
@@ -125,6 +125,6 @@ struct BulkDeleteTests {
 
         #expect(try store.registers().isEmpty)
         #expect(try StorageFixtures.persistedRegisters(of: store).isEmpty)
-        #expect(try store.putboard(id: historyID) != nil)
+        #expect(try store.registerBin(id: historyID) != nil)
     }
 }

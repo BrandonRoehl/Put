@@ -63,8 +63,8 @@ struct ShortcutsSettingsModelTests {
         #expect(relaunched.bindings[.activatePut] == nil)
         #expect(relaunchedRegistrar.activeBindings[GlobalHotKeyID.activatePut] == nil)
         #expect(
-            relaunchedRegistrar.activeBindings[GlobalHotKeyID.showNextPutboard]
-                == .showNextPutboardDefault
+            relaunchedRegistrar.activeBindings[GlobalHotKeyID.showNextRegisterBin]
+                == .showNextRegisterBinDefault
         )
     }
 
@@ -86,7 +86,7 @@ struct ShortcutsSettingsModelTests {
         #expect(model.rows.first?.value == "⇧⌘V")
         #expect(
             model.hotKeyMessage
-                == ShortcutsPresentation.duplicateMessage(for: .showNextPutboard)
+                == ShortcutsPresentation.duplicateMessage(for: .showNextRegisterBin)
         )
         #expect(registrar.activeBindings[GlobalHotKeyID.activatePut] == .activatePutDefault)
         #expect(try store.hotKeyBinding(for: .activatePut) == .activatePutDefault)
@@ -116,7 +116,7 @@ struct ShortcutsSettingsModelTests {
             keyCode: UInt16(kVK_ANSI_N),
             modifierFlags: [.command, .option]
         )
-        model.clearBinding(for: .showNextPutboard)
+        model.clearBinding(for: .showNextRegisterBin)
         #expect(model.canRestoreDefaultBindings)
 
         model.restoreDefaultBindings()
@@ -138,24 +138,24 @@ struct ShortcutsSettingsModelTests {
             registrar: registrar,
             onHotKeyAction: { _ in }
         )
-        let originalNext = HotKeyBinding.showNextPutboardDefault
+        let originalNext = HotKeyBinding.showNextRegisterBinDefault
 
         model.beginRecording(for: .activatePut)
         model.handleRecordedKey(
             keyCode: UInt16(kVK_ANSI_N),
             modifierFlags: [.command, .option]
         )
-        model.clearBinding(for: .showNextPutboard)
+        model.clearBinding(for: .showNextRegisterBin)
         #expect(model.rows.first { $0.action == .activatePut }?.canRestoreDefault == true)
-        #expect(model.rows.first { $0.action == .showNextPutboard }?.canRestoreDefault == true)
-        #expect(model.rows.first { $0.action == .showPreviousPutboard }?.canRestoreDefault == false)
+        #expect(model.rows.first { $0.action == .showNextRegisterBin }?.canRestoreDefault == true)
+        #expect(model.rows.first { $0.action == .showPreviousRegisterBin }?.canRestoreDefault == false)
 
-        model.restoreDefaultBinding(for: .showNextPutboard)
+        model.restoreDefaultBinding(for: .showNextRegisterBin)
 
-        #expect(model.bindings[.showNextPutboard] == originalNext)
-        #expect(registrar.activeBindings[GlobalHotKeyID.showNextPutboard] == originalNext)
-        #expect(try store.hotKeyBinding(for: .showNextPutboard) == originalNext)
-        #expect(model.rows.first { $0.action == .showNextPutboard }?.canRestoreDefault == false)
+        #expect(model.bindings[.showNextRegisterBin] == originalNext)
+        #expect(registrar.activeBindings[GlobalHotKeyID.showNextRegisterBin] == originalNext)
+        #expect(try store.hotKeyBinding(for: .showNextRegisterBin) == originalNext)
+        #expect(model.rows.first { $0.action == .showNextRegisterBin }?.canRestoreDefault == false)
         #expect(model.rows.first { $0.action == .activatePut }?.canRestoreDefault == true)
         #expect(model.bindings[.activatePut] != .activatePutDefault)
 
@@ -177,7 +177,7 @@ struct ShortcutsSettingsModelTests {
 
         // Swap: move next off its default, activate takes it, then next takes
         // activate's default.
-        model.beginRecording(for: .showNextPutboard)
+        model.beginRecording(for: .showNextRegisterBin)
         model.handleRecordedKey(
             keyCode: UInt16(kVK_ANSI_N),
             modifierFlags: [.command, .option]
@@ -187,13 +187,13 @@ struct ShortcutsSettingsModelTests {
             keyCode: UInt16(kVK_ANSI_RightBracket),
             modifierFlags: [.command]
         )
-        model.beginRecording(for: .showNextPutboard)
+        model.beginRecording(for: .showNextRegisterBin)
         model.handleRecordedKey(
             keyCode: UInt16(kVK_ANSI_V),
             modifierFlags: [.command, .shift]
         )
-        #expect(model.bindings[.activatePut] == .showNextPutboardDefault)
-        #expect(model.bindings[.showNextPutboard] == .activatePutDefault)
+        #expect(model.bindings[.activatePut] == .showNextRegisterBinDefault)
+        #expect(model.bindings[.showNextRegisterBin] == .activatePutDefault)
 
         model.restoreDefaultBindings()
 
@@ -214,7 +214,7 @@ struct ShortcutsSettingsModelTests {
             registrar: registrar,
             onHotKeyAction: { _ in }
         )
-        model.beginRecording(for: .showNextPutboard)
+        model.beginRecording(for: .showNextRegisterBin)
         model.handleRecordedKey(
             keyCode: UInt16(kVK_ANSI_N),
             modifierFlags: [.command, .option]
@@ -224,23 +224,23 @@ struct ShortcutsSettingsModelTests {
             keyCode: UInt16(kVK_ANSI_RightBracket),
             modifierFlags: [.command]
         )
-        model.beginRecording(for: .showNextPutboard)
+        model.beginRecording(for: .showNextRegisterBin)
         model.handleRecordedKey(
             keyCode: UInt16(kVK_ANSI_V),
             modifierFlags: [.command, .shift]
         )
-        #expect(model.bindings[.showNextPutboard] == .activatePutDefault)
+        #expect(model.bindings[.showNextRegisterBin] == .activatePutDefault)
 
         model.restoreDefaultBinding(for: .activatePut)
 
         #expect(model.hotKeyMessage == nil)
         #expect(model.bindings[.activatePut] == .activatePutDefault)
-        #expect(model.bindings[.showNextPutboard] == nil)
+        #expect(model.bindings[.showNextRegisterBin] == nil)
         #expect(try store.hotKeyBinding(for: .activatePut) == .activatePutDefault)
-        #expect(try store.hotKeyBinding(for: .showNextPutboard) == nil)
+        #expect(try store.hotKeyBinding(for: .showNextRegisterBin) == nil)
         #expect(registrar.activeBindings[GlobalHotKeyID.activatePut] == .activatePutDefault)
-        #expect(registrar.activeBindings[GlobalHotKeyID.showNextPutboard] == nil)
-        #expect(model.rows.first { $0.action == .showNextPutboard }?.canRestoreDefault == true)
+        #expect(registrar.activeBindings[GlobalHotKeyID.showNextRegisterBin] == nil)
+        #expect(model.rows.first { $0.action == .showNextRegisterBin }?.canRestoreDefault == true)
     }
 
     @Test func restoreDefaultsReleasesBlockingDefaultHeldByAnotherRow() throws {
@@ -260,13 +260,13 @@ struct ShortcutsSettingsModelTests {
             keyCode: UInt16(kVK_ANSI_N),
             modifierFlags: [.command, .option]
         )
-        model.beginRecording(for: .showPreviousPutboard)
+        model.beginRecording(for: .showPreviousRegisterBin)
         model.handleRecordedKey(
             keyCode: UInt16(kVK_ANSI_V),
             modifierFlags: [.command, .shift]
         )
         #expect(model.bindings[.activatePut] == changed)
-        #expect(model.bindings[.showPreviousPutboard] == .activatePutDefault)
+        #expect(model.bindings[.showPreviousRegisterBin] == .activatePutDefault)
 
         model.restoreDefaultBindings()
 
@@ -328,23 +328,23 @@ struct ShortcutsSettingsModelTests {
             keyCode: UInt16(kVK_ANSI_N),
             modifierFlags: [.command, .option]
         )
-        model.beginRecording(for: .showNextPutboard)
+        model.beginRecording(for: .showNextRegisterBin)
         model.handleRecordedKey(
             keyCode: UInt16(kVK_ANSI_M),
             modifierFlags: [.command, .option]
         )
-        registrar.failingBindings.insert(.showNextPutboardDefault)
+        registrar.failingBindings.insert(.showNextRegisterBinDefault)
 
         model.restoreDefaultBindings()
 
         #expect(model.hotKeyMessage == ShortcutsPresentation.unavailableMessage)
         #expect(model.bindings[.activatePut] == changedActivate)
-        #expect(model.bindings[.showNextPutboard] == changedNext)
+        #expect(model.bindings[.showNextRegisterBin] == changedNext)
         #expect(model.canRestoreDefaultBindings)
         #expect(try store.hotKeyBinding(for: .activatePut) == changedActivate)
-        #expect(try store.hotKeyBinding(for: .showNextPutboard) == changedNext)
+        #expect(try store.hotKeyBinding(for: .showNextRegisterBin) == changedNext)
         #expect(registrar.activeBindings[GlobalHotKeyID.activatePut] == changedActivate)
-        #expect(registrar.activeBindings[GlobalHotKeyID.showNextPutboard] == changedNext)
+        #expect(registrar.activeBindings[GlobalHotKeyID.showNextRegisterBin] == changedNext)
     }
 
     @Test func systemRejectedBindingKeepsPreviousActiveAndPersisted() throws {
@@ -360,25 +360,25 @@ struct ShortcutsSettingsModelTests {
             registrar: registrar,
             onHotKeyAction: { _ in }
         )
-        model.beginRecording(for: .showPreviousPutboard)
+        model.beginRecording(for: .showPreviousRegisterBin)
         model.handleRecordedKey(
             keyCode: UInt16(kVK_ANSI_K),
             modifierFlags: [.command, .option]
         )
         #expect(model.recordingAction == nil)
         #expect(model.hotKeyMessage == ShortcutsPresentation.unavailableMessage)
-        #expect(model.bindings[.showPreviousPutboard] == .showPreviousPutboardDefault)
+        #expect(model.bindings[.showPreviousRegisterBin] == .showPreviousRegisterBinDefault)
         #expect(
-            model.displayValue(for: .showPreviousPutboard)
-                == HotKeyBinding.showPreviousPutboardDefault.displayString
+            model.displayValue(for: .showPreviousRegisterBin)
+                == HotKeyBinding.showPreviousRegisterBinDefault.displayString
         )
         #expect(
-            registrar.activeBindings[GlobalHotKeyID.showPreviousPutboard]
-                == .showPreviousPutboardDefault
+            registrar.activeBindings[GlobalHotKeyID.showPreviousRegisterBin]
+                == .showPreviousRegisterBinDefault
         )
         #expect(
-            try store.hotKeyBinding(for: .showPreviousPutboard)
-                == .showPreviousPutboardDefault
+            try store.hotKeyBinding(for: .showPreviousRegisterBin)
+                == .showPreviousRegisterBinDefault
         )
     }
 }

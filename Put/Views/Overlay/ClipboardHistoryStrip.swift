@@ -10,7 +10,7 @@ private final class StripMetricsBox {
     var value = StripScrollMetrics(offsetX: 0, viewportWidth: 0)
 }
 
-/// Horizontal strip of the active Putboard's visible Register cards.
+/// Horizontal strip of the active RegisterBin's visible Register cards.
 struct ClipboardHistoryStrip: View {
     let store: OverlayStore
 
@@ -133,7 +133,7 @@ struct ClipboardHistoryStrip: View {
             isFocused: store.isRegisterFocused(registerID),
             quickPasteBadge: store.quickPasteBadge(forRegisterID: registerID),
             plainTextModifierGlyph: store.activePlainTextGlyph,
-            putboardContext: store.putboardContext(forRegisterID: registerID),
+            registerBinContext: store.registerBinContext(forRegisterID: registerID),
             onLocate: { referenceIndex in
                 store.presentLocatePanel(
                     registerID: registerID,
@@ -194,7 +194,7 @@ struct ClipboardHistoryStrip: View {
         for registerID: UUID,
         source: RegisterSnapshot
     ) -> some View {
-        Menu("Move to Putboard") {
+        Menu("Move to Bin") {
             ForEach(store.contextMenuMoveDestinations(for: registerID, source: source), id: \.id) {
                 board in
                 Button(board.name) {

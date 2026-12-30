@@ -34,13 +34,13 @@ protocol MCPToolServicing: AnyObject {
 @MainActor
 final class PutMCPToolService: MCPToolServicing {
     private let store: any PutStore
-    private let access: any PutboardAccessProviding
+    private let access: any RegisterBinAccessProviding
     private let now: () -> Date
     private let onStoreMutated: () -> Void
 
     init(
         store: any PutStore,
-        access: any PutboardAccessProviding,
+        access: any RegisterBinAccessProviding,
         now: @escaping () -> Date = Date.init,
         onStoreMutated: @escaping () -> Void = {}
     ) {
@@ -52,11 +52,11 @@ final class PutMCPToolService: MCPToolServicing {
 
     var toolDefinitions: [MCPToolDefinition] {
         [
-            Self.listPutboardsDefinition,
+            Self.listRegisterBinsDefinition,
             Self.searchRegistersDefinition,
             Self.getRegisterDefinition,
             Self.listRecentRegistersDefinition,
-            Self.createPutboardDefinition,
+            Self.createRegisterBinDefinition,
             Self.moveRegisterDefinition,
         ]
     }
@@ -64,16 +64,16 @@ final class PutMCPToolService: MCPToolServicing {
     func callTool(name: String, arguments: [String: MCPJSONValue]) async throws -> MCPJSONValue {
         do {
             switch name {
-            case MCPToolNames.listPutboards:
-                return try listPutboards(arguments: arguments)
+            case MCPToolNames.listRegisterBins:
+                return try listRegisterBins(arguments: arguments)
             case MCPToolNames.searchRegisters:
                 return try await searchRegisters(arguments: arguments)
             case MCPToolNames.getRegister:
                 return try getRegister(arguments: arguments)
             case MCPToolNames.listRecentRegisters:
                 return try await listRecentRegisters(arguments: arguments)
-            case MCPToolNames.createPutboard:
-                return try createPutboard(arguments: arguments)
+            case MCPToolNames.createRegisterBin:
+                return try createRegisterBin(arguments: arguments)
             case MCPToolNames.moveRegister:
                 return try moveRegister(arguments: arguments)
             default:
@@ -86,14 +86,14 @@ final class PutMCPToolService: MCPToolServicing {
         }
     }
 
-    private func listPutboards(
+    private func listRegisterBins(
         arguments: [String: MCPJSONValue]
     ) throws -> MCPJSONValue {
         try rejectUnexpectedArguments(arguments, allowed: [])
         let boards = try accessibleBoards()
         let summaries = try boardSummaryMap(for: boards)
         let values = boards.compactMap { summaries[$0.id] }
-        return .object(["putboards": .array(values)])
+        return .object(["registerBins": .array(values)])
     }
 
     private func searchRegisters(
@@ -101,7 +101,7 @@ final class PutMCPToolService: MCPToolServicing {
     ) async throws -> MCPJSONValue {
         try rejectUnexpectedArguments(
             arguments,
-            allowed: ["query", "putboard_id", "kind", "limit"]
+            allowed: ["query", "register_bin_id", "kind", "limit"]
         )
         let query = try stringArgument("query", in: arguments) ?? ""
         return try await registerList(arguments, query: query)
@@ -116,14 +116,14 @@ final class PutMCPToolService: MCPToolServicing {
         }
         let boards = try accessibleBoards()
         guard let register = try store.register(id: id),
-            let boardID = register.putboardID,
+            let boardID = register.registerBinID,
             let board = boards.first(where: { $0.id == boardID })
         else {
             throw MCPToolServiceError.toolError("Register not found")
         }
-        let count = try store.registerCount(onPutboard: board.id)
-        let putboard = Self.putboardSummary(board, registerCount: count)
-        return Self.registerDetail(register, putboard: putboard)
+        let count = try store.registerCount(onRegisterBin: board.id)
+        let registerBin = Self.registerBinSummary(board, registerCount: count)
+        return Self.registerDetail(register, registerBin: registerBin)
     }
 
     private func listRecentRegisters(
@@ -131,21 +131,21 @@ final class PutMCPToolService: MCPToolServicing {
     ) async throws -> MCPJSONValue {
         try rejectUnexpectedArguments(
             arguments,
-            allowed: ["putboard_id", "kind", "limit"]
+            allowed: ["register_bin_id", "kind", "limit"]
         )
         return try await registerList(arguments, query: "")
     }
 
     private func registerList(_ arguments: [String: MCPJSONValue], query: String) async throws -> MCPJSONValue {
-        let requestedBoardID = try uuidArgument("putboard_id", in: arguments)
+        let requestedBoardID = try uuidArgument("register_bin_id", in: arguments)
         let kind = try kindArgument(in: arguments)
         let limit = try limitArgument(in: arguments)
 
         let boards = try accessibleBoards()
-        let targetBoards: [PutboardSnapshot]
+        let targetBoards: [RegisterBinSnapshot]
         if let requestedBoardID {
             guard let board = boards.first(where: { $0.id == requestedBoardID }) else {
-                throw MCPToolServiceError.toolError("Putboard not found")
+                throw MCPToolServiceError.toolError("Bin not found")
             }
             targetBoards = [board]
         } else {
@@ -157,35 +157,35 @@ final class PutMCPToolService: MCPToolServicing {
         )
         let registers = try await store.registerMatches(request)
         try Task.checkCancellation()
-        let owners = Set(registers.compactMap(\.putboardID))
+        let owners = Set(registers.compactMap(\.registerBinID))
         let current = try accessibleBoards().filter { boardIDs.contains($0.id) && owners.contains($0.id) }
         let boardSummaries = try boardSummaryMap(for: current)
         var results: [MCPJSONValue] = []
         results.reserveCapacity(registers.count)
         for register in registers {
-            guard let boardID = register.putboardID, let board = boardSummaries[boardID] else {
+            guard let boardID = register.registerBinID, let board = boardSummaries[boardID] else {
                 continue
             }
-            results.append(Self.registerSummary(register, putboard: board))
+            results.append(Self.registerSummary(register, registerBin: board))
         }
         return .object(["registers": .array(results)])
     }
 
-    private func createPutboard(
+    private func createRegisterBin(
         arguments: [String: MCPJSONValue]
     ) throws -> MCPJSONValue {
         try rejectUnexpectedArguments(arguments, allowed: ["name", "color"])
         let rawName = try requiredStringArgument("name", in: arguments)
-        guard let name = PutboardRules.normalizedName(rawName) else {
+        guard let name = RegisterBinRules.normalizedName(rawName) else {
             throw MCPToolServiceError.toolError("Name cannot be blank")
         }
         let color = try paletteArgument(in: arguments)
-        let board = try store.createPutboard(
+        let board = try store.createRegisterBin(
             name: name,
             color: color,
             at: now()
         )
-        let summary = Self.putboardSummary(board, registerCount: 0)
+        let summary = Self.registerBinSummary(board, registerCount: 0)
         noteStoreMutated()
         return summary
     }
@@ -195,30 +195,30 @@ final class PutMCPToolService: MCPToolServicing {
     ) throws -> MCPJSONValue {
         try rejectUnexpectedArguments(
             arguments,
-            allowed: ["register_id", "putboard_id"]
+            allowed: ["register_id", "register_bin_id"]
         )
         let registerID = try requiredUUIDArgument("register_id", in: arguments)
-        let destinationID = try requiredUUIDArgument("putboard_id", in: arguments)
+        let destinationID = try requiredUUIDArgument("register_bin_id", in: arguments)
 
         guard let register = try store.register(id: registerID),
-            let sourceBoardID = register.putboardID,
-            try access.isPutboardAccessible(sourceBoardID, in: store)
+            let sourceBoardID = register.registerBinID,
+            try access.isRegisterBinAccessible(sourceBoardID, in: store)
         else {
             throw MCPToolServiceError.toolError("Register not found")
         }
-        guard let destination = try store.putboard(id: destinationID),
-            try access.isPutboardAccessible(destinationID, in: store)
+        guard let destination = try store.registerBin(id: destinationID),
+            try access.isRegisterBinAccessible(destinationID, in: store)
         else {
-            throw MCPToolServiceError.toolError("Putboard not found")
+            throw MCPToolServiceError.toolError("Bin not found")
         }
 
         // Compute the post-move destination count before mutating so no read
         // after a committed move can turn success into an error.
-        let destinationCountBefore = try store.registerCount(onPutboard: destinationID)
+        let destinationCountBefore = try store.registerCount(onRegisterBin: destinationID)
         let destinationCountAfter: Int
         if sourceBoardID == destinationID {
             destinationCountAfter = destinationCountBefore
-        } else if destinationID == PutboardIdentifiers.clipboardHistory {
+        } else if destinationID == RegisterBinIdentifiers.clipboardHistory {
             let capacity = max(0, try store.historyCapacity())
             destinationCountAfter = min(destinationCountBefore + 1, capacity)
         } else {
@@ -231,7 +231,7 @@ final class PutMCPToolService: MCPToolServicing {
             guard
                 let snapshot = try store.moveRegister(
                     id: registerID,
-                    toPutboard: destinationID,
+                    toRegisterBin: destinationID,
                     at: moveDate
                 )
             else {
@@ -241,11 +241,11 @@ final class PutMCPToolService: MCPToolServicing {
         } catch let error as PutStoreError {
             throw mapStoreError(error)
         }
-        let boardSummary = Self.putboardSummary(
+        let boardSummary = Self.registerBinSummary(
             destination,
             registerCount: destinationCountAfter
         )
-        let summary = Self.registerSummary(moved, putboard: boardSummary)
+        let summary = Self.registerSummary(moved, registerBin: boardSummary)
         noteStoreMutated()
         return summary
     }
@@ -254,25 +254,25 @@ final class PutMCPToolService: MCPToolServicing {
         switch error {
         case .registerNotFound:
             return .toolError("Register not found")
-        case .putboardNotFound:
-            return .toolError("Putboard not found")
+        case .registerBinNotFound:
+            return .toolError("Bin not found")
         case .invalidHistoryCapacity:
             return .toolError("Storage failure")
         }
     }
 
-    private func accessibleBoards() throws -> [PutboardSnapshot] {
-        let boards = try access.accessiblePutboards(in: store)
+    private func accessibleBoards() throws -> [RegisterBinSnapshot] {
+        let boards = try access.accessibleRegisterBins(in: store)
         return boards.sorted { StorageSnapshotSorting.boards($0, $1) }
     }
 
     private func boardSummaryMap(
-        for boards: [PutboardSnapshot]
+        for boards: [RegisterBinSnapshot]
     ) throws -> [UUID: MCPJSONValue] {
         var summaries: [UUID: MCPJSONValue] = [:]
         for board in boards {
-            let count = try store.registerCount(onPutboard: board.id)
-            summaries[board.id] = Self.putboardSummary(board, registerCount: count)
+            let count = try store.registerCount(onRegisterBin: board.id)
+            summaries[board.id] = Self.registerBinSummary(board, registerCount: count)
         }
         return summaries
     }
@@ -336,9 +336,9 @@ final class PutMCPToolService: MCPToolServicing {
 
     private func paletteArgument(
         in arguments: [String: MCPJSONValue]
-    ) throws -> PutboardPalette {
-        guard let value = arguments["color"] else { return PutboardRules.defaultColor }
-        guard let string = value.stringValue, let color = PutboardPalette(rawValue: string)
+    ) throws -> RegisterBinPalette {
+        guard let value = arguments["color"] else { return RegisterBinRules.defaultColor }
+        guard let string = value.stringValue, let color = RegisterBinPalette(rawValue: string)
         else {
             throw MCPToolServiceError.invalidParams(
                 "color must be one of: \(Self.paletteValues)"
@@ -348,7 +348,7 @@ final class PutMCPToolService: MCPToolServicing {
     }
 
     private static var paletteValues: String {
-        PutboardPalette.allCases.map(\.rawValue).joined(separator: ", ")
+        RegisterBinPalette.allCases.map(\.rawValue).joined(separator: ", ")
     }
 
     private func kindArgument(
@@ -380,8 +380,8 @@ final class PutMCPToolService: MCPToolServicing {
         return limit
     }
 
-    static func putboardSummary(
-        _ board: PutboardSnapshot,
+    static func registerBinSummary(
+        _ board: RegisterBinSnapshot,
         registerCount: Int
     ) -> MCPJSONValue {
         .object([
@@ -395,7 +395,7 @@ final class PutMCPToolService: MCPToolServicing {
 
     static func registerSummary(
         _ register: RegisterSnapshot,
-        putboard: MCPJSONValue
+        registerBin: MCPJSONValue
     ) -> MCPJSONValue {
         let fullText = plainText(for: register)
         let characterCount = fullText.count
@@ -410,7 +410,7 @@ final class PutMCPToolService: MCPToolServicing {
                 "bundle_id": .stringOrNull(register.sourceAppBundleID),
                 "name": .stringOrNull(register.sourceAppName),
             ]),
-            "putboard": putboard,
+            "registerBin": registerBin,
             "capture_time": iso8601(register.captureTime),
             "entry_time": iso8601(register.entryTime),
         ])
@@ -418,7 +418,7 @@ final class PutMCPToolService: MCPToolServicing {
 
     static func registerDetail(
         _ register: RegisterSnapshot,
-        putboard: MCPJSONValue
+        registerBin: MCPJSONValue
     ) -> MCPJSONValue {
         let snapshot = register.capturedSnapshot
         let text = plainText(for: register, snapshot: snapshot)
@@ -450,7 +450,7 @@ final class PutMCPToolService: MCPToolServicing {
                 "bundle_id": .stringOrNull(register.sourceAppBundleID),
                 "name": .stringOrNull(register.sourceAppName),
             ]),
-            "putboard": putboard,
+            "registerBin": registerBin,
             "capture_time": iso8601(register.captureTime),
             "entry_time": iso8601(register.entryTime),
             "is_local_only": .bool(isLocalOnly),
@@ -521,9 +521,9 @@ final class PutMCPToolService: MCPToolServicing {
         return .string(formatter.string(from: date))
     }
 
-    private static let listPutboardsDefinition = MCPToolDefinition(
-        name: MCPToolNames.listPutboards,
-        description: "List accessible Putboards in Putboard order with Register counts.",
+    private static let listRegisterBinsDefinition = MCPToolDefinition(
+        name: MCPToolNames.listRegisterBins,
+        description: "List accessible Bins in Bin order with Register counts.",
         inputSchema: .object([
             "type": .string("object"),
             "properties": .object([:]),
@@ -532,19 +532,19 @@ final class PutMCPToolService: MCPToolServicing {
         outputSchema: .object([
             "type": .string("object"),
             "properties": .object([
-                "putboards": .object([
+                "registerBins": .object([
                     "type": .string("array"),
-                    "items": PutMCPToolService.putboardSummarySchema(),
+                    "items": PutMCPToolService.registerBinSummarySchema(),
                 ])
             ]),
-            "required": .array([.string("putboards")]),
+            "required": .array([.string("registerBins")]),
         ])
     )
 
     private static let searchRegistersDefinition = MCPToolDefinition(
         name: MCPToolNames.searchRegisters,
         description:
-            "Search accessible Registers across Putboards using Put's searchable-text rules. "
+            "Search accessible Registers across Bins using Put's searchable-text rules. "
             + "Returns summaries newest-entered first and never returns image or file bytes.",
         inputSchema: .object([
             "type": .string("object"),
@@ -556,10 +556,10 @@ final class PutMCPToolService: MCPToolServicing {
                     ),
                     "default": .string(""),
                 ]),
-                "putboard_id": .object([
+                "register_bin_id": .object([
                     "type": .string("string"),
                     "format": .string("uuid"),
-                    "description": .string("Optional accessible Putboard UUID filter."),
+                    "description": .string("Optional accessible Bin UUID filter."),
                 ]),
                 "kind": .object([
                     "type": .string("string"),
@@ -626,7 +626,7 @@ final class PutMCPToolService: MCPToolServicing {
                     ]),
                     "required": .array([.string("bundle_id"), .string("name")]),
                 ]),
-                "putboard": PutMCPToolService.putboardSummarySchema(),
+                "registerBin": PutMCPToolService.registerBinSummarySchema(),
                 "capture_time": .object([
                     "type": .array([.string("string"), .string("null")])
                 ]),
@@ -639,7 +639,7 @@ final class PutMCPToolService: MCPToolServicing {
             ]),
             "required": .array([
                 .string("id"), .string("kind"), .string("text"), .string("urls"),
-                .string("file_names"), .string("source_app"), .string("putboard"),
+                .string("file_names"), .string("source_app"), .string("registerBin"),
                 .string("capture_time"), .string("entry_time"), .string("is_local_only"),
                 .string("has_image_data"), .string("has_file_data"),
             ]),
@@ -649,15 +649,15 @@ final class PutMCPToolService: MCPToolServicing {
     private static let listRecentRegistersDefinition = MCPToolDefinition(
         name: MCPToolNames.listRecentRegisters,
         description:
-            "List accessible Registers newest-entered first with optional Putboard, kind, "
+            "List accessible Registers newest-entered first with optional Bin, kind, "
             + "and limit filters. Never returns image or file bytes.",
         inputSchema: .object([
             "type": .string("object"),
             "properties": .object([
-                "putboard_id": .object([
+                "register_bin_id": .object([
                     "type": .string("string"),
                     "format": .string("uuid"),
-                    "description": .string("Optional accessible Putboard UUID filter."),
+                    "description": .string("Optional accessible Bin UUID filter."),
                 ]),
                 "kind": .object([
                     "type": .string("string"),
@@ -677,40 +677,40 @@ final class PutMCPToolService: MCPToolServicing {
         outputSchema: PutMCPToolService.registerListOutputSchema()
     )
 
-    private static let createPutboardDefinition = MCPToolDefinition(
-        name: MCPToolNames.createPutboard,
+    private static let createRegisterBinDefinition = MCPToolDefinition(
+        name: MCPToolNames.createRegisterBin,
         description:
-            "Create a custom Putboard with a trimmed nonblank name and optional palette color. "
-            + "Returns the Putboard summary and refreshes the overlay and Sync projection.",
+            "Create a custom Bin with a trimmed nonblank name and optional palette color. "
+            + "Returns the Bin summary and refreshes the overlay and Sync projection.",
         inputSchema: .object([
             "type": .string("object"),
             "properties": .object([
                 "name": .object([
                     "type": .string("string"),
                     "description": .string(
-                        "Putboard name; surrounding whitespace is trimmed and blank is rejected."
+                        "Bin name; surrounding whitespace is trimmed and blank is rejected."
                     ),
                 ]),
                 "color": .object([
                     "type": .string("string"),
                     "enum": .array(
-                        PutboardPalette.allCases.map { .string($0.rawValue) }
+                        RegisterBinPalette.allCases.map { .string($0.rawValue) }
                     ),
-                    "default": .string(PutboardRules.defaultColor.rawValue),
+                    "default": .string(RegisterBinRules.defaultColor.rawValue),
                     "description": .string("Optional palette color; defaults to gray."),
                 ]),
             ]),
             "required": .array([.string("name")]),
             "additionalProperties": .bool(false),
         ]),
-        outputSchema: PutMCPToolService.putboardSummarySchema()
+        outputSchema: PutMCPToolService.registerBinSummarySchema()
     )
 
     private static let moveRegisterDefinition = MCPToolDefinition(
         name: MCPToolNames.moveRegister,
         description:
-            "Move an accessible Register to an accessible Putboard. Entry time refreshes, "
-            + "capture time is preserved, and moving to the current Putboard is idempotent. "
+            "Move an accessible Register to an accessible Bin. Entry time refreshes, "
+            + "capture time is preserved, and moving to the current Bin is idempotent. "
             + "Returns the updated Register summary and refreshes the overlay and Sync projection.",
         inputSchema: .object([
             "type": .string("object"),
@@ -720,19 +720,19 @@ final class PutMCPToolService: MCPToolServicing {
                     "format": .string("uuid"),
                     "description": .string("UUID of the accessible Register to move."),
                 ]),
-                "putboard_id": .object([
+                "register_bin_id": .object([
                     "type": .string("string"),
                     "format": .string("uuid"),
-                    "description": .string("UUID of the accessible destination Putboard."),
+                    "description": .string("UUID of the accessible destination Bin."),
                 ]),
             ]),
-            "required": .array([.string("register_id"), .string("putboard_id")]),
+            "required": .array([.string("register_id"), .string("register_bin_id")]),
             "additionalProperties": .bool(false),
         ]),
         outputSchema: PutMCPToolService.registerSummarySchema()
     )
 
-    private static func putboardSummarySchema() -> MCPJSONValue {
+    private static func registerBinSummarySchema() -> MCPJSONValue {
         .object([
             "type": .string("object"),
             "properties": .object([
@@ -774,7 +774,7 @@ final class PutMCPToolService: MCPToolServicing {
                         ]),
                     ]),
                 ]),
-                "putboard": putboardSummarySchema(),
+                "registerBin": registerBinSummarySchema(),
                 "capture_time": .object([
                     "type": .array([.string("string"), .string("null")])
                 ]),
@@ -785,7 +785,7 @@ final class PutMCPToolService: MCPToolServicing {
             "required": .array([
                 .string("id"), .string("kind"), .string("text_preview"),
                 .string("text_truncated"), .string("character_count"),
-                .string("source_app"), .string("putboard"),
+                .string("source_app"), .string("registerBin"),
                 .string("capture_time"), .string("entry_time"),
             ]),
         ])

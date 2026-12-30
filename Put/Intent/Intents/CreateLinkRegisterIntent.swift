@@ -1,11 +1,11 @@
 import AppIntents
 import Foundation
 
-/// Creates a new link Register from an absolute URL in a chosen Putboard or Clipboard History.
+/// Creates a new link Register from an absolute URL in a chosen RegisterBin or Clipboard History.
 nonisolated struct CreateLinkRegisterIntent: AppIntent {
     static let title: LocalizedStringResource = "Create Link Register"
     static let description = IntentDescription(
-        "Creates a link Register from an absolute URL in a Putboard or Clipboard History.",
+        "Creates a link Register from an absolute URL in a Bin or Clipboard History.",
         categoryName: "Registers",
         searchKeywords: ["Put", "Register", "create", "link", "URL", "clipboard"],
         resultValueName: "Register"
@@ -13,10 +13,10 @@ nonisolated struct CreateLinkRegisterIntent: AppIntent {
 
     static var parameterSummary: some ParameterSummary {
         When(
-            \.$putboard,
+            \.$registerBin,
             .hasAnyValue,
             {
-                Summary("Create Link Register from \(\.$url) in \(\.$putboard)")
+                Summary("Create Link Register from \(\.$url) in \(\.$registerBin)")
             },
             otherwise: {
                 Summary("Create Link Register from \(\.$url)")
@@ -27,16 +27,16 @@ nonisolated struct CreateLinkRegisterIntent: AppIntent {
     @Parameter(title: "URL")
     var url: URL
 
-    @Parameter(title: "Putboard")
-    var putboard: PutboardEntity?
+    @Parameter(title: "Bin")
+    var registerBin: RegisterBinEntity?
 
     func perform() async throws -> some IntentResult & ReturnsValue<RegisterEntity> {
         let url = url
-        let putboard = putboard
+        let registerBin = registerBin
         let entity = try await MainActor.run {
             try Self.resolve(
                 url: url,
-                putboard: putboard,
+                registerBin: registerBin,
                 services: PutAppServices.shared
             )
         }
@@ -47,18 +47,18 @@ nonisolated struct CreateLinkRegisterIntent: AppIntent {
     @MainActor
     static func resolve(
         url: URL,
-        putboard: PutboardEntity?,
+        registerBin: RegisterBinEntity?,
         services: PutAppServices
     ) throws -> RegisterEntity {
         let service = try services.preparedIntentService()
         let register = try service.createLinkRegister(
             url: url,
-            putboardID: putboard?.id
+            registerBinID: registerBin?.id
         )
-        guard let ownerID = register.putboardID else {
+        guard let ownerID = register.registerBinID else {
             throw PutIntentError.storageFailure
         }
-        let board = try service.accessiblePutboard(id: ownerID)
-        return RegisterEntity(register: register, putboard: board)
+        let board = try service.accessibleRegisterBin(id: ownerID)
+        return RegisterEntity(register: register, registerBin: board)
     }
 }

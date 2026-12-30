@@ -1,11 +1,11 @@
 import AppIntents
 import Foundation
 
-/// Stable App Entity representation of a Putboard. Locked Putboards never come
-/// from the shared accessible-Putboard seam, so they cannot be selected here.
-nonisolated struct PutboardEntity: AppEntity {
-    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Putboard")
-    static let defaultQuery = PutboardEntityQuery()
+/// Stable App Entity representation of a RegisterBin. Locked RegisterBins never come
+/// from the shared accessible-RegisterBin seam, so they cannot be selected here.
+nonisolated struct RegisterBinEntity: AppEntity {
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Bin")
+    static let defaultQuery = RegisterBinEntityQuery()
 
     let id: UUID
 
@@ -18,7 +18,7 @@ nonisolated struct PutboardEntity: AppEntity {
     @Property(title: "Clipboard History")
     var isClipboardHistory: Bool
 
-    init(snapshot: PutboardSnapshot) {
+    init(snapshot: RegisterBinSnapshot) {
         self.id = snapshot.id
         self.name = snapshot.name
         self.colorName = snapshot.color.rawValue
@@ -26,15 +26,15 @@ nonisolated struct PutboardEntity: AppEntity {
     }
 
     var colorDisplayName: String {
-        PutboardPalette(rawValue: colorName)?.displayName ?? "Gray"
+        RegisterBinPalette(rawValue: colorName)?.displayName ?? "Gray"
     }
 
     var displayRepresentation: DisplayRepresentation {
         DisplayRepresentation(
             title: "\(name)",
             subtitle: isClipboardHistory
-                ? "Built-in Putboard"
-                : "\(colorDisplayName) Putboard",
+                ? "Built-in Bin"
+                : "\(colorDisplayName) Bin",
             image: .init(
                 systemName: isClipboardHistory ? "clock.arrow.circlepath" : "clipboard.fill"
             )
@@ -42,9 +42,9 @@ nonisolated struct PutboardEntity: AppEntity {
     }
 }
 
-/// Resolves and lists accessible Putboards in Putboard order. Id resolution keeps
-/// Putboard order; string matching is case- and diacritic-insensitive substring.
-nonisolated struct PutboardEntityQuery: EntityStringQuery {
+/// Resolves and lists accessible RegisterBins in RegisterBin order. Id resolution keeps
+/// RegisterBin order; string matching is case- and diacritic-insensitive substring.
+nonisolated struct RegisterBinEntityQuery: EntityStringQuery {
     private let services: PutAppServices?
 
     nonisolated init() {
@@ -55,33 +55,33 @@ nonisolated struct PutboardEntityQuery: EntityStringQuery {
         self.services = services
     }
 
-    func entities(for identifiers: [UUID]) async throws -> [PutboardEntity] {
+    func entities(for identifiers: [UUID]) async throws -> [RegisterBinEntity] {
         let injected = services
         return try await MainActor.run {
             let service = try Self.preparedService(injected)
             let identifiers = Set(identifiers)
-            return try service.accessiblePutboards()
+            return try service.accessibleRegisterBins()
                 .filter { identifiers.contains($0.id) }
-                .map(PutboardEntity.init(snapshot:))
+                .map(RegisterBinEntity.init(snapshot:))
         }
     }
 
-    func entities(matching string: String) async throws -> [PutboardEntity] {
+    func entities(matching string: String) async throws -> [RegisterBinEntity] {
         let injected = services
         return try await MainActor.run {
             let service = try Self.preparedService(injected)
             let query = string.trimmingCharacters(in: .whitespacesAndNewlines)
-            return try service.accessiblePutboards()
+            return try service.accessibleRegisterBins()
                 .filter { query.isEmpty || $0.name.localizedStandardContains(query) }
-                .map(PutboardEntity.init(snapshot:))
+                .map(RegisterBinEntity.init(snapshot:))
         }
     }
 
-    func suggestedEntities() async throws -> [PutboardEntity] {
+    func suggestedEntities() async throws -> [RegisterBinEntity] {
         let injected = services
         return try await MainActor.run {
             let service = try Self.preparedService(injected)
-            return try service.accessiblePutboards().map(PutboardEntity.init(snapshot:))
+            return try service.accessibleRegisterBins().map(RegisterBinEntity.init(snapshot:))
         }
     }
 

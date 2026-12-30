@@ -230,7 +230,7 @@ struct SnapshotFidelityTests {
         #expect(payload.count > snapshot.representationByteCount)
         let register = RegisterSnapshot(
             id: UUID(),
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: .text,
             text: "kept",
             sourceAppBundleID: "com.apple.Safari",

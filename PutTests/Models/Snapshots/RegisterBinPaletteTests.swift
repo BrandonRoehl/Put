@@ -6,25 +6,25 @@ import Testing
 
 @testable import Put
 
-struct PutboardPaletteTests {
+struct RegisterBinPaletteTests {
     @Test func paletteUsesSemanticNamesAndSystemColors() {
         #expect(
-            PutboardPalette.allCases.map(\.rawValue)
+            RegisterBinPalette.allCases.map(\.rawValue)
                 == ["red", "orange", "yellow", "green", "blue", "purple", "pink", "gray"]
         )
         #expect(
-            PutboardPalette.allCases.map(\.displayName)
+            RegisterBinPalette.allCases.map(\.displayName)
                 == ["Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Pink", "Gray"]
         )
-        #expect(PutboardPalette.red.color == Color.red)
-        #expect(PutboardPalette.orange.color == Color.orange)
-        #expect(PutboardPalette.yellow.color == Color.yellow)
-        #expect(PutboardPalette.green.color == Color.green)
-        #expect(PutboardPalette.blue.color == Color.blue)
-        #expect(PutboardPalette.purple.color == Color.purple)
-        #expect(PutboardPalette.pink.color == Color.pink)
-        #expect(PutboardPalette.gray.color == Color.gray)
-        #expect(PutboardPalette(rawValue: "#E5484D") == nil)
+        #expect(RegisterBinPalette.red.color == Color.red)
+        #expect(RegisterBinPalette.orange.color == Color.orange)
+        #expect(RegisterBinPalette.yellow.color == Color.yellow)
+        #expect(RegisterBinPalette.green.color == Color.green)
+        #expect(RegisterBinPalette.blue.color == Color.blue)
+        #expect(RegisterBinPalette.purple.color == Color.purple)
+        #expect(RegisterBinPalette.pink.color == Color.pink)
+        #expect(RegisterBinPalette.gray.color == Color.gray)
+        #expect(RegisterBinPalette(rawValue: "#E5484D") == nil)
     }
 
     @Test func cardColorsHaveLightAndDarkVariants() {

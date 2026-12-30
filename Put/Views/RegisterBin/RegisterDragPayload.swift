@@ -32,7 +32,7 @@ nonisolated struct RegisterDragProvider: Sendable {
     }
 }
 
-/// Register card drag payload: keeps the internal Put payload for Putboard tab drops
+/// Register card drag payload: keeps the internal Put payload for RegisterBin tab drops
 /// while exposing exported image files as `public.file-url` file representations.
 nonisolated struct RegisterDragPayload: Transferable, Sendable {
     let register: RegisterSnapshot

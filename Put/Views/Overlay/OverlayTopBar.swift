@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// Overlay top bar: search, Putboard tabs with `+`, and ellipsis menu on the right.
+/// Overlay top bar: search, RegisterBin tabs with `+`, and ellipsis menu on the right.
 struct OverlayTopBar: View {
     let store: OverlayStore
     let onShowMenu: () -> Void
 
-    @State private var pendingDeletion: PutboardSnapshot?
+    @State private var pendingDeletion: RegisterBinSnapshot?
     @State private var searchQuery = ""
     @State private var isFilterPopoverPresented = false
     @FocusState private var isSearchFocused: Bool
@@ -13,7 +13,7 @@ struct OverlayTopBar: View {
 
     var body: some View {
         ZStack {
-            PutboardTabStrip(store: store, leading: searchControls) { board in
+            RegisterBinTabStrip(store: store, leading: searchControls) { board in
                 pendingDeletion = board
             }
             .padding(.horizontal, 36)
@@ -27,7 +27,7 @@ struct OverlayTopBar: View {
         .frame(height: OverlayLayout.topBarHeight)
         .padding(.horizontal, 14)
         .alert(
-            pendingDeletion.map { "Delete \"\($0.name)\"?" } ?? "Delete Putboard?",
+            pendingDeletion.map { "Delete \"\($0.name)\"?" } ?? "Delete Bin?",
             isPresented: Binding(
                 get: { pendingDeletion != nil },
                 set: { presented in
@@ -38,7 +38,7 @@ struct OverlayTopBar: View {
         ) { board in
             Button("Delete", role: .destructive) {
                 pendingDeletion = nil
-                try? store.deletePutboard(id: board.id)
+                try? store.deleteRegisterBin(id: board.id)
             }
             Button("Cancel", role: .cancel) {
                 pendingDeletion = nil
@@ -132,7 +132,7 @@ struct OverlayTopBar: View {
         .accessibilityValue(
             store.hasActiveSearchFilters
                 ? store.searchFilterAccessibilitySummary
-                : "Active Putboard only"
+                : "Active Bin only"
         )
         .help("Search filters")
         .popover(

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The fixed Putboard palette. Raw values are the persisted color names.
-enum PutboardPalette: String, CaseIterable, Sendable {
+/// The fixed RegisterBin palette. Raw values are the persisted color names.
+enum RegisterBinPalette: String, CaseIterable, Sendable {
     case red
     case orange
     case yellow
@@ -43,9 +43,9 @@ enum PutboardPalette: String, CaseIterable, Sendable {
 }
 
 /// Naming and color rules shared by the store, overlay, and menus.
-enum PutboardRules {
-    static let defaultName = "New Putboard"
-    static let defaultColor: PutboardPalette = .gray
+enum RegisterBinRules {
+    static let defaultName = "New Bin"
+    static let defaultColor: RegisterBinPalette = .gray
 
     static func normalizedName(_ raw: String) -> String? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -53,29 +53,29 @@ enum PutboardRules {
     }
 }
 
-extension PutboardSnapshot {
-    var color: PutboardPalette {
-        guard let colorName, let palette = PutboardPalette(rawValue: colorName) else {
+extension RegisterBinSnapshot {
+    var color: RegisterBinPalette {
+        guard let colorName, let palette = RegisterBinPalette(rawValue: colorName) else {
             return .gray
         }
         return palette
     }
 
     var isCustom: Bool {
-        !isClipboardHistory && id != PutboardIdentifiers.clipboardHistory
+        !isClipboardHistory && id != RegisterBinIdentifiers.clipboardHistory
     }
 }
 
-/// Empty overlay state for the active Putboard.
-enum PutboardEmptyState: Equatable, Sendable {
+/// Empty overlay state for the active RegisterBin.
+enum RegisterBinEmptyState: Equatable, Sendable {
     case clipboardHistory
-    case customPutboard
+    case customRegisterBin
     case noSearchResults
 
     var symbolName: String {
         switch self {
         case .clipboardHistory: "document.on.clipboard.fill"
-        case .customPutboard: "square.stack.fill"
+        case .customRegisterBin: "square.stack.fill"
         case .noSearchResults: "magnifyingglass"
         }
     }
@@ -83,7 +83,7 @@ enum PutboardEmptyState: Equatable, Sendable {
     var message: String {
         switch self {
         case .clipboardHistory: "Copy something and it will appear here."
-        case .customPutboard: "Move Registers here to keep them."
+        case .customRegisterBin: "Move Registers here to keep them."
         case .noSearchResults: "No matching Registers."
         }
     }

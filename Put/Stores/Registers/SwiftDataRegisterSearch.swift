@@ -36,15 +36,15 @@ actor SwiftDataRegisterSearch {
     }
 
     func summaries(
-        onPutboards ids: [UUID], matching query: String,
+        onRegisterBins ids: [UUID], matching query: String,
         filters: SearchFilters? = nil, now: Date = Date(), calendar: Calendar = .current,
         cachedActive: [RegisterSummary]? = nil
     ) async throws -> RegisterSummaryList {
-        let putboardIDs = deduplicatedPutboardIDs(ids)
-        guard !putboardIDs.isEmpty else { return RegisterSummaryList(active: [], visible: []) }
+        let registerBinIDs = deduplicatedRegisterBinIDs(ids)
+        guard !registerBinIDs.isEmpty else { return RegisterSummaryList(active: [], visible: []) }
         try await prepare(query)
         let active = try cachedActive ?? fetchOrderedSummaries(
-            onPutboards: putboardIDs,
+            onRegisterBins: registerBinIDs,
             purpose: .summaries(query: query),
             matching: nil
         )
@@ -52,12 +52,12 @@ actor SwiftDataRegisterSearch {
             return RegisterSummaryList(active: active, visible: active)
         }
         try Task.checkCancellation()
-        // Matching runs as one storage predicate over the selected Putboards,
+        // Matching runs as one storage predicate over the selected RegisterBins,
         // the single derived searchable-text projection, and active filter
         // groups; only lightweight identities return, never full searchable
         // text or payloads.
         let visible = try fetchOrderedSummaries(
-            onPutboards: putboardIDs,
+            onRegisterBins: registerBinIDs,
             purpose: .summaries(query: query),
             matching: query,
             filters: filters,
@@ -69,14 +69,14 @@ actor SwiftDataRegisterSearch {
     }
 
     func sourceApps(
-        onPutboards putboardIDs: [UUID]
+        onRegisterBins registerBinIDs: [UUID]
     ) async throws -> [SearchSourceAppOption] {
         try Task.checkCancellation()
-        let boards = deduplicatedPutboardIDs(putboardIDs)
+        let boards = deduplicatedRegisterBinIDs(registerBinIDs)
         guard !boards.isEmpty else { return [] }
-        let optionalPutboardIDs: [UUID?] = boards.map(Optional.some)
+        let optionalRegisterBinIDs: [UUID?] = boards.map(Optional.some)
         let predicate = #Predicate<Register> { register in
-            optionalPutboardIDs.contains(register.putboardID)
+            optionalRegisterBinIDs.contains(register.registerBinID)
         }
         let context = ModelContext(container)
         var descriptor = FetchDescriptor<Register>(predicate: predicate)
@@ -106,13 +106,13 @@ actor SwiftDataRegisterSearch {
         return SearchSourceAppOption.sorted(namesByID)
     }
 
-    private func deduplicatedPutboardIDs(_ ids: [UUID]) -> [UUID] {
+    private func deduplicatedRegisterBinIDs(_ ids: [UUID]) -> [UUID] {
         var seen = Set<UUID>()
         return ids.filter { seen.insert($0).inserted }
     }
 
     private func fetchOrderedSummaries(
-        onPutboards putboardIDs: [UUID],
+        onRegisterBins registerBinIDs: [UUID],
         purpose: RegisterFetchPurpose,
         matching query: String?,
         filters: SearchFilters? = nil,
@@ -120,8 +120,8 @@ actor SwiftDataRegisterSearch {
         calendar: Calendar = .current
     ) throws -> [RegisterSummary] {
         try Task.checkCancellation()
-        let predicate = summaryPredicate(onPutboards: putboardIDs, matching: query)
-        let isMultiPutboard = putboardIDs.count > 1
+        let predicate = summaryPredicate(onRegisterBins: registerBinIDs, matching: query)
+        let isMultiRegisterBin = registerBinIDs.count > 1
         let activeFilters = filters.flatMap { $0.hasAdditionalFilters ? $0 : nil }
         // A fresh context prevents a partial summary fetch from sharing
         // registered model state with the storage predicate fetch.
@@ -129,9 +129,9 @@ actor SwiftDataRegisterSearch {
         var descriptor = FetchDescriptor<Register>(predicate: predicate)
         var fetchProperties: [PartialKeyPath<Register>] = [\.id, \.entryTime]
         var properties = ["id", "entryTime"]
-        if isMultiPutboard {
-            fetchProperties.append(\.putboardID)
-            properties.append("putboardID")
+        if isMultiRegisterBin {
+            fetchProperties.append(\.registerBinID)
+            properties.append("registerBinID")
         }
         if activeFilters != nil {
             fetchProperties.append(contentsOf: [
@@ -152,9 +152,9 @@ actor SwiftDataRegisterSearch {
             )
         )
         try Task.checkCancellation()
-        var rows: [(id: UUID, entryTime: Date?, putboardID: UUID?)] = []
+        var rows: [(id: UUID, entryTime: Date?, registerBinID: UUID?)] = []
         rows.reserveCapacity(models.count)
-        let singlePutboardID = putboardIDs.first
+        let singleRegisterBinID = registerBinIDs.first
         for (index, model) in models.enumerated() {
             if index % 64 == 0 {
                 try Task.checkCancellation()
@@ -177,22 +177,22 @@ actor SwiftDataRegisterSearch {
                 (
                     model.id,
                     model.entryTime,
-                    isMultiPutboard ? model.putboardID : singlePutboardID
+                    isMultiRegisterBin ? model.registerBinID : singleRegisterBinID
                 )
             )
         }
         try Task.checkCancellation()
-        if isMultiPutboard {
-            let putboardOrder = Dictionary(
-                uniqueKeysWithValues: putboardIDs.enumerated().map { ($1, $0) }
+        if isMultiRegisterBin {
+            let registerBinOrder = Dictionary(
+                uniqueKeysWithValues: registerBinIDs.enumerated().map { ($1, $0) }
             )
             rows.sort { lhs, rhs in
-                StorageSnapshotSorting.multiPutboardRegisterOrder(
+                StorageSnapshotSorting.multiRegisterBinRegisterOrder(
                     lhsEntry: lhs.entryTime,
-                    lhsPutboardIndex: lhs.putboardID.flatMap { putboardOrder[$0] } ?? Int.max,
+                    lhsRegisterBinIndex: lhs.registerBinID.flatMap { registerBinOrder[$0] } ?? Int.max,
                     lhsID: lhs.id,
                     rhsEntry: rhs.entryTime,
-                    rhsPutboardIndex: rhs.putboardID.flatMap { putboardOrder[$0] } ?? Int.max,
+                    rhsRegisterBinIndex: rhs.registerBinID.flatMap { registerBinOrder[$0] } ?? Int.max,
                     rhsID: rhs.id
                 )
             }
@@ -210,7 +210,7 @@ actor SwiftDataRegisterSearch {
         return rows.map {
             RegisterSummary(
                 id: $0.id,
-                putboardID: $0.putboardID,
+                registerBinID: $0.registerBinID,
                 entryTime: $0.entryTime
             )
         }
@@ -222,13 +222,13 @@ actor SwiftDataRegisterSearch {
         let query = request.query
         try await prepare(query)
         let predicate = summaryPredicate(
-            onPutboards: Array(request.boardIDs), matching: query.isEmpty ? nil : query,
+            onRegisterBins: Array(request.boardIDs), matching: query.isEmpty ? nil : query,
             kind: request.kind
         )
         let context = ModelContext(container)
         var descriptor = FetchDescriptor<Register>(predicate: predicate)
         descriptor.propertiesToFetch = [
-            \.id, \.putboardID, \.kindRawValue, \.text, \.sourceAppBundleID,
+            \.id, \.registerBinID, \.kindRawValue, \.text, \.sourceAppBundleID,
             \.sourceAppName, \.captureTime, \.entryTime,
         ]
         let models = try context.fetch(descriptor)
@@ -237,7 +237,7 @@ actor SwiftDataRegisterSearch {
         for model in models {
             try Task.checkCancellation()
             matches.append(RegisterSnapshot(
-                id: model.id, putboardID: model.putboardID,
+                id: model.id, registerBinID: model.registerBinID,
                 kind: RegisterKind(rawValue: model.kindRawValue) ?? .text,
                 text: model.text, sourceAppBundleID: model.sourceAppBundleID,
                 sourceAppName: model.sourceAppName, isSyncEligible: false,
@@ -250,44 +250,44 @@ actor SwiftDataRegisterSearch {
     }
 
     private func summaryPredicate(
-        onPutboards putboardIDs: [UUID],
+        onRegisterBins registerBinIDs: [UUID],
         matching query: String?,
         kind: RegisterKind? = nil
     ) -> Predicate<Register> {
         if let kind {
-            let ids: [UUID?] = putboardIDs.map(Optional.some)
+            let ids: [UUID?] = registerBinIDs.map(Optional.some)
             let raw = kind.rawValue
             if let query {
                 return #Predicate<Register> { register in
-                    ids.contains(register.putboardID) && register.kindRawValue == raw
+                    ids.contains(register.registerBinID) && register.kindRawValue == raw
                         && register.searchableText?.localizedStandardContains(query) == true
                 }
             }
             return #Predicate<Register> { register in
-                ids.contains(register.putboardID) && register.kindRawValue == raw
+                ids.contains(register.registerBinID) && register.kindRawValue == raw
             }
         }
-        if putboardIDs.count == 1 {
-            let putboardID = putboardIDs[0]
+        if registerBinIDs.count == 1 {
+            let registerBinID = registerBinIDs[0]
             if let query {
                 return #Predicate<Register> { register in
-                    register.putboardID == putboardID
+                    register.registerBinID == registerBinID
                         && register.searchableText?.localizedStandardContains(query) == true
                 }
             }
             return #Predicate<Register> { register in
-                register.putboardID == putboardID
+                register.registerBinID == registerBinID
             }
         }
-        let optionalPutboardIDs: [UUID?] = putboardIDs.map(Optional.some)
+        let optionalRegisterBinIDs: [UUID?] = registerBinIDs.map(Optional.some)
         if let query {
             return #Predicate<Register> { register in
-                optionalPutboardIDs.contains(register.putboardID)
+                optionalRegisterBinIDs.contains(register.registerBinID)
                     && register.searchableText?.localizedStandardContains(query) == true
             }
         }
         return #Predicate<Register> { register in
-            optionalPutboardIDs.contains(register.putboardID)
+            optionalRegisterBinIDs.contains(register.registerBinID)
         }
     }
 
@@ -414,7 +414,7 @@ actor SwiftDataRegisterSearch {
             }
             let snapshot = RegisterSnapshot(
                 id: model.id,
-                putboardID: nil,
+                registerBinID: nil,
                 kind: .text,
                 text: model.text,
                 sourceAppName: model.sourceAppName,

@@ -2,13 +2,13 @@ import AppKit
 import CoreGraphics
 import Foundation
 
-/// Lightweight width and fit calculations for the Putboard tab strip.
+/// Lightweight width and fit calculations for the RegisterBin tab strip.
 ///
 /// Tab widths come from names and fixed accessory metrics instead of
 /// constructing full tab views. Fit detection stops measuring as soon as the
 /// available width is exceeded, and the overflowing lazy row only measures the
 /// tabs it actually creates.
-enum PutboardTabLayout {
+enum RegisterBinTabLayout {
     static let iconWidth: CGFloat = 13
     static let lockIconWidth: CGFloat = 10
     static let horizontalPadding: CGFloat = 12
@@ -21,7 +21,7 @@ enum PutboardTabLayout {
     static let nameFieldWidth: CGFloat = 120
     static let colorDotWidth: CGFloat = 11
     static let colorDotSpacing: CGFloat = 4
-    static let colorChoiceCount = PutboardPalette.allCases.count
+    static let colorChoiceCount = RegisterBinPalette.allCases.count
 
     static var editingAccessoryWidth: CGFloat {
         let dots =
@@ -81,16 +81,16 @@ enum PutboardTabLayout {
     }
 
     static func fits(
-        putboards: [PutboardSnapshot],
-        editingPutboardID: UUID?,
-        lockedPutboardIDs: Set<UUID> = [],
+        registerBins: [RegisterBinSnapshot],
+        editingRegisterBinID: UUID?,
+        lockedRegisterBinIDs: Set<UUID> = [],
         leadingWidth: CGFloat,
         availableWidth: CGFloat
     ) -> Bool {
         fits(
-            putboards: putboards,
-            editingPutboardID: editingPutboardID,
-            lockedPutboardIDs: lockedPutboardIDs,
+            registerBins: registerBins,
+            editingRegisterBinID: editingRegisterBinID,
+            lockedRegisterBinIDs: lockedRegisterBinIDs,
             leadingWidth: leadingWidth,
             availableWidth: availableWidth,
             scale: 1,
@@ -99,9 +99,9 @@ enum PutboardTabLayout {
     }
 
     static func fits(
-        putboards: [PutboardSnapshot],
-        editingPutboardID: UUID?,
-        lockedPutboardIDs: Set<UUID> = [],
+        registerBins: [RegisterBinSnapshot],
+        editingRegisterBinID: UUID?,
+        lockedRegisterBinIDs: Set<UUID> = [],
         leadingWidth: CGFloat,
         availableWidth: CGFloat,
         scale: CGFloat,
@@ -110,15 +110,15 @@ enum PutboardTabLayout {
         let chrome =
             leadingWidth + outerSpacing + outerSpacing + plusWidth
         let availableForTabs = availableWidth - chrome
-        guard !putboards.isEmpty else { return chrome <= availableWidth }
+        guard !registerBins.isEmpty else { return chrome <= availableWidth }
         guard availableForTabs >= 0 else { return false }
 
         var used: CGFloat = 0
-        for (index, board) in putboards.enumerated() {
+        for (index, board) in registerBins.enumerated() {
             let width = tabWidth(
                 name: board.name,
-                isEditing: board.id == editingPutboardID,
-                isLocked: lockedPutboardIDs.contains(board.id),
+                isEditing: board.id == editingRegisterBinID,
+                isLocked: lockedRegisterBinIDs.contains(board.id),
                 scale: scale,
                 measureText: measureText
             )

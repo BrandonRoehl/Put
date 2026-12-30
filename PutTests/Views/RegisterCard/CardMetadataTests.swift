@@ -18,7 +18,7 @@ struct CardMetadataTests {
         let snapshot = PasteboardSnapshot(items: items)
         return RegisterSnapshot(
             id: UUID(),
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: kind,
             text: text,
             sourceAppName: app,
@@ -289,7 +289,7 @@ struct CardMetadataTests {
         #expect(metadata.accessibilityLabel == "Text, 3 items, Safari")
     }
 
-    @Test func putboardContextChipAddsPutboardNameToAccessibilityLabel() throws {
+    @Test func registerBinContextChipAddsRegisterBinNameToAccessibilityLabel() throws {
         let textRegister = try register(
             kind: .text,
             items: [
@@ -299,21 +299,21 @@ struct CardMetadataTests {
             ],
             text: "Hello"
         )
-        let context = RegisterCardPutboardContext(
-            putboardID: UUID(),
+        let context = RegisterCardRegisterBinContext(
+            registerBinID: UUID(),
             name: "Work",
-            colorName: PutboardPalette.blue.rawValue
+            colorName: RegisterBinPalette.blue.rawValue
         )
         let withContext = RegisterCardMetadata.make(
             for: textRegister,
-            putboardContext: context
+            registerBinContext: context
         )
-        #expect(withContext.putboardContext == context)
-        #expect(withContext.putboardContext?.palette == .blue)
+        #expect(withContext.registerBinContext == context)
+        #expect(withContext.registerBinContext?.palette == .blue)
         #expect(withContext.accessibilityLabel == "Text, 5 characters, Safari, Work")
 
         let withoutContext = RegisterCardMetadata.make(for: textRegister)
-        #expect(withoutContext.putboardContext == nil)
+        #expect(withoutContext.registerBinContext == nil)
         #expect(withoutContext.accessibilityLabel == "Text, 5 characters, Safari")
     }
 
