@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Shared text metrics for how many preview lines fit in the card body.
 enum PreviewTextMetrics {
+    static let baseFontSize: CGFloat = 12
     static let verticalPadding: CGFloat = 10
 
     static func lineHeight(forFontSize fontSize: CGFloat) -> CGFloat {
@@ -59,7 +60,9 @@ struct RegisterCardPreview: View {
     let metadata: RegisterCardMetadata
     var onLocate: ((Int) -> Void)?
 
-    @ScaledMetric(relativeTo: .callout) private var previewFontSize: CGFloat = 12
+    private var previewFontSize: CGFloat {
+        PreviewTextMetrics.baseFontSize * SystemTextSize.shared.scale
+    }
 
     @ViewBuilder var body: some View {
         switch metadata.template {
