@@ -48,6 +48,12 @@ extension GeneralSettingsModel {
         onMenuBarVisibilityChange(visible)
     }
 
+    func setShowPutDuringScreenSharing(_ visible: Bool) {
+        showPutDuringScreenSharing = visible
+        try? store.setShowPutDuringScreenSharing(visible)
+        onScreenSharingVisibilityChange(visible)
+    }
+
     func setHistoryCapacityIndex(_ index: Int) {
         let clamped = min(max(index, 0), HistoryCapacity.allowedCounts.count - 1)
         setHistoryCapacity(HistoryCapacity.allowedCounts[clamped])

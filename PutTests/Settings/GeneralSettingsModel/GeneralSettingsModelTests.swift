@@ -17,6 +17,7 @@ struct GeneralSettingsModelTests {
         #expect(model.fileStorageMode == .reference)
         #expect(!model.soundEffectsEnabled)
         #expect(model.showMenuBarIcon)
+        #expect(model.showPutDuringScreenSharing)
         #expect(model.historyCapacity == 1_000)
         #expect(model.historyCapacityIndex == 1)
         #expect(try store.launchAtLogin())
@@ -24,6 +25,7 @@ struct GeneralSettingsModelTests {
         #expect(try store.fileStorageMode() == .reference)
         #expect(try !store.soundEffectsEnabled())
         #expect(try store.showMenuBarIcon())
+        #expect(try store.showPutDuringScreenSharing())
 
         let baseline = try store.projectionSnapshot()
         model.setLaunchAtLoginEnabled(false)
@@ -31,6 +33,7 @@ struct GeneralSettingsModelTests {
         model.setFileStorageMode(.storeCopies)
         model.setSoundEffectsEnabled(true)
         model.setShowMenuBarIcon(false)
+        model.setShowPutDuringScreenSharing(false)
         #expect(try store.projectionSnapshot() == baseline)
 
         model.setHistoryCapacity(10_000)
@@ -42,6 +45,7 @@ struct GeneralSettingsModelTests {
         #expect(reloaded.fileStorageMode == .storeCopies)
         #expect(reloaded.soundEffectsEnabled)
         #expect(!reloaded.showMenuBarIcon)
+        #expect(!reloaded.showPutDuringScreenSharing)
         #expect(reloaded.historyCapacity == 10_000)
     }
 

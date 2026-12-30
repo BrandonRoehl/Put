@@ -49,6 +49,7 @@ enum GeneralSettingsFixtures {
         accessController: PasteboardAccessController? = nil,
         onAlwaysPastePlainTextChange: @escaping (Bool) -> Void = { _ in },
         onMenuBarVisibilityChange: @escaping (Bool) -> Void = { _ in },
+        onScreenSharingVisibilityChange: @escaping (Bool) -> Void = { _ in },
         onDataChange: @escaping () -> Void = {}
     ) -> GeneralSettingsModel {
         GeneralSettingsModel(
@@ -58,6 +59,7 @@ enum GeneralSettingsFixtures {
             accessController: accessController,
             onAlwaysPastePlainTextChange: onAlwaysPastePlainTextChange,
             onMenuBarVisibilityChange: onMenuBarVisibilityChange,
+            onScreenSharingVisibilityChange: onScreenSharingVisibilityChange,
             onDataChange: onDataChange
         )
     }
