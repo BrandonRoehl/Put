@@ -32,6 +32,9 @@ protocol PutStore: AnyObject {
 
     func saveRegister(_ register: RegisterSnapshot) throws
     func deleteRegister(id: UUID) throws
+    /// Deletes every existing Register for the given IDs in one save-or-rollback.
+    @discardableResult
+    func deleteRegisters(ids: [UUID]) throws -> Int
     func register(id: UUID) throws -> RegisterSnapshot?
     func registers() throws -> [RegisterSnapshot]
     func moveRegister(

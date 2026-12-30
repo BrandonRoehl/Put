@@ -171,6 +171,38 @@ struct MCPJSONRPCHandlerTests {
                     "arguments": .object(["limit": .integer(101)]),
                 ])
             ),
+            MCPTestSupport.requestBody(
+                id: .integer(9),
+                method: "tools/call",
+                params: .object([
+                    "name": .string("get_register"),
+                    "arguments": .object([:]),
+                ])
+            ),
+            MCPTestSupport.requestBody(
+                id: .integer(10),
+                method: "tools/call",
+                params: .object([
+                    "name": .string("get_register"),
+                    "arguments": .object(["id": .string("not-a-uuid")]),
+                ])
+            ),
+            MCPTestSupport.requestBody(
+                id: .integer(11),
+                method: "tools/call",
+                params: .object([
+                    "name": .string("list_recent_registers"),
+                    "arguments": .object(["limit": .integer(0)]),
+                ])
+            ),
+            MCPTestSupport.requestBody(
+                id: .integer(12),
+                method: "tools/call",
+                params: .object([
+                    "name": .string("list_recent_registers"),
+                    "arguments": .object(["limit": .integer(101)]),
+                ])
+            ),
         ]
         for body in invalidParamsCases {
             let response = try send(handler, body)
@@ -215,8 +247,8 @@ struct MCPJSONRPCHandlerTests {
         #expect(tools.count == 6)
         #expect(
             tools.compactMap { $0.objectValue?["name"]?.stringValue } == [
-                "list_putboards", "search_registers", "list_recent_registers",
-                "get_register", "create_putboard", "move_register",
+                "list_putboards", "search_registers", "get_register",
+                "list_recent_registers", "create_putboard", "move_register",
             ])
 
         let list = try #require(tools[0].objectValue)
@@ -246,30 +278,79 @@ struct MCPJSONRPCHandlerTests {
         #expect(limit["default"]?.intValue == 20)
         #expect(search["outputSchema"]?.objectValue != nil)
 
-        let recent = try #require(tools[2].objectValue)
-        let recentInput = try #require(recent["inputSchema"]?.objectValue)
-        let recentProperties = try #require(recentInput["properties"]?.objectValue)
-        #expect(recentProperties["putboard_id"] != nil)
-        #expect(recentProperties["kind"] != nil)
-        #expect(recentProperties["limit"] != nil)
-        #expect(recent["outputSchema"]?.objectValue != nil)
-
-        let get = try #require(tools[3].objectValue)
+        let get = try #require(tools[2].objectValue)
+        #expect(get["description"]?.stringValue?.isEmpty == false)
         let getInput = try #require(get["inputSchema"]?.objectValue)
+        #expect(getInput["type"]?.stringValue == "object")
+        #expect(getInput["additionalProperties"]?.boolValue == false)
         #expect(getInput["required"]?.arrayValue?.compactMap(\.stringValue) == ["id"])
-        #expect(get["outputSchema"]?.objectValue != nil)
+        let getProperties = try #require(getInput["properties"]?.objectValue)
+        #expect(getProperties["id"]?.objectValue?["type"]?.stringValue == "string")
+        #expect(getProperties["id"]?.objectValue?["format"]?.stringValue == "uuid")
+        let getOutput = try #require(get["outputSchema"]?.objectValue)
+        let getOutputProperties = try #require(getOutput["properties"]?.objectValue)
+        for key in [
+            "id", "kind", "text", "urls", "file_names", "source_app", "putboard",
+            "capture_time", "entry_time", "is_local_only", "has_image_data",
+            "has_file_data",
+        ] {
+            #expect(getOutputProperties[key] != nil)
+            #expect(
+                getOutput["required"]?.arrayValue?.contains(.string(key)) == true
+            )
+        }
+        #expect(getOutputProperties["urls"]?.objectValue?["type"]?.stringValue == "array")
+        #expect(
+            getOutputProperties["file_names"]?.objectValue?["type"]?.stringValue == "array"
+        )
+        #expect(
+            getOutputProperties["is_local_only"]?.objectValue?["type"]?.stringValue
+                == "boolean"
+        )
+
+        let recent = try #require(tools[3].objectValue)
+        #expect(recent["description"]?.stringValue?.isEmpty == false)
+        let recentInput = try #require(recent["inputSchema"]?.objectValue)
+        #expect(recentInput["type"]?.stringValue == "object")
+        #expect(recentInput["additionalProperties"]?.boolValue == false)
+        let recentProperties = try #require(recentInput["properties"]?.objectValue)
+        #expect(
+            recentProperties["putboard_id"]?.objectValue?["format"]?.stringValue == "uuid"
+        )
+        #expect(
+            recentProperties["kind"]?.objectValue?["enum"]?.arrayValue?
+                .compactMap(\.stringValue) == ["text", "richText", "link", "image", "files"]
+        )
+        let recentLimit = try #require(recentProperties["limit"]?.objectValue)
+        #expect(recentLimit["type"]?.stringValue == "integer")
+        #expect(recentLimit["minimum"]?.intValue == 1)
+        #expect(recentLimit["maximum"]?.intValue == 100)
+        #expect(recentLimit["default"]?.intValue == 20)
+        #expect(recent["outputSchema"]?.objectValue != nil)
 
         let create = try #require(tools[4].objectValue)
         let createInput = try #require(create["inputSchema"]?.objectValue)
+        #expect(createInput["type"]?.stringValue == "object")
+        #expect(createInput["additionalProperties"]?.boolValue == false)
         #expect(createInput["required"]?.arrayValue?.compactMap(\.stringValue) == ["name"])
+        let createProperties = try #require(createInput["properties"]?.objectValue)
+        #expect(createProperties["name"]?.objectValue?["type"]?.stringValue == "string")
+        #expect(
+            createProperties["color"]?.objectValue?["default"]?.stringValue == "gray"
+        )
         #expect(create["outputSchema"]?.objectValue != nil)
 
         let move = try #require(tools[5].objectValue)
         let moveInput = try #require(move["inputSchema"]?.objectValue)
+        #expect(moveInput["type"]?.stringValue == "object")
+        #expect(moveInput["additionalProperties"]?.boolValue == false)
         #expect(
             moveInput["required"]?.arrayValue?.compactMap(\.stringValue) == [
                 "register_id", "putboard_id",
             ])
+        let moveProperties = try #require(moveInput["properties"]?.objectValue)
+        #expect(moveProperties["register_id"]?.objectValue?["format"]?.stringValue == "uuid")
+        #expect(moveProperties["putboard_id"]?.objectValue?["format"]?.stringValue == "uuid")
         #expect(move["outputSchema"]?.objectValue != nil)
     }
 
@@ -330,5 +411,107 @@ struct MCPJSONRPCHandlerTests {
         #expect(errorResult["structuredContent"] == nil)
         let errorContent = try #require(errorResult["content"]?.arrayValue)
         #expect(errorContent[0].objectValue?["text"]?.stringValue == "Putboard not found")
+    }
+
+    @Test func handlerDispatchesGetAndRecentToolsWithEquivalentNotFoundErrors() throws {
+        let store = try MCPTestSupport.makeStore()
+        let locked = try MCPTestSupport.saveBoard(name: "Locked", order: 1, in: store)
+        let accessibleID = UUID(uuidString: "40000000-0000-0000-0000-000000000001")!
+        let lockedID = UUID(uuidString: "40000000-0000-0000-0000-000000000002")!
+        let missingID = UUID(uuidString: "40000000-0000-0000-0000-000000000003")!
+        _ = try MCPTestSupport.saveRegister(
+            id: accessibleID,
+            boardID: PutboardIdentifiers.clipboardHistory,
+            text: "Visible detail",
+            entryTime: MCPTestSupport.base.addingTimeInterval(10),
+            in: store
+        )
+        _ = try MCPTestSupport.saveRegister(
+            id: lockedID,
+            boardID: locked.id,
+            text: "Locked detail",
+            entryTime: MCPTestSupport.base.addingTimeInterval(20),
+            in: store
+        )
+        let access = FakePutboardAccess()
+        access.lockedBoardIDs = [locked.id]
+        let (handler, _) = try makeHandler(store: store, access: access)
+
+        let getResponse = try send(
+            handler,
+            MCPTestSupport.requestBody(
+                id: .integer(1),
+                method: "tools/call",
+                params: .object([
+                    "name": .string("get_register"),
+                    "arguments": .object(["id": .string(accessibleID.uuidString)]),
+                ])
+            )
+        )
+        let getResult = try #require(
+            try MCPTestSupport.responseObject(getResponse)["result"]?.objectValue
+        )
+        #expect(getResult["isError"]?.boolValue == false)
+        let detail = try #require(getResult["structuredContent"]?.objectValue)
+        #expect(detail["id"]?.stringValue == accessibleID.uuidString)
+        #expect(detail["text"]?.stringValue == "Visible detail")
+        let getText = try #require(
+            getResult["content"]?.arrayValue?.first?.objectValue?["text"]?.stringValue
+        )
+        let decodedGet = try MCPJSONCoding.decode(
+            MCPJSONValue.self,
+            from: Data(getText.utf8)
+        )
+        #expect(decodedGet == getResult["structuredContent"])
+
+        let recentResponse = try send(
+            handler,
+            MCPTestSupport.requestBody(
+                id: .integer(2),
+                method: "tools/call",
+                params: .object([
+                    "name": .string("list_recent_registers"),
+                    "arguments": .object(["limit": .integer(1)]),
+                ])
+            )
+        )
+        let recentResult = try #require(
+            try MCPTestSupport.responseObject(recentResponse)["result"]?.objectValue
+        )
+        #expect(recentResult["isError"]?.boolValue == false)
+        let recentRegisters = try #require(
+            recentResult["structuredContent"]?.objectValue?["registers"]?.arrayValue
+        )
+        #expect(recentRegisters.count == 1)
+        #expect(
+            recentRegisters[0].objectValue?["id"]?.stringValue == accessibleID.uuidString
+        )
+
+        func toolErrorResult(for id: UUID) throws -> MCPJSONValue {
+            let response = try send(
+                handler,
+                MCPTestSupport.requestBody(
+                    id: .integer(3),
+                    method: "tools/call",
+                    params: .object([
+                        "name": .string("get_register"),
+                        "arguments": .object(["id": .string(id.uuidString)]),
+                    ])
+                )
+            )
+            return try #require(
+                try MCPTestSupport.responseObject(response)["result"]
+            )
+        }
+        let lockedResult = try toolErrorResult(for: lockedID)
+        let missingResult = try toolErrorResult(for: missingID)
+        #expect(lockedResult == missingResult)
+        let lockedObject = try #require(lockedResult.objectValue)
+        #expect(lockedObject["isError"]?.boolValue == true)
+        #expect(lockedObject["structuredContent"] == nil)
+        #expect(
+            lockedObject["content"]?.arrayValue?.first?.objectValue?["text"]?.stringValue
+                == "Register not found"
+        )
     }
 }

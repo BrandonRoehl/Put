@@ -91,7 +91,7 @@ extension OverlayController {
             return nil
         case 51, 117:
             store.dismissPreview()
-            try? store.deleteSelectedRegister()
+            try? store.deleteSelectedRegisters()
             return nil
         case 123:
             store.dismissPreview()
