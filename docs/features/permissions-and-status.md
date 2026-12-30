@@ -31,7 +31,7 @@
 
 - Supported builds only. Unsupported builds keep the Enable Direct Paste row and subtitle visible but greyed out, disabled, and never call Accessibility APIs.
 - Accessibility is requested the first time a Direct Paste commit is attempted (not at launch, not when the overlay opens).
-- If not granted: the commit falls back to copy-only + "Snippet put on system clipboard" toast, and General shows "Accessibility permission needed — Open System Settings…" under Enable Direct Paste.
+- If not granted: the commit falls back to copy-only + the kind-based "put on system clipboard" toast (for example "Text put on system clipboard"), and General shows "Accessibility permission needed — Open System Settings…" under Enable Direct Paste.
 - Toggling Enable Direct Paste ON in Settings immediately requests Accessibility; toggling it OFF stops all accessibility checks and commits always use copy-only.
 - No other TCC permission is requested by this flow.
 

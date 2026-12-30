@@ -76,6 +76,18 @@ nonisolated struct RegisterSelection: Equatable, Sendable {
         anchorID = id
     }
 
+    /// Moves focus to a selected Register without collapsing the selection.
+    mutating func focusPreservingSelection(_ id: UUID) {
+        guard selectedIDs.contains(id) else {
+            selectOnly(id)
+            return
+        }
+        focusedID = id
+        if anchorID == nil {
+            anchorID = id
+        }
+    }
+
     mutating func toggle(_ id: UUID, visibleIDs: [UUID]) {
         if selectedIDs.contains(id) {
             selectedIDs.remove(id)

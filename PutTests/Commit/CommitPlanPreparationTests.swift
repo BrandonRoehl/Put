@@ -106,7 +106,7 @@ struct CommitPlanPreparationTests {
             registerID: register.id,
             pasteboardSnapshot: snapshot,
             isPlainTextOnly: plainTextOnly,
-            action: .copyOnly(.copyOnly)
+            action: .copyOnly(ToastSpec.copyOnly(for: register))
         )
     }
 
@@ -172,6 +172,7 @@ struct CommitPlanPreparationTests {
 
         for (kind, snapshot, text, projection) in cases {
             let register = try register(kind: kind, snapshot: snapshot, text: text)
+            let copyAction = CommitAction.copyOnly(ToastSpec.copyOnly(for: register))
 
             let full = requireSendable(
                 try #require(await CommitPlanner.plan(for: register))
@@ -182,7 +183,7 @@ struct CommitPlanPreparationTests {
                         registerID: register.id,
                         pasteboardSnapshot: snapshot,
                         isPlainTextOnly: false,
-                        action: .copyOnly(.copyOnly)
+                        action: copyAction
                     )
             )
 
@@ -197,7 +198,7 @@ struct CommitPlanPreparationTests {
                 #expect(!plain.isPlainTextOnly)
             }
             #expect(plain.registerID == register.id)
-            #expect(plain.action == .copyOnly(.copyOnly))
+            #expect(plain.action == copyAction)
         }
 
         let legacy = try register(kind: .text, snapshot: nil, text: "Legacy")
@@ -237,7 +238,7 @@ struct CommitPlanPreparationTests {
         #expect(harness.previousApp.activationsOnMainThread.allSatisfy { $0 })
         #expect(harness.poster.postsOnMainThread.allSatisfy { $0 })
         #expect(harness.poster.postCount == 1)
-        #expect(harness.presenter.specs.isEmpty)
+        #expect(harness.presenter.specs == [.directPaste])
     }
     @Test func dismissalDuringPlanPreparationPreventsWriteActivationAndPaste() async throws {
         let planner = GatedCommitPlanner()
@@ -309,7 +310,7 @@ struct CommitPlanPreparationTests {
         #expect(firstApp.activateCalls == 0)
         #expect(latestApp.activateCalls == 1)
         #expect(harness.poster.postCount == 1)
-        #expect(harness.presenter.specs.isEmpty)
+        #expect(harness.presenter.specs == [.directPaste])
     }
 
     @Test func staleCopyOnlyPlanAfterReplacementDoesNotWriteOrToast() async throws {
@@ -424,7 +425,7 @@ struct CommitPlanPreparationTests {
 
         #expect(harness.pasteboard.writtenSnapshots == [.plainText("Clip")])
         #expect(harness.poster.postCount == 1)
-        #expect(harness.presenter.specs.isEmpty)
+        #expect(harness.presenter.specs == [.directPaste])
         #expect(!controller.isOpen)
         #expect(!controller.store.isPresented)
     }

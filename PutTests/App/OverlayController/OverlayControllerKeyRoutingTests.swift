@@ -246,4 +246,64 @@ struct OverlayControllerKeyRoutingTests {
         #expect(overlay.registers.map(\.id) == [alpha.id])
         #expect(overlay.selectedRegisterID == alpha.id)
     }
+
+    @Test func commandCCopiesFocusedRegisterWhenAllowed() async throws {
+        let store = try makeStore()
+        let alpha = try saveText("Alpha", at: 2, in: store)
+        _ = try saveText("Beta", at: 1, in: store)
+
+        var committedIDs: [UUID] = []
+        let overlay = makeOverlay(store: store) { committedIDs.append($0.id) }
+        await overlay.presentForTesting()
+        let controller = makeController(store: overlay)
+
+        let copy = try keyEvent(
+            keyCode: UInt16(kVK_ANSI_C),
+            characters: "c",
+            modifiers: [.command]
+        )
+        #expect(controller.handleLocalKeyDown(copy) == nil)
+        await overlay.waitForPendingRegisterAction()
+        #expect(committedIDs == [alpha.id])
+    }
+
+    @Test func commandCLeavesPreviewSearchAndRenameEditingAlone() async throws {
+        let store = try makeStore()
+        _ = try saveText("Alpha", at: 2, in: store)
+        _ = try saveText("Beta", at: 1, in: store)
+
+        var committedIDs: [UUID] = []
+        let overlay = makeOverlay(store: store) { committedIDs.append($0.id) }
+        await overlay.presentForTesting()
+        let controller = makeController(store: overlay)
+        let copy = try keyEvent(
+            keyCode: UInt16(kVK_ANSI_C),
+            characters: "c",
+            modifiers: [.command]
+        )
+
+        overlay.togglePreview()
+        #expect(overlay.isPreviewPresented)
+        #expect(controller.handleLocalKeyDown(copy) === copy)
+        overlay.dismissPreview()
+
+        overlay.toggleSearch()
+        overlay.setSearchFieldFocused(true)
+        await overlay.waitForPendingSummaryLoad()
+        #expect(controller.handleLocalKeyDown(copy) === copy)
+        overlay.collapseSearch()
+        await overlay.waitForPendingSummaryLoad()
+
+        overlay.setEditingPutboardID(UUID())
+        #expect(controller.handleLocalKeyDown(copy) === copy)
+        overlay.setEditingPutboardID(nil)
+
+        let shiftedCopy = try keyEvent(
+            keyCode: UInt16(kVK_ANSI_C),
+            characters: "C",
+            modifiers: [.command, .shift]
+        )
+        #expect(controller.handleLocalKeyDown(shiftedCopy) === shiftedCopy)
+        #expect(committedIDs.isEmpty)
+    }
 }

@@ -164,7 +164,7 @@ final class DirectPasteCoordinator {
         let availability = currentAvailability(allowingPrompt: true)
         guard !Task.isCancelled, isCurrent(generation) else { return }
         var plan = preparedPlan
-        plan.action = CommitPlanner.action(for: availability)
+        plan.action = CommitPlanner.action(for: availability, register: request.register)
 
         switch plan.action {
         case .copyOnly:
@@ -177,6 +177,7 @@ final class DirectPasteCoordinator {
         case .directPaste:
             await executeDirectPaste(
                 plan,
+                register: request.register,
                 previousApp: previousApp,
                 beforeCompletion: beforeCompletion,
                 generation: generation
@@ -203,6 +204,7 @@ final class DirectPasteCoordinator {
 
     private func executeDirectPaste(
         _ plan: CommitPlan,
+        register: RegisterSnapshot,
         previousApp: PreviousAppTarget?,
         beforeCompletion: @escaping () -> Void,
         generation: Int
@@ -220,20 +222,23 @@ final class DirectPasteCoordinator {
         guard !Task.isCancelled, isCurrent(generation) else { return }
         guard activationSucceeded, let previousApp else {
             guard !Task.isCancelled, isCurrent(generation) else { return }
-            commitExecutor.show(.copyOnly)
+            commitExecutor.show(.copyOnly(for: register))
             return
         }
         let becameFrontmost = await activationWaiter.wait(for: previousApp.frontmost)
         guard !Task.isCancelled, isCurrent(generation) else { return }
         guard becameFrontmost else {
-            commitExecutor.show(.copyOnly)
+            commitExecutor.show(.copyOnly(for: register))
             return
         }
         guard !Task.isCancelled, isCurrent(generation) else { return }
         if !pasteKeystroke.postCommandV() {
             guard !Task.isCancelled, isCurrent(generation) else { return }
-            commitExecutor.show(.copyOnly)
+            commitExecutor.show(.copyOnly(for: register))
+            return
         }
+        guard !Task.isCancelled, isCurrent(generation) else { return }
+        commitExecutor.show(.directPaste(for: register))
     }
 
     private func isCurrent(_ generation: Int) -> Bool {

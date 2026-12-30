@@ -33,10 +33,11 @@ struct CommitTests {
         #expect(plan.registerID == register.id)
         #expect(plan.pasteboardSnapshot == snapshot)
         #expect(!plan.isPlainTextOnly)
-        #expect(plan.action == .copyOnly(.copyOnly))
+        let expectedToast = ToastSpec.copyOnly(for: register)
+        #expect(plan.action == .copyOnly(expectedToast))
         let toast = try #require(plan.toast)
-        #expect(toast == .copyOnly)
-        #expect(toast.message == "Snippet put on system clipboard")
+        #expect(toast == expectedToast)
+        #expect(toast.message == "Rich text put on system clipboard")
         #expect(toast.keycap == "⌘V")
         #expect(toast.fadeIn == 0.15)
         #expect(toast.hold == 2.0)
@@ -101,7 +102,7 @@ struct CommitTests {
             events == [
                 "own:42",
                 "beforeToast",
-                "toast:Snippet put on system clipboard",
+                "toast:Text put on system clipboard",
             ])
     }
 

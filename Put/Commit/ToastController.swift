@@ -5,17 +5,73 @@ import SwiftUI
 /// Geometry for the top-center toast just below the menu bar.
 enum ToastLayout {
     static let topMargin: CGFloat = 10
-    static let size = CGSize(width: 300, height: 86)
+    static let maxWidth: CGFloat = 360
+    static let horizontalPadding: CGFloat = 20
+    static let verticalPadding: CGFloat = 14
+    static let contentSpacing: CGFloat = 7
+    static let keycapHorizontalPadding: CGFloat = 9
+    static let keycapVerticalPadding: CGFloat = 3
+
+    private static let messageFont = NSFont.systemFont(ofSize: 14, weight: .semibold)
+    private static let keycapFont: NSFont = {
+        let base = NSFont.systemFont(ofSize: 12, weight: .semibold)
+        guard let descriptor = base.fontDescriptor.withDesign(.rounded),
+            let rounded = NSFont(descriptor: descriptor, size: 12)
+        else {
+            return base
+        }
+        return rounded
+    }()
 
     static func frame(
         forScreenFrame screenFrame: CGRect,
         visibleFrame: CGRect,
-        size: CGSize = ToastLayout.size
+        size: CGSize
     ) -> CGRect {
         let x = screenFrame.midX - size.width / 2
         let y = visibleFrame.maxY - topMargin - size.height
         let clampedY = max(screenFrame.minY + topMargin, min(y, screenFrame.maxY - size.height))
         return CGRect(x: x, y: clampedY, width: size.width, height: size.height)
+    }
+
+    /// Hugs the message and optional keycap, wrapping long messages at `maxWidth`.
+    static func size(for spec: ToastSpec) -> CGSize {
+        let maxTextWidth = maxWidth - 2 * horizontalPadding
+        let messageSize = measuredTextSize(
+            spec.message,
+            font: messageFont,
+            constrainedToWidth: maxTextWidth
+        )
+        var contentWidth = min(messageSize.width, maxTextWidth)
+        var contentHeight = messageSize.height
+        if let keycap = spec.keycap {
+            let keycapText = measuredTextSize(
+                keycap,
+                font: keycapFont,
+                constrainedToWidth: maxTextWidth
+            )
+            let boxWidth = keycapText.width + 2 * keycapHorizontalPadding
+            let boxHeight = keycapText.height + 2 * keycapVerticalPadding
+            contentWidth = max(contentWidth, boxWidth)
+            contentHeight += contentSpacing + boxHeight
+        }
+        return CGSize(
+            width: ceil(min(maxWidth, contentWidth + 2 * horizontalPadding)),
+            height: ceil(contentHeight + 2 * verticalPadding)
+        )
+    }
+
+    private static func measuredTextSize(
+        _ text: String,
+        font: NSFont,
+        constrainedToWidth width: CGFloat
+    ) -> CGSize {
+        let rect = (text as NSString).boundingRect(
+            with: CGSize(width: width, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading],
+            attributes: [.font: font]
+        )
+        return CGSize(width: ceil(rect.width), height: ceil(rect.height))
     }
 }
 
@@ -45,9 +101,11 @@ final class ToastController: NSObject, ToastPresenting {
 
     private func present(_ panel: ToastPanel, spec: ToastSpec) {
         let screen = ActiveScreen.containingMouse()
+        let size = ToastLayout.size(for: spec)
         let frame = ToastLayout.frame(
             forScreenFrame: screen.frame,
-            visibleFrame: screen.visibleFrame
+            visibleFrame: screen.visibleFrame,
+            size: size
         )
         panel.setFrame(frame, display: false)
         panel.contentView = NSHostingView(rootView: ToastView(spec: spec))

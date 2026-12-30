@@ -39,7 +39,9 @@ struct DirectPastePlanningTests {
                 await CommitPlanner.plan(for: register, directPaste: availability)
             )
             #expect(plan.action == expectedAction)
-            #expect(CommitPlanner.action(for: availability) == expectedAction)
+            #expect(
+                CommitPlanner.action(for: availability, register: register) == expectedAction
+            )
             if expectedAction == .directPaste {
                 #expect(plan.toast == nil)
             } else {
@@ -131,7 +133,7 @@ struct DirectPastePlanningTests {
                 backgroundCapturePaused: true
             )
         )
-        #expect(copyPlan.action == .copyOnly(.copyOnly))
+        #expect(copyPlan.action == .copyOnly(ToastSpec.copyOnly(for: register)))
         #expect(copyPlan.pasteboardSnapshot == snapshot)
 
         let pasteboard = FakePasteboard()
@@ -146,7 +148,7 @@ struct DirectPastePlanningTests {
         #expect(outcome.changeCount == 1)
         #expect(pasteboard.writtenSnapshots == [snapshot])
         #expect(recorded == [1])
-        #expect(presenter.specs == [.copyOnly])
+        #expect(presenter.specs == [ToastSpec.copyOnly(for: register)])
 
         let directAvailability = DirectPasteAvailability(
             isSupported: true,

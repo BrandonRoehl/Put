@@ -77,9 +77,8 @@ struct ClipboardHistoryStrip: View {
                 .onChange(of: store.scrollToSelectionToken) { _, _ in
                     scrollToSelection(proxy)
                 }
-                .onChange(of: store.selectedRegisterID) { _, newID in
-                    guard let newID else { return }
-                    scrollTo(newID, proxy: proxy)
+                .onChange(of: store.selectionFocusScrollToken) { _, _ in
+                    scrollToSelection(proxy)
                 }
             }
         }
@@ -142,6 +141,8 @@ struct ClipboardHistoryStrip: View {
             },
             onTap: { action in
                 switch action {
+                case .select:
+                    store.selectByClick(registerID: registerID)
                 case .commit:
                     store.commit(registerID: registerID)
                 case .toggleSelection:
@@ -194,6 +195,18 @@ struct ClipboardHistoryStrip: View {
         for registerID: UUID,
         source: RegisterSnapshot
     ) -> some View {
+        let hasMissingReference = !store.missingReferences(for: registerID).isEmpty
+        Button("Copy") {
+            _ = store.prepareContextMenu(for: registerID)
+            store.commit(registerID: registerID)
+        }
+        .keyboardShortcut("c", modifiers: .command)
+        .disabled(hasMissingReference)
+        Button("Open Preview") {
+            _ = store.prepareContextMenu(for: registerID)
+            store.openPreview(for: registerID)
+        }
+        Divider()
         Menu("Move to Putboard") {
             ForEach(store.contextMenuMoveDestinations(for: registerID, source: source), id: \.id) {
                 board in

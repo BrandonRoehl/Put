@@ -78,6 +78,11 @@ extension OverlayController {
         if store.isSearchFieldFocused && event.keyCode != 53 {
             return event
         }
+        if isCopyShortcut(event) {
+            guard !store.isPreviewPresented else { return event }
+            store.commitSelected()
+            return nil
+        }
         let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
         if event.keyCode == 49 && flags.isEmpty {
             if !event.isARepeat {
@@ -163,6 +168,12 @@ extension OverlayController {
 
     private func isSearchShortcut(_ event: NSEvent) -> Bool {
         guard event.keyCode == UInt16(kVK_ANSI_F) else { return false }
+        let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        return flags == .command
+    }
+
+    private func isCopyShortcut(_ event: NSEvent) -> Bool {
+        guard event.keyCode == UInt16(kVK_ANSI_C) else { return false }
         let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
         return flags == .command
     }

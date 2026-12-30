@@ -175,7 +175,7 @@ struct CommitFileResolutionTests {
         #expect(full.pasteboardSnapshot.items[0].representations.count == 3)
         #expect(full.pasteboardSnapshot.items[1].representations.count == 2)
         #expect(!full.isPlainTextOnly)
-        #expect(full.action == .copyOnly(.copyOnly))
+        #expect(full.action == .copyOnly(ToastSpec.copyOnly(for: register)))
 
         let plain = try #require(
             await CommitPlanner.plan(
@@ -224,7 +224,7 @@ struct CommitFileResolutionTests {
         #expect(harness.previousApp.activationsOnMainThread == [true])
         #expect(harness.poster.postsOnMainThread == [true])
         #expect(harness.poster.postCount == 1)
-        #expect(harness.presenter.specs.isEmpty)
+        #expect(harness.presenter.specs == [ToastSpec.directPaste(for: register)])
         #expect(harness.dismissed)
     }
 
@@ -270,7 +270,8 @@ struct CommitFileResolutionTests {
         let latestRegister = try trackedRegister(
             originalURL: URL(fileURLWithPath: "/tmp/latest.txt")
         )
-        let firstResolved = mixedResolvedSnapshot(url: URL(fileURLWithPath: "/tmp/first-resolved.txt"))
+        let firstResolved = mixedResolvedSnapshot(
+            url: URL(fileURLWithPath: "/tmp/first-resolved.txt"))
         let latestResolved = mixedResolvedSnapshot(
             url: URL(fileURLWithPath: "/tmp/latest-resolved.txt")
         )
@@ -306,7 +307,7 @@ struct CommitFileResolutionTests {
         #expect(firstApp.activateCalls == 0)
         #expect(latestApp.activateCalls == 1)
         #expect(harness.poster.postCount == 1)
-        #expect(harness.presenter.specs.isEmpty)
+        #expect(harness.presenter.specs == [ToastSpec.directPaste(for: latestRegister)])
     }
 
     @Test func missingOrUnresolvedFilesBlockCommitBeforeExecutorSideEffects() async throws {
@@ -330,7 +331,8 @@ struct CommitFileResolutionTests {
         #expect(!harness.dismissed)
     }
 
-    @Test func referenceResolutionPreservesMixedSnapshotAndBalancesAccessOffMainActor() async throws {
+    @Test func referenceResolutionPreservesMixedSnapshotAndBalancesAccessOffMainActor() async throws
+    {
         let root = try FileTestFixtures.makeTempDirectory()
         let fileA = try FileTestFixtures.writeFile("a.txt", in: root, bytes: Data("A".utf8))
         let fileB = try FileTestFixtures.writeFile("legacy-one.txt", in: root)
@@ -392,7 +394,9 @@ struct CommitFileResolutionTests {
         #expect(harness.bookmarks.accessStopOnMainThreads == [false, false, false])
     }
 
-    @Test func deletedAndStaleReferenceBookmarksBlockOrResolveWithBalancedOffMainAccess() async throws {
+    @Test func deletedAndStaleReferenceBookmarksBlockOrResolveWithBalancedOffMainAccess()
+        async throws
+    {
         let root = try FileTestFixtures.makeTempDirectory()
         let file = try FileTestFixtures.writeFile("doc.txt", in: root)
         let snapshot = FileTestFixtures.snapshot(files: [file])
@@ -495,9 +499,10 @@ struct CommitFileResolutionTests {
         )
         #expect(legacyPaths.count == 2)
         #expect(legacyPaths.allSatisfy { $0.hasPrefix(harness.managedStore.rootURL.path) })
-        #expect(legacyPaths.map { URL(fileURLWithPath: $0).lastPathComponent } == [
-            "legacy-one.txt", "legacy-two.txt",
-        ])
+        #expect(
+            legacyPaths.map { URL(fileURLWithPath: $0).lastPathComponent } == [
+                "legacy-one.txt", "legacy-two.txt",
+            ])
         #expect(FileManager.default.fileExists(atPath: resolvedA.path))
     }
 

@@ -50,7 +50,8 @@ final class OverlayStore {
             ordered.append(summary.id)
             seen.insert(summary.id)
         }
-        let remaining = selectedRegisterIDs
+        let remaining =
+            selectedRegisterIDs
             .subtracting(seen)
             .sorted { $0.uuidString < $1.uuidString }
         ordered.append(contentsOf: remaining)
@@ -68,6 +69,7 @@ final class OverlayStore {
     private(set) var searchResetToken = 0
     private(set) var scrollToStartToken = 0
     private(set) var scrollToSelectionToken = 0
+    private(set) var selectionFocusScrollToken = 0
     private let search: OverlaySearch
     var searchFilters: SearchFilters { search.filters }
     var searchSourceApps: [SearchSourceAppOption] { search.sourceApps }
@@ -352,6 +354,16 @@ final class OverlayStore {
         }
     }
 
+    /// Opens the Register preview for a right-clicked card without collapsing
+    /// an existing multi-selection.
+    func openPreview(for registerID: UUID) {
+        guard visibleRegisterSummaries.contains(where: { $0.id == registerID }),
+            loadedRegisters[registerID] != nil
+        else { return }
+        selection.focusPreservingSelection(registerID)
+        previewRegisterID = registerID
+    }
+
     func dismissPreview() {
         previewRegisterID = nil
         previewPopoverWindowNumber = nil
@@ -502,7 +514,8 @@ final class OverlayStore {
         searchSessionDidMutate = false
         searchResetToken += 1
         if shouldReload {
-            scheduleLazySummaryLoad(completion: .restoreSearchSelection(previous: previousSelection))
+            scheduleLazySummaryLoad(
+                completion: .restoreSearchSelection(previous: previousSelection))
         } else {
             scrollToSelectionToken += 1
         }
@@ -637,10 +650,12 @@ final class OverlayStore {
 
     func moveSelection(by delta: Int) {
         dismissPreview()
+        let previousFocus = selection.focusedID
         selection.moveFocus(
             by: delta,
             visibleIDs: visibleRegisterSummaries.map(\.id)
         )
+        bumpSelectionFocusScroll(previousFocus: previousFocus)
     }
 
     func collapseSelectionToFocus() {
@@ -657,10 +672,12 @@ final class OverlayStore {
 
     func extendSelection(by delta: Int) {
         dismissPreview()
+        let previousFocus = selection.focusedID
         selection.extendRange(
             by: delta,
             visibleIDs: visibleRegisterSummaries.map(\.id)
         )
+        bumpSelectionFocusScroll(previousFocus: previousFocus)
     }
 
     func extendSelection(to registerID: UUID) {
@@ -672,6 +689,14 @@ final class OverlayStore {
         )
     }
 
+    /// Plain click selects and focuses only the clicked card without scrolling
+    /// the Register strip under the pointer.
+    func selectByClick(registerID: UUID) {
+        guard visibleRegisterSummaries.contains(where: { $0.id == registerID }) else { return }
+        dismissPreview()
+        selection.selectOnly(registerID)
+    }
+
     func toggleSelection(registerID: UUID) {
         guard visibleRegisterSummaries.contains(where: { $0.id == registerID }) else { return }
         dismissPreview()
@@ -679,6 +704,12 @@ final class OverlayStore {
             registerID,
             visibleIDs: visibleRegisterSummaries.map(\.id)
         )
+    }
+
+    private func bumpSelectionFocusScroll(previousFocus: UUID?) {
+        if previousFocus != selection.focusedID {
+            selectionFocusScrollToken += 1
+        }
     }
 
     /// Applies context-menu targeting rules for the right-clicked card.
@@ -1026,7 +1057,9 @@ final class OverlayStore {
         if previewRegisterID != id {
             dismissPreview()
         }
+        let previousFocus = selection.focusedID
         selection.selectOnly(id)
+        bumpSelectionFocusScroll(previousFocus: previousFocus)
     }
 
     func resetBoardPresentationAndLoadRegisters() {
@@ -1219,6 +1252,7 @@ final class OverlayStore {
             focusedID: focusedID,
             orderedIDs: activeIDs
         )
+        bumpSelectionFocusScroll(previousFocus: previousFocus)
         if previousFocus != selection.focusedID,
             previewRegisterID != selection.focusedID
         {

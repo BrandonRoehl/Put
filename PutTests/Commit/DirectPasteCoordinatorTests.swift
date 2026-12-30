@@ -47,12 +47,12 @@ struct DirectPasteCoordinatorTests {
         #expect(harness.pasteboard.writtenSnapshots == [.plainText("Clip")])
         #expect(harness.ownWrites.changeCounts == [1])
         #expect(harness.poster.postCount == 1)
-        #expect(harness.presenter.specs.isEmpty)
+        #expect(harness.presenter.specs == [.directPaste])
         #expect(harness.dismissed)
         #expect(harness.previousApp.activateCalls == 1)
     }
 
-    @Test func grantedDirectPasteWaitsForFrontmostThenPostsOnceWithoutToast() async throws {
+    @Test func grantedDirectPasteWaitsForFrontmostThenPostsOnceAndShowsDirectToast() async throws {
         let harness = try DirectPasteHarness()
         harness.accessibility.trusted = true
         harness.previousApp.frontmostAfterChecks = 3
@@ -66,7 +66,7 @@ struct DirectPasteCoordinatorTests {
         #expect(harness.pasteboard.writtenSnapshots == [.plainText("Clip")])
         #expect(harness.ownWrites.changeCounts == [1])
         #expect(harness.poster.postCount == 1)
-        #expect(harness.presenter.specs.isEmpty)
+        #expect(harness.presenter.specs == [.directPaste])
         #expect(harness.dismissed)
         #expect(harness.previousApp.activateCalls == 1)
         #expect(harness.previousApp.frontmostChecks == 3)
@@ -170,12 +170,18 @@ struct DirectPasteCoordinatorTests {
         _ = await harness.commit(register).value
         #expect(harness.pasteboard.writtenSnapshots.last == richSnapshot)
         #expect(harness.poster.postCount == 1)
-        #expect(harness.presenter.specs.isEmpty)
+        #expect(harness.presenter.specs == [ToastSpec.directPaste(for: register)])
+        #expect(ToastSpec.directPaste(for: register).message == "Rich text put directly")
 
         _ = await harness.commit(register, plainTextOnly: true).value
         #expect(harness.pasteboard.writtenSnapshots.last == .plainText("Hello rich"))
         #expect(harness.poster.postCount == 2)
-        #expect(harness.presenter.specs.isEmpty)
+        #expect(
+            harness.presenter.specs == [
+                ToastSpec.directPaste(for: register),
+                ToastSpec.directPaste(for: register),
+            ]
+        )
         #expect(harness.ownWrites.changeCounts == [1, 2])
     }
 
@@ -189,6 +195,6 @@ struct DirectPasteCoordinatorTests {
 
         #expect(harness.pasteboard.writtenSnapshots == [.plainText("Clip")])
         #expect(harness.poster.postCount == 1)
-        #expect(harness.presenter.specs.isEmpty)
+        #expect(harness.presenter.specs == [.directPaste])
     }
 }

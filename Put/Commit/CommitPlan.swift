@@ -123,7 +123,7 @@ nonisolated struct CommitPlanner: CommitPlanning {
             registerID: register.id,
             pasteboardSnapshot: snapshot,
             isPlainTextOnly: appliedPlainText,
-            action: .copyOnly(.copyOnly),
+            action: .copyOnly(ToastSpec.copyOnly(for: register)),
             backgroundCapturePaused: request.backgroundCapturePaused
         )
     }
@@ -153,8 +153,13 @@ nonisolated struct CommitPlanner: CommitPlanning {
         return updated
     }
 
-    static func action(for availability: DirectPasteAvailability) -> CommitAction {
-        availability.allowsDirectPaste ? .directPaste : .copyOnly(.copyOnly)
+    static func action(
+        for availability: DirectPasteAvailability,
+        register: RegisterSnapshot
+    ) -> CommitAction {
+        availability.allowsDirectPaste
+            ? .directPaste
+            : .copyOnly(ToastSpec.copyOnly(for: register))
     }
 
     @MainActor
@@ -197,7 +202,7 @@ nonisolated struct CommitPlanner: CommitPlanning {
             imageExporter: imageExporter
         )
         guard var plan = await CommitPlanner().prepare(request) else { return nil }
-        plan.action = action(for: directPaste)
+        plan.action = action(for: directPaste, register: register)
         return plan
     }
 }

@@ -41,13 +41,21 @@ extension OverlayStore {
 
     private func commitSelectedLazily(generation: Int) async -> RegisterSnapshot? {
         guard !Task.isCancelled, let id = selectedRegisterID else { return nil }
-        guard let snapshot = await snapshotForAction(
-            id: id,
-            generation: generation,
-            requiresSelection: true
-        ),
-            await canCommitSnapshot(snapshot),
-            isCurrentRegisterAction(generation, id: id, requiresSelection: true)
+        guard
+            let snapshot = await snapshotForAction(
+                id: id,
+                generation: generation,
+                requiresSelection: true
+            )
+        else {
+            return nil
+        }
+        guard
+            await canCommitAndNotifyNotice(
+                snapshot,
+                generation: generation,
+                requiresSelection: true
+            )
         else {
             return nil
         }
@@ -72,18 +80,48 @@ extension OverlayStore {
 
     private func commitLazily(registerID: UUID, generation: Int) async -> RegisterSnapshot? {
         guard !Task.isCancelled else { return nil }
-        guard let snapshot = await snapshotForAction(
-            id: registerID,
-            generation: generation,
-            requiresSelection: false
-        ),
-            await canCommitSnapshot(snapshot),
-            isCurrentRegisterAction(generation, id: registerID, requiresSelection: false)
+        guard
+            let snapshot = await snapshotForAction(
+                id: registerID,
+                generation: generation,
+                requiresSelection: false
+            )
+        else {
+            return nil
+        }
+        guard
+            await canCommitAndNotifyNotice(
+                snapshot,
+                generation: generation,
+                requiresSelection: false
+            )
         else {
             return nil
         }
         onCommit?(snapshot)
         return snapshot
+    }
+
+    private func canCommitAndNotifyNotice(
+        _ snapshot: RegisterSnapshot,
+        generation: Int,
+        requiresSelection: Bool
+    ) async -> Bool {
+        let canCommit = await canCommitSnapshot(snapshot)
+        guard
+            isCurrentRegisterAction(
+                generation,
+                id: snapshot.id,
+                requiresSelection: requiresSelection
+            )
+        else {
+            return false
+        }
+        if !canCommit {
+            showNotice("Locate missing files before copying")
+            return false
+        }
+        return true
     }
 
     func visibleRegister(atQuickPasteSlot slot: Int) -> RegisterSnapshot? {
@@ -119,11 +157,12 @@ extension OverlayStore {
             return nil
         }
         let id = visibleRegisterSummaries[slot - 1].id
-        guard let snapshot = await snapshotForAction(
-            id: id,
-            generation: generation,
-            requiresSelection: false
-        ),
+        guard
+            let snapshot = await snapshotForAction(
+                id: id,
+                generation: generation,
+                requiresSelection: false
+            ),
             await canCommitSnapshot(snapshot),
             isCurrentRegisterAction(generation, id: id, requiresSelection: false)
         else {

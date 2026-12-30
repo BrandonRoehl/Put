@@ -290,7 +290,9 @@ struct OverlayMultiSelectTests {
         #expect(selection.focusedID == ids[0])
     }
 
-    @Test func shiftClickSelectsContiguousVisibleRangeFromAnchorAndPlainArrowsCollapse() async throws {
+    @Test func shiftClickSelectsContiguousVisibleRangeFromAnchorAndPlainArrowsCollapse()
+        async throws
+    {
         let (store, ids) = try makeStore(texts: ["A", "B", "C", "D", "E"])
         let overlay = makeOverlay(store: store)
         await overlay.presentForTesting()
@@ -300,9 +302,10 @@ struct OverlayMultiSelectTests {
         #expect(overlay.selectedRegisterID == ids[2])
 
         overlay.extendSelection(to: ids[4])
-        #expect(overlay.selectedRegisterIDsInVisibleOrder == [
-            ids[0], ids[1], ids[2], ids[3], ids[4],
-        ])
+        #expect(
+            overlay.selectedRegisterIDsInVisibleOrder == [
+                ids[0], ids[1], ids[2], ids[3], ids[4],
+            ])
         #expect(overlay.selectedRegisterID == ids[4])
 
         overlay.extendSelection(to: ids[1])
@@ -377,12 +380,88 @@ struct OverlayMultiSelectTests {
         await overlay.waitForPendingRegisterAction()
         #expect(committed == [ids[2], ids[0], ids[1]])
 
-        #expect(RegisterCardTapAction.action(for: []) == .commit)
+        #expect(RegisterCardTapAction.action(for: []) == .select)
         #expect(RegisterCardTapAction.action(for: [.command]) == .toggleSelection)
         #expect(RegisterCardTapAction.action(for: [.shift]) == .extendSelection)
         #expect(
             RegisterCardTapAction.action(for: [.command, .shift]) == .toggleSelection
         )
+        #expect(RegisterCardTapAction.doubleClickCommits(for: []))
+        #expect(!RegisterCardTapAction.doubleClickCommits(for: [.command]))
+        #expect(!RegisterCardTapAction.doubleClickCommits(for: [.shift]))
+        #expect(!RegisterCardTapAction.doubleClickCommits(for: [.command, .shift]))
+    }
+
+    @Test func plainClickSelectsOnlyClickedCardWithoutScrolling() async throws {
+        let (store, ids) = try makeStore(texts: ["A", "B", "C", "D"])
+        var committed: [UUID] = []
+        let overlay = makeOverlay(store: store) { committed.append($0.id) }
+        await overlay.presentForTesting()
+
+        overlay.extendSelection(to: ids[2])
+        #expect(overlay.selectedRegisterIDsInVisibleOrder == [ids[0], ids[1], ids[2]])
+        #expect(overlay.selectedRegisterID == ids[2])
+        let scrollToken = overlay.selectionFocusScrollToken
+
+        overlay.selectByClick(registerID: ids[1])
+        #expect(overlay.selectedRegisterIDs == [ids[1]])
+        #expect(overlay.selectedRegisterID == ids[1])
+        #expect(overlay.selectionFocusScrollToken == scrollToken)
+        #expect(committed.isEmpty)
+
+        overlay.selectByClick(registerID: ids[3])
+        #expect(overlay.selectedRegisterIDs == [ids[3]])
+        #expect(overlay.selectedRegisterID == ids[3])
+        #expect(overlay.selectionFocusScrollToken == scrollToken)
+        #expect(committed.isEmpty)
+
+        overlay.selectNext()
+        #expect(overlay.selectedRegisterID == ids[3])
+        overlay.selectPrevious()
+        #expect(overlay.selectedRegisterID == ids[2])
+        #expect(overlay.selectionFocusScrollToken > scrollToken)
+        #expect(committed.isEmpty)
+    }
+
+    @Test func missingFileCommitShowsNoticeForEnterAndCardCommit() async throws {
+        let id = UUID()
+        let register = RegisterSnapshot(
+            id: id,
+            putboardID: historyID,
+            kind: .text,
+            text: "Gone",
+            isSyncEligible: true,
+            captureTime: base,
+            entryTime: base,
+            updatedAt: base
+        )
+        let missing = [MissingFileReference(index: 0, displayName: "gone.txt")]
+        let loaded = RegisterCardPresentationBuilder.make(
+            register: register,
+            missingReferences: missing
+        )
+        let loader = FakeRegisterLoader(
+            active: [RegisterSummary(id: id)],
+            loaded: [id: loaded],
+            healthResults: [id: false]
+        )
+        var committed: [UUID] = []
+        var notices: [ToastSpec] = []
+        let overlay = OverlayStore(loader: loader) { committed.append($0.id) }
+        overlay.onNotice = { notices.append($0) }
+        await overlay.presentForTesting()
+        #expect(overlay.missingReferences(for: id) == missing)
+
+        overlay.commitSelected()
+        await overlay.waitForPendingRegisterAction()
+        #expect(committed.isEmpty)
+        #expect(notices == [.notice(message: "Locate missing files before copying")])
+
+        notices.removeAll()
+        overlay.commit(registerID: id)
+        await overlay.waitForPendingRegisterAction()
+        #expect(committed.isEmpty)
+        #expect(notices == [.notice(message: "Locate missing files before copying")])
     }
 
     @Test func cardAccessibilityExposesSelectedAndFocusedState() {
@@ -437,7 +516,9 @@ struct OverlayMultiSelectTests {
         #expect(!overlay.isRegisterSelected(ids[0]))
     }
 
-    @Test func reloadWhileFilteredReconcilesDeletedFocusToNeighborAndKeepsOtherSelected() async throws {
+    @Test func reloadWhileFilteredReconcilesDeletedFocusToNeighborAndKeepsOtherSelected()
+        async throws
+    {
         let (store, ids) = try makeStore(
             texts: ["Match A", "Match B", "Match C", "Other D", "Other E"]
         )
@@ -548,6 +629,16 @@ struct OverlayMultiSelectTests {
         #expect(preserved.orderedRegisterIDs == [a, c])
         #expect(preserved.isBulk)
 
+        let refocused = RegisterCardContextMenuTarget.resolve(
+            registerID: a,
+            selection: selection,
+            visibleIDs: visible
+        )
+        #expect(refocused.selection.selectedIDs == [a, c])
+        #expect(refocused.selection.focusedID == a)
+        #expect(refocused.orderedRegisterIDs == [a, c])
+        #expect(refocused.isBulk)
+
         let retargeted = RegisterCardContextMenuTarget.resolve(
             registerID: b,
             selection: selection,
@@ -570,7 +661,7 @@ struct OverlayMultiSelectTests {
         #expect(preservedInOverlay.isBulk)
         #expect(preservedInOverlay.orderedRegisterIDs == [ids[0], ids[2], ids[4]])
         #expect(overlay.selectedRegisterIDsInVisibleOrder == [ids[0], ids[2], ids[4]])
-        #expect(overlay.selectedRegisterID == ids[4])
+        #expect(overlay.selectedRegisterID == ids[2])
 
         let retargetedInOverlay = overlay.prepareContextMenu(for: ids[1])
         #expect(!retargetedInOverlay.isBulk)
@@ -753,7 +844,8 @@ struct OverlayMultiSelectTests {
         #expect(overlay.visibleRegisters.map(\.id) == ids)
     }
 
-    @Test func bulkDeleteThroughOverlayDeletesSelectionAndReconcilesNeighborFallback() async throws {
+    @Test func bulkDeleteThroughOverlayDeletesSelectionAndReconcilesNeighborFallback() async throws
+    {
         let (store, ids) = try makeStore(texts: ["A", "B", "C", "D", "E"])
         let overlay = makeOverlay(store: store)
         await overlay.presentForTesting()
@@ -864,7 +956,6 @@ private extension RegisterSelection {
         orderedSelectedIDs(in: orderedIDs)
     }
 }
-
 
 private enum BulkDeleteOverlaySaveError: Error, Equatable {
     case failed

@@ -85,7 +85,7 @@ struct DirectPasteSingleFlightTests {
         waiter.finish(1, becameFrontmost: true)
         await latestTask.value
         #expect(harness.poster.postCount == 1)
-        #expect(harness.presenter.specs.isEmpty)
+        #expect(harness.presenter.specs == [.directPaste])
         #expect(waiter.targets.count == 2)
         #expect(waiter.targets[0] === firstApp)
         #expect(waiter.targets[1] === latestApp)
@@ -113,7 +113,7 @@ struct DirectPasteSingleFlightTests {
         waiter.finish(1, becameFrontmost: true)
         await latestTask.value
         #expect(harness.poster.postCount == 1)
-        #expect(harness.presenter.specs.isEmpty)
+        #expect(harness.presenter.specs == [.directPaste])
         #expect(waiter.targets[1] === latestApp)
     }
 

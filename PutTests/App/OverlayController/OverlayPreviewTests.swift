@@ -341,7 +341,7 @@ struct OverlayPreviewTests {
         #expect(!controller.isOpen)
     }
 
-    @Test func clickingAnotherCardClosesPreviewThenCommitsThatCard() async throws {
+    @Test func clickingAnotherCardClosesPreviewThenSelectsThatCard() async throws {
         let store = try makeStore()
         var committedIDs: [UUID] = []
         let (overlay, alpha) = try await makeOverlay(store) { committedIDs.append($0.id) }
@@ -362,8 +362,30 @@ struct OverlayPreviewTests {
             mouseDown: mouseDown()
         )
         #expect(!overlay.isPreviewPresented)
-        overlay.commit(registerID: beta.id)
-        await overlay.waitForPendingRegisterAction()
-        #expect(committedIDs == [beta.id])
+        overlay.selectByClick(registerID: beta.id)
+        #expect(overlay.selectedRegisterID == beta.id)
+        #expect(overlay.selectedRegisterIDs == [beta.id])
+        #expect(committedIDs.isEmpty)
+    }
+
+    @Test func openPreviewFromContextMenuPreservesMultiSelectionAndFocusesClickedCard() async throws
+    {
+        let store = try makeStore()
+        let (overlay, alpha) = try await makeOverlay(store)
+        let beta = try #require(
+            overlay.visibleRegisters.first(where: { $0.id != alpha.id })
+        )
+        overlay.extendSelection(to: beta.id)
+        #expect(overlay.selectedRegisterIDs == [alpha.id, beta.id])
+        #expect(overlay.selectedRegisterID == beta.id)
+
+        let target = overlay.prepareContextMenu(for: alpha.id)
+        #expect(target.selection.selectedIDs == [alpha.id, beta.id])
+        #expect(target.selection.focusedID == alpha.id)
+        overlay.openPreview(for: alpha.id)
+        #expect(overlay.isPreviewPresented)
+        #expect(overlay.previewRegisterID == alpha.id)
+        #expect(overlay.selectedRegisterIDs == [alpha.id, beta.id])
+        #expect(overlay.selectedRegisterID == alpha.id)
     }
 }

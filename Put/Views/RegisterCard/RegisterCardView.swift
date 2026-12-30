@@ -95,13 +95,14 @@ struct RegisterCardView: View {
         .onHover { hovering in
             isHovered = hovering
         }
+        .onTapGesture(count: 2) {
+            let flags = NSApp.currentEvent?.modifierFlags ?? NSEvent.modifierFlags
+            guard RegisterCardTapAction.doubleClickCommits(for: flags) else { return }
+            onTap(.commit)
+        }
         .onTapGesture {
             let flags = NSApp.currentEvent?.modifierFlags ?? NSEvent.modifierFlags
-            let action = RegisterCardTapAction.action(for: flags)
-            if action == .commit && metadata.hasMissingReference {
-                return
-            }
-            onTap(action)
+            onTap(RegisterCardTapAction.action(for: flags))
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
@@ -110,12 +111,14 @@ struct RegisterCardView: View {
         .accessibilityHint(
             Text(
                 metadata.hasMissingReference
-                    ? "Locate missing files before pasting"
-                    : "Click to put on the system clipboard"
+                    ? "Locate missing files before putting on the clipboard"
+                    : "Click to select. Double-click or press Return to put on the system clipboard"
             )
         )
         .accessibilityAction {
-            guard !metadata.hasMissingReference else { return }
+            onTap(.select)
+        }
+        .accessibilityAction(named: Text("Copy")) {
             onTap(.commit)
         }
     }

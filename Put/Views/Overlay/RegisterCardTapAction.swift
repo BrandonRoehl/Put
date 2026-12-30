@@ -2,6 +2,7 @@ import AppKit
 
 /// What an unmodified or modifier-click on a Register card should do.
 enum RegisterCardTapAction: Equatable {
+    case select
     case commit
     case toggleSelection
     case extendSelection
@@ -13,7 +14,12 @@ enum RegisterCardTapAction: Equatable {
         if modifierFlags.contains(.shift) {
             return .extendSelection
         }
-        return .commit
+        return .select
+    }
+
+    /// Only a plain, unmodified double click commits the clicked Register.
+    static func doubleClickCommits(for modifierFlags: NSEvent.ModifierFlags) -> Bool {
+        !modifierFlags.contains(.command) && !modifierFlags.contains(.shift)
     }
 }
 
@@ -32,7 +38,6 @@ nonisolated struct RegisterCardAccessibilityState: Equatable, Sendable {
         return ""
     }
 }
-
 
 /// Selection and ordered action target for a Register card context menu.
 ///
@@ -58,7 +63,9 @@ nonisolated struct RegisterCardContextMenuTarget: Equatable, Sendable {
             )
         }
         var resolved = selection
-        if !resolved.isSelected(registerID) {
+        if resolved.isSelected(registerID) {
+            resolved.focusPreservingSelection(registerID)
+        } else {
             resolved.selectOnly(registerID)
         }
         return RegisterCardContextMenuTarget(

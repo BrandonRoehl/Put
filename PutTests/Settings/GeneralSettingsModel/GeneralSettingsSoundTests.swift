@@ -76,7 +76,7 @@ struct GeneralSettingsSoundTests {
         await enabledDirect.commit(try DirectPasteFixture.register()).value
         #expect(enabledDirect.sound.playCount == 1)
         #expect(enabledDirect.poster.postCount == 1)
-        #expect(enabledDirect.presenter.specs.isEmpty)
+        #expect(enabledDirect.presenter.specs == [.directPaste])
 
         let disabled = try SoundCommitHarness(soundEnabled: false)
         await disabled.commit(try DirectPasteFixture.register()).value

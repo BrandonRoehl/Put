@@ -123,7 +123,7 @@ struct OverlayControllerDirectPasteTests {
         waiter.finish(1, becameFrontmost: true)
         await latestTask.value
         #expect(harness.poster.postCount == 1)
-        #expect(harness.presenter.specs.isEmpty)
+        #expect(harness.presenter.specs == [.directPaste])
         #expect(waiter.targets[0] === firstApp)
         #expect(waiter.targets[1] === latestApp)
         #expect(firstApp.activateCalls == 1)
@@ -159,6 +159,6 @@ struct OverlayControllerDirectPasteTests {
         await controller.waitForPendingCommit()
         #expect(harness.poster.postCount == 1)
         #expect(harness.pasteboard.writtenSnapshots == [.plainText("Clip")])
-        #expect(harness.presenter.specs.isEmpty)
+        #expect(harness.presenter.specs == [.directPaste])
     }
 }
