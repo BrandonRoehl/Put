@@ -35,3 +35,10 @@ struct SettingsSyncView: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Sync") {
+    SettingsSyncView(model: SettingsPreview.sync())
+        .frame(width: 600, height: 600)
+}
+#endif

@@ -166,3 +166,10 @@ struct SettingsMCPView: View {
         NSPasteboard.general.setString(value, forType: .string)
     }
 }
+
+#if DEBUG
+#Preview("MCP") {
+    SettingsMCPView(model: SettingsPreview.mcp())
+        .frame(width: 600, height: 600)
+}
+#endif

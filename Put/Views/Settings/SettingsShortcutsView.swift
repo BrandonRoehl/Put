@@ -242,3 +242,10 @@ private final class WindowNumberReportingView: NSView {
         onWindowNumber?(window?.windowNumber)
     }
 }
+
+#if DEBUG
+#Preview("Shortcuts") {
+    SettingsShortcutsView(model: SettingsPreview.shortcuts())
+        .frame(width: 600, height: 600)
+}
+#endif

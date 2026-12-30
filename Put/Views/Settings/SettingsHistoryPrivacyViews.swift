@@ -12,17 +12,22 @@ struct SettingsHistorySectionView: View {
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
-            Slider(
-                value: Binding(
-                    get: { Double(model.historyCapacityIndex) },
-                    set: { model.setHistoryCapacityIndex(Int($0.rounded())) }
-                ),
-                in: 0...Double(HistoryCapacity.allowedCounts.count - 1),
-                step: 1
-            )
-            .accessibilityLabel("History capacity")
-            .accessibilityValue(HistoryCapacity.label(for: model.historyCapacity))
-            capacityLabels
+            VStack(alignment: .leading, spacing: 8) {
+                Slider(
+                    value: Binding(
+                        get: { Double(model.historyCapacityIndex) },
+                        set: { model.setHistoryCapacityIndex(Int($0.rounded())) }
+                    ),
+                    in: 0...Double(HistoryCapacity.allowedCounts.count - 1),
+                    step: 1
+                ) {
+                    Text("History capacity")
+                }
+				.padding([.leading, .trailing], 8)
+                .labelsHidden()
+                .accessibilityValue(HistoryCapacity.label(for: model.historyCapacity))
+                capacityLabels
+            }
             Button(ClearClipboardHistoryCopy.buttonTitle) {
                 showsClearConfirmation = true
             }
@@ -62,6 +67,24 @@ struct SettingsHistorySectionView: View {
         return .center
     }
 }
+
+#if DEBUG
+#Preview("History") {
+    Form {
+        SettingsHistorySectionView(model: SettingsPreview.general())
+    }
+    .formStyle(.grouped)
+    .frame(width: 600, height: 400)
+}
+
+#Preview("Privacy") {
+    Form {
+        SettingsPrivacySectionView(model: SettingsPreview.general())
+    }
+    .formStyle(.grouped)
+    .frame(width: 600, height: 400)
+}
+#endif
 
 /// Reactive pasteboard privacy status and System Settings shortcut when restricted.
 struct SettingsPrivacySectionView: View {

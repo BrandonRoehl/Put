@@ -116,3 +116,10 @@ private final class SettingsWindowConfiguratorView: NSView {
         window.contentMinSize = SettingsWindowMetrics.minSize
     }
 }
+
+#if DEBUG
+#Preview("Settings") {
+    SettingsSceneView(model: SettingsPreview.scene())
+        .frame(width: 600, height: 600)
+}
+#endif

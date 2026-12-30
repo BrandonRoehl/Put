@@ -84,3 +84,10 @@ struct SettingsRulesView: View {
         .frame(minHeight: 150, maxHeight: 210)
     }
 }
+
+#if DEBUG
+#Preview("Rules") {
+    SettingsRulesView(model: SettingsPreview.rules())
+        .frame(width: 600, height: 600)
+}
+#endif

@@ -127,3 +127,10 @@ struct SettingsGeneralView: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("General") {
+    SettingsGeneralView(model: SettingsPreview.general())
+        .frame(width: 600, height: 600)
+}
+#endif
