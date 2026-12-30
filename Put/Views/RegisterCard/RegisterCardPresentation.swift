@@ -48,6 +48,7 @@ nonisolated struct RegisterCardPresentation: Sendable {
     var missingReferences: [MissingFileReference]
     var sourceAppTint: SourceAppTint
     var sourceAppIcon: SendableSourceAppIcon
+    var sourceAppName: String
     var captureTimeText: String
     var plainPreviewText: String
     var richText: AttributedString?
@@ -86,6 +87,7 @@ nonisolated enum RegisterCardPresentationBuilder {
         let sourceAppIcon = SendableSourceAppIcon(
             image: SourceAppIconResolver.icon(forBundleID: register.sourceAppBundleID)
         )
+        let sourceAppName = register.sourceAppName ?? "Unknown app"
         return LoadedRegister(
             snapshot: register,
             presentation: RegisterCardPresentation(
@@ -93,6 +95,7 @@ nonisolated enum RegisterCardPresentationBuilder {
                 missingReferences: missingReferences,
                 sourceAppTint: sourceAppTint,
                 sourceAppIcon: sourceAppIcon,
+                sourceAppName: sourceAppName,
                 captureTimeText: RelativeCaptureTime.text(
                     for: register.captureTime,
                     relativeTo: now

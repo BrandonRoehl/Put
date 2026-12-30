@@ -148,7 +148,7 @@ struct OverlayPutboardTests {
         #expect(overlay.registers.isEmpty)
         #expect(overlay.selectedRegisterID == nil)
         #expect(overlay.emptyState == .customPutboard)
-        #expect(overlay.emptyState?.symbolName == "clipboard.fill")
+        #expect(overlay.emptyState?.symbolName == "square.stack.fill")
         #expect(overlay.emptyState?.message == "Move Registers here to keep them.")
 
         let emptyHistory = OverlayStore(store: try makeStore())

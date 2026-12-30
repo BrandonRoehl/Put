@@ -28,7 +28,7 @@ struct PasteboardAccessBannerView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 7)
             .frame(maxWidth: .infinity)
-            .glassEffect(.regular, in: Capsule())
+            .background(Color.primary.opacity(0.08), in: Capsule())
             .padding(.horizontal, 16)
             .padding(.bottom, 6)
         }

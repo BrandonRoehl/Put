@@ -75,7 +75,7 @@ enum PutboardEmptyState: Equatable, Sendable {
     var symbolName: String {
         switch self {
         case .clipboardHistory: "document.on.clipboard.fill"
-        case .customPutboard: "clipboard.fill"
+        case .customPutboard: "square.stack.fill"
         case .noSearchResults: "magnifyingglass"
         }
     }

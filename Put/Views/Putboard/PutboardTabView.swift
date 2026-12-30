@@ -10,6 +10,9 @@ struct PutboardTabView: View {
     @FocusState.Binding var isNameFocused: Bool
     let onRequestDelete: (PutboardSnapshot) -> Void
 
+    @State private var isHovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     private var isCustom: Bool {
         board.isCustom
     }
@@ -23,7 +26,7 @@ struct PutboardTabView: View {
     var body: some View {
         Group {
             if isCustom {
-                tabBody
+                tabContent
                     .contextMenu {
                         Button("Rename") {
                             store.beginRenamingPutboard(id: board.id)
@@ -44,7 +47,7 @@ struct PutboardTabView: View {
                     }
                     .draggable(PutDragPayload.putboardTab(board.id))
             } else {
-                tabBody
+                tabContent
             }
         }
         .dropDestination(for: PutDragPayload.self) { items, _ in
@@ -52,13 +55,40 @@ struct PutboardTabView: View {
         }
     }
 
+    @ViewBuilder
+    private var tabContent: some View {
+        if isEditing {
+            tabBody
+        } else {
+            Button {
+                store.selectPutboard(id: board.id)
+            } label: {
+                tabBody
+            }
+            .buttonStyle(PressFeedbackButtonStyle(reduceMotion: reduceMotion))
+            .onHover { hovering in
+                isHovered = hovering
+            }
+            .accessibilityLabel(Text(board.name))
+            .accessibilityAddTraits(isActive ? .isSelected : [])
+        }
+    }
+
+    private var iconName: String {
+        if board.isClipboardHistory {
+            return isActive ? "clipboard.fill" : "clipboard"
+        }
+        return isActive ? "square.stack.fill" : "square.stack"
+    }
+
     private var tabBody: some View {
         HStack(spacing: PutboardTabLayout.contentSpacing) {
-            Image(systemName: "clipboard.fill")
+            Image(systemName: iconName)
                 .font(.system(size: 12, weight: .medium))
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(tint)
                 .frame(width: PutboardTabLayout.iconWidth)
+                .accessibilityHidden(true)
             if isEditing {
                 nameField
                 colorChoices
@@ -71,14 +101,17 @@ struct PutboardTabView: View {
         }
         .padding(.horizontal, PutboardTabLayout.horizontalPadding)
         .padding(.vertical, 6)
-        .background(Color.primary.opacity(isActive ? 0.15 : 0), in: Capsule())
+        .background(Color.primary.opacity(backgroundOpacity), in: Capsule())
         .contentShape(Capsule())
-        .onTapGesture {
-            guard !isEditing else { return }
-            store.selectPutboard(id: board.id)
-        }
-        .accessibilityElement(children: isEditing ? .contain : .combine)
-        .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
+        .animation(
+            reduceMotion ? nil : .easeOut(duration: 0.12),
+            value: backgroundOpacity
+        )
+    }
+
+    private var backgroundOpacity: Double {
+        if isActive { return 0.15 }
+        return isHovered ? 0.08 : 0
     }
 
     private var colorChoices: some View {
@@ -92,7 +125,7 @@ struct PutboardTabView: View {
                     )
                     .overlay {
                         if board.color == color {
-                            Circle().strokeBorder(.white, lineWidth: 1.5)
+                            Circle().strokeBorder(Color.primary, lineWidth: 1.5)
                         }
                     }
             }
@@ -121,9 +154,12 @@ struct PutboardTabView: View {
             } label: {
                 label()
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressFeedbackButtonStyle(reduceMotion: reduceMotion))
             .focusable(false)
             .accessibilityLabel(color.displayName)
+            .accessibilityAddTraits(
+                board.color == color ? .isSelected : AccessibilityTraits()
+            )
             .help(color.displayName)
         } else {
             Button {
@@ -149,6 +185,7 @@ struct PutboardTabView: View {
             .foregroundStyle(.primary)
             .frame(width: PutboardTabLayout.nameFieldWidth)
             .focused($isNameFocused)
+            .accessibilityLabel("Putboard name")
             .onSubmit {
                 commitName()
             }

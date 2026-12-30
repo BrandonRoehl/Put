@@ -15,6 +15,7 @@ struct ClipboardHistoryStrip: View {
 
     @State private var metrics = StripMetricsBox()
     @State private var visibleRange: Range<Int> = 0..<0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geometry in
@@ -110,8 +111,12 @@ struct ClipboardHistoryStrip: View {
     private func scrollTo(_ id: UUID, proxy: ScrollViewProxy) {
         let anchor: UnitPoint =
             id == store.visibleRegisterSummaries.first?.id ? .leading : .center
-        withAnimation(.easeOut(duration: 0.18)) {
+        if reduceMotion {
             proxy.scrollTo(id, anchor: anchor)
+        } else {
+            withAnimation(.easeOut(duration: 0.18)) {
+                proxy.scrollTo(id, anchor: anchor)
+            }
         }
     }
 

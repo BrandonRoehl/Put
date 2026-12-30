@@ -17,7 +17,9 @@ struct PutboardTabStrip<Leading: View>: View {
     @State private var leadingWidth: CGFloat = 0
     @State private var renameDraft = PutboardRenameDraft()
     @State private var focusLossCommitToken = 0
+    @State private var isPlusHovered = false
     @FocusState private var isRenameFieldFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let spacing = PutboardTabLayout.outerSpacing
     private let plusWidth = PutboardTabLayout.plusWidth
@@ -117,8 +119,12 @@ struct PutboardTabStrip<Leading: View>: View {
                 proxy.scrollTo(store.activePutboardID, anchor: .center)
             }
             .onChange(of: store.activePutboardID) { _, newID in
-                withAnimation(.easeOut(duration: 0.18)) {
+                if reduceMotion {
                     proxy.scrollTo(newID, anchor: .center)
+                } else {
+                    withAnimation(.easeOut(duration: 0.18)) {
+                        proxy.scrollTo(newID, anchor: .center)
+                    }
                 }
             }
         }
@@ -171,9 +177,20 @@ struct PutboardTabStrip<Leading: View>: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.primary)
                 .frame(width: plusWidth, height: 28)
+                .background(
+                    Color.primary.opacity(isPlusHovered ? 0.1 : 0),
+                    in: Circle()
+                )
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressFeedbackButtonStyle(reduceMotion: reduceMotion))
+        .onHover { hovering in
+            isPlusHovered = hovering
+        }
+        .animation(
+            reduceMotion ? nil : .easeOut(duration: 0.12),
+            value: isPlusHovered
+        )
         .accessibilityLabel("Add Putboard")
         .help("Add Putboard")
     }

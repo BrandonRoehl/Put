@@ -58,6 +58,27 @@ struct SourceAppAppearanceTests {
         #expect(tint.red <= 1 && tint.green >= 0 && tint.blue >= 0)
     }
 
+    @Test func pastelTintForegroundMeetsContrastAcrossColors() {
+        let colors = [
+            (1.0, 0.0, 0.0),
+            (0.0, 1.0, 0.0),
+            (0.0, 0.0, 1.0),
+            (1.0, 1.0, 0.0),
+            (1.0, 1.0, 1.0),
+            (0.0, 0.0, 0.0),
+            (0.5, 0.5, 0.5),
+        ]
+        for (red, green, blue) in colors {
+            let tint = SourceAppTintResolver.pastel(
+                from: SourceAppTint(red: red, green: green, blue: blue)
+            )
+            #expect(tint.foregroundContrastRatio >= 4.5)
+            #expect(tint.resolved(in: .dark).foregroundContrastRatio >= 4.5)
+        }
+        #expect(SourceAppTint.neutralGray.foregroundContrastRatio >= 4.5)
+        #expect(SourceAppTint.neutralGray.resolved(in: .dark).foregroundContrastRatio >= 4.5)
+    }
+
     @Test func iconResolverAlwaysReturnsAnIconWithGenericFallback() {
         #expect(SourceAppIconResolver.iconIfInstalled(forBundleID: nil) == nil)
         #expect(SourceAppIconResolver.iconIfInstalled(forBundleID: "com.example.missing") == nil)
