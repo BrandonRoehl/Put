@@ -193,6 +193,21 @@ struct HistoryCapacityAtomicityTests {
         #expect(try StorageFixtures.persistedRegisters(of: store) == registersBefore)
     }
 
+    @Test func evictionFetchesOnlyHistoryOverflowInBoundedQuery() throws {
+        let (store, _) = try makeStore(historyCount: 105)
+        var limits: [Int?] = []
+        var resultCounts: [Int] = []
+        store.registerFetchObserver = { descriptor, resultCount in
+            limits.append(descriptor.fetchLimit)
+            resultCounts.append(resultCount)
+        }
+
+        try store.setHistoryCapacity(100)
+
+        #expect(limits == [5])
+        #expect(resultCounts == [5])
+    }
+
     @Test func explicitTrimAndLocalAdmissionKeepSingleEvictionOrder() throws {
         let (store, customID) = try makeStore(historyCount: 105)
         try store.setHistoryCapacity(100)

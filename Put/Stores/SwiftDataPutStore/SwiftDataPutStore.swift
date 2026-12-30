@@ -7,6 +7,8 @@ final class SwiftDataPutStore: PutStore {
     let context: ModelContext
     /// Deterministic test seam: the next saveOrRollback fails and rolls back.
     var injectedSaveFailure: Error?
+    /// Deterministic test seam for observing Register fetch breadth through public operations.
+    var registerFetchObserver: ((FetchDescriptor<Register>, Int) -> Void)?
 
     init(container: ModelContainer) {
         self.container = container
@@ -19,6 +21,12 @@ final class SwiftDataPutStore: PutStore {
             configurations: [configuration]
         )
         self.init(container: container)
+    }
+
+    func fetchRegisters(_ descriptor: FetchDescriptor<Register>) throws -> [Register] {
+        let models = try context.fetch(descriptor)
+        registerFetchObserver?(descriptor, models.count)
+        return models
     }
 
     // MARK: - Putboards
