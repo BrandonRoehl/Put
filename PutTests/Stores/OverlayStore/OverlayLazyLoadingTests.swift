@@ -646,7 +646,7 @@ struct OverlayLazyLoadingTests {
         #expect(!overlay.isPreviewPresented)
     }
 
-    @Test func searchReloadsVisibleSummariesWithoutChangingSelection() async throws {
+    @Test func searchSelectsFirstVisibleAndCollapseRestoresPriorSelection() async throws {
         let (a, b, c) = (UUID(), UUID(), UUID())
         let summaries = [summary(c), summary(b), summary(a)]
         let loader = FakeRegisterLoader(
@@ -658,10 +658,13 @@ struct OverlayLazyLoadingTests {
         await overlay.waitForPendingSummaryLoad()
         #expect(overlay.selectedRegisterID == c)
 
+        overlay.toggleSearch()
+        let startScrollToken = overlay.scrollToStartToken
         overlay.searchQuery = "beta"
         await overlay.waitForPendingSummaryLoad()
         #expect(overlay.visibleRegisterSummaries.map(\.id) == [b])
-        #expect(overlay.selectedRegisterID == c)
+        #expect(overlay.selectedRegisterID == b)
+        #expect(overlay.scrollToStartToken > startScrollToken)
         #expect(await loader.summaryRequests.last?.query == "beta")
 
         let selectionScrollToken = overlay.scrollToSelectionToken

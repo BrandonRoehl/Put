@@ -48,14 +48,25 @@ actor SwiftDataRegisterLoader: RegisterLoading {
         onPutboard putboardID: UUID,
         matching query: String
     ) async throws -> RegisterSummaryList {
+        try await summaries(onPutboards: [putboardID], matching: query)
+    }
+
+    func summaries(
+        onPutboards putboardIDs: [UUID],
+        matching query: String
+    ) async throws -> RegisterSummaryList {
         try Task.checkCancellation()
+        let boards = deduplicatedPutboardIDs(putboardIDs)
+        guard !boards.isEmpty else {
+            return RegisterSummaryList(active: [], visible: [])
+        }
         if query.isEmpty {
             startSearchTextBackfillIfNeeded()
-            return try fetchSummaries(onPutboard: putboardID, query: "")
+        } else {
+            try await ensureSearchTextBackfillCompleted()
+            try Task.checkCancellation()
         }
-        try await ensureSearchTextBackfillCompleted()
-        try Task.checkCancellation()
-        return try fetchSummaries(onPutboard: putboardID, query: query)
+        return try fetchSummaries(onPutboards: boards, query: query)
     }
 
     func loadRegisters(ids: [UUID]) async throws -> [LoadedRegister] {
@@ -196,72 +207,142 @@ actor SwiftDataRegisterLoader: RegisterLoading {
 
     // MARK: - Summaries
 
+    private func deduplicatedPutboardIDs(_ ids: [UUID]) -> [UUID] {
+        var seen = Set<UUID>()
+        return ids.filter { seen.insert($0).inserted }
+    }
+
     private func fetchSummaries(
-        onPutboard putboardID: UUID,
+        onPutboards putboardIDs: [UUID],
         query: String
     ) throws -> RegisterSummaryList {
         let active = try fetchOrderedSummaries(
+            onPutboards: putboardIDs,
             purpose: .summaries(query: query),
-            predicate: #Predicate { register in
-                register.putboardID == putboardID
-            }
+            matching: nil
         )
         guard !query.isEmpty else {
             return RegisterSummaryList(active: active, visible: active)
         }
         try Task.checkCancellation()
-        // Matching runs as a storage predicate over the single derived
-        // searchable-text projection; only lightweight identities return.
+        // Matching runs as one storage predicate over the selected Putboards
+        // and the single derived searchable-text projection; only lightweight
+        // identities return, never full searchable text or payloads.
         let visible = try fetchOrderedSummaries(
+            onPutboards: putboardIDs,
             purpose: .summaries(query: query),
-            predicate: #Predicate { register in
-                register.putboardID == putboardID
-                    && register.searchableText?.localizedStandardContains(query) == true
-            }
+            matching: query
         )
         try Task.checkCancellation()
         return RegisterSummaryList(active: active, visible: visible)
     }
 
     private func fetchOrderedSummaries(
+        onPutboards putboardIDs: [UUID],
         purpose: RegisterFetchPurpose,
-        predicate: Predicate<Register>
+        matching query: String?
     ) throws -> [RegisterSummary] {
         try Task.checkCancellation()
+        let predicate = summaryPredicate(onPutboards: putboardIDs, matching: query)
+        let isMultiPutboard = putboardIDs.count > 1
         // A fresh context prevents a partial summary fetch from sharing
         // registered model state with the storage predicate fetch.
         let context = ModelContext(container)
         var descriptor = FetchDescriptor<Register>(predicate: predicate)
-        descriptor.propertiesToFetch = [\.id, \.entryTime]
+        let properties: [String]
+        if isMultiPutboard {
+            descriptor.propertiesToFetch = [\.id, \.entryTime, \.putboardID]
+            properties = ["id", "entryTime", "putboardID"]
+        } else {
+            descriptor.propertiesToFetch = [\.id, \.entryTime]
+            properties = ["id", "entryTime"]
+        }
         let models = try context.fetch(descriptor)
         fetchObserver?(
             RegisterFetchObservation(
                 purpose: purpose,
-                properties: ["id", "entryTime"],
+                properties: properties,
                 fetchLimit: descriptor.fetchLimit,
                 resultCount: models.count
             )
         )
         try Task.checkCancellation()
-        var rows: [(id: UUID, entryTime: Date?)] = []
+        var rows: [(id: UUID, entryTime: Date?, putboardID: UUID?)] = []
         rows.reserveCapacity(models.count)
+        let singlePutboardID = putboardIDs.first
         for (index, model) in models.enumerated() {
             if index % 64 == 0 {
                 try Task.checkCancellation()
             }
-            rows.append((model.id, model.entryTime))
-        }
-        try Task.checkCancellation()
-        rows.sort { lhs, rhs in
-            StorageSnapshotSorting.registerEntryOrder(
-                lhsEntry: lhs.entryTime,
-                lhsID: lhs.id,
-                rhsEntry: rhs.entryTime,
-                rhsID: rhs.id
+            rows.append(
+                (
+                    model.id,
+                    model.entryTime,
+                    isMultiPutboard ? model.putboardID : singlePutboardID
+                )
             )
         }
         try Task.checkCancellation()
-        return rows.map { RegisterSummary(id: $0.id) }
+        if isMultiPutboard {
+            let putboardOrder = Dictionary(
+                uniqueKeysWithValues: putboardIDs.enumerated().map { ($1, $0) }
+            )
+            rows.sort { lhs, rhs in
+                StorageSnapshotSorting.multiPutboardRegisterOrder(
+                    lhsEntry: lhs.entryTime,
+                    lhsPutboardIndex: lhs.putboardID.flatMap { putboardOrder[$0] } ?? Int.max,
+                    lhsID: lhs.id,
+                    rhsEntry: rhs.entryTime,
+                    rhsPutboardIndex: rhs.putboardID.flatMap { putboardOrder[$0] } ?? Int.max,
+                    rhsID: rhs.id
+                )
+            }
+        } else {
+            rows.sort { lhs, rhs in
+                StorageSnapshotSorting.registerEntryOrder(
+                    lhsEntry: lhs.entryTime,
+                    lhsID: lhs.id,
+                    rhsEntry: rhs.entryTime,
+                    rhsID: rhs.id
+                )
+            }
+        }
+        try Task.checkCancellation()
+        return rows.map {
+            RegisterSummary(
+                id: $0.id,
+                putboardID: $0.putboardID,
+                entryTime: $0.entryTime
+            )
+        }
+    }
+
+    private func summaryPredicate(
+        onPutboards putboardIDs: [UUID],
+        matching query: String?
+    ) -> Predicate<Register> {
+        if putboardIDs.count == 1 {
+            let putboardID = putboardIDs[0]
+            if let query {
+                return #Predicate<Register> { register in
+                    register.putboardID == putboardID
+                        && register.searchableText?.localizedStandardContains(query) == true
+                }
+            }
+            return #Predicate<Register> { register in
+                register.putboardID == putboardID
+            }
+        }
+        let optionalPutboardIDs: [UUID?] = putboardIDs.map(Optional.some)
+        if let query {
+            return #Predicate<Register> { register in
+                optionalPutboardIDs.contains(register.putboardID)
+                    && register.searchableText?.localizedStandardContains(query) == true
+            }
+        }
+        return #Predicate<Register> { register in
+            optionalPutboardIDs.contains(register.putboardID)
+        }
     }
 
     // MARK: - Legacy derived-text backfill

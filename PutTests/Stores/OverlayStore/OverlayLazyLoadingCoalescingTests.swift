@@ -126,7 +126,7 @@ struct OverlayLazyLoadingCoalescingTests {
         await summaryGate.release(3)
         await overlay.waitForPendingSummaryLoad()
         #expect(overlay.visibleRegisterSummaries.map(\.id) == [b])
-        #expect(overlay.selectedRegisterID == a)
+        #expect(overlay.selectedRegisterID == b)
         await overlay.setVisibleRange(0..<1)
         #expect(overlay.loadedRegister(for: b)?.snapshot.text == "B")
 

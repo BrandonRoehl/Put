@@ -126,6 +126,7 @@ struct ClipboardHistoryStrip: View {
             isFocused: store.isRegisterFocused(registerID),
             quickPasteBadge: store.quickPasteBadge(forRegisterID: registerID),
             plainTextModifierGlyph: store.activePlainTextGlyph,
+            putboardContext: store.putboardContext(forRegisterID: registerID),
             onLocate: { referenceIndex in
                 store.presentLocatePanel(
                     registerID: registerID,
