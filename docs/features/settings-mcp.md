@@ -44,7 +44,13 @@ MCP settings (`mcp.enabled`, `mcp.port`, `mcp.token`) persist through the device
 
 ## Tools
 
-All six tools use the canonical local store and the shared accessible-Putboard seam. Locked or otherwise inaccessible Putboards and their Registers are excluded; MCP has no overlay unlock session. Reads never return image or file bytes or embedded attachments.
+All six tools use the canonical local store and the shared accessible-Putboard
+seam (`PutboardAccessProviding`). In production that seam is backed by
+`LockedPutboardAccessProvider`, which reads device-local lock state. Locked or
+otherwise inaccessible Putboards and their Registers are excluded; MCP has no
+overlay unlock session and never reads lock storage directly. Reads never return
+image or file bytes or embedded attachments. `create_putboard` is unaffected by
+existing locks and creates an accessible, unlocked Putboard.
 
 Tool validation and domain failures return MCP tool errors (`isError: true` with a concise message and no structured content). Missing or malformed argument types/UUIDs/palette names return JSON-RPC invalid params (`-32602`), matching the transport rules above.
 
@@ -158,14 +164,14 @@ On success it invokes the overlay reload and Sync projection refresh callbacks o
 ## Implementation seams
 
 - `MCPJSONRPCHandler` handles JSON-RPC/MCP framing and tool dispatch independently of networking.
-- `PutMCPToolService` uses the canonical `PutStore`, the shared `PutboardAccessProviding` accessible-Putboard seam, and existing post-mutation refresh callbacks (overlay reload and Sync refresh) for all six tools. Write tools call the canonical Putboard creation and Register move operations and invoke refresh callbacks only after a successful mutation. Tests inject a deterministic clock for timestamps.
+- `PutMCPToolService` uses the canonical `PutStore`, the shared `PutboardAccessProviding` accessible-Putboard seam, and existing post-mutation refresh callbacks (overlay reload and Sync refresh) for all six tools. Write tools call the canonical Putboard creation and Register move operations and invoke refresh callbacks only after a successful mutation. Tests inject a deterministic clock for timestamps. `PutAppServices.access`, `PutIntentService`, and `MCPSettingsModel` default to `LockedPutboardAccessProvider`, so production lock state is enforced without MCP reading lock storage directly.
 - `MCPHTTPRequestProcessor` owns bearer authorization and HTTP routing.
 - `MCPSettingsModel` owns persisted enable/port/token state, status, listener lifecycle, and cancellation of stale starts. Tests inject a fake `MCPListening` listener.
 - `MCPLoopbackListener` is the Network.framework listener bound exclusively to IPv4 loopback.
 
 ## Verification and manual real-client check
 
-Automated tests cover JSON-RPC framing, auth, settings persistence, port validation/rollback, fake-listener lifecycle and stale-start cancellation, real in-memory canonical store tools, accessible-only filtering, schema shape, entitlements, a real ephemeral-port loopback request/response smoke test, read-tool detail/binary redaction/locked not-found equivalence, and write-tool creation, validation, idempotence, capacity eviction, storage-failure rollback, locked source/target rejection, and refresh callback counts.
+Automated tests cover JSON-RPC framing, auth, settings persistence, port validation/rollback, fake-listener lifecycle and stale-start cancellation, real in-memory canonical store tools, shared accessible-only filtering with fake and real lock state across every tool (including restore when unlocked and production wiring), schema shape, entitlements, a real ephemeral-port loopback request/response smoke test, read-tool detail/binary redaction/locked not-found equivalence, and write-tool creation, validation, idempotence, capacity eviction, storage-failure rollback, locked source/target rejection, and refresh callback counts.
 
 Manual check with a real MCP client (for example MCP Inspector, Claude, or Codex):
 
@@ -177,5 +183,5 @@ Manual check with a real MCP client (for example MCP Inspector, Claude, or Codex
 6. Call `move_register` to move a Register into a custom Putboard; confirm it appears at the front with refreshed entry time, unchanged capture time, and updated summary count, and that the overlay reloads and Sync refreshes. Repeat the same move and confirm it is idempotent. Move a Register into Clipboard History with capacity at its limit and confirm oldest-entered eviction. Call it with missing/locked ids and confirm concise tool errors with no state or refresh change.
 7. Disable the server in Settings and confirm client requests fail with connection refused.
 8. Re-enable, click **Regenerate Token**, and confirm the old token receives `401` while the new token succeeds.
-9. Lock a Putboard and confirm it and its Registers are absent from the read tools and rejected as move_register source/target; confirm `create_putboard` still works. (Until the MCP lock integration ticket #51 lands, verify the seam behavior through injected `PutboardAccessProviding` tests.)
+9. Lock a Putboard and confirm it and its Registers are absent from `list_putboards`, `search_registers`, `get_register`, and `list_recent_registers`, and rejected as `move_register` source/target; confirm `create_putboard` still works. Unlock it and confirm the tools include it again.
 10. Verify all three schemes (`Put`, `Put Copy-Only`, `Put MAS`) build and the test suite passes. Launch the MAS build locally and confirm loopback requests work with the sandbox network-server entitlement.

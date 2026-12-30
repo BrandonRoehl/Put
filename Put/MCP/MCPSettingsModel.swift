@@ -79,7 +79,7 @@ final class MCPSettingsModel {
         self.tokenGenerator = tokenGenerator
         let toolService = PutMCPToolService(
             store: store,
-            access: access ?? UnrestrictedPutboardAccess(),
+            access: access ?? LockedPutboardAccessProvider(),
             now: now,
             onStoreMutated: onStoreMutated
         )
