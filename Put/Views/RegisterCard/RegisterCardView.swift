@@ -45,9 +45,10 @@ struct RegisterCardView: View {
             preview
             footer
         }
+		.background(CardPalette.surface)
         .clipShape(cardShape)
         .contentShape(cardShape)
-        .glassEffect(.regular.tint(CardPalette.surface), in: cardShape)
+		.glassEffect(.regular.interactive(), in: cardShape)
         .background {
             if isSelected || isFocused {
                 cardShape.inset(by: -5)
