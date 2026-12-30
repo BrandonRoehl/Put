@@ -66,7 +66,7 @@
       "layers" : [
         {
           "fill" : {
-            "solid" : "srgb:0.90980,0.87451,1.00000,1.00000"
+            "solid" : "srgb:0.77255,0.69804,0.98039,1.00000"
           },
           "glass" : true,
           "hidden" : false,
@@ -74,9 +74,19 @@
           "name" : "Front Clip"
         },
         {
-          "fill" : {
-            "solid" : "srgb:1.00000,1.00000,1.00000,1.00000"
-          },
+          "fill-specializations" : [
+            {
+              "value" : {
+                "solid" : "extended-gray:1.00000,1.00000"
+              }
+            },
+            {
+              "appearance" : "dark",
+              "value" : {
+                "solid" : "extended-gray:1.00000,1.00000"
+              }
+            }
+          ],
           "glass" : true,
           "hidden" : false,
           "image-name" : "FrontCard.svg",
