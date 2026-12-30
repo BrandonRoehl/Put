@@ -23,13 +23,27 @@ extension OverlayStore {
     }
 
     /// The single Putboard access rule: Clipboard History is always accessible;
-    /// a custom Putboard is accessible only when unlocked or session-unlocked.
+    /// a custom Putboard is accessible only when unlocked or session-unlocked,
+    /// and only when the injected shared access seam allows it.
     func isPutboardAccessible(_ id: UUID) -> Bool {
-        if id == PutboardIdentifiers.clipboardHistory { return true }
-        if let board = putboards.first(where: { $0.id == id }), board.isClipboardHistory {
-            return true
+        let lockAccessible: Bool
+        if id == PutboardIdentifiers.clipboardHistory {
+            lockAccessible = true
+        } else if let board = putboards.first(where: { $0.id == id }), board.isClipboardHistory {
+            lockAccessible = true
+        } else {
+            lockAccessible =
+                !lockedPutboardIDs.contains(id) || sessionUnlockedPutboardIDs.contains(id)
         }
-        return !lockedPutboardIDs.contains(id) || sessionUnlockedPutboardIDs.contains(id)
+        guard lockAccessible else { return false }
+        if let store {
+            if let allowed = try? putboardAccess.isPutboardAccessible(id, in: store),
+                !allowed
+            {
+                return false
+            }
+        }
+        return true
     }
 
     // MARK: - Availability and lock actions

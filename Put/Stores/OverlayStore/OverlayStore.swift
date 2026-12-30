@@ -52,6 +52,9 @@ final class OverlayStore {
     private(set) var scrollToStartToken = 0
     private(set) var scrollToSelectionToken = 0
     private var searchQueryStorage = ""
+    private(set) var searchFilters = SearchFilters(
+        activePutboardID: PutboardIdentifiers.clipboardHistory
+    )
 
     @ObservationIgnored
     let store: (any PutStore)?
@@ -72,7 +75,19 @@ final class OverlayStore {
     var unlockActionGeneration = 0
 
     @ObservationIgnored
+    let putboardAccess: any PutboardAccessProviding
+
+    @ObservationIgnored
+    private var searchSelectionBeforeSearch: UUID?
+
+    @ObservationIgnored
+    private var searchSessionDidMutate = false
+
+    @ObservationIgnored
     private var previewPopoverWindowNumber: Int?
+
+    @ObservationIgnored
+    private var filterPopoverWindowNumber: Int?
 
     @ObservationIgnored
     private var summaryLoadGeneration = 0
@@ -131,17 +146,80 @@ final class OverlayStore {
         fileReferences: (any FileReferenceServicing)? = nil,
         loader: any RegisterLoading,
         unlockProvider: (any PutboardUnlockProviding)? = nil,
+        putboardAccess: (any PutboardAccessProviding)? = nil,
         onCommit: ((RegisterSnapshot) -> Void)? = nil
     ) {
         self.store = store
         self.fileReferences = fileReferences
         self.loader = loader
         self.unlockProvider = unlockProvider ?? SystemPutboardUnlockProvider()
+        self.putboardAccess = putboardAccess ?? UnrestrictedPutboardAccess()
         self.onCommit = onCommit
     }
 
     var activePutboard: PutboardSnapshot {
         putboards.first { $0.id == activePutboardID } ?? .clipboardHistory()
+    }
+
+    /// Accessible Putboards in Putboard order for the Search filter popover.
+    var searchablePutboards: [PutboardSnapshot] {
+        accessiblePutboards
+    }
+
+    var selectedSearchPutboards: [PutboardSnapshot] {
+        let selected = normalizedSearchPutboardIDs(searchFilters.putboardIDs)
+        return accessiblePutboards.filter { selected.contains($0.id) }
+    }
+
+    var hasActiveSearchFilters: Bool {
+        !searchFilters.isDefault(activePutboardID: activePutboardID)
+    }
+
+    var activeSearchFilterCount: Int {
+        hasActiveSearchFilters ? 1 : 0
+    }
+
+    var selectedSearchPutboardCount: Int {
+        normalizedSearchPutboardIDs(searchFilters.putboardIDs).count
+    }
+
+    func isSearchPutboardSelected(_ id: UUID) -> Bool {
+        normalizedSearchPutboardIDs(searchFilters.putboardIDs).contains(id)
+    }
+
+    /// Whether the current visible Search results come from more than one Putboard.
+    var searchResultsSpanMultiplePutboards: Bool {
+        var putboardIDs = Set<UUID>()
+        for summary in visibleRegisterSummaries {
+            if let id = summary.putboardID ?? loadedRegisters[summary.id]?.snapshot.putboardID {
+                putboardIDs.insert(id)
+            }
+        }
+        return putboardIDs.count > 1
+    }
+
+    /// Card context input for a visible Search result; nil for single-Putboard results.
+    func putboardContext(for summary: RegisterSummary) -> RegisterCardPutboardContext? {
+        guard searchResultsSpanMultiplePutboards else { return nil }
+        guard
+            let putboardID = summary.putboardID
+                ?? loadedRegisters[summary.id]?.snapshot.putboardID,
+            let board = putboards.first(where: { $0.id == putboardID })
+        else {
+            return nil
+        }
+        return RegisterCardPutboardContext(
+            putboardID: board.id,
+            name: board.name,
+            colorName: board.colorName
+        )
+    }
+
+    func putboardContext(forRegisterID id: UUID) -> RegisterCardPutboardContext? {
+        guard let summary = visibleRegisterSummaries.first(where: { $0.id == id }) else {
+            return nil
+        }
+        return putboardContext(for: summary)
     }
 
     var searchQuery: String {
@@ -214,6 +292,14 @@ final class OverlayStore {
         return isPreviewPopoverWindowNumber(window.windowNumber)
     }
 
+    func setFilterPopoverWindowNumber(_ windowNumber: Int?) {
+        filterPopoverWindowNumber = windowNumber
+    }
+
+    func isFilterPopoverWindowNumber(_ windowNumber: Int) -> Bool {
+        filterPopoverWindowNumber == windowNumber
+    }
+
     var activePlainTextGlyph: String? {
         isPlainTextModifierHeld ? plainTextModifier.displayGlyph : nil
     }
@@ -268,7 +354,11 @@ final class OverlayStore {
         isQuickPasteModifierHeld = false
         isSearchExpanded = false
         isSearchFieldFocused = false
+        filterPopoverWindowNumber = nil
         searchQueryStorage = ""
+        searchFilters = SearchFilters(putboardIDs: defaultSearchPutboardIDs())
+        searchSelectionBeforeSearch = nil
+        searchSessionDidMutate = false
         editingPutboardID = nil
         searchResetToken += 1
         scrollToStartToken += 1
@@ -306,6 +396,18 @@ final class OverlayStore {
         dismissPreview()
         isSearchExpanded = true
         isSearchFieldFocused = true
+        searchSelectionBeforeSearch = selectedRegisterID
+        searchSessionDidMutate = false
+        let defaultIDs = defaultSearchPutboardIDs()
+        if searchFilters.putboardIDs != defaultIDs {
+            searchFilters = SearchFilters(putboardIDs: defaultIDs)
+            if !searchQueryStorage.isEmpty {
+                scheduleLazySummaryLoad(
+                    query: searchQueryStorage,
+                    completion: .selectFirstVisibleAndScrollToStart
+                )
+            }
+        }
     }
 
     func collapseSearch() {
@@ -313,15 +415,24 @@ final class OverlayStore {
         isSearchExpanded = false
         isSearchFieldFocused = false
         selection.collapseToFocus()
-        let queryChanged = !searchQueryStorage.isEmpty
+        filterPopoverWindowNumber = nil
+        let previousSelection = searchSelectionBeforeSearch
+        let shouldReload =
+            searchSessionDidMutate
+            || !searchQueryStorage.isEmpty
+            || !searchFilters.isDefault(activePutboardID: activePutboardID)
         searchQueryStorage = ""
+        searchFilters = SearchFilters(putboardIDs: defaultSearchPutboardIDs())
+        searchSelectionBeforeSearch = nil
+        searchSessionDidMutate = false
         searchResetToken += 1
-        scrollToSelectionToken += 1
-        if queryChanged {
+        if shouldReload {
             scheduleLazySummaryLoad(
                 query: "",
-                completion: .keepSelectionAndRevealSelection
+                completion: .restoreSearchSelection(previous: previousSelection)
             )
+        } else {
+            scrollToSelectionToken += 1
         }
     }
 
@@ -329,8 +440,39 @@ final class OverlayStore {
         guard newValue != searchQueryStorage else { return }
         dismissPreview()
         selection.collapseToFocus()
+        if searchQueryStorage.isEmpty && !newValue.isEmpty
+            && searchFilters.isDefault(activePutboardID: activePutboardID)
+        {
+            searchSelectionBeforeSearch = selectedRegisterID
+        }
         searchQueryStorage = newValue
-        scheduleLazySummaryLoad(query: newValue, completion: .keepSelection)
+        searchSessionDidMutate = true
+        scheduleLazySummaryLoad(
+            query: newValue,
+            completion: .selectFirstVisibleAndScrollToStart
+        )
+    }
+
+    func setSearchPutboardSelected(_ id: UUID, _ selected: Bool) {
+        guard accessiblePutboards.contains(where: { $0.id == id }) else { return }
+        var updated = searchFilters
+        updated.putboardIDs.formIntersection(Set(accessiblePutboards.map(\.id)))
+        updated.setPutboard(id, selected: selected)
+        updateSearchFilters(updated)
+    }
+
+    func toggleSearchPutboard(id: UUID) {
+        guard accessiblePutboards.contains(where: { $0.id == id }) else { return }
+        var updated = searchFilters
+        updated.putboardIDs.formIntersection(Set(accessiblePutboards.map(\.id)))
+        updated.togglePutboard(id)
+        updateSearchFilters(updated)
+    }
+
+    func resetSearchFilters() {
+        var updated = searchFilters
+        updated.putboardIDs = defaultSearchPutboardIDs()
+        updateSearchFilters(updated)
     }
 
     func setSearchFieldFocused(_ focused: Bool) {
@@ -598,8 +740,10 @@ final class OverlayStore {
 
     enum SelectionAfterSummaryLoad {
         case selectFirstVisible
+        case selectFirstVisibleAndScrollToStart
         case keepSelection
         case keepSelectionAndRevealSelection
+        case restoreSearchSelection(previous: UUID?)
         case reload(
             previousSelection: UUID?,
             previousSelectedIDs: Set<UUID>,
@@ -617,9 +761,12 @@ final class OverlayStore {
         pendingSummaryTask?.cancel()
         summaryLoadGeneration += 1
         let generation = summaryLoadGeneration
-        let putboardID = activePutboardID
-        guard isPutboardAccessible(putboardID) else {
+        let putboardScope = summaryPutboardIDs(for: query)
+        guard !putboardScope.isEmpty else {
             pendingSummaryTask = nil
+            isLoadingSummaries = false
+            activeRegisterSummaries = []
+            visibleRegisterSummaries = []
             clearLazyRegisterData()
             setSelectedRegisterID(nil)
             return
@@ -628,15 +775,18 @@ final class OverlayStore {
         let task = Task { [weak self] in
             let result: RegisterSummaryList?
             do {
-                result = try await loader.summaries(onPutboard: putboardID, matching: query)
+                result = try await loader.summaries(
+                    onPutboards: putboardScope,
+                    matching: query
+                )
             } catch {
                 result = nil
             }
             guard let self, !Task.isCancelled else { return }
             await self.applyLazySummaryLoad(
                 result,
-                putboardID: putboardID,
                 query: query,
+                putboardScope: putboardScope,
                 generation: generation,
                 completion: completion
             )
@@ -646,15 +796,15 @@ final class OverlayStore {
 
     private func applyLazySummaryLoad(
         _ result: RegisterSummaryList?,
-        putboardID: UUID,
         query: String,
+        putboardScope: [UUID],
         generation: Int,
         completion: SelectionAfterSummaryLoad
     ) async {
         guard generation == summaryLoadGeneration,
-            putboardID == activePutboardID,
-            isPutboardAccessible(putboardID),
-            query == searchQueryStorage
+            query == searchQueryStorage,
+            putboardScope == summaryPutboardIDs(for: query),
+            putboardScope.allSatisfy(isPutboardAccessible)
         else {
             return
         }
@@ -670,9 +820,25 @@ final class OverlayStore {
         switch completion {
         case .selectFirstVisible:
             selectOnly(visibleRegisterSummaries.first?.id)
+        case .selectFirstVisibleAndScrollToStart:
+            selectOnly(visibleRegisterSummaries.first?.id)
+            scrollToStartToken += 1
         case .keepSelection:
             break
         case .keepSelectionAndRevealSelection:
+            scrollToSelectionToken += 1
+        case .restoreSearchSelection(let previous):
+            if let previous,
+                activeRegisterSummaries.contains(where: { $0.id == previous })
+            {
+                selectOnly(previous)
+            } else if let selectedRegisterID,
+                activeRegisterSummaries.contains(where: { $0.id == selectedRegisterID })
+            {
+                selectOnly(selectedRegisterID)
+            } else {
+                selectOnly(visibleRegisterSummaries.first?.id)
+            }
             scrollToSelectionToken += 1
         case .reload(
             let previousSelection,
@@ -735,6 +901,7 @@ final class OverlayStore {
 
     func setPutboards(_ boards: [PutboardSnapshot]) {
         putboards = boards
+        normalizeSearchFiltersAfterPutboardChange()
     }
 
     func storeDidMutate() {
@@ -771,11 +938,121 @@ final class OverlayStore {
 
     func resetBoardPresentation() {
         dismissPreview()
+        filterPopoverWindowNumber = nil
         searchQueryStorage = ""
+        searchFilters = SearchFilters(putboardIDs: defaultSearchPutboardIDs())
+        searchSelectionBeforeSearch = nil
+        searchSessionDidMutate = false
         searchResetToken += 1
         scrollToStartToken += 1
         clearLazyRegisterData()
         selectOnly(nil)
+    }
+
+    // MARK: - Search scope and filters
+
+    private func defaultSearchPutboardIDs() -> Set<UUID> {
+        let accessible = accessiblePutboards
+        if accessible.contains(where: { $0.id == activePutboardID }) {
+            return [activePutboardID]
+        }
+        if let first = accessible.first {
+            return [first.id]
+        }
+        return []
+    }
+
+    private func normalizedSearchPutboardIDs(_ ids: Set<UUID>) -> Set<UUID> {
+        let accessible = accessiblePutboards
+        let accessibleIDs = Set(accessible.map(\.id))
+        var selected = ids.intersection(accessibleIDs)
+        if selected.isEmpty {
+            if accessibleIDs.contains(activePutboardID) {
+                selected = [activePutboardID]
+            } else if let first = accessible.first {
+                selected = [first.id]
+            }
+        }
+        return selected
+    }
+
+    /// Ordered Putboard scope for a Search query. An empty query always shows the
+    /// active Putboard's normal list and ignores Putboard filters.
+    func summaryPutboardIDs(for query: String) -> [UUID] {
+        let accessible = accessiblePutboards
+        if query.isEmpty {
+            if accessible.contains(where: { $0.id == activePutboardID }) {
+                return [activePutboardID]
+            }
+            return []
+        }
+        let selected = accessible.compactMap { board in
+            searchFilters.putboardIDs.contains(board.id) ? board.id : nil
+        }
+        if !selected.isEmpty { return selected }
+        if accessible.contains(where: { $0.id == activePutboardID }) {
+            return [activePutboardID]
+        }
+        return accessible.first.map { [$0.id] } ?? []
+    }
+
+    private func updateSearchFilters(_ proposed: SearchFilters) {
+        let nextIDs = normalizedSearchPutboardIDs(proposed.putboardIDs)
+        guard nextIDs != searchFilters.putboardIDs else { return }
+        dismissPreview()
+        if searchQueryStorage.isEmpty
+            && searchFilters.isDefault(activePutboardID: activePutboardID)
+        {
+            searchSelectionBeforeSearch = selectedRegisterID
+        }
+        searchFilters = SearchFilters(putboardIDs: nextIDs)
+        searchSessionDidMutate = true
+        if !searchQueryStorage.isEmpty {
+            scheduleLazySummaryLoad(
+                query: searchQueryStorage,
+                completion: .selectFirstVisibleAndScrollToStart
+            )
+        } else {
+            setSelectedRegisterID(visibleRegisterSummaries.first?.id)
+            scrollToStartToken += 1
+        }
+    }
+
+    /// Re-queries the shared accessible-Putboard seam after lock/session state
+    /// changes so filters and results never retain an inaccessible Putboard.
+    func refreshAccessiblePutboards() {
+        normalizeSearchFiltersAfterPutboardChange(reloadWhenScopeUnchanged: true)
+    }
+
+    private func normalizeSearchFiltersAfterPutboardChange(
+        reloadWhenScopeUnchanged: Bool = false
+    ) {
+        let accessible = accessiblePutboards
+        let accessibleIDs = Set(accessible.map(\.id))
+        var next = searchFilters.putboardIDs.intersection(accessibleIDs)
+        if next.isEmpty {
+            if accessibleIDs.contains(activePutboardID) {
+                next = [activePutboardID]
+            } else if let first = accessible.first {
+                next = [first.id]
+            }
+        }
+        guard next != searchFilters.putboardIDs else {
+            if reloadWhenScopeUnchanged, !searchQueryStorage.isEmpty {
+                scheduleLazySummaryLoad(
+                    query: searchQueryStorage,
+                    completion: .selectFirstVisibleAndScrollToStart
+                )
+            }
+            return
+        }
+        searchFilters = SearchFilters(putboardIDs: next)
+        if isPresented, !searchQueryStorage.isEmpty {
+            scheduleLazySummaryLoad(
+                query: searchQueryStorage,
+                completion: .selectFirstVisibleAndScrollToStart
+            )
+        }
     }
 
     func selectNeighbor(around index: Int?) {

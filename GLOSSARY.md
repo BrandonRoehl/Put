@@ -43,8 +43,12 @@ The borderless panel opened by Activate Put that shows the Putboard tab bar and 
 _Avoid_: Paste window, clipboard window, popup
 
 **Search**:
-The live filter over the active **Putboard**'s **Registers**. Search changes only which Registers are shown; the focused selection, scroll, and stored Registers remain unchanged, and changing the query collapses any multi-selection to the focused Register. Exiting restores the unsearched view.
+The live filter over **Registers** in the active **Putboard**, optionally scoped through the **Putboard filter** to selected accessible Putboards. Search changes which Registers are shown; stored Registers remain unchanged. Query or filter changes select the first visible Register (collapsing any multi-selection to that focused Register) and scroll to the start; exiting restores the unsearched view.
 _Avoid_: Filter mode, query state
+
+**Putboard filter**:
+The session-scoped multi-select control in overlay **Search** that chooses which accessible Putboards are searched. It defaults to the active Putboard, always keeps at least one Putboard selected, and resets with Search; with an empty query it never changes the active Putboard's normal Register list.
+_Avoid_: Board filter, scope picker
 
 **Selected Registers**:
 The set of visible **Registers** currently marked in the **Putboard overlay**; every selected Register shows the selection treatment. At most one selected Register is the **Focused Register**, which is always a member of any non-empty selection.
@@ -63,7 +67,7 @@ The action that opens the **Putboard overlay** when closed and closes it when op
 _Avoid_: App visibility, show/hide window
 
 **Outside interaction**:
-A mouse-down outside the **Putboard overlay**'s panel and its **Register preview** popover while the overlay is open. Any outside interaction dismisses the overlay; keyboard input, hovering, and scrolling do not. A drag initiated outside begins with an outside interaction; a drag initiated inside the overlay does not.
+A mouse-down outside the **Putboard overlay**'s panel and its popovers (**Register preview** and **Putboard filter**) while the overlay is open. Any outside interaction dismisses the overlay; keyboard input, hovering, and scrolling do not. A drag initiated outside begins with an outside interaction; a drag initiated inside the overlay does not.
 _Avoid_: Click-outside, background click
 
 **Modifier hint**:
