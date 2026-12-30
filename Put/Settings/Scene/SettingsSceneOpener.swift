@@ -13,7 +13,8 @@ extension NSApplication: SettingsApplicationControlling {}
 
 /// Resolves SwiftUI's Settings scene action for AppKit menu commands.
 final class SettingsSceneOpener {
-    static let settingsWindowIdentifier = NSUserInterfaceItemIdentifier(
+    /// SwiftUI's private Settings scene window identifier, verified on macOS 27.3.
+    static let swiftUISettingsSceneWindowIdentifier = NSUserInterfaceItemIdentifier(
         "com_apple_SwiftUI_Settings_window"
     )
 
@@ -23,45 +24,51 @@ final class SettingsSceneOpener {
     private let readiness: () -> Bool
 
     private var host: NSHostingView<SettingsSceneBridge>?
+    private var pendingCollectionBehaviorRestoration:
+        (
+            window: NSWindow, behavior: NSWindow.CollectionBehavior
+        )?
 
     var isReady: Bool {
         readiness()
     }
 
-    init(application: any SettingsApplicationControlling = NSApplication.shared) {
-        let actionBox = SettingsOpenActionBox()
-        let host = NSHostingView(
-            rootView: SettingsSceneBridge { actionBox.action = $0 }
-        )
-        host.frame = NSRect(x: 0, y: 0, width: 1, height: 1)
-        host.layoutSubtreeIfNeeded()
-        self.host = host
-        self.application = application
-        self.openSettingsWindow = { actionBox.action?() }
-        self.scheduleAfterCurrentTurn = { work in
-            DispatchQueue.main.async {
-                work()
-            }
-        }
-        self.readiness = { actionBox.action != nil }
-    }
-
     init(
-        application: any SettingsApplicationControlling,
-        openSettingsWindow: @escaping () -> Void,
+        application: any SettingsApplicationControlling = NSApplication.shared,
+        openSettingsWindow: (() -> Void)? = nil,
         scheduleAfterCurrentTurn: @escaping (@escaping @MainActor () -> Void) -> Void = { work in
             DispatchQueue.main.async {
                 work()
             }
         }
     ) {
+        let host: NSHostingView<SettingsSceneBridge>?
+        let openWindow: () -> Void
+        let readiness: () -> Bool
+        if let openSettingsWindow {
+            host = nil
+            openWindow = openSettingsWindow
+            readiness = { true }
+        } else {
+            let actionBox = SettingsOpenActionBox()
+            let hostingView = NSHostingView(
+                rootView: SettingsSceneBridge { actionBox.action = $0 }
+            )
+            hostingView.frame = NSRect(x: 0, y: 0, width: 1, height: 1)
+            hostingView.layoutSubtreeIfNeeded()
+            host = hostingView
+            openWindow = { actionBox.action?() }
+            readiness = { actionBox.action != nil }
+        }
+        self.host = host
         self.application = application
-        self.openSettingsWindow = openSettingsWindow
+        self.openSettingsWindow = openWindow
         self.scheduleAfterCurrentTurn = scheduleAfterCurrentTurn
-        self.readiness = { true }
+        self.readiness = readiness
     }
 
     func open() {
+        restorePendingCollectionBehavior()
         if application.isHidden {
             application.unhide(nil)
         }
@@ -70,12 +77,13 @@ final class SettingsSceneOpener {
         focusSettingsWindow()
         scheduleAfterCurrentTurn { [weak self] in
             self?.focusSettingsWindow()
+            self?.restorePendingCollectionBehavior()
         }
     }
 
     private var settingsWindow: NSWindow? {
         application.windows.first {
-            $0.identifier == Self.settingsWindowIdentifier
+            $0.identifier == Self.swiftUISettingsSceneWindowIdentifier
         }
     }
 
@@ -84,7 +92,11 @@ final class SettingsSceneOpener {
         if window.isMiniaturized {
             window.deminiaturize(nil)
         }
+        window.level = .normal
         if !window.isOnActiveSpace {
+            if pendingCollectionBehaviorRestoration?.window !== window {
+                pendingCollectionBehaviorRestoration = (window, window.collectionBehavior)
+            }
             var behavior = window.collectionBehavior
             behavior.remove(.canJoinAllSpaces)
             behavior.insert(.moveToActiveSpace)
@@ -93,6 +105,12 @@ final class SettingsSceneOpener {
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()
         application.activate(ignoringOtherApps: true)
+    }
+
+    private func restorePendingCollectionBehavior() {
+        guard let pending = pendingCollectionBehaviorRestoration else { return }
+        pending.window.collectionBehavior = pending.behavior
+        pendingCollectionBehaviorRestoration = nil
     }
 }
 
