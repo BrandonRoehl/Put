@@ -64,7 +64,7 @@ actor SwiftDataRegisterLoader: RegisterLoading {
         return models.map(loadedRegister(from:))
     }
 
-    func loadRegister(id: UUID) async throws -> LoadedRegister? {
+    func loadSnapshot(id: UUID) async throws -> RegisterSnapshot? {
         try Task.checkCancellation()
         let context = ModelContext(container)
         let descriptor = FetchDescriptor<Register>(
@@ -73,21 +73,22 @@ actor SwiftDataRegisterLoader: RegisterLoading {
         let models = try context.fetch(descriptor)
         fetchObserver?(
             RegisterFetchObservation(
-                purpose: .loadRegister,
+                purpose: .loadSnapshot,
                 properties: nil,
                 fetchLimit: descriptor.fetchLimit,
                 resultCount: models.count
             )
         )
+        try Task.checkCancellation()
         guard let model = models.first else { return nil }
-        return loadedRegister(from: model)
+        return RegisterSnapshot(model: model)
     }
 
-    func canCommit(_ loaded: LoadedRegister) async -> Bool {
+    func canCommit(_ snapshot: RegisterSnapshot) async -> Bool {
         guard let fileReferences else {
-            return loaded.snapshot.localFileReferences.isEmpty
+            return snapshot.localFileReferences.isEmpty
         }
-        return fileReferences.missingReferences(for: loaded.snapshot).isEmpty
+        return fileReferences.missingReferences(for: snapshot).isEmpty
     }
 
     private func loadedRegister(from model: Register) -> LoadedRegister {

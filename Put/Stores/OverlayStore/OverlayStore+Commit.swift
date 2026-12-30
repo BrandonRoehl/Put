@@ -20,12 +20,11 @@ extension OverlayStore {
         return fileReferences.missingReferences(for: register).isEmpty
     }
 
-    func canCommitLoaded(_ loaded: LoadedRegister) async -> Bool {
+    func canCommitSnapshot(_ snapshot: RegisterSnapshot) async -> Bool {
         guard let loader else {
-            return loaded.presentation.missingReferences.isEmpty
-                && loaded.snapshot.localFileReferences.isEmpty
+            return snapshot.localFileReferences.isEmpty
         }
-        return await loader.canCommit(loaded)
+        return await loader.canCommit(snapshot)
     }
 
     func commitSelected() {
@@ -50,18 +49,18 @@ extension OverlayStore {
 
     private func commitSelectedLazily(generation: Int) async -> RegisterSnapshot? {
         guard !Task.isCancelled, let id = selectedRegisterID else { return nil }
-        guard let loaded = await loadedSnapshotForAction(
+        guard let snapshot = await snapshotForAction(
             id: id,
             generation: generation,
             requiresSelection: true
         ),
-            await canCommitLoaded(loaded),
+            await canCommitSnapshot(snapshot),
             isCurrentRegisterAction(generation, id: id, requiresSelection: true)
         else {
             return nil
         }
-        onCommit?(loaded.snapshot)
-        return loaded.snapshot
+        onCommit?(snapshot)
+        return snapshot
     }
 
     func commit(registerID: UUID) {
@@ -90,18 +89,18 @@ extension OverlayStore {
 
     private func commitLazily(registerID: UUID, generation: Int) async -> RegisterSnapshot? {
         guard !Task.isCancelled else { return nil }
-        guard let loaded = await loadedSnapshotForAction(
+        guard let snapshot = await snapshotForAction(
             id: registerID,
             generation: generation,
             requiresSelection: false
         ),
-            await canCommitLoaded(loaded),
+            await canCommitSnapshot(snapshot),
             isCurrentRegisterAction(generation, id: registerID, requiresSelection: false)
         else {
             return nil
         }
-        onCommit?(loaded.snapshot)
-        return loaded.snapshot
+        onCommit?(snapshot)
+        return snapshot
     }
 
     func visibleRegister(atQuickPasteSlot slot: Int) -> RegisterSnapshot? {
@@ -147,18 +146,18 @@ extension OverlayStore {
             return nil
         }
         let id = visibleRegisterSummaries[slot - 1].id
-        guard let loaded = await loadedSnapshotForAction(
+        guard let snapshot = await snapshotForAction(
             id: id,
             generation: generation,
             requiresSelection: false
         ),
-            await canCommitLoaded(loaded),
+            await canCommitSnapshot(snapshot),
             isCurrentRegisterAction(generation, id: id, requiresSelection: false)
         else {
             return nil
         }
-        onCommit?(loaded.snapshot)
-        return loaded.snapshot
+        onCommit?(snapshot)
+        return snapshot
     }
 
     private func beginRegisterAction() -> Int {
@@ -194,22 +193,25 @@ extension OverlayStore {
         return !requiresSelection || selectedRegisterID == id
     }
 
-    private func loadedSnapshotForAction(
+    private func snapshotForAction(
         id: UUID,
         generation: Int,
         requiresSelection: Bool
-    ) async -> LoadedRegister? {
+    ) async -> RegisterSnapshot? {
         guard let loader,
             isCurrentRegisterAction(generation, id: id, requiresSelection: requiresSelection)
         else {
             return nil
         }
-        guard let loaded = try? await loader.loadRegister(id: id),
+        if let cached = loadedRegister(for: id)?.snapshot {
+            return cached
+        }
+        guard let snapshot = try? await loader.loadSnapshot(id: id),
             isCurrentRegisterAction(generation, id: id, requiresSelection: requiresSelection)
         else {
             return nil
         }
-        return loaded
+        return snapshot
     }
 
     /// Relinks exactly one missing reference and reloads the overlay.

@@ -103,6 +103,53 @@ struct FileReferenceHealthTests {
         #expect(committed == [registerID])
     }
 
+    @Test func lazyCachedActionRechecksReferencedFileHealthBeforeCommit() async throws {
+        let store = try StorageFixtures.makeStore()
+        try store.savePutboard(.clipboardHistory(updatedAt: CaptureTestSupport.baseTime))
+        let harness = try FileCaptureHarness(store: store)
+        let root = try FileTestFixtures.makeTempDirectory()
+        let fileA = try FileTestFixtures.writeFile("a.txt", in: root)
+        let fileB = try FileTestFixtures.writeFile("b.txt", in: root)
+        let outcome = try #require(
+            await harness.copySnapshot(FileTestFixtures.snapshot(files: [fileA, fileB]))
+        )
+        let registerID = try #require(outcome.registerID)
+        let loader = SwiftDataRegisterLoader(
+            container: store.container,
+            fileReferences: harness.fileReferences
+        )
+        var committed: [RegisterSnapshot] = []
+        let overlay = OverlayStore(
+            store: store,
+            fileReferences: harness.fileReferences,
+            loader: loader
+        )
+        overlay.onCommit = { committed.append($0) }
+        overlay.markPresented()
+        await overlay.waitForPendingSummaryLoad()
+        await overlay.setVisibleRange(0..<1)
+        #expect(overlay.loadedRegister(for: registerID) != nil)
+        #expect(overlay.missingReferences(for: registerID).isEmpty)
+
+        try FileManager.default.removeItem(at: fileA)
+        let blocked = await overlay.commitSelectedLazily()
+        #expect(blocked == nil)
+        #expect(committed.isEmpty)
+
+        _ = try FileTestFixtures.writeFile("a.txt", in: root)
+        let submitted = await overlay.commitSelectedLazily()
+        #expect(submitted?.id == registerID)
+        #expect(committed.count == 1)
+        let register = try #require(committed.first)
+        let plan = try #require(
+            CommitPlanner.plan(for: register, fileReferences: harness.fileReferences)
+        )
+        #expect(
+            plan.pasteboardSnapshot.items.compactMap(\.firstFileURL)
+                == [fileA, fileB]
+        )
+    }
+
     @Test func bookmarkResolutionFailureIsReportedAsMissing() async throws {
         let root = try FileTestFixtures.makeTempDirectory()
         let file = try FileTestFixtures.writeFile("doc.txt", in: root)
