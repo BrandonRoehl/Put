@@ -95,5 +95,6 @@ private extension SwiftDataPutStore {
         target.captureTime = register.captureTime
         target.entryTime = register.entryTime
         target.updatedAt = register.updatedAt
+        target.searchableText = RegisterSnapshot(model: target).searchableText
     }
 }

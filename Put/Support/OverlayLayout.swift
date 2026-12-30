@@ -1,12 +1,22 @@
 import CoreGraphics
 
 /// Geometry for the bottom-anchored Putboard overlay.
-enum OverlayLayout {
+nonisolated enum OverlayLayout {
     static let minimumHeight: CGFloat = 300
     static let maximumHeight: CGFloat = 420
     static let cornerRadius: CGFloat = 20
     static let slideDistance: CGFloat = 24
     static let topBarHeight: CGFloat = 52
+
+    static let registerCardWidth: CGFloat = 232
+    static let registerCardSpacing: CGFloat = 14
+    static let registerStripHorizontalPadding: CGFloat = 20
+    static let registerStripVerticalPadding: CGFloat = 12
+    static let minimumRegisterCardHeight: CGFloat = 150
+
+    static func registerCardHeight(forStripHeight stripHeight: CGFloat) -> CGFloat {
+        max(minimumRegisterCardHeight, stripHeight - registerStripVerticalPadding * 2)
+    }
 
     static func height(forScreenHeight screenHeight: CGFloat) -> CGFloat {
         min(max(screenHeight / 3, minimumHeight), maximumHeight)

@@ -1,0 +1,332 @@
+import AppKit
+import CoreGraphics
+import Foundation
+import SwiftData
+import SwiftUI
+import Testing
+
+@testable import Put
+
+struct SwiftDataRegisterLoaderTests {
+    private let base = CaptureTestSupport.baseTime
+    private let historyID = PutboardIdentifiers.clipboardHistory
+
+    private func makeStore() throws -> SwiftDataPutStore {
+        let store = try StorageFixtures.makeStore()
+        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        return store
+    }
+
+    private func save(
+        _ register: RegisterSnapshot,
+        in store: SwiftDataPutStore
+    ) throws -> RegisterSnapshot {
+        try store.saveRegister(register)
+        return register
+    }
+
+    private func textRegister(
+        _ text: String,
+        time: TimeInterval,
+        sourceApp: String? = nil,
+        sourceAppBundleID: String? = nil
+    ) -> RegisterSnapshot {
+        let date = base.addingTimeInterval(time)
+        return RegisterSnapshot(
+            id: UUID(),
+            putboardID: historyID,
+            kind: .text,
+            text: text,
+            sourceAppBundleID: sourceAppBundleID,
+            sourceAppName: sourceApp,
+            isSyncEligible: true,
+            captureTime: date,
+            entryTime: date,
+            updatedAt: date
+        )
+    }
+
+    @Test func summariesAreOrderedAndSearchUsesDerivedTextAcrossFields() async throws {
+        let store = try makeStore()
+        let oldest = try save(textRegister("Oldest", time: 1, sourceApp: "Notes"), in: store)
+        let linkSnapshot = PasteboardSnapshot(items: [
+            PasteboardItemSnapshot(representations: [
+                PasteboardRepresentationSnapshot(
+                    type: PasteboardTypeName.url,
+                    data: Data("https://example.com/Unique-Path".utf8)
+                )
+            ])
+        ])
+        let link = try save(
+            RegisterSnapshot(
+                id: UUID(),
+                putboardID: historyID,
+                kind: .link,
+                snapshotPayload: try JSONEncoder().encode(linkSnapshot),
+                isSyncEligible: true,
+                captureTime: base.addingTimeInterval(2),
+                entryTime: base.addingTimeInterval(2),
+                updatedAt: base.addingTimeInterval(2)
+            ),
+            in: store
+        )
+        let metadata = LocalRegisterMetadata(
+            storageMode: .reference,
+            files: [
+                FileReferenceMetadata(
+                    itemIndex: 0,
+                    representationIndex: 0,
+                    elementIndex: 0,
+                    displayName: "Référencé Doc.pdf",
+                    originalPath: "/tmp/Referenced Doc.pdf",
+                    kind: .securityScopedBookmark(Data())
+                )
+            ]
+        )
+        let file = try save(
+            RegisterSnapshot(
+                id: UUID(),
+                putboardID: historyID,
+                kind: .files,
+                localMetadataPayload: try JSONEncoder().encode(metadata),
+                isSyncEligible: false,
+                captureTime: base.addingTimeInterval(3),
+                entryTime: base.addingTimeInterval(3),
+                updatedAt: base.addingTimeInterval(3)
+            ),
+            in: store
+        )
+        let newest = try save(textRegister("Café Newest", time: 4), in: store)
+        let otherBoard = try store.createPutboard(name: "Other", color: .blue, at: base)
+        let otherDate = base.addingTimeInterval(5)
+        _ = try save(
+            RegisterSnapshot(
+                id: UUID(),
+                putboardID: otherBoard.id,
+                kind: .text,
+                text: "Other Board",
+                captureTime: otherDate,
+                entryTime: otherDate,
+                updatedAt: otherDate
+            ),
+            in: store
+        )
+
+        let loader = SwiftDataRegisterLoader(container: store.container)
+        let all = try await loader.summaries(onPutboard: historyID, matching: "")
+        #expect(all.active.map(\.id) == [newest.id, file.id, link.id, oldest.id])
+        #expect(all.visible.map(\.id) == [newest.id, file.id, link.id, oldest.id])
+
+        let cafe = try await loader.summaries(onPutboard: historyID, matching: "CAFE")
+        #expect(cafe.active.map(\.id) == [newest.id, file.id, link.id, oldest.id])
+        #expect(cafe.visible.map(\.id) == [newest.id])
+
+        let linkMatch = try await loader.summaries(
+            onPutboard: historyID,
+            matching: "unique-path"
+        )
+        #expect(linkMatch.visible.map(\.id) == [link.id])
+
+        let fileMatch = try await loader.summaries(
+            onPutboard: historyID,
+            matching: "reference doc"
+        )
+        #expect(fileMatch.visible.map(\.id) == [file.id])
+
+        let appMatch = try await loader.summaries(onPutboard: historyID, matching: "notes")
+        #expect(appMatch.visible.map(\.id) == [oldest.id])
+    }
+
+    @Test func movingLegacyRegisterPreservesSearchableText() async throws {
+        let store = try makeStore()
+        let board = try store.createPutboard(name: "Custom", color: .green, at: base)
+        let registerID = UUID()
+        let snapshot = PasteboardSnapshot.plainText("Moved Legacy Needle")
+        store.context.insert(
+            Register(
+                id: registerID,
+                putboardID: historyID,
+                kindRawValue: RegisterKind.text.rawValue,
+                text: "Moved Legacy Needle",
+                snapshotPayload: try JSONEncoder().encode(snapshot),
+                searchableText: nil,
+                isSyncEligible: true,
+                captureTime: base,
+                entryTime: base,
+                updatedAt: base
+            )
+        )
+        try store.context.save()
+
+        let loader = SwiftDataRegisterLoader(container: store.container)
+        _ = try await loader.summaries(onPutboard: historyID, matching: "")
+        _ = try store.moveRegister(id: registerID, toPutboard: board.id, at: base)
+
+        let moved = try await loader.summaries(onPutboard: board.id, matching: "moved legacy")
+        #expect(moved.visible.map(\.id) == [registerID])
+    }
+
+    @Test func savingRegistersPersistsDerivedSearchText() throws {
+        let store = try makeStore()
+        let register = try save(
+            textRegister("Persisted Needle", time: 1, sourceApp: "Finder"),
+            in: store
+        )
+        let model = try #require(try store.fetchRegister(id: register.id))
+        let searchText = try #require(model.searchableText)
+        #expect(searchText.contains("Persisted Needle"))
+        #expect(searchText.contains("Finder"))
+    }
+
+    @Test func loadingSnapshotsIsLimitedToRequestedIDsAndBuildsPresentation() async throws {
+        let store = try makeStore()
+        let first = try save(
+            textRegister(
+                "First",
+                time: 3,
+                sourceAppBundleID: "com.apple.finder"
+            ),
+            in: store
+        )
+        let second = try save(textRegister("Second", time: 2), in: store)
+        _ = try save(textRegister("Third", time: 1), in: store)
+
+        let loader = SwiftDataRegisterLoader(container: store.container)
+        let loaded = try await loader.loadRegisters(ids: [first.id, second.id])
+        #expect(Set(loaded.map(\.snapshot.id)) == Set([first.id, second.id]))
+        let firstLoaded = try #require(loaded.first { $0.snapshot.id == first.id })
+        #expect(firstLoaded.presentation.sourceAppIcon.image.size.width > 0)
+        let secondLoaded = try #require(loaded.first { $0.snapshot.id == second.id })
+        #expect(secondLoaded.presentation.metadata.kindLabel == "Text")
+        #expect(secondLoaded.presentation.metadata.footerText == "6 characters")
+        #expect(secondLoaded.presentation.captureTimeText.isEmpty == false)
+
+        let onDemand = try #require(try await loader.loadRegister(id: first.id))
+        #expect(onDemand.snapshot.text == "First")
+        #expect(try await loader.loadRegister(id: UUID()) == nil)
+    }
+
+    @Test func missingReferencesAreComputedForLoadedSnapshots() async throws {
+        let store = try StorageFixtures.makeStore()
+        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        let harness = try FileCaptureHarness(store: store)
+        let root = try FileTestFixtures.makeTempDirectory()
+        let file = try FileTestFixtures.writeFile("doc.txt", in: root)
+        let outcome = try #require(
+            await harness.copySnapshot(FileTestFixtures.snapshot(files: [file]))
+        )
+        let registerID = try #require(outcome.registerID)
+        try FileManager.default.removeItem(at: file)
+
+        let loader = SwiftDataRegisterLoader(
+            container: store.container,
+            fileReferences: harness.fileReferences
+        )
+        let loaded = try await loader.loadRegisters(ids: [registerID])
+        let register = try #require(loaded.first)
+        #expect(register.presentation.missingReferences.map(\.displayName) == ["doc.txt"])
+        #expect(register.presentation.metadata.hasMissingReference)
+    }
+
+    @Test func legacyRowsWithMissingSearchTextAreBackfilledInBackground() async throws {
+        let store = try makeStore()
+        let registerID = UUID()
+        let snapshot = PasteboardSnapshot.plainText("Legacy Backfill Needle")
+        let payload = try JSONEncoder().encode(snapshot)
+        let model = Register(
+            id: registerID,
+            putboardID: historyID,
+            kindRawValue: RegisterKind.text.rawValue,
+            text: "Legacy Backfill Needle",
+            snapshotPayload: payload,
+            searchableText: nil,
+            isSyncEligible: true,
+            captureTime: base,
+            entryTime: base,
+            updatedAt: base
+        )
+        store.context.insert(model)
+        try store.context.save()
+
+        let loader = SwiftDataRegisterLoader(container: store.container)
+        let matching = try await loader.summaries(onPutboard: historyID, matching: "backfill")
+        #expect(matching.visible.map(\.id) == [registerID])
+    }
+
+    @Test func imageAndRichTextPresentationDecodingHappensOffMain() throws {
+        let register = RegisterSnapshot(
+            id: UUID(),
+            putboardID: historyID,
+            kind: .image,
+            snapshotPayload: try JSONEncoder().encode(
+                PasteboardSnapshot(items: [
+                    PasteboardItemSnapshot(representations: [
+                        PasteboardRepresentationSnapshot(
+                            type: PasteboardTypeName.png,
+                            data: Self.onePixelPNG()
+
+                        )
+                    ])
+                ])
+            ),
+            captureTime: base,
+            entryTime: base
+        )
+        let loaded = RegisterCardPresentationBuilder.make(
+            register: register,
+            missingReferences: []
+        )
+        #expect(loaded.presentation.image != nil)
+        #expect(loaded.presentation.metadata.template == .image)
+
+        let richData = try #require(
+            RichTextCodec.encode(
+                NSAttributedString(string: "Hello rich"),
+                type: .rtf
+            )
+        )
+        let rich = RegisterSnapshot(
+            id: UUID(),
+            putboardID: historyID,
+            kind: .richText,
+            snapshotPayload: try JSONEncoder().encode(
+                PasteboardSnapshot(items: [
+                    PasteboardItemSnapshot(representations: [
+                        PasteboardRepresentationSnapshot(
+                            type: PasteboardTypeName.rtf,
+                            data: richData
+                        )
+                    ])
+                ])
+            ),
+            captureTime: base,
+            entryTime: base
+        )
+        let loadedRich = RegisterCardPresentationBuilder.make(
+            register: rich,
+            missingReferences: []
+        )
+        #expect(loadedRich.presentation.richText != nil)
+        let richString = loadedRich.presentation.richText.map { String($0.characters) } ?? ""
+        #expect(richString.contains("Hello"))
+    }
+
+    private static func onePixelPNG() -> Data {
+        let width = 1
+        let height = 1
+        let context = CGContext(
+            data: nil,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: width * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )!
+        context.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        let image = context.makeImage()!
+        let rep = NSBitmapImageRep(cgImage: image)
+        return rep.representation(using: .png, properties: [:])!
+    }
+}

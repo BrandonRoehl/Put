@@ -1,6 +1,6 @@
 import Foundation
 
-enum StorageSnapshotSorting {
+nonisolated enum StorageSnapshotSorting {
     static func boards(_ lhs: PutboardSnapshot, _ rhs: PutboardSnapshot) -> Bool {
         if lhs.isClipboardHistory != rhs.isClipboardHistory { return lhs.isClipboardHistory }
         if lhs.orderIndex != rhs.orderIndex { return lhs.orderIndex < rhs.orderIndex }
@@ -25,7 +25,7 @@ enum StorageSnapshotSorting {
     }
 }
 
-extension PutboardSnapshot {
+nonisolated extension PutboardSnapshot {
     init(model: Putboard) {
         self.init(
             id: model.id,
@@ -38,7 +38,7 @@ extension PutboardSnapshot {
     }
 }
 
-extension RegisterSnapshot {
+nonisolated extension RegisterSnapshot {
     init(model: Register) {
         self.init(
             id: model.id,
@@ -58,7 +58,7 @@ extension RegisterSnapshot {
     }
 }
 
-extension ProjectedRegisterSnapshot {
+nonisolated extension ProjectedRegisterSnapshot {
     init(canonical register: RegisterSnapshot) {
         self.init(
             id: register.id,

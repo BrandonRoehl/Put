@@ -56,9 +56,12 @@ struct RuledPaperMetrics {
 
 /// Body templates for the five Register kinds and mixed previews.
 struct RegisterCardPreview: View {
-    let register: RegisterSnapshot
-    let metadata: RegisterCardMetadata
+    let presentation: RegisterCardPresentation
     var onLocate: ((Int) -> Void)?
+
+    var metadata: RegisterCardMetadata {
+        presentation.metadata
+    }
 
     private var previewFontSize: CGFloat {
         PreviewTextMetrics.baseFontSize * SystemTextSize.shared.scale
@@ -98,7 +101,7 @@ struct RegisterCardPreview: View {
                 }
                 .stroke(Color.blue.opacity(0.13), lineWidth: 1)
                 .clipped()
-                Text(plainPreviewText)
+                Text(presentation.plainPreviewText)
                     .font(
                         .system(
                             size: metrics.fontSize,
@@ -118,18 +121,8 @@ struct RegisterCardPreview: View {
     }
 
     private var richTextPreview: some View {
-        let preview = firstPreviewItem
-        let data: Data?
-        let fallback: String
-        if case .richText(let richData, let plainText) = preview {
-            data = richData
-            fallback = plainText
-        } else {
-            data = nil
-            fallback = plainPreviewText
-        }
-        return cleanBody { maxLines in
-            Text(RegisterCardAttributedText.make(data: data, plainText: fallback))
+        cleanBody { maxLines in
+            Text(presentation.richText ?? AttributedString(presentation.plainPreviewText))
                 .font(.system(size: previewFontSize))
                 .foregroundStyle(Color.primary.opacity(0.84))
                 .lineLimit(maxLines)
@@ -138,12 +131,11 @@ struct RegisterCardPreview: View {
     }
 
     private var linkPreview: some View {
-        let preview = firstPreviewItem
         let text: String
-        if case .link(let linkText) = preview {
+        if case .link(let linkText) = metadata.items.first {
             text = linkText
         } else {
-            text = plainPreviewText
+            text = presentation.plainPreviewText
         }
         return cleanBody { maxLines in
             Text(text)
@@ -156,16 +148,11 @@ struct RegisterCardPreview: View {
     }
 
     private var imagePreview: some View {
-        let preview = firstPreviewItem
-        var data: Data?
-        if case .image(let imageData) = preview {
-            data = imageData
-        }
-        return GeometryReader { geometry in
+        GeometryReader { geometry in
             ZStack {
                 CardPalette.imageBackground
-                if let data, let image = NSImage(data: data) {
-                    Image(nsImage: image)
+                if let image = presentation.image {
+                    Image(decorative: image.cgImage, scale: 1)
                         .resizable()
                         .interpolation(.high)
                         .scaledToFill()
@@ -195,20 +182,6 @@ struct RegisterCardPreview: View {
             .padding(.horizontal, RuledPaperMetrics.horizontalPadding)
             .padding(.vertical, PreviewTextMetrics.verticalPadding)
             .background(CardPalette.surface)
-        }
-    }
-
-    private var firstPreviewItem: RegisterCardPreviewItem? {
-        metadata.items.first
-    }
-
-    private var plainPreviewText: String {
-        guard let first = metadata.items.first else { return register.text ?? "" }
-        switch first {
-        case .text(let text): return text
-        case .richText(_, let plainText): return plainText
-        case .link(let text): return text
-        case .image, .file: return register.text ?? ""
         }
     }
 }

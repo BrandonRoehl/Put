@@ -37,6 +37,7 @@ The **Putboard overlay** is the borderless panel opened by Activate Put, the men
   - Left: Quick Paste badge (`⌘1`…`⌘9`) on the first nine cards, visible only while the Quick Paste modifier is held.
   - Center: `N characters` for single-item text/rich text/link (grapheme count of the plain projection), `1 file`/`N files` for files (zips count as files), `1 image`/`N images` for images, `N items` for other multi-item snapshots.
   - Right: Plain Text Mode modifier glyph (e.g. `⇧`) visible only while that modifier is held; otherwise empty.
+  - Modifier hints update live for currently held modifiers even while another app stays frontmost, including modifiers already held when the overlay opens; they appear and disappear immediately.
 - Selection: first card selected on open; left/right arrows move selection and scroll into view; hover shows only click affordance and does not move selection; Enter commits selection; single click commits the clicked card.
 - Quick Paste: ⌘1…⌘9 (or configured modifier) commits the matching card immediately while the overlay is open, even if search is focused; combines with the Plain Text Mode modifier.
 
@@ -44,9 +45,10 @@ The **Putboard overlay** is the borderless panel opened by Activate Put, the men
 
 - Scope: current Putboard only; live, case- and diacritic-insensitive substring match.
 - Searched fields: Register plain/rich-text content, link URLs, referenced and copied file display names, Source app name. No OCR for images.
-- Filtered cards keep order and Quick Paste slots renumber 1–9 over the filtered list. Every query change scrolls to the start and selects the first filtered Register (or clears selection when there are no results).
-- Switching Putboard clears the query. Esc with a non-empty query clears it first; next Esc closes the overlay. Closing clears search.
-- Clicking the search icon again closes/clears search.
+- Search only filters the visible Registers; it never changes selection, scroll, or stored Registers. Filtered Registers keep order and Quick Paste slots renumber 1–9 over the filtered list.
+- While the search field is focused, text editing keys (characters, backspace/delete, arrows, Return, and standard edit shortcuts) go to the field; Register navigation, deletion, and commit shortcuts are inactive. ⌘F and Quick Paste shortcuts remain active, except Quick Paste modifiers that produce typed characters (Shift/Option without Command/Control) are left to the field.
+- Exiting search (clicking the search icon again or pressing Esc) clears the query and restores the unsearched view with its prior selection and scroll. Esc exits search first; next Esc closes the overlay. Closing clears search.
+- Switching Putboard clears the query and resets to the first Register of the new Putboard.
 
 ## Empty states
 

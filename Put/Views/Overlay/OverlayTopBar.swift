@@ -6,6 +6,7 @@ struct OverlayTopBar: View {
     let onShowMenu: () -> Void
 
     @State private var pendingDeletion: PutboardSnapshot?
+    @State private var searchQuery = ""
     @FocusState private var isSearchFocused: Bool
 
     var body: some View {
@@ -48,7 +49,17 @@ struct OverlayTopBar: View {
                 focusSearchField()
             } else {
                 isSearchFocused = false
+                searchQuery = ""
             }
+        }
+        .onChange(of: store.searchResetToken) { _, _ in
+            searchQuery = ""
+        }
+        .onChange(of: searchQuery) { _, query in
+            store.updateSearchQuery(query)
+        }
+        .onChange(of: isSearchFocused) { _, focused in
+            store.setSearchFieldFocused(focused)
         }
         .onAppear {
             if store.isSearchExpanded {
@@ -89,10 +100,7 @@ struct OverlayTopBar: View {
     private var searchField: some View {
         TextField(
             "",
-            text: Binding(
-                get: { store.searchQuery },
-                set: { store.updateSearchQuery($0) }
-            ),
+            text: $searchQuery,
             prompt: Text("Search").foregroundStyle(.secondary)
         )
         .textFieldStyle(.plain)

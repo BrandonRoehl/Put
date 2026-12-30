@@ -33,42 +33,7 @@ extension OverlayController {
                 self.store.updateModifierFlags(event.modifierFlags)
                 return event
             case .keyDown:
-                break
-            default:
-                return event
-            }
-            self.store.updateModifierFlags(event.modifierFlags)
-            if self.store.isEditingPutboardName {
-                if event.keyCode == 53 {
-                    self.store.cancelRename()
-                    return nil
-                }
-                return event
-            }
-            if self.isSearchShortcut(event) {
-                self.store.toggleSearch()
-                return nil
-            }
-            if let slot = self.quickPasteSlot(for: event) {
-                self.handleQuickPaste(slot: slot)
-                return nil
-            }
-            switch event.keyCode {
-            case 53:
-                self.handleEscape()
-                return nil
-            case 51, 117:
-                try? self.store.deleteSelectedRegister()
-                return nil
-            case 123:
-                self.store.selectPrevious()
-                return nil
-            case 124:
-                self.store.selectNext()
-                return nil
-            case 36, 76:
-                self.store.commitSelected()
-                return nil
+                return self.handleLocalKeyDown(event)
             default:
                 return event
             }
@@ -82,6 +47,60 @@ extension OverlayController {
         observesAppActivation = true
     }
 
+    func handleLocalKeyDown(_ event: NSEvent) -> NSEvent? {
+        store.updateModifierFlags(event.modifierFlags)
+        if store.isEditingPutboardName {
+            if event.keyCode == 53 {
+                store.cancelRename()
+                return nil
+            }
+            return event
+        }
+        if isSearchShortcut(event) {
+            store.toggleSearch()
+            return nil
+        }
+        if let slot = quickPasteSlot(for: event) {
+            handleQuickPaste(slot: slot)
+            return nil
+        }
+        if store.isSearchFieldFocused && event.keyCode != 53 {
+            return event
+        }
+        switch event.keyCode {
+        case 53:
+            handleEscape()
+            return nil
+        case 51, 117:
+            try? store.deleteSelectedRegister()
+            return nil
+        case 123:
+            store.selectPrevious()
+            return nil
+        case 124:
+            store.selectNext()
+            return nil
+        case 36, 76:
+            store.commitSelected()
+            return nil
+        default:
+            return event
+        }
+    }
+
+    /// Polls the current modifier state while open; Put stays inactive behind the
+    /// non-activating panel, so `.flagsChanged` events are not reliably routed here.
+    func startModifierPolling() {
+        modifierPoller.start { [weak self] in
+            guard let self else { return }
+            store.updateModifierFlags(modifierFlagsProvider())
+        }
+    }
+
+    func stopModifierPolling() {
+        modifierPoller.stop()
+    }
+
     private func isSearchShortcut(_ event: NSEvent) -> Bool {
         guard event.keyCode == UInt16(kVK_ANSI_F) else { return false }
         let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
@@ -89,7 +108,15 @@ extension OverlayController {
     }
 
     private func quickPasteSlot(for event: NSEvent) -> Int? {
-        guard store.quickPasteModifier.isHeld(in: event.modifierFlags) else { return nil }
+        let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        let quickPasteFlags = store.quickPasteModifier.flags
+        let combinedFlags = quickPasteFlags.union(store.plainTextModifier.flags)
+        guard flags == quickPasteFlags || flags == combinedFlags else { return nil }
+        if store.isSearchFieldFocused,
+            flags.intersection([.command, .control]).isEmpty
+        {
+            return nil
+        }
         return Self.quickPasteKeyCodes[event.keyCode]
     }
 

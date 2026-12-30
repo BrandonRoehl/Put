@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 
 /// Codable rich-text payload stored with a rich pasteboard item.
-struct RichTextSnapshot: Codable, Equatable, Sendable {
+nonisolated struct RichTextSnapshot: Codable, Equatable, Sendable {
     var attributedStringData: Data?
     var rtfData: Data?
     var htmlData: Data?

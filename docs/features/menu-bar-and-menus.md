@@ -13,7 +13,7 @@ Put runs as a menu-bar agent (`LSUIElement`, no Dock icon).
 
 Presented from the status-item right-click and the overlay's ellipsis button:
 
-- Preferences… (⌘,): opens the Settings window (General by default). In the app-shell ticket (#2) this item is visible but disabled; the General settings ticket (#10) enables and wires it.
+- Preferences… (⌘,): activates Put and opens the Settings window in front (General by default), restoring an existing Settings window if needed. In the app-shell ticket (#2) this item is visible but disabled; the General settings ticket (#10) enables and wires it.
 - About Put: standard About panel (app symbol, name Put, version/build, copyright).
 - Help ▸: "Put Help" opens `https://github.com/BrandonRoehl/Put#readme` in the default browser.
 - Quit Put (⌘Q).

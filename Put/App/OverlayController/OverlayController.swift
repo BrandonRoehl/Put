@@ -41,6 +41,7 @@ final class OverlayController: NSObject {
         }
     }
     var modifierFlagsProvider: () -> NSEvent.ModifierFlags
+    let modifierPoller: ModifierFlagsPoller
     let now: () -> TimeInterval
     var panel: OverlayPanel?
     var globalMouseMonitor: Any?
@@ -63,7 +64,8 @@ final class OverlayController: NSObject {
             NSEvent.modifierFlags
         },
         quickPasteRegistrar: (any HotKeyRegistering)? = nil,
-        now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+        now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+        modifierPoller: ModifierFlagsPoller? = nil
     ) {
         self.store = store
         self.menuController = menuController
@@ -73,6 +75,7 @@ final class OverlayController: NSObject {
         self.plainTextModifier = plainTextModifier
         self.quickPasteModifier = quickPasteModifier
         self.modifierFlagsProvider = modifierFlagsProvider
+        self.modifierPoller = modifierPoller ?? ModifierFlagsPoller()
         self.now = now
         super.init()
         store.plainTextModifier = plainTextModifier
@@ -160,6 +163,7 @@ final class OverlayController: NSObject {
             }
         }
         installDismissMonitors()
+        startModifierPolling()
     }
 
     func dismiss() {
@@ -168,6 +172,7 @@ final class OverlayController: NSObject {
     }
 
     func hidePanel() {
+        stopModifierPolling()
         quickPasteHotKeys?.overlayDidClose()
         removeDismissMonitors()
         panel?.orderOut(nil)
@@ -179,7 +184,8 @@ final class OverlayController: NSObject {
             store.cancelRename()
             return
         }
-        if store.clearSearchQueryForEscape() {
+        if store.isSearchExpanded || !store.searchQuery.isEmpty {
+            store.collapseSearch()
             return
         }
         dismiss()
@@ -192,8 +198,10 @@ final class OverlayController: NSObject {
         store.quickPaste(slot: slot)
     }
 
-    func commit(_ register: RegisterSnapshot) {
-        guard store.canCommit(register) else { return }
+    func commit(_ register: RegisterSnapshot, canCommitValidated: Bool = false) {
+        if !canCommitValidated {
+            guard store.canCommit(register) else { return }
+        }
         let flags = modifierFlagsProvider()
         store.updateModifierFlags(flags)
         let plainTextOnly = store.alwaysPastePlainText || plainTextModifier.isHeld(in: flags)

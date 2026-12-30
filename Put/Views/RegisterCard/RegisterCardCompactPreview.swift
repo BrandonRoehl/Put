@@ -1,9 +1,8 @@
-import AppKit
 import SwiftUI
 
 /// Compact stacked preview row for a mixed multi-item Register.
 struct RegisterCardCompactPreview: View {
-    let item: RegisterCardPreviewItem
+    let item: RegisterCardDecodedPreviewItem
     var onLocate: ((Int) -> Void)?
 
     @ViewBuilder var body: some View {
@@ -13,8 +12,8 @@ struct RegisterCardCompactPreview: View {
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundStyle(Color.primary.opacity(0.8))
                 .lineLimit(2)
-        case .richText(let data, let plainText):
-            Text(RegisterCardAttributedText.make(data: data, plainText: plainText))
+        case .richText(let attributed, _):
+            Text(attributed)
                 .font(.system(size: 11))
                 .foregroundStyle(Color.primary.opacity(0.8))
                 .lineLimit(2)
@@ -27,9 +26,9 @@ struct RegisterCardCompactPreview: View {
                     .lineLimit(2)
             }
             .foregroundStyle(Color.primary.opacity(0.8))
-        case .image(let data):
-            if let data, let image = NSImage(data: data) {
-                Image(nsImage: image)
+        case .image(let image):
+            if let image {
+                Image(decorative: image.cgImage, scale: 1)
                     .resizable()
                     .interpolation(.high)
                     .scaledToFill()

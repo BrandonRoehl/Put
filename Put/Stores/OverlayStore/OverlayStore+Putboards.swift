@@ -43,8 +43,7 @@ extension OverlayStore {
         loadPutboards()
         setActivePutboardID(board.id)
         persistLastViewedPutboard(board.id)
-        loadRegisters()
-        resetBoardPresentation()
+        resetBoardPresentationAndLoadRegisters()
         setEditingPutboardID(board.id)
         storeDidMutate()
         return board
@@ -92,8 +91,7 @@ extension OverlayStore {
         if wasActive || !putboards.contains(where: { $0.id == activePutboardID }) {
             setActivePutboardID(PutboardIdentifiers.clipboardHistory)
             persistLastViewedPutboard(activePutboardID)
-            loadRegisters()
-            resetBoardPresentation()
+            resetBoardPresentationAndLoadRegisters()
         }
         storeDidMutate()
     }
@@ -137,8 +135,7 @@ extension OverlayStore {
     func activatePutboard(_ id: UUID) {
         setActivePutboardID(id)
         persistLastViewedPutboard(id)
-        loadRegisters()
-        resetBoardPresentation()
+        resetBoardPresentationAndLoadRegisters()
     }
 
     func restoreLastViewedPutboard() {

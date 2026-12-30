@@ -2,6 +2,12 @@
 
 Shared Settings uses the native SwiftUI `Settings` scene with standard macOS Settings tabs ("General" / "Shortcuts" / "Rules" / "Sync"), a resizable native window with a 280 pt minimum width, and grouped `Form` sections with section footer captions.
 
+## Opening Settings
+
+- Preferences… from any app menu entry activates Put and brings Settings to the front on the current Space as the key window.
+- If Settings is already open behind another app, hidden, or minimized, the same window is restored and focused; no second Settings window is created.
+- Settings behaves as a normal window after it opens. Closing it follows normal macOS focus behavior and does not reactivate the previously frontmost app.
+
 ## General tab rows
 
 - **Startup**: "Launch Put on system startup" checkbox, default ON (screenshot default). Uses `SMAppService.mainApp` registration; reflects actual system status.

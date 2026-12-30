@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Converts stored attributed data to SwiftUI text with a plain fallback.
-enum RegisterCardAttributedText {
+nonisolated enum RegisterCardAttributedText {
     static func make(data: Data?, plainText: String) -> AttributedString {
         if let data,
             let nsAttributed = RichTextCodec.decodeAttributedString(from: data)

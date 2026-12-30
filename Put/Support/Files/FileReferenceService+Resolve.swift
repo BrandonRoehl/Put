@@ -1,6 +1,6 @@
 import Foundation
 
-extension LocalFileReferenceService {
+nonisolated extension LocalFileReferenceService {
     /// Any unresolved, deleted, or missing managed-copy reference.
     func missingReferences(for register: RegisterSnapshot) -> [MissingFileReference] {
         guard let metadata = register.localMetadata else { return [] }
@@ -65,6 +65,7 @@ extension LocalFileReferenceService {
     }
 
     /// Relinks one missing reference and persists the updated Register.
+    @MainActor
     @discardableResult
     func relink(
         registerID: UUID,
@@ -92,6 +93,7 @@ extension LocalFileReferenceService {
     }
 
     /// Returns a Register with exactly one reference relinked to a new file URL.
+    @MainActor
     func updatedRegister(
         relinking register: RegisterSnapshot,
         referenceIndex: Int,

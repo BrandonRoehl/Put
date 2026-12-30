@@ -34,6 +34,10 @@ _Avoid_: Global deduplication, cross-device deduplication
 The borderless panel opened by Activate Put that shows the Putboard tab bar and the active **Putboard**'s **Registers**.
 _Avoid_: Paste window, clipboard window, popup
 
+**Search**:
+The live filter over the active **Putboard**'s **Registers**. Search changes only which Registers are shown; selection, scroll, and stored Registers remain unchanged, and exiting restores the unsearched view.
+_Avoid_: Filter mode, query state
+
 **Overlay toggle**:
 The action that opens the **Putboard overlay** when closed and closes it when open. Activate Put, the menu-bar icon, and manually reopening the running app all perform the overlay toggle.
 _Avoid_: App visibility, show/hide window
@@ -41,6 +45,10 @@ _Avoid_: App visibility, show/hide window
 **Outside interaction**:
 A mouse-down outside the **Putboard overlay**'s panel while it is open. Any outside interaction dismisses the overlay; keyboard input, hovering, and scrolling do not. A drag initiated outside begins with an outside interaction; a drag initiated inside the overlay does not.
 _Avoid_: Click-outside, background click
+
+**Modifier hint**:
+A transient footer indication on a **Register** card shown while its modifier is held and the **Putboard overlay** is open: the Quick Paste badge on the first nine cards and the Plain Text Mode modifier glyph on every card.
+_Avoid_: Shortcut hint, key badge
 
 **Source app**:
 The frontmost application when a **Register** was captured.
