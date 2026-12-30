@@ -107,7 +107,7 @@ extension SwiftDataPutStore {
             predicate: #Predicate { register in register.putboardID == historyID },
             sortBy: [
                 SortDescriptor(\.entryTime, order: .forward),
-                SortDescriptor(\.id, order: .forward),
+                SortDescriptor(\.id, order: .reverse),
             ]
         )
         descriptor.includePendingChanges = true

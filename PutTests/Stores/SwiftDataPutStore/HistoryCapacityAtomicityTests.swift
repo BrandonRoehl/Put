@@ -94,6 +94,40 @@ struct HistoryCapacityAtomicityTests {
         #expect(try store.registers(onPutboard: customID).count == 3)
     }
 
+    @Test func equalEntryTimesEvictHighestIdentityAndKeepPutboardOrder() throws {
+        let store = try StorageFixtures.makeStore()
+        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        let ids = (0..<105).map { index in
+            UUID(
+                uuidString: String(
+                    format: "30000000-0000-0000-0000-%012d",
+                    index
+                )
+            )!
+        }
+        for (index, id) in ids.enumerated() {
+            try store.saveRegister(
+                RegisterSnapshot(
+                    id: id,
+                    putboardID: historyID,
+                    kind: .text,
+                    text: "equal \(index)",
+                    isSyncEligible: true,
+                    captureTime: base,
+                    entryTime: base,
+                    updatedAt: base
+                )
+            )
+        }
+
+        try store.setHistoryCapacity(100)
+
+        #expect(try store.clipboardHistoryRegisters().map(\.id) == Array(ids.prefix(100)))
+        for id in ids.suffix(5) {
+            #expect(try store.register(id: id) == nil)
+        }
+    }
+
     @Test func raisingCapacityOnlyUpdatesStoredLimitAndLeavesRegistersAndBoardsUnchanged() throws {
         let (store, customID) = try makeStore(historyCount: 5, customCount: 2)
         try store.setHistoryCapacity(100)
