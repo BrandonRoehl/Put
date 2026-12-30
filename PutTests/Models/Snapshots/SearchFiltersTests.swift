@@ -4,135 +4,135 @@ import Testing
 @testable import Put
 
 struct SearchFiltersTests {
-    private let historyID = PutboardIdentifiers.clipboardHistory
+    private let historyID = RegisterBinIdentifiers.clipboardHistory
 
-    @Test func defaultsToActivePutboardAndResetsToIt() {
+    @Test func defaultsToActiveRegisterBinAndResetsToIt() {
         let other = UUID()
-        var filters = SearchFilters(activePutboardID: historyID)
-        #expect(filters.putboardIDs == [historyID])
-        #expect(filters.selectedPutboardCount == 1)
-        #expect(filters.isDefault(activePutboardID: historyID))
-        #expect(!filters.isDefault(activePutboardID: other))
+        var filters = SearchFilters(activeRegisterBinID: historyID)
+        #expect(filters.registerBinIDs == [historyID])
+        #expect(filters.selectedRegisterBinCount == 1)
+        #expect(filters.isDefault(activeRegisterBinID: historyID))
+        #expect(!filters.isDefault(activeRegisterBinID: other))
 
-        filters.setPutboard(other, selected: true)
-        #expect(filters.putboardIDs == [historyID, other])
-        #expect(!filters.isDefault(activePutboardID: historyID))
+        filters.setRegisterBin(other, selected: true)
+        #expect(filters.registerBinIDs == [historyID, other])
+        #expect(!filters.isDefault(activeRegisterBinID: historyID))
 
-        filters.reset(activePutboardID: historyID)
-        #expect(filters.putboardIDs == [historyID])
-        #expect(filters.isDefault(activePutboardID: historyID))
+        filters.reset(activeRegisterBinID: historyID)
+        #expect(filters.registerBinIDs == [historyID])
+        #expect(filters.isDefault(activeRegisterBinID: historyID))
     }
 
     @Test func togglingAndExplicitSelectionNeverEmptyTheScope() {
         let first = UUID()
         let second = UUID()
-        var filters = SearchFilters(activePutboardID: historyID)
+        var filters = SearchFilters(activeRegisterBinID: historyID)
 
-        filters.togglePutboard(first)
-        filters.togglePutboard(second)
-        #expect(filters.putboardIDs == [historyID, first, second])
+        filters.toggleRegisterBin(first)
+        filters.toggleRegisterBin(second)
+        #expect(filters.registerBinIDs == [historyID, first, second])
 
-        filters.togglePutboard(historyID)
-        #expect(filters.putboardIDs == [first, second])
+        filters.toggleRegisterBin(historyID)
+        #expect(filters.registerBinIDs == [first, second])
 
-        filters.togglePutboard(second)
-        #expect(filters.putboardIDs == [first])
+        filters.toggleRegisterBin(second)
+        #expect(filters.registerBinIDs == [first])
 
-        filters.togglePutboard(first)
-        #expect(filters.putboardIDs == [first])
+        filters.toggleRegisterBin(first)
+        #expect(filters.registerBinIDs == [first])
 
-        filters.setPutboard(first, selected: false)
-        #expect(filters.putboardIDs == [first])
+        filters.setRegisterBin(first, selected: false)
+        #expect(filters.registerBinIDs == [first])
 
-        filters.setPutboard(second, selected: true)
-        filters.setPutboard(first, selected: false)
-        #expect(filters.putboardIDs == [second])
+        filters.setRegisterBin(second, selected: true)
+        filters.setRegisterBin(first, selected: false)
+        #expect(filters.registerBinIDs == [second])
     }
 
-    @Test func normalizeRemovesInaccessiblePutboardsAndRestoresActiveFallback() {
+    @Test func normalizeRemovesInaccessibleRegisterBinsAndRestoresActiveFallback() {
         let other = UUID()
         let locked = UUID()
-        var filters = SearchFilters(putboardIDs: [other, locked])
+        var filters = SearchFilters(registerBinIDs: [other, locked])
 
         filters.normalize(
-            accessiblePutboardIDs: [historyID, other],
-            activePutboardID: historyID
+            accessibleRegisterBinIDs: [historyID, other],
+            activeRegisterBinID: historyID
         )
-        #expect(filters.putboardIDs == [other])
+        #expect(filters.registerBinIDs == [other])
 
         filters.normalize(
-            accessiblePutboardIDs: [historyID],
-            activePutboardID: historyID
+            accessibleRegisterBinIDs: [historyID],
+            activeRegisterBinID: historyID
         )
-        #expect(filters.putboardIDs == [historyID])
+        #expect(filters.registerBinIDs == [historyID])
     }
 
-    @Test func multiPutboardOrderSortsByEntryThenPutboardOrderThenStableID() {
+    @Test func multiRegisterBinOrderSortsByEntryThenRegisterBinOrderThenStableID() {
         let base = Date(timeIntervalSince1970: 1_000)
         let lowID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
         let highID = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
 
-        // Newer entry wins regardless of Putboard order.
+        // Newer entry wins regardless of RegisterBin order.
         #expect(
-            StorageSnapshotSorting.multiPutboardRegisterOrder(
+            StorageSnapshotSorting.multiRegisterBinRegisterOrder(
                 lhsEntry: base.addingTimeInterval(2),
-                lhsPutboardIndex: 3,
+                lhsRegisterBinIndex: 3,
                 lhsID: highID,
                 rhsEntry: base.addingTimeInterval(1),
-                rhsPutboardIndex: 0,
+                rhsRegisterBinIndex: 0,
                 rhsID: lowID
             )
         )
-        // Equal entry: earlier Putboard order wins regardless of UUID.
+        // Equal entry: earlier RegisterBin order wins regardless of UUID.
         #expect(
-            StorageSnapshotSorting.multiPutboardRegisterOrder(
+            StorageSnapshotSorting.multiRegisterBinRegisterOrder(
                 lhsEntry: base,
-                lhsPutboardIndex: 0,
+                lhsRegisterBinIndex: 0,
                 lhsID: highID,
                 rhsEntry: base,
-                rhsPutboardIndex: 1,
+                rhsRegisterBinIndex: 1,
                 rhsID: lowID
             )
         )
         #expect(
-            !StorageSnapshotSorting.multiPutboardRegisterOrder(
+            !StorageSnapshotSorting.multiRegisterBinRegisterOrder(
                 lhsEntry: base,
-                lhsPutboardIndex: 1,
+                lhsRegisterBinIndex: 1,
                 lhsID: lowID,
                 rhsEntry: base,
-                rhsPutboardIndex: 0,
+                rhsRegisterBinIndex: 0,
                 rhsID: highID
             )
         )
-        // Equal entry and Putboard: stable UUID ascending.
+        // Equal entry and RegisterBin: stable UUID ascending.
         #expect(
-            StorageSnapshotSorting.multiPutboardRegisterOrder(
+            StorageSnapshotSorting.multiRegisterBinRegisterOrder(
                 lhsEntry: base,
-                lhsPutboardIndex: 1,
+                lhsRegisterBinIndex: 1,
                 lhsID: lowID,
                 rhsEntry: base,
-                rhsPutboardIndex: 1,
+                rhsRegisterBinIndex: 1,
                 rhsID: highID
             )
         )
-        // Missing entry times sort last, then by Putboard order and ID.
+        // Missing entry times sort last, then by RegisterBin order and ID.
         #expect(
-            StorageSnapshotSorting.multiPutboardRegisterOrder(
+            StorageSnapshotSorting.multiRegisterBinRegisterOrder(
                 lhsEntry: base,
-                lhsPutboardIndex: 5,
+                lhsRegisterBinIndex: 5,
                 lhsID: highID,
                 rhsEntry: nil,
-                rhsPutboardIndex: 0,
+                rhsRegisterBinIndex: 0,
                 rhsID: lowID
             )
         )
         #expect(
-            StorageSnapshotSorting.multiPutboardRegisterOrder(
+            StorageSnapshotSorting.multiRegisterBinRegisterOrder(
                 lhsEntry: nil,
-                lhsPutboardIndex: 0,
+                lhsRegisterBinIndex: 0,
                 lhsID: lowID,
                 rhsEntry: nil,
-                rhsPutboardIndex: 0,
+                rhsRegisterBinIndex: 0,
                 rhsID: highID
             )
         )
@@ -141,7 +141,7 @@ struct SearchFiltersTests {
     @Test func pureSearchMatchingKeepsCaseDiacriticAndEmptyQueryRules() {
         let text = RegisterSnapshot(
             id: UUID(),
-            putboardID: historyID,
+            registerBinID: historyID,
             kind: .text,
             text: "Café Notes",
             sourceAppName: "Safari",
@@ -156,7 +156,7 @@ struct SearchFiltersTests {
 
         let image = RegisterSnapshot(
             id: UUID(),
-            putboardID: historyID,
+            registerBinID: historyID,
             kind: .image,
             text: nil,
             isSyncEligible: false
@@ -197,7 +197,7 @@ struct SearchFiltersTests {
 
     private func register(
         id: UUID = UUID(),
-        putboardID: UUID? = nil,
+        registerBinID: UUID? = nil,
         kind: RegisterKind = .text,
         text: String? = "Café Link",
         bundleID: String? = nil,
@@ -207,7 +207,7 @@ struct SearchFiltersTests {
     ) -> RegisterSnapshot {
         RegisterSnapshot(
             id: id,
-            putboardID: putboardID ?? historyID,
+            registerBinID: registerBinID ?? historyID,
             kind: kind,
             text: text,
             sourceAppBundleID: bundleID,
@@ -219,12 +219,12 @@ struct SearchFiltersTests {
     }
 
     @Test func defaultFiltersHaveEmptyOptionalGroupsAndResetClearsEveryGroup() {
-        var filters = SearchFilters(activePutboardID: historyID)
+        var filters = SearchFilters(activeRegisterBinID: historyID)
         #expect(filters.kinds.isEmpty)
         #expect(filters.sourceAppFilterIDs.isEmpty)
         #expect(filters.dateFilter == .any)
-        #expect(filters.isDefault(activePutboardID: historyID))
-        #expect(filters.activeFilterGroupCount(activePutboardID: historyID) == 0)
+        #expect(filters.isDefault(activeRegisterBinID: historyID))
+        #expect(filters.activeFilterGroupCount(activeRegisterBinID: historyID) == 0)
         #expect(!filters.hasKindFilters)
         #expect(!filters.hasSourceAppFilters)
         #expect(!filters.hasDateFilter)
@@ -232,35 +232,35 @@ struct SearchFiltersTests {
 
         let other = UUID()
         let source = SourceAppFilterID(bundleID: "com.apple.Safari", sourceAppName: "Safari")
-        filters.setPutboard(other, selected: true)
+        filters.setRegisterBin(other, selected: true)
         filters.setKind(.link, selected: true)
         filters.setSourceApp(source, selected: true)
         filters.setDateFilter(.last7Days)
-        #expect(!filters.isDefault(activePutboardID: historyID))
+        #expect(!filters.isDefault(activeRegisterBinID: historyID))
         #expect(filters.hasAdditionalFilters)
-        #expect(filters.activeFilterGroupCount(activePutboardID: historyID) == 4)
+        #expect(filters.activeFilterGroupCount(activeRegisterBinID: historyID) == 4)
 
-        filters.reset(activePutboardID: historyID)
-        #expect(filters == SearchFilters(activePutboardID: historyID))
+        filters.reset(activeRegisterBinID: historyID)
+        #expect(filters == SearchFilters(activeRegisterBinID: historyID))
         #expect(filters.kinds.isEmpty)
         #expect(filters.sourceAppFilterIDs.isEmpty)
         #expect(filters.dateFilter == .any)
-        #expect(filters.isDefault(activePutboardID: historyID))
-        #expect(filters.activeFilterGroupCount(activePutboardID: historyID) == 0)
+        #expect(filters.isDefault(activeRegisterBinID: historyID))
+        #expect(filters.activeFilterGroupCount(activeRegisterBinID: historyID) == 0)
     }
 
     @Test func kindsSupportMultiSelectAndEmptyMeansAllKinds() {
-        var filters = SearchFilters(activePutboardID: historyID)
+        var filters = SearchFilters(activeRegisterBinID: historyID)
         filters.toggleKind(.link)
         filters.toggleKind(.image)
         #expect(filters.kinds == [.link, .image])
-        #expect(filters.activeFilterGroupCount(activePutboardID: historyID) == 1)
+        #expect(filters.activeFilterGroupCount(activeRegisterBinID: historyID) == 1)
 
         filters.setKind(.link, selected: false)
         #expect(filters.kinds == [.image])
         filters.toggleKind(.image)
         #expect(filters.kinds.isEmpty)
-        #expect(filters.activeFilterGroupCount(activePutboardID: historyID) == 0)
+        #expect(filters.activeFilterGroupCount(activeRegisterBinID: historyID) == 0)
 
         filters.setKind(.richText, selected: true)
         filters.setKind(.files, selected: true)
@@ -292,7 +292,7 @@ struct SearchFiltersTests {
         #expect(SourceAppFilterID.resolve(bundleID: "com.apple.Safari", sourceAppName: "Safari") == bundled)
         #expect(SourceAppFilterID.resolve(bundleID: "", sourceAppName: "Notes") == fallback)
 
-        var filters = SearchFilters(activePutboardID: historyID)
+        var filters = SearchFilters(activeRegisterBinID: historyID)
         filters.toggleSourceApp(fallback)
         #expect(filters.sourceAppFilterIDs == [fallback])
         filters.toggleSourceApp(fallback)
@@ -301,7 +301,7 @@ struct SearchFiltersTests {
         #expect(filters.sourceAppFilterIDs == [bundled])
         filters.setSourceApp(bundled, selected: false)
         #expect(filters.sourceAppFilterIDs.isEmpty)
-        #expect(filters.activeFilterGroupCount(activePutboardID: historyID) == 0)
+        #expect(filters.activeFilterGroupCount(activeRegisterBinID: historyID) == 0)
     }
 
     @Test func sourceAppOptionsDeduplicateFallbacksPreferNamesAndSortDeterministically() {
@@ -333,7 +333,7 @@ struct SearchFiltersTests {
         let safariBundle = SourceAppFilterID(bundleID: "com.apple.Safari", sourceAppName: "Safari")
         let safariFallback = SourceAppFilterID(bundleID: nil, sourceAppName: "Safari")
 
-        var filters = SearchFilters(activePutboardID: historyID)
+        var filters = SearchFilters(activeRegisterBinID: historyID)
         filters.setSourceApp(safariBundle, selected: true)
         let bundled = register(bundleID: "com.apple.Safari", sourceAppName: "Safari")
         let fallbackOnly = register(bundleID: nil, sourceAppName: "Safari")
@@ -346,7 +346,7 @@ struct SearchFiltersTests {
         #expect(!filters.matches(other))
 
         // Empty Source app group is inert and includes registers without one.
-        let noSourceFilter = SearchFilters(activePutboardID: historyID)
+        let noSourceFilter = SearchFilters(activeRegisterBinID: historyID)
         #expect(noSourceFilter.matches(bundled))
         #expect(noSourceFilter.matches(fallbackOnly))
         #expect(noSourceFilter.matches(missing))
@@ -472,7 +472,7 @@ struct SearchFiltersTests {
         let old = localDate(calendar, year: 2026, month: 2, day: 1, hour: 9)
         let safari = SourceAppFilterID(bundleID: "com.apple.Safari", sourceAppName: "Safari")
 
-        var filters = SearchFilters(activePutboardID: historyID)
+        var filters = SearchFilters(activeRegisterBinID: historyID)
         filters.kinds = [.link]
         filters.sourceAppFilterIDs = [safari]
         filters.dateFilter = .today
@@ -578,7 +578,7 @@ struct SearchFiltersTests {
         )
 
         // Empty groups are inert.
-        let empty = SearchFilters(activePutboardID: historyID)
+        let empty = SearchFilters(activeRegisterBinID: historyID)
         #expect(
             empty.matches(
                 register(kind: .image, text: nil, captureTime: nil),
@@ -604,13 +604,13 @@ struct SearchFiltersTests {
         let old = localDate(calendar, year: 2026, month: 2, day: 1, hour: 9)
         let fallback = SourceAppFilterID(bundleID: nil, sourceAppName: "Notes")
 
-        var dateOnly = SearchFilters(activePutboardID: historyID)
+        var dateOnly = SearchFilters(activeRegisterBinID: historyID)
         dateOnly.dateFilter = .last7Days
         #expect(dateOnly.matches(register(captureTime: recent), now: now, calendar: calendar))
         #expect(!dateOnly.matches(register(captureTime: old), now: now, calendar: calendar))
         #expect(!dateOnly.matches(register(captureTime: nil), now: now, calendar: calendar))
 
-        var sourceOnly = SearchFilters(activePutboardID: historyID)
+        var sourceOnly = SearchFilters(activeRegisterBinID: historyID)
         sourceOnly.sourceAppFilterIDs = [fallback]
         #expect(
             sourceOnly.matches(

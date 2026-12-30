@@ -52,7 +52,7 @@ enum ShortcutFixtures {
 
     static func makeStore() throws -> SwiftDataPutStore {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         return store
     }
 
@@ -70,7 +70,7 @@ enum ShortcutFixtures {
         )
         let register = RegisterSnapshot(
             id: UUID(),
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: .richText,
             text: text,
             snapshotPayload: try JSONEncoder().encode(snapshot),
@@ -87,7 +87,7 @@ enum ShortcutFixtures {
         try store.saveRegister(
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: PutboardIdentifiers.clipboardHistory,
+                registerBinID: RegisterBinIdentifiers.clipboardHistory,
                 kind: .text,
                 text: text,
                 isSyncEligible: true,

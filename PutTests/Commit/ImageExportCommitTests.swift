@@ -301,7 +301,7 @@ struct ImageExportCommitTests {
         let (root, exporter) = try ImageExportFixtures.makeExporter()
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try StorageFixtures.makeStore(imageExportMaintenance: exporter)
-        try store.savePutboard(.clipboardHistory(updatedAt: ImageExportFixtures.base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: ImageExportFixtures.base))
         let snapshot = PasteboardSnapshot(items: [ImageExportFixtures.pngItem()])
         let register = try ImageExportFixtures.register(snapshot: snapshot)
         try store.saveRegister(register)
@@ -332,7 +332,7 @@ struct ImageExportCleanupTests {
         let (root, exporter) = try ImageExportFixtures.makeExporter()
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try StorageFixtures.makeStore(imageExportMaintenance: exporter)
-        try store.savePutboard(.clipboardHistory(updatedAt: ImageExportFixtures.base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: ImageExportFixtures.base))
 
         let first = try ImageExportFixtures.register(
             snapshot: .init(items: [ImageExportFixtures.pngItem()]))
@@ -382,7 +382,7 @@ struct ImageExportCleanupTests {
         let (root, exporter) = try ImageExportFixtures.makeExporter()
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try StorageFixtures.makeStore(imageExportMaintenance: exporter)
-        try store.savePutboard(.clipboardHistory(updatedAt: ImageExportFixtures.base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: ImageExportFixtures.base))
         try store.setSetting("1", forKey: HistoryCapacity.settingKey)
 
         let first = try ImageExportFixtures.register(
@@ -401,7 +401,7 @@ struct ImageExportCleanupTests {
         let newerDate = ImageExportFixtures.base.addingTimeInterval(1)
         let second = RegisterSnapshot(
             id: UUID(),
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: .image,
             snapshotPayload: try JSONEncoder().encode(
                 PasteboardSnapshot(items: [ImageExportFixtures.pngItem()])
@@ -426,7 +426,7 @@ struct ImageExportCleanupTests {
         let (root, exporter) = try ImageExportFixtures.makeExporter()
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try StorageFixtures.makeStore(imageExportMaintenance: exporter)
-        try store.savePutboard(.clipboardHistory(updatedAt: ImageExportFixtures.base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: ImageExportFixtures.base))
         let register = try ImageExportFixtures.register(
             snapshot: .init(items: [ImageExportFixtures.pngItem()])
         )

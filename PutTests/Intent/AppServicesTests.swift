@@ -8,13 +8,13 @@ struct AppServicesTests {
         let store = try StorageFixtures.makeStore()
         let services = PutAppServices(store: store, now: { IntentFixtures.baseTime })
         #expect(!services.isPrepared)
-        #expect(try services.store.putboard(id: PutboardIdentifiers.clipboardHistory) == nil)
+        #expect(try services.store.registerBin(id: RegisterBinIdentifiers.clipboardHistory) == nil)
 
         let prepared = try services.prepare()
         #expect(prepared === store)
         #expect(services.isPrepared)
         let board = try #require(
-            try store.putboard(id: PutboardIdentifiers.clipboardHistory)
+            try store.registerBin(id: RegisterBinIdentifiers.clipboardHistory)
         )
         #expect(board.updatedAt == IntentFixtures.baseTime)
         #expect(services.intentService.store === store)
@@ -22,7 +22,7 @@ struct AppServicesTests {
         #expect(preparedService === services.intentService)
 
         try services.prepare()
-        #expect(try store.putboards().map(\.id) == [PutboardIdentifiers.clipboardHistory])
+        #expect(try store.registerBins().map(\.id) == [RegisterBinIdentifiers.clipboardHistory])
     }
 
     @Test func refreshHooksRunOnceForSharedMutationPath() throws {
@@ -72,7 +72,7 @@ struct AppServicesTests {
 
         services.openPut()
         #expect(presented == 2)
-        #expect(try services.store.putboard(id: PutboardIdentifiers.clipboardHistory) == nil)
+        #expect(try services.store.registerBin(id: RegisterBinIdentifiers.clipboardHistory) == nil)
     }
 
     @Test func backgroundLaunchPreparesBeforeOpenAndLatestIntentWork() async throws {
@@ -86,32 +86,32 @@ struct AppServicesTests {
         )
         try OpenPutIntent.run(services: openServices)
         #expect(openServices.isPrepared)
-        #expect(try openStore.putboard(id: PutboardIdentifiers.clipboardHistory) != nil)
+        #expect(try openStore.registerBin(id: RegisterBinIdentifiers.clipboardHistory) != nil)
         #expect(presentCount == 1)
 
         let latestStore = try StorageFixtures.makeStore()
         let latestServices = PutAppServices(store: latestStore)
         let noResult = try await GetLatestRegisterIntent.resolve(
             kind: .any,
-            putboard: nil,
+            registerBin: nil,
             services: latestServices
         )
         #expect(noResult == nil)
         #expect(latestServices.isPrepared)
-        #expect(try latestStore.putboard(id: PutboardIdentifiers.clipboardHistory) != nil)
+        #expect(try latestStore.registerBin(id: RegisterBinIdentifiers.clipboardHistory) != nil)
 
         let registerID = UUID()
         try IntentFixtures.saveRegister(
             in: latestStore,
             id: registerID,
-            on: PutboardIdentifiers.clipboardHistory,
+            on: RegisterBinIdentifiers.clipboardHistory,
             text: "background latest",
             entryTime: IntentFixtures.baseTime
         )
         let entity = try #require(
             try await GetLatestRegisterIntent.resolve(
                 kind: .any,
-                putboard: nil,
+                registerBin: nil,
                 services: latestServices
             )
         )

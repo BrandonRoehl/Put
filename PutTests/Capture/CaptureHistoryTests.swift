@@ -36,14 +36,14 @@ struct CaptureHistoryTests {
 
     @Test func explicitTrimEvictsOldestEnteredRegisters() throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: CaptureTestSupport.baseTime))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: CaptureTestSupport.baseTime))
         try store.setSetting("1", forKey: HistoryCapacity.settingKey)
         for index in 0..<3 {
             let time = CaptureTestSupport.baseTime.addingTimeInterval(Double(index))
             try store.saveRegister(
                 RegisterSnapshot(
                     id: UUID(),
-                    putboardID: PutboardIdentifiers.clipboardHistory,
+                    registerBinID: RegisterBinIdentifiers.clipboardHistory,
                     kind: .text,
                     text: "item \(index)",
                     isSyncEligible: true,

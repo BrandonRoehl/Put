@@ -6,10 +6,49 @@
     {
       "layers" : [
         {
+          "fill" : {
+            "solid" : "srgb:0.39608,0.25882,0.72157,1.00000"
+          },
           "glass" : false,
           "hidden" : false,
-          "image-name" : "Details.svg",
-          "name" : "Details"
+          "image-name" : "DetailLine1.svg",
+          "name" : "Detail Line 1"
+        },
+        {
+          "fill" : {
+            "solid" : "srgb:0.63922,0.52549,0.85882,1.00000"
+          },
+          "glass" : false,
+          "hidden" : false,
+          "image-name" : "DetailLine2.svg",
+          "name" : "Detail Line 2"
+        },
+        {
+          "fill" : {
+            "solid" : "srgb:0.63922,0.52549,0.85882,1.00000"
+          },
+          "glass" : false,
+          "hidden" : false,
+          "image-name" : "DetailLine3.svg",
+          "name" : "Detail Line 3"
+        },
+        {
+          "fill" : {
+            "solid" : "srgb:0.50196,0.33333,0.91373,1.00000"
+          },
+          "glass" : false,
+          "hidden" : false,
+          "image-name" : "DetailDot.svg",
+          "name" : "Detail Dot"
+        },
+        {
+          "fill" : {
+            "solid" : "srgb:0.81569,0.75686,0.93725,1.00000"
+          },
+          "glass" : false,
+          "hidden" : false,
+          "image-name" : "DetailLine4.svg",
+          "name" : "Detail Line 4"
         }
       ],
       "name" : "Details",
@@ -26,18 +65,32 @@
     {
       "layers" : [
         {
+          "fill" : {
+            "solid" : "srgb:0.77255,0.69804,0.98039,1.00000"
+          },
+          "glass" : true,
+          "hidden" : false,
+          "image-name" : "FrontClip.svg",
+          "name" : "Front Clip"
+        },
+        {
           "fill-specializations" : [
+            {
+              "value" : {
+                "solid" : "extended-gray:1.00000,1.00000"
+              }
+            },
             {
               "appearance" : "dark",
               "value" : {
-                "solid" : "srgb:1.00000,1.00000,1.00000,1.00000"
+                "solid" : "extended-gray:1.00000,1.00000"
               }
             }
           ],
           "glass" : true,
           "hidden" : false,
-          "image-name" : "Front.svg",
-          "name" : "Front"
+          "image-name" : "FrontCard.svg",
+          "name" : "Front Card"
         }
       ],
       "lighting" : "combined",
@@ -55,6 +108,9 @@
     {
       "layers" : [
         {
+          "fill" : {
+            "solid" : "srgb:0.77255,0.69804,0.98039,1.00000"
+          },
           "glass" : true,
           "hidden" : false,
           "image-name" : "Middle.svg",
@@ -76,6 +132,9 @@
     {
       "layers" : [
         {
+          "fill" : {
+            "solid" : "srgb:0.43137,0.27843,0.78039,1.00000"
+          },
           "glass" : true,
           "hidden" : false,
           "image-name" : "Back.svg",

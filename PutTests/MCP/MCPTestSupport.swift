@@ -122,7 +122,7 @@ enum MCPTestSupport {
 
     static func makeStore() throws -> SwiftDataPutStore {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         return store
     }
 
@@ -174,7 +174,7 @@ enum MCPTestSupport {
         let entry = entryTime ?? capture
         let register = RegisterSnapshot(
             id: id,
-            putboardID: boardID,
+            registerBinID: boardID,
             kind: kind,
             text: text,
             sourceAppBundleID: sourceBundleID,
@@ -194,18 +194,18 @@ enum MCPTestSupport {
     static func saveBoard(
         id: UUID = UUID(),
         name: String,
-        color: PutboardPalette = .gray,
+        color: RegisterBinPalette = .gray,
         order: Int,
         in store: any PutStore
-    ) throws -> PutboardSnapshot {
-        let board = PutboardSnapshot(
+    ) throws -> RegisterBinSnapshot {
+        let board = RegisterBinSnapshot(
             id: id,
             name: name,
             colorName: color.rawValue,
             orderIndex: order,
             updatedAt: base
         )
-        try store.savePutboard(board)
+        try store.saveRegisterBin(board)
         return board
     }
 }

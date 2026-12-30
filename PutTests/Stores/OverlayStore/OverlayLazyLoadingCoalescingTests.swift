@@ -11,7 +11,7 @@ struct OverlayLazyLoadingCoalescingTests {
     private func loadedRegister(id: UUID, text: String) -> LoadedRegister {
         let snapshot = RegisterSnapshot(
             id: id,
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: .text,
             text: text,
             isSyncEligible: true,
@@ -214,13 +214,13 @@ struct OverlayLazyLoadingCoalescingTests {
         #expect(await loader.batchCancellationStates[1] == true)
     }
 
-    @Test func putboardSwitchCancelsOldViewportAndIgnoresStaleCompletion() async throws {
+    @Test func registerBinSwitchCancelsOldViewportAndIgnoresStaleCompletion() async throws {
         let (a, c) = (UUID(), UUID())
         let otherBoardID = UUID()
         let gate = RegisterGenerationGate(holding: [1])
         let loader = FakeRegisterLoader(
             active: [summary(a)],
-            summariesByPutboard: [otherBoardID: [summary(c)]],
+            summariesByRegisterBin: [otherBoardID: [summary(c)]],
             loaded: [
                 a: loadedRegister(id: a, text: "A"),
                 c: loadedRegister(id: c, text: "C"),
@@ -230,14 +230,14 @@ struct OverlayLazyLoadingCoalescingTests {
         let overlay = OverlayStore(loader: loader)
         overlay.markPresented()
         await overlay.waitForPendingSummaryLoad()
-        overlay.setPutboards([
+        overlay.setRegisterBins([
             .clipboardHistory(),
-            PutboardSnapshot(id: otherBoardID, name: "Other"),
+            RegisterBinSnapshot(id: otherBoardID, name: "Other"),
         ])
 
         let oldRange = Task { await overlay.setVisibleRange(0..<1) }
         await gate.waitUntilHeld(1)
-        overlay.selectPutboard(id: otherBoardID)
+        overlay.selectRegisterBin(id: otherBoardID)
         await gate.waitUntilCancelled(1)
         await overlay.waitForPendingSummaryLoad()
         #expect(overlay.visibleRegisterSummaries.map(\.id) == [c])

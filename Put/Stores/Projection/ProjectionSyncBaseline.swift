@@ -8,16 +8,16 @@ nonisolated struct ProjectionSyncBaseline: Codable, Equatable, Sendable {
         var updatedAt: Date?
     }
 
-    var putboards: [Entry]
+    var registerBins: [Entry]
     var registers: [Entry]
 
-    init(putboards: [Entry] = [], registers: [Entry] = []) {
-        self.putboards = putboards
+    init(registerBins: [Entry] = [], registers: [Entry] = []) {
+        self.registerBins = registerBins
         self.registers = registers
     }
 
     init(snapshot: ProjectionSnapshot) {
-        self.putboards = snapshot.putboards.map {
+        self.registerBins = snapshot.registerBins.map {
             Entry(id: $0.id, updatedAt: $0.updatedAt)
         }
         self.registers = snapshot.registers.map {
@@ -25,8 +25,8 @@ nonisolated struct ProjectionSyncBaseline: Codable, Equatable, Sendable {
         }
     }
 
-    func putboardEntry(_ id: UUID) -> Entry? {
-        putboards.first { $0.id == id }
+    func registerBinEntry(_ id: UUID) -> Entry? {
+        registerBins.first { $0.id == id }
     }
 
     func registerEntry(_ id: UUID) -> Entry? {

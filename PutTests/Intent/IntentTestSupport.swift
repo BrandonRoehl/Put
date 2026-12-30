@@ -1,18 +1,18 @@
 import Foundation
 @testable import Put
 
-/// Test lock policy behind the shared accessible-Putboard seam. Production uses
-/// `UnrestrictedPutboardAccess` until the locked-Putboard feature lands.
-final class FakePutboardAccess: PutboardAccessProviding {
+/// Test lock policy behind the shared accessible-RegisterBin seam. Production uses
+/// `UnrestrictedRegisterBinAccess` until the locked-RegisterBin feature lands.
+final class FakeRegisterBinAccess: RegisterBinAccessProviding {
     var lockedBoardIDs: Set<UUID> = []
 
-    func accessiblePutboards(in store: any PutStore) throws -> [PutboardSnapshot] {
-        try store.putboards().filter { !lockedBoardIDs.contains($0.id) }
+    func accessibleRegisterBins(in store: any PutStore) throws -> [RegisterBinSnapshot] {
+        try store.registerBins().filter { !lockedBoardIDs.contains($0.id) }
     }
 
-    func isPutboardAccessible(_ id: UUID, in store: any PutStore) throws -> Bool {
+    func isRegisterBinAccessible(_ id: UUID, in store: any PutStore) throws -> Bool {
         guard !lockedBoardIDs.contains(id) else { return false }
-        return try store.putboard(id: id) != nil
+        return try store.registerBin(id: id) != nil
     }
 }
 
@@ -21,7 +21,7 @@ enum IntentFixtures {
 
     static func makeStore() throws -> SwiftDataPutStore {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: baseTime))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: baseTime))
         return store
     }
 
@@ -42,7 +42,7 @@ enum IntentFixtures {
     ) throws -> RegisterSnapshot {
         let snapshot = RegisterSnapshot(
             id: id,
-            putboardID: boardID,
+            registerBinID: boardID,
             kind: kind,
             text: text,
             sourceAppName: sourceAppName,

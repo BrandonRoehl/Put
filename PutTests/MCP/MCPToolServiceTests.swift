@@ -6,31 +6,31 @@ import Testing
 struct MCPToolServiceTests {
     private let base = MCPTestSupport.base
 
-    @Test func listPutboardsReturnsAccessibleBoardsInOrderWithCounts() async throws {
+    @Test func listRegisterBinsReturnsAccessibleBoardsInOrderWithCounts() async throws {
         let store = try MCPTestSupport.makeStore()
         let work = try MCPTestSupport.saveBoard(name: "Work", color: .blue, order: 1, in: store)
         let locked = try MCPTestSupport.saveBoard(name: "Locked", color: .red, order: 2, in: store)
         _ = try MCPTestSupport.saveRegister(
-            boardID: PutboardIdentifiers.clipboardHistory,
+            boardID: RegisterBinIdentifiers.clipboardHistory,
             text: "History one",
             in: store
         )
         _ = try MCPTestSupport.saveRegister(
-            boardID: PutboardIdentifiers.clipboardHistory,
+            boardID: RegisterBinIdentifiers.clipboardHistory,
             text: "History two",
             in: store
         )
         _ = try MCPTestSupport.saveRegister(boardID: work.id, text: "Work one", in: store)
         _ = try MCPTestSupport.saveRegister(boardID: locked.id, text: "Locked one", in: store)
-        let access = FakePutboardAccess()
+        let access = FakeRegisterBinAccess()
         access.lockedBoardIDs = [locked.id]
         let service = PutMCPToolService(store: store, access: access)
 
-        let result = try await service.callTool(name: "list_putboards", arguments: [:])
-        let boards = try #require(result.objectValue?["putboards"]?.arrayValue)
+        let result = try await service.callTool(name: "list_register_bins", arguments: [:])
+        let boards = try #require(result.objectValue?["registerBins"]?.arrayValue)
         #expect(boards.count == 2)
         let first = try #require(boards.first?.objectValue)
-        #expect(first["id"]?.stringValue == PutboardIdentifiers.clipboardHistory.uuidString)
+        #expect(first["id"]?.stringValue == RegisterBinIdentifiers.clipboardHistory.uuidString)
         #expect(first["name"]?.stringValue == "Clipboard History")
         #expect(first["color"]?.stringValue == "gray")
         #expect(first["is_clipboard_history"]?.boolValue == true)
@@ -58,7 +58,7 @@ struct MCPToolServiceTests {
 
         _ = try MCPTestSupport.saveRegister(
             id: textID,
-            boardID: PutboardIdentifiers.clipboardHistory,
+            boardID: RegisterBinIdentifiers.clipboardHistory,
             kind: .text,
             text: "Café Notes",
             sourceBundleID: "com.apple.Notes",
@@ -103,7 +103,7 @@ struct MCPToolServiceTests {
         )
         _ = try MCPTestSupport.saveRegister(
             id: fileID,
-            boardID: PutboardIdentifiers.clipboardHistory,
+            boardID: RegisterBinIdentifiers.clipboardHistory,
             kind: .files,
             text: "Report.pdf",
             snapshotPayload: try JSONEncoder().encode(
@@ -125,7 +125,7 @@ struct MCPToolServiceTests {
         let imageBytes = "SECRET_IMAGE_BYTES_456"
         _ = try MCPTestSupport.saveRegister(
             id: imageID,
-            boardID: PutboardIdentifiers.clipboardHistory,
+            boardID: RegisterBinIdentifiers.clipboardHistory,
             kind: .image,
             snapshotPayload: try JSONEncoder().encode(
                 PasteboardSnapshot(items: [
@@ -152,7 +152,7 @@ struct MCPToolServiceTests {
             in: store
         )
 
-        let access = FakePutboardAccess()
+        let access = FakeRegisterBinAccess()
         access.lockedBoardIDs = [locked.id]
         let service = PutMCPToolService(store: store, access: access)
 
@@ -204,12 +204,12 @@ struct MCPToolServiceTests {
         let sourceApp = try #require(summary["source_app"]?.objectValue)
         #expect(sourceApp["name"]?.stringValue == "Pages")
         #expect(sourceApp["bundle_id"]?.stringValue == nil)
-        let putboard = try #require(summary["putboard"]?.objectValue)
-        #expect(putboard["id"]?.stringValue == work.id.uuidString)
-        #expect(putboard["name"]?.stringValue == "Work")
-        #expect(putboard["color"]?.stringValue == "green")
-        #expect(putboard["is_clipboard_history"]?.boolValue == false)
-        #expect(putboard["register_count"]?.intValue == 2)
+        let registerBin = try #require(summary["registerBin"]?.objectValue)
+        #expect(registerBin["id"]?.stringValue == work.id.uuidString)
+        #expect(registerBin["name"]?.stringValue == "Work")
+        #expect(registerBin["color"]?.stringValue == "green")
+        #expect(registerBin["is_clipboard_history"]?.boolValue == false)
+        #expect(registerBin["register_count"]?.intValue == 2)
         #expect(summary["capture_time"]?.stringValue != nil)
         #expect(summary["entry_time"]?.stringValue != nil)
 
@@ -229,14 +229,14 @@ struct MCPToolServiceTests {
         #expect(imageSummary["character_count"]?.intValue == 0)
     }
 
-    @Test func searchOrdersAcrossPutboardsByEntryTimeThenUUID() async throws {
+    @Test func searchOrdersAcrossRegisterBinsByEntryTimeThenUUID() async throws {
         let store = try MCPTestSupport.makeStore()
         let work = try MCPTestSupport.saveBoard(name: "Work", order: 1, in: store)
         let lowID = UUID(uuidString: "20000000-0000-0000-0000-00000000000A")!
         let highID = UUID(uuidString: "20000000-0000-0000-0000-00000000000B")!
         _ = try MCPTestSupport.saveRegister(
             id: highID,
-            boardID: PutboardIdentifiers.clipboardHistory,
+            boardID: RegisterBinIdentifiers.clipboardHistory,
             text: "Tie high",
             entryTime: base.addingTimeInterval(10),
             in: store
@@ -254,7 +254,7 @@ struct MCPToolServiceTests {
             entryTime: base.addingTimeInterval(15),
             in: store
         )
-        let service = PutMCPToolService(store: store, access: UnrestrictedPutboardAccess())
+        let service = PutMCPToolService(store: store, access: UnrestrictedRegisterBinAccess())
 
         let result = try await service.callTool(name: "search_registers", arguments: [:])
         let IDs = try #require(result.objectValue?["registers"]?.arrayValue).compactMap {
@@ -266,13 +266,13 @@ struct MCPToolServiceTests {
     @Test func searchValidatesArgumentsLimitsAndAccessibleFilter() async throws {
         let store = try MCPTestSupport.makeStore()
         let locked = try MCPTestSupport.saveBoard(name: "Locked", order: 1, in: store)
-        let access = FakePutboardAccess()
+        let access = FakeRegisterBinAccess()
         access.lockedBoardIDs = [locked.id]
         let service = PutMCPToolService(store: store, access: access)
 
         for index in 0..<25 {
             _ = try MCPTestSupport.saveRegister(
-                boardID: PutboardIdentifiers.clipboardHistory,
+                boardID: RegisterBinIdentifiers.clipboardHistory,
                 text: "Register \(index)",
                 captureTime: base.addingTimeInterval(Double(index)),
                 entryTime: base.addingTimeInterval(Double(index)),
@@ -305,7 +305,7 @@ struct MCPToolServiceTests {
         #expect(kindFiltered.objectValue?["registers"]?.arrayValue?.isEmpty == true)
         let boardFiltered = try await service.callTool(
             name: "search_registers",
-            arguments: ["putboard_id": .string(PutboardIdentifiers.clipboardHistory.uuidString)]
+            arguments: ["register_bin_id": .string(RegisterBinIdentifiers.clipboardHistory.uuidString)]
         )
         #expect(boardFiltered.objectValue?["registers"]?.arrayValue?.count == 20)
 
@@ -320,19 +320,19 @@ struct MCPToolServiceTests {
         await expectInvalidParams(["limit": .string("5")])
         await expectInvalidParams(["limit": .number(1.5)])
         await expectInvalidParams(["kind": .string("unknown")])
-        await expectInvalidParams(["putboard_id": .string("not-a-uuid")])
+        await expectInvalidParams(["register_bin_id": .string("not-a-uuid")])
         await expectInvalidParams(["query": .integer(1)])
         await expectInvalidParams(["unexpected": .bool(true)])
 
-        await #expect(throws: MCPToolServiceError.toolError("Putboard not found")) {
+        await #expect(throws: MCPToolServiceError.toolError("Bin not found")) {
             try await service.callTool(
                 name: "search_registers",
-                arguments: ["putboard_id": .string(locked.id.uuidString)]
+                arguments: ["register_bin_id": .string(locked.id.uuidString)]
             )
         }
         await #expect(throws: MCPToolServiceError.invalidParams("Unexpected argument: unexpected")) {
             try await service.callTool(
-                name: "list_putboards",
+                name: "list_register_bins",
                 arguments: ["unexpected": .bool(true)]
             )
         }
@@ -345,11 +345,11 @@ struct MCPToolServiceTests {
         let store = try MCPTestSupport.makeStore()
         let longText = String(repeating: "a", count: 600)
         _ = try MCPTestSupport.saveRegister(
-            boardID: PutboardIdentifiers.clipboardHistory,
+            boardID: RegisterBinIdentifiers.clipboardHistory,
             text: longText,
             in: store
         )
-        let service = PutMCPToolService(store: store, access: UnrestrictedPutboardAccess())
+        let service = PutMCPToolService(store: store, access: UnrestrictedRegisterBinAccess())
         let result = try await service.callTool(name: "search_registers", arguments: [:])
         let summary = try #require(
             result.objectValue?["registers"]?.arrayValue?.first?.objectValue
@@ -363,9 +363,9 @@ struct MCPToolServiceTests {
     @Test func storageFailureReturnsConciseToolError() async throws {
         let store = try MCPTestSupport.makeStore()
         let failing = FailingMCPQueryStore(base: store)
-        let service = PutMCPToolService(store: failing, access: UnrestrictedPutboardAccess())
+        let service = PutMCPToolService(store: failing, access: UnrestrictedRegisterBinAccess())
         await #expect(throws: MCPToolServiceError.toolError("Storage failure")) {
-            try await service.callTool(name: "list_putboards", arguments: [:])
+            try await service.callTool(name: "list_register_bins", arguments: [:])
         }
         await #expect(throws: MCPToolServiceError.toolError("Storage failure")) {
             try await service.callTool(name: "search_registers", arguments: [:])
@@ -388,26 +388,26 @@ private final class FailingMCPQueryStore: PutStore {
         self.base = base
     }
 
-    func savePutboard(_ board: PutboardSnapshot) throws { try base.savePutboard(board) }
-    func deletePutboard(id: UUID) throws { try base.deletePutboard(id: id) }
-    func putboard(id: UUID) throws -> PutboardSnapshot? { try base.putboard(id: id) }
-    func putboards() throws -> [PutboardSnapshot] {
-        throw PutStoreError.putboardNotFound(UUID())
+    func saveRegisterBin(_ board: RegisterBinSnapshot) throws { try base.saveRegisterBin(board) }
+    func deleteRegisterBin(id: UUID) throws { try base.deleteRegisterBin(id: id) }
+    func registerBin(id: UUID) throws -> RegisterBinSnapshot? { try base.registerBin(id: id) }
+    func registerBins() throws -> [RegisterBinSnapshot] {
+        throw PutStoreError.registerBinNotFound(UUID())
     }
-    func createPutboard(name: String, color: PutboardPalette, at date: Date) throws
-        -> PutboardSnapshot
-    { try base.createPutboard(name: name, color: color, at: date) }
-    func renamePutboard(id: UUID, to name: String, at date: Date) throws
-        -> PutboardSnapshot?
-    { try base.renamePutboard(id: id, to: name, at: date) }
-    func recolorPutboard(id: UUID, color: PutboardPalette, at date: Date) throws
-        -> PutboardSnapshot?
-    { try base.recolorPutboard(id: id, color: color, at: date) }
-    func reorderPutboards(_ orderedCustomIDs: [UUID], at date: Date) throws {
-        try base.reorderPutboards(orderedCustomIDs, at: date)
+    func createRegisterBin(name: String, color: RegisterBinPalette, at date: Date) throws
+        -> RegisterBinSnapshot
+    { try base.createRegisterBin(name: name, color: color, at: date) }
+    func renameRegisterBin(id: UUID, to name: String, at date: Date) throws
+        -> RegisterBinSnapshot?
+    { try base.renameRegisterBin(id: id, to: name, at: date) }
+    func recolorRegisterBin(id: UUID, color: RegisterBinPalette, at date: Date) throws
+        -> RegisterBinSnapshot?
+    { try base.recolorRegisterBin(id: id, color: color, at: date) }
+    func reorderRegisterBins(_ orderedCustomIDs: [UUID], at date: Date) throws {
+        try base.reorderRegisterBins(orderedCustomIDs, at: date)
     }
-    func deleteCustomPutboard(id: UUID, at date: Date) throws {
-        try base.deleteCustomPutboard(id: id, at: date)
+    func deleteCustomRegisterBin(id: UUID, at date: Date) throws {
+        try base.deleteCustomRegisterBin(id: id, at: date)
     }
     func saveRegister(_ register: RegisterSnapshot) throws { try base.saveRegister(register) }
     func deleteRegister(id: UUID) throws { try base.deleteRegister(id: id) }
@@ -415,12 +415,12 @@ private final class FailingMCPQueryStore: PutStore {
     func deleteRegisters(ids: [UUID], accessible: Set<UUID>) throws -> Set<UUID> { try base.deleteRegisters(ids: ids, accessible: accessible) }
     func register(id: UUID) throws -> RegisterSnapshot? { try base.register(id: id) }
     func registers() throws -> [RegisterSnapshot] { try base.registers() }
-    func moveRegister(id: UUID, toPutboard destinationID: UUID, at date: Date) throws
+    func moveRegister(id: UUID, toRegisterBin destinationID: UUID, at date: Date) throws
         -> RegisterSnapshot?
-    { try base.moveRegister(id: id, toPutboard: destinationID, at: date) }
-    func moveRegisters(ids: [UUID], toPutboard destinationID: UUID, at date: Date, accessible: Set<UUID>) throws
+    { try base.moveRegister(id: id, toRegisterBin: destinationID, at: date) }
+    func moveRegisters(ids: [UUID], toRegisterBin destinationID: UUID, at date: Date, accessible: Set<UUID>) throws
         -> [UUID]
-    { try base.moveRegisters(ids: ids, toPutboard: destinationID, at: date, accessible: accessible) }
+    { try base.moveRegisters(ids: ids, toRegisterBin: destinationID, at: date, accessible: accessible) }
     func refreshEntryTime(id: UUID, at date: Date) throws -> RegisterSnapshot? {
         try base.refreshEntryTime(id: id, at: date)
     }
@@ -434,8 +434,8 @@ private final class FailingMCPQueryStore: PutStore {
     func canonicalProjectionSource() throws -> CanonicalProjectionSource {
         try base.canonicalProjectionSource()
     }
-    func applyRemotePutboard(_ board: PutboardSnapshot) throws {
-        try base.applyRemotePutboard(board)
+    func applyRemoteRegisterBin(_ board: RegisterBinSnapshot) throws {
+        try base.applyRemoteRegisterBin(board)
     }
     func applyRemoteRegister(_ register: ProjectedRegisterSnapshot) throws {
         try base.applyRemoteRegister(register)
@@ -455,8 +455,8 @@ private final class FailingMCPQueryStore: PutStore {
         try base.trimClipboardHistory(at: date)
     }
     func clearClipboardHistory() throws -> Int { try base.clearClipboardHistory() }
-    func registerCount(onPutboard boardID: UUID) throws -> Int {
-        throw PutStoreError.putboardNotFound(boardID)
+    func registerCount(onRegisterBin boardID: UUID) throws -> Int {
+        throw PutStoreError.registerBinNotFound(boardID)
     }
     func registerMatches(_ request: RegisterSearchRequest) async throws -> [RegisterSnapshot] {
         throw PutStoreError.registerNotFound(UUID())

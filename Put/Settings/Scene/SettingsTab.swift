@@ -37,7 +37,7 @@ struct SyncSettingsPresentation: Equatable, Sendable {
     static let title = "Enable iCloud Sync"
     static let statusTitle = "Status"
     static let caption =
-        "Clipboard History, custom Putboards, text, rich text, and link Registers, and "
+        "Clipboard History, custom Bins, text, rich text, and link Registers, and "
         + "History capacity sync with iCloud. Images, files, and other settings stay on "
         + "this device."
     static let defaultIsEnabled = false
@@ -54,7 +54,7 @@ enum ClearClipboardHistoryCopy {
     static let title = "Clear Clipboard History?"
     static let message =
         "Only this device's Clipboard History Registers will be removed. "
-        + "Custom Putboards are untouched."
+        + "Custom Bins are untouched."
     static let confirmTitle = "Clear Clipboard History"
     static let cancelTitle = "Cancel"
 }

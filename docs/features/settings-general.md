@@ -22,7 +22,7 @@ Shared Settings uses the native SwiftUI `Settings` scene with standard macOS Set
   - "Enable sound effects" checkbox, default OFF. When on, one subtle system sound plays on a successful commit only (no sound on capture or overlay open).
   - "Show Put icon in the menu bar" checkbox, default ON (details in `menu-bar-and-menus.md`).
 - **History capacity**: slider with four snap stops labelled 100 / 1,000 / 10,000 / 100,000, default 1,000; impacts Clipboard History only. While iCloud Sync is enabled, this is the one synchronized app setting and changes apply on every device (see `clipboard-history.md`).
-- **Clear Clipboard History** button: confirmation before deleting every Register in the current device's Clipboard History; custom Putboards untouched. Sync-eligible deletions propagate; Local-only Registers on other devices remain.
+- **Clear Clipboard History** button: confirmation before deleting every Register in the current device's Clipboard History; custom Register Bins untouched. Sync-eligible deletions propagate; Local-only Registers on other devices remain.
 - **Privacy**:
   - "Pasteboard access" status row: Allowed / Not requested yet / Asks each time / Denied; "Open System Settings…" button when system settings list Put.
   - Status updates automatically with `accessBehavior`; background capture pauses and the banner appears under `.ask` or `.alwaysDeny` (see `permissions-and-status.md`). Explicit commits remain available.

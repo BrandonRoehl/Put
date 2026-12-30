@@ -88,32 +88,32 @@ final class InstrumentedPutStore: PutStore {
         return try base.canonicalProjectionSource()
     }
 
-    func savePutboard(_ board: PutboardSnapshot) throws { try base.savePutboard(board) }
-    func deletePutboard(id: UUID) throws { try base.deletePutboard(id: id) }
-    func putboard(id: UUID) throws -> PutboardSnapshot? { try base.putboard(id: id) }
-    func putboards() throws -> [PutboardSnapshot] { try base.putboards() }
-    func createPutboard(
+    func saveRegisterBin(_ board: RegisterBinSnapshot) throws { try base.saveRegisterBin(board) }
+    func deleteRegisterBin(id: UUID) throws { try base.deleteRegisterBin(id: id) }
+    func registerBin(id: UUID) throws -> RegisterBinSnapshot? { try base.registerBin(id: id) }
+    func registerBins() throws -> [RegisterBinSnapshot] { try base.registerBins() }
+    func createRegisterBin(
         name: String,
-        color: PutboardPalette,
+        color: RegisterBinPalette,
         at date: Date
-    ) throws -> PutboardSnapshot {
-        try base.createPutboard(name: name, color: color, at: date)
+    ) throws -> RegisterBinSnapshot {
+        try base.createRegisterBin(name: name, color: color, at: date)
     }
-    func renamePutboard(id: UUID, to name: String, at date: Date) throws -> PutboardSnapshot? {
-        try base.renamePutboard(id: id, to: name, at: date)
+    func renameRegisterBin(id: UUID, to name: String, at date: Date) throws -> RegisterBinSnapshot? {
+        try base.renameRegisterBin(id: id, to: name, at: date)
     }
-    func recolorPutboard(
+    func recolorRegisterBin(
         id: UUID,
-        color: PutboardPalette,
+        color: RegisterBinPalette,
         at date: Date
-    ) throws -> PutboardSnapshot? {
-        try base.recolorPutboard(id: id, color: color, at: date)
+    ) throws -> RegisterBinSnapshot? {
+        try base.recolorRegisterBin(id: id, color: color, at: date)
     }
-    func reorderPutboards(_ orderedCustomIDs: [UUID], at date: Date) throws {
-        try base.reorderPutboards(orderedCustomIDs, at: date)
+    func reorderRegisterBins(_ orderedCustomIDs: [UUID], at date: Date) throws {
+        try base.reorderRegisterBins(orderedCustomIDs, at: date)
     }
-    func deleteCustomPutboard(id: UUID, at date: Date) throws {
-        try base.deleteCustomPutboard(id: id, at: date)
+    func deleteCustomRegisterBin(id: UUID, at date: Date) throws {
+        try base.deleteCustomRegisterBin(id: id, at: date)
     }
     func saveRegister(_ register: RegisterSnapshot) throws {
         try base.saveRegister(register)
@@ -127,18 +127,18 @@ final class InstrumentedPutStore: PutStore {
     func registers() throws -> [RegisterSnapshot] { try base.registers() }
     func moveRegister(
         id: UUID,
-        toPutboard destinationID: UUID,
+        toRegisterBin destinationID: UUID,
         at date: Date
     ) throws -> RegisterSnapshot? {
-        try base.moveRegister(id: id, toPutboard: destinationID, at: date)
+        try base.moveRegister(id: id, toRegisterBin: destinationID, at: date)
     }
     func moveRegisters(
         ids: [UUID],
-        toPutboard destinationID: UUID,
+        toRegisterBin destinationID: UUID,
         at date: Date,
         accessible: Set<UUID>
     ) throws -> [UUID] {
-        try base.moveRegisters(ids: ids, toPutboard: destinationID, at: date, accessible: accessible)
+        try base.moveRegisters(ids: ids, toRegisterBin: destinationID, at: date, accessible: accessible)
     }
     func refreshEntryTime(id: UUID, at date: Date) throws -> RegisterSnapshot? {
         try base.refreshEntryTime(id: id, at: date)
@@ -150,8 +150,8 @@ final class InstrumentedPutStore: PutStore {
     func setHistoryCapacity(_ count: Int) throws { try base.setHistoryCapacity(count) }
     func historyCapacity() throws -> Int { try base.historyCapacity() }
     func projectionSnapshot() throws -> ProjectionSnapshot { try base.projectionSnapshot() }
-    func applyRemotePutboard(_ board: PutboardSnapshot) throws {
-        try base.applyRemotePutboard(board)
+    func applyRemoteRegisterBin(_ board: RegisterBinSnapshot) throws {
+        try base.applyRemoteRegisterBin(board)
     }
     func applyRemoteRegister(_ register: ProjectedRegisterSnapshot) throws {
         try base.applyRemoteRegister(register)

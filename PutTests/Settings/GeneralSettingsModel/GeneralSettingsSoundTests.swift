@@ -97,7 +97,7 @@ struct GeneralSettingsSoundTests {
         let missing = try SoundCommitHarness(soundEnabled: true)
         let empty = RegisterSnapshot(
             id: UUID(),
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: .text,
             isSyncEligible: true
         )

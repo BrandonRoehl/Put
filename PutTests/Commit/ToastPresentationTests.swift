@@ -12,7 +12,7 @@ struct ToastPresentationTests {
     ) throws -> RegisterSnapshot {
         RegisterSnapshot(
             id: UUID(),
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: kind,
             text: text,
             snapshotPayload: try snapshot.map { try JSONEncoder().encode($0) },

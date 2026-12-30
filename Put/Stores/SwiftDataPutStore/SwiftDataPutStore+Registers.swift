@@ -4,8 +4,8 @@ import SwiftData
 extension SwiftDataPutStore {
     func saveRegister(_ register: RegisterSnapshot) throws {
         var normalized = register
-        let ownerID = try validatedOwnerID(register.putboardID)
-        normalized.putboardID = ownerID
+        let ownerID = try validatedOwnerID(register.registerBinID)
+        normalized.registerBinID = ownerID
         let evictedIDs: [UUID]
         do {
             let target: Register
@@ -25,20 +25,20 @@ extension SwiftDataPutStore {
         cleanupImageExports(for: evictedIDs)
     }
 
-    /// Normalizes a nil owner to Clipboard History only when that Putboard exists.
+    /// Normalizes a nil owner to Clipboard History only when that RegisterBin exists.
     func validatedOwnerID(_ ownerID: UUID?) throws -> UUID {
         guard let ownerID else {
-            let historyID = PutboardIdentifiers.clipboardHistory
-            try requirePutboardExists(historyID)
+            let historyID = RegisterBinIdentifiers.clipboardHistory
+            try requireRegisterBinExists(historyID)
             return historyID
         }
-        try requirePutboardExists(ownerID)
+        try requireRegisterBinExists(ownerID)
         return ownerID
     }
 
-    func requirePutboardExists(_ id: UUID) throws {
-        guard try fetchPutboard(id: id) != nil else {
-            throw PutStoreError.putboardNotFound(id)
+    func requireRegisterBinExists(_ id: UUID) throws {
+        guard try fetchRegisterBin(id: id) != nil else {
+            throw PutStoreError.registerBinNotFound(id)
         }
     }
 }

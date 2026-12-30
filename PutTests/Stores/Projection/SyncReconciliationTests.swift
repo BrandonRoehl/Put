@@ -17,11 +17,11 @@ struct SyncReconciliationTests {
         let duplicateID = UUID()
         let later = StorageFixtures.timestamp.addingTimeInterval(30)
         var remote = transport.remoteSnapshot
-        remote.putboards.append(
-            PutboardSnapshot(
+        remote.registerBins.append(
+            RegisterBinSnapshot(
                 id: remoteBoardID,
                 name: "Remote Board",
-                colorName: PutboardPalette.purple.rawValue,
+                colorName: RegisterBinPalette.purple.rawValue,
                 orderIndex: 2,
                 updatedAt: later
             )
@@ -36,7 +36,7 @@ struct SyncReconciliationTests {
         remote.registers.append(
             ProjectedRegisterSnapshot(
                 id: remoteRegisterID,
-                putboardID: remoteBoardID,
+                registerBinID: remoteBoardID,
                 kind: .text,
                 text: "shared content",
                 captureTime: later,
@@ -47,7 +47,7 @@ struct SyncReconciliationTests {
         remote.registers.append(
             ProjectedRegisterSnapshot(
                 id: duplicateID,
-                putboardID: remoteBoardID,
+                registerBinID: remoteBoardID,
                 kind: .text,
                 text: "shared content",
                 captureTime: later,
@@ -64,14 +64,14 @@ struct SyncReconciliationTests {
         #expect(
             try store.register(id: StorageFixtures.customRegisterID)?.text
                 == "https://updated.example")
-        #expect(try store.putboard(id: remoteBoardID)?.name == "Remote Board")
+        #expect(try store.registerBin(id: remoteBoardID)?.name == "Remote Board")
         #expect(try store.register(id: remoteRegisterID)?.text == "shared content")
         #expect(try store.register(id: duplicateID)?.text == "shared content")
-        #expect(try store.register(id: remoteRegisterID)?.putboardID == remoteBoardID)
-        #expect(try store.register(id: duplicateID)?.putboardID == remoteBoardID)
+        #expect(try store.register(id: remoteRegisterID)?.registerBinID == remoteBoardID)
+        #expect(try store.register(id: duplicateID)?.registerBinID == remoteBoardID)
 
         let projected = try #require(transport.uploads.last)
-        #expect(projected.putboards.contains { $0.id == remoteBoardID })
+        #expect(projected.registerBins.contains { $0.id == remoteBoardID })
         #expect(projected.registers.contains { $0.id == remoteRegisterID })
         #expect(projected.registers.contains { $0.id == duplicateID })
         #expect(!projected.registers.contains { $0.id == StorageFixtures.localOnlyRegisterID })
@@ -106,7 +106,7 @@ struct SyncReconciliationTests {
         #expect(!projected.registers.contains { $0.id == StorageFixtures.localOnlyRegisterID })
     }
 
-    @Test func remoteDeletionOfCustomPutboardKeepsRegistersMovedByRemote() async throws {
+    @Test func remoteDeletionOfCustomRegisterBinKeepsRegistersMovedByRemote() async throws {
         let store = try StorageFixtures.makeStore()
         try StorageFixtures.seed(store)
         let factory = SyncTestTransportFactory()
@@ -116,11 +116,11 @@ struct SyncReconciliationTests {
 
         let later = StorageFixtures.timestamp.addingTimeInterval(20)
         var remote = transport.remoteSnapshot
-        remote.putboards.removeAll { $0.id == StorageFixtures.customBoardID }
+        remote.registerBins.removeAll { $0.id == StorageFixtures.customBoardID }
         remote.registers = remote.registers.map { register in
             guard register.id == StorageFixtures.customRegisterID else { return register }
             var moved = register
-            moved.putboardID = PutboardIdentifiers.clipboardHistory
+            moved.registerBinID = RegisterBinIdentifiers.clipboardHistory
             moved.entryTime = later
             moved.updatedAt = later
             return moved
@@ -128,9 +128,9 @@ struct SyncReconciliationTests {
         transport.remoteSnapshot = remote
         await model.refresh()
 
-        #expect(try store.putboard(id: StorageFixtures.customBoardID) == nil)
+        #expect(try store.registerBin(id: StorageFixtures.customBoardID) == nil)
         let moved = try #require(try store.register(id: StorageFixtures.customRegisterID))
-        #expect(moved.putboardID == PutboardIdentifiers.clipboardHistory)
+        #expect(moved.registerBinID == RegisterBinIdentifiers.clipboardHistory)
         #expect(
             try store.clipboardHistoryRegisters().contains {
                 $0.id == StorageFixtures.customRegisterID

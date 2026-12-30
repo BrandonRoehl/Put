@@ -68,7 +68,7 @@ final class MCPSettingsModel {
     init(
         store: any PutStore,
         listener: (any MCPListening)? = nil,
-        access: (any PutboardAccessProviding)? = nil,
+        access: (any RegisterBinAccessProviding)? = nil,
         tokenGenerator: @escaping () -> String = { MCPTokenGenerator.randomHex() },
         appVersion: String = MCPAppInfo.version,
         now: @escaping () -> Date = Date.init,
@@ -79,7 +79,7 @@ final class MCPSettingsModel {
         self.tokenGenerator = tokenGenerator
         let toolService = PutMCPToolService(
             store: store,
-            access: access ?? LockedPutboardAccessProvider(),
+            access: access ?? LockedRegisterBinAccessProvider(),
             now: now,
             onStoreMutated: onStoreMutated
         )

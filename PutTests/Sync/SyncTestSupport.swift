@@ -14,7 +14,7 @@ final class SyncTestTransport: ProjectionTransport {
     var failUpload = false
 
     init(
-        remoteSnapshot: ProjectionSnapshot = ProjectionSnapshot(putboards: [], registers: [])
+        remoteSnapshot: ProjectionSnapshot = ProjectionSnapshot(registerBins: [], registers: [])
     ) {
         self.remoteSnapshot = remoteSnapshot
     }
@@ -44,7 +44,7 @@ final class SyncTestTransportFactory {
     func make() throws -> SyncTestTransport {
         if failSetup { throw SyncTestError.setupFailed }
         let transport = SyncTestTransport(
-            remoteSnapshot: initialRemote ?? ProjectionSnapshot(putboards: [], registers: [])
+            remoteSnapshot: initialRemote ?? ProjectionSnapshot(registerBins: [], registers: [])
         )
         configure?(transport)
         transports.append(transport)
@@ -96,13 +96,13 @@ enum SyncTestFixtures {
 
     static func textRegister(
         id: UUID = UUID(),
-        on boardID: UUID = PutboardIdentifiers.clipboardHistory,
+        on boardID: UUID = RegisterBinIdentifiers.clipboardHistory,
         text: String,
         at date: Date
     ) -> RegisterSnapshot {
         RegisterSnapshot(
             id: id,
-            putboardID: boardID,
+            registerBinID: boardID,
             kind: .text,
             text: text,
             isSyncEligible: true,

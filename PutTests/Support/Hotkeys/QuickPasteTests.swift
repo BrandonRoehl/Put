@@ -39,11 +39,11 @@ final class FakeHotKeyRegistrar: HotKeyRegistering {
 
 struct QuickPasteTests {
     private let base = CaptureTestSupport.baseTime
-    private let historyID = PutboardIdentifiers.clipboardHistory
+    private let historyID = RegisterBinIdentifiers.clipboardHistory
 
     private func makeStore() throws -> SwiftDataPutStore {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         return store
     }
 
@@ -58,7 +58,7 @@ struct QuickPasteTests {
         let date = base.addingTimeInterval(time)
         return RegisterSnapshot(
             id: UUID(),
-            putboardID: historyID,
+            registerBinID: historyID,
             kind: .text,
             text: text,
             isSyncEligible: true,
@@ -200,7 +200,7 @@ struct QuickPasteTests {
         ])
         let rich = RegisterSnapshot(
             id: UUID(),
-            putboardID: historyID,
+            registerBinID: historyID,
             kind: .richText,
             text: "Hello rich",
             snapshotPayload: try JSONEncoder().encode(richSnapshot),
@@ -317,7 +317,7 @@ struct QuickPasteTests {
     @Test func cardMetadataShowsQuickBadgePlainGlyphAndIntactCounts() throws {
         let register = RegisterSnapshot(
             id: UUID(),
-            putboardID: historyID,
+            registerBinID: historyID,
             kind: .text,
             text: "Café",
             sourceAppName: "Notes",

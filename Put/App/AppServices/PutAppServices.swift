@@ -13,13 +13,13 @@ final class PutAppServices {
         let exporter = LocalImageFileExporter(rootURL: makeImageExportsRoot())
         return PutAppServices(
             store: makeCanonicalStore(imageExportMaintenance: exporter),
-            access: LockedPutboardAccessProvider(),
+            access: LockedRegisterBinAccessProvider(),
             imageExporter: exporter
         )
     }()
 
     let store: SwiftDataPutStore
-    let access: any PutboardAccessProviding
+    let access: any RegisterBinAccessProviding
     let intentService: PutIntentService
     let now: () -> Date
     let imageExporter: LocalImageFileExporter?
@@ -33,7 +33,7 @@ final class PutAppServices {
 
     init(
         store: SwiftDataPutStore,
-        access: any PutboardAccessProviding = LockedPutboardAccessProvider(),
+        access: any RegisterBinAccessProviding = LockedRegisterBinAccessProvider(),
         now: @escaping () -> Date = Date.init,
         imageExporter: LocalImageFileExporter? = nil
     ) {
@@ -52,8 +52,8 @@ final class PutAppServices {
     func prepare() throws -> SwiftDataPutStore {
         guard !isPrepared else { return store }
         do {
-            if try store.putboard(id: PutboardIdentifiers.clipboardHistory) == nil {
-                try store.savePutboard(.clipboardHistory(updatedAt: now()))
+            if try store.registerBin(id: RegisterBinIdentifiers.clipboardHistory) == nil {
+                try store.saveRegisterBin(.clipboardHistory(updatedAt: now()))
             }
             isPrepared = true
             return store
@@ -97,7 +97,7 @@ final class PutAppServices {
         refreshSyncHook?()
     }
 
-    /// Opens the Putboard overlay through the app delegate's existing presentation path.
+    /// Opens the RegisterBin overlay through the app delegate's existing presentation path.
     /// Queues a single request if an intent runs before the delegate finishes composition.
     func openPut() {
         guard let presentOverlayHook else {

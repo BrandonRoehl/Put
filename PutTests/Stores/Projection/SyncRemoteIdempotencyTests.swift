@@ -9,7 +9,7 @@ struct SyncRemoteIdempotencyTests {
 
     @Test func completeSnapshotApplicationIsIdempotentByStableID() throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         let board = SyncRemoteFixtures.board(name: "Idempotent")
         let first = SyncRemoteFixtures.register(
             owner: board.id,
@@ -22,7 +22,7 @@ struct SyncRemoteIdempotencyTests {
             at: base.addingTimeInterval(1)
         )
         let snapshot = ProjectionSnapshot(
-            putboards: [board],
+            registerBins: [board],
             registers: [first, second],
             historyCapacity: 10_000,
             historyCapacityUpdatedAt: base.addingTimeInterval(2)
@@ -31,7 +31,7 @@ struct SyncRemoteIdempotencyTests {
         try store.applyRemote(snapshot)
         try store.applyRemote(snapshot)
 
-        #expect(try store.putboards().filter { $0.id == board.id }.count == 1)
+        #expect(try store.registerBins().filter { $0.id == board.id }.count == 1)
         #expect(try store.registers().filter { $0.id == first.id }.count == 1)
         #expect(try store.registers().filter { $0.id == second.id }.count == 1)
         #expect(try store.registers().count == 2)
@@ -46,16 +46,16 @@ struct SyncRemoteIdempotencyTests {
                 == base.addingTimeInterval(2)
         )
 
-        let updatedBoard = PutboardSnapshot(
+        let updatedBoard = RegisterBinSnapshot(
             id: board.id,
             name: "Renamed",
-            colorName: PutboardPalette.red.rawValue,
+            colorName: RegisterBinPalette.red.rawValue,
             orderIndex: 4,
             updatedAt: base.addingTimeInterval(10)
         )
         let updatedRegister = ProjectedRegisterSnapshot(
             id: first.id,
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: .link,
             text: "https://updated.example",
             captureTime: base.addingTimeInterval(20),
@@ -63,7 +63,7 @@ struct SyncRemoteIdempotencyTests {
             updatedAt: base.addingTimeInterval(22)
         )
         let updateSnapshot = ProjectionSnapshot(
-            putboards: [updatedBoard],
+            registerBins: [updatedBoard],
             registers: [updatedRegister],
             historyCapacity: 100,
             historyCapacityUpdatedAt: base.addingTimeInterval(23)
@@ -71,9 +71,9 @@ struct SyncRemoteIdempotencyTests {
         try store.applyRemote(updateSnapshot)
         try store.applyRemote(updateSnapshot)
 
-        #expect(try store.putboard(id: board.id) == updatedBoard)
+        #expect(try store.registerBin(id: board.id) == updatedBoard)
         let saved = try #require(try store.register(id: first.id))
-        #expect(saved.putboardID == PutboardIdentifiers.clipboardHistory)
+        #expect(saved.registerBinID == RegisterBinIdentifiers.clipboardHistory)
         #expect(saved.kind == .link)
         #expect(saved.text == "https://updated.example")
         #expect(saved.captureTime == updatedRegister.captureTime)
@@ -86,7 +86,7 @@ struct SyncRemoteIdempotencyTests {
             try SyncRemoteFixtures.persistedCapacityUpdatedAt(of: store)
                 == base.addingTimeInterval(23)
         )
-        #expect(try store.putboards().filter { $0.id == board.id }.count == 1)
+        #expect(try store.registerBins().filter { $0.id == board.id }.count == 1)
         #expect(try store.registers().filter { $0.id == first.id }.count == 1)
     }
 }

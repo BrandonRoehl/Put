@@ -18,7 +18,7 @@ struct FileCardMetadataTests {
     ) throws -> RegisterSnapshot {
         RegisterSnapshot(
             id: UUID(),
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: snapshot.registerKind ?? .files,
             text: snapshot.plainTextProjection,
             sourceAppName: "Finder",

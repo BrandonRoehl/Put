@@ -6,31 +6,31 @@ import Testing
 struct SyncRemoteAtomicityTests {
     private let base = SyncRemoteFixtures.base
 
-    @Test func individualRemotePutboardRejectsSaveFailureWithoutPartialUpdate() throws {
+    @Test func individualRemoteRegisterBinRejectsSaveFailureWithoutPartialUpdate() throws {
         let store = try StorageFixtures.makeStore()
         try StorageFixtures.seed(store)
-        let boardsBefore = try StorageFixtures.persistedPutboards(of: store)
+        let boardsBefore = try StorageFixtures.persistedRegisterBins(of: store)
         var updated = try #require(
-            try store.putboard(id: StorageFixtures.customBoardID)
+            try store.registerBin(id: StorageFixtures.customBoardID)
         )
         updated.name = "Changed"
         updated.updatedAt = base.addingTimeInterval(100)
         store.injectedSaveFailure = RemoteSaveError.failed
 
         #expect(throws: RemoteSaveError.failed) {
-            try store.applyRemotePutboard(updated)
+            try store.applyRemoteRegisterBin(updated)
         }
 
-        #expect(try StorageFixtures.persistedPutboards(of: store) == boardsBefore)
+        #expect(try StorageFixtures.persistedRegisterBins(of: store) == boardsBefore)
         let previous = boardsBefore.first { $0.id == StorageFixtures.customBoardID }
-        #expect(try store.putboard(id: StorageFixtures.customBoardID) == previous)
+        #expect(try store.registerBin(id: StorageFixtures.customBoardID) == previous)
         let newBoard = SyncRemoteFixtures.board(name: "Never Persisted")
         store.injectedSaveFailure = RemoteSaveError.failed
         #expect(throws: RemoteSaveError.failed) {
-            try store.applyRemotePutboard(newBoard)
+            try store.applyRemoteRegisterBin(newBoard)
         }
-        #expect(try store.putboard(id: newBoard.id) == nil)
-        #expect(try StorageFixtures.persistedPutboards(of: store) == boardsBefore)
+        #expect(try store.registerBin(id: newBoard.id) == nil)
+        #expect(try StorageFixtures.persistedRegisterBins(of: store) == boardsBefore)
     }
 
     @Test func individualRemoteRegisterRejectsSaveFailureWithoutPartialUpdate() throws {
@@ -57,7 +57,7 @@ struct SyncRemoteAtomicityTests {
     @Test func individualRemoteCapacityRejectsInvalidCapacityWithoutMutation() throws {
         let store = try StorageFixtures.makeStore()
         try StorageFixtures.seed(store)
-        let boardsBefore = try StorageFixtures.persistedPutboards(of: store)
+        let boardsBefore = try StorageFixtures.persistedRegisterBins(of: store)
         let registersBefore = try StorageFixtures.persistedRegisters(of: store)
 
         #expect(throws: PutStoreError.invalidHistoryCapacity(250)) {
@@ -65,13 +65,13 @@ struct SyncRemoteAtomicityTests {
         }
 
         #expect(try store.historyCapacity() == 100)
-        #expect(try StorageFixtures.persistedPutboards(of: store) == boardsBefore)
+        #expect(try StorageFixtures.persistedRegisterBins(of: store) == boardsBefore)
         #expect(try StorageFixtures.persistedRegisters(of: store) == registersBefore)
     }
 
     @Test func individualRemoteCapacitySaveFailureRollsBackSettingAndEviction() throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         try SyncRemoteFixtures.seedHistory(store, count: 105)
         try store.setHistoryCapacity(1_000)
         let registersBefore = try StorageFixtures.persistedRegisters(of: store)
@@ -108,12 +108,12 @@ struct SyncRemoteAtomicityTests {
     @Test func completeSnapshotRejectsInvalidCapacityBeforeStaging() throws {
         let store = try StorageFixtures.makeStore()
         try StorageFixtures.seed(store)
-        let boardsBefore = try StorageFixtures.persistedPutboards(of: store)
+        let boardsBefore = try StorageFixtures.persistedRegisterBins(of: store)
         let registersBefore = try StorageFixtures.persistedRegisters(of: store)
         let newBoard = SyncRemoteFixtures.board(name: "Never Applied")
         let newRegister = SyncRemoteFixtures.register(owner: newBoard.id)
         let snapshot = ProjectionSnapshot(
-            putboards: [newBoard],
+            registerBins: [newBoard],
             registers: [newRegister],
             historyCapacity: 250,
             historyCapacityUpdatedAt: base
@@ -123,23 +123,23 @@ struct SyncRemoteAtomicityTests {
             try store.applyRemote(snapshot)
         }
 
-        #expect(try StorageFixtures.persistedPutboards(of: store) == boardsBefore)
+        #expect(try StorageFixtures.persistedRegisterBins(of: store) == boardsBefore)
         #expect(try StorageFixtures.persistedRegisters(of: store) == registersBefore)
-        #expect(try store.putboard(id: newBoard.id) == nil)
+        #expect(try store.registerBin(id: newBoard.id) == nil)
         #expect(try store.register(id: newRegister.id) == nil)
     }
 
     @Test func completeSnapshotSaveFailureRollsBackAllStagedStages() throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
-        let initialCustom = try store.createPutboard(
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
+        let initialCustom = try store.createRegisterBin(
             name: "Existing",
             color: .blue,
             at: base
         )
         try SyncRemoteFixtures.seedHistory(store, count: 105)
         try store.setHistoryCapacity(1_000)
-        let boardsBefore = try StorageFixtures.persistedPutboards(of: store)
+        let boardsBefore = try StorageFixtures.persistedRegisterBins(of: store)
         let registersBefore = try StorageFixtures.persistedRegisters(of: store)
         let settingBefore = try StorageFixtures.persistedSetting(
             forKey: HistoryCapacity.settingKey,
@@ -163,7 +163,7 @@ struct SyncRemoteAtomicityTests {
             at: base.addingTimeInterval(702)
         )
         let snapshot = ProjectionSnapshot(
-            putboards: [renamed, newBoard],
+            registerBins: [renamed, newBoard],
             registers: [newRegister],
             historyCapacity: 100,
             historyCapacityUpdatedAt: base.addingTimeInterval(800)
@@ -174,7 +174,7 @@ struct SyncRemoteAtomicityTests {
             try store.applyRemote(snapshot)
         }
 
-        #expect(try StorageFixtures.persistedPutboards(of: store) == boardsBefore)
+        #expect(try StorageFixtures.persistedRegisterBins(of: store) == boardsBefore)
         #expect(try StorageFixtures.persistedRegisters(of: store) == registersBefore)
         #expect(
             try StorageFixtures.persistedSetting(
@@ -186,7 +186,7 @@ struct SyncRemoteAtomicityTests {
             try SyncRemoteFixtures.persistedCapacityUpdatedAt(of: store)
                 == updatedAtBefore
         )
-        #expect(try store.putboard(id: newBoard.id) == nil)
+        #expect(try store.registerBin(id: newBoard.id) == nil)
         #expect(try store.register(id: newRegister.id) == nil)
         #expect(try store.clipboardHistoryRegisters().count == 105)
         #expect(try store.historyCapacity() == 1_000)

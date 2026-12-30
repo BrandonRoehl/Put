@@ -230,10 +230,10 @@ nonisolated struct SearchSourceAppOption: Equatable, Hashable, Identifiable, Sen
     }
 }
 
-/// Session-scoped Search filter values. Putboard scope is never empty; resetting
-/// restores the active Putboard and clears every other filter group.
+/// Session-scoped Search filter values. RegisterBin scope is never empty; resetting
+/// restores the active RegisterBin and clears every other filter group.
 nonisolated struct SearchFilters: Equatable, Sendable {
-    var putboardIDs: Set<UUID>
+    var registerBinIDs: Set<UUID>
     /// Empty means all kinds.
     var kinds: Set<RegisterKind>
     /// Empty means all Source apps.
@@ -241,33 +241,33 @@ nonisolated struct SearchFilters: Equatable, Sendable {
     var dateFilter: SearchDateFilter
 
     init(
-        putboardIDs: Set<UUID>,
+        registerBinIDs: Set<UUID>,
         kinds: Set<RegisterKind> = [],
         sourceAppFilterIDs: Set<SourceAppFilterID> = [],
         dateFilter: SearchDateFilter = .any
     ) {
-        self.putboardIDs = putboardIDs
+        self.registerBinIDs = registerBinIDs
         self.kinds = kinds
         self.sourceAppFilterIDs = sourceAppFilterIDs
         self.dateFilter = dateFilter
     }
 
     init(
-        activePutboardID: UUID,
+        activeRegisterBinID: UUID,
         kinds: Set<RegisterKind> = [],
         sourceAppFilterIDs: Set<SourceAppFilterID> = [],
         dateFilter: SearchDateFilter = .any
     ) {
         self.init(
-            putboardIDs: [activePutboardID],
+            registerBinIDs: [activeRegisterBinID],
             kinds: kinds,
             sourceAppFilterIDs: sourceAppFilterIDs,
             dateFilter: dateFilter
         )
     }
 
-    var selectedPutboardCount: Int {
-        putboardIDs.count
+    var selectedRegisterBinCount: Int {
+        registerBinIDs.count
     }
 
     var hasKindFilters: Bool {
@@ -282,21 +282,21 @@ nonisolated struct SearchFilters: Equatable, Sendable {
         dateFilter != .any
     }
 
-    /// Whether any filter group besides the active Putboard default is active.
+    /// Whether any filter group besides the active RegisterBin default is active.
     var hasAdditionalFilters: Bool {
         hasKindFilters || hasSourceAppFilters || hasDateFilter
     }
 
-    func isDefault(activePutboardID: UUID) -> Bool {
-        putboardIDs == [activePutboardID] && !hasAdditionalFilters
+    func isDefault(activeRegisterBinID: UUID) -> Bool {
+        registerBinIDs == [activeRegisterBinID] && !hasAdditionalFilters
     }
 
     /// Number of active filter groups for the filter-button indicator/count.
-    /// A changed Putboard scope counts as one group; each non-default kind,
+    /// A changed RegisterBin scope counts as one group; each non-default kind,
     /// Source app, and date group counts as one group.
-    func activeFilterGroupCount(activePutboardID: UUID) -> Int {
+    func activeFilterGroupCount(activeRegisterBinID: UUID) -> Int {
         var count = 0
-        if putboardIDs != [activePutboardID] {
+        if registerBinIDs != [activeRegisterBinID] {
             count += 1
         }
         if hasKindFilters {
@@ -311,30 +311,30 @@ nonisolated struct SearchFilters: Equatable, Sendable {
         return count
     }
 
-    mutating func reset(activePutboardID: UUID) {
-        putboardIDs = [activePutboardID]
+    mutating func reset(activeRegisterBinID: UUID) {
+        registerBinIDs = [activeRegisterBinID]
         kinds = []
         sourceAppFilterIDs = []
         dateFilter = .any
     }
 
-    /// Toggles one Putboard while keeping at least one Putboard selected.
-    mutating func togglePutboard(_ id: UUID) {
-        if putboardIDs.contains(id) {
-            guard putboardIDs.count > 1 else { return }
-            putboardIDs.remove(id)
+    /// Toggles one RegisterBin while keeping at least one RegisterBin selected.
+    mutating func toggleRegisterBin(_ id: UUID) {
+        if registerBinIDs.contains(id) {
+            guard registerBinIDs.count > 1 else { return }
+            registerBinIDs.remove(id)
         } else {
-            putboardIDs.insert(id)
+            registerBinIDs.insert(id)
         }
     }
 
-    /// Applies an explicit checkbox value while keeping at least one Putboard selected.
-    mutating func setPutboard(_ id: UUID, selected: Bool) {
+    /// Applies an explicit checkbox value while keeping at least one RegisterBin selected.
+    mutating func setRegisterBin(_ id: UUID, selected: Bool) {
         if selected {
-            putboardIDs.insert(id)
-        } else if putboardIDs.contains(id) {
-            guard putboardIDs.count > 1 else { return }
-            putboardIDs.remove(id)
+            registerBinIDs.insert(id)
+        } else if registerBinIDs.contains(id) {
+            guard registerBinIDs.count > 1 else { return }
+            registerBinIDs.remove(id)
         }
     }
 
@@ -374,15 +374,15 @@ nonisolated struct SearchFilters: Equatable, Sendable {
         dateFilter = filter
     }
 
-    /// Removes Putboards that are not accessible and restores the active Putboard
+    /// Removes RegisterBins that are not accessible and restores the active RegisterBin
     /// when the selection would otherwise become empty.
     mutating func normalize(
-        accessiblePutboardIDs: Set<UUID>,
-        activePutboardID: UUID
+        accessibleRegisterBinIDs: Set<UUID>,
+        activeRegisterBinID: UUID
     ) {
-        putboardIDs.formIntersection(accessiblePutboardIDs)
-        if putboardIDs.isEmpty, accessiblePutboardIDs.contains(activePutboardID) {
-            putboardIDs = [activePutboardID]
+        registerBinIDs.formIntersection(accessibleRegisterBinIDs)
+        if registerBinIDs.isEmpty, accessibleRegisterBinIDs.contains(activeRegisterBinID) {
+            registerBinIDs = [activeRegisterBinID]
         }
     }
 

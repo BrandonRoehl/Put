@@ -10,7 +10,7 @@ private enum InjectedSaveError: Error, Equatable {
 
 struct RegisterAdmissionRollbackTests {
     private let base = CaptureTestSupport.baseTime
-    private let historyID = PutboardIdentifiers.clipboardHistory
+    private let historyID = RegisterBinIdentifiers.clipboardHistory
 
     private func textRegister(
         id: UUID = UUID(),
@@ -20,7 +20,7 @@ struct RegisterAdmissionRollbackTests {
     ) -> RegisterSnapshot {
         RegisterSnapshot(
             id: id,
-            putboardID: owner,
+            registerBinID: owner,
             kind: .text,
             text: text,
             isSyncEligible: true,
@@ -32,8 +32,8 @@ struct RegisterAdmissionRollbackTests {
 
     @Test func failedNewAdmissionRollsBackInsertAndEviction() throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
-        let custom = try store.createPutboard(name: "Keep", color: .blue, at: base)
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
+        let custom = try store.createRegisterBin(name: "Keep", color: .blue, at: base)
         try store.setSetting("2", forKey: HistoryCapacity.settingKey)
         let old = textRegister(owner: historyID, text: "old", at: base)
         let newer = textRegister(
@@ -46,7 +46,7 @@ struct RegisterAdmissionRollbackTests {
         try store.saveRegister(newer)
         try store.saveRegister(customRegister)
         let before = try StorageFixtures.persistedRegisters(of: store)
-        let boardsBefore = try StorageFixtures.persistedPutboards(of: store)
+        let boardsBefore = try StorageFixtures.persistedRegisterBins(of: store)
         let incoming = textRegister(
             owner: historyID,
             text: "incoming",
@@ -60,7 +60,7 @@ struct RegisterAdmissionRollbackTests {
 
         #expect(store.injectedSaveFailure == nil)
         #expect(try StorageFixtures.persistedRegisters(of: store) == before)
-        #expect(try StorageFixtures.persistedPutboards(of: store) == boardsBefore)
+        #expect(try StorageFixtures.persistedRegisterBins(of: store) == boardsBefore)
         #expect(try store.register(id: incoming.id) == nil)
         #expect(try store.register(id: old.id) == old)
         #expect(try store.clipboardHistoryRegisters().map(\.id) == [newer.id, old.id])
@@ -68,7 +68,7 @@ struct RegisterAdmissionRollbackTests {
 
     @Test func failedCoalescingUpdateAndEvictionRollsBackEverything() throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         let first = textRegister(owner: historyID, text: "first", at: base)
         let second = textRegister(
             owner: historyID,

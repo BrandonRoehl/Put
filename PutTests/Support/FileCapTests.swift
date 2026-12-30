@@ -77,7 +77,7 @@ struct FileCapTests {
         let root = try FileTestFixtures.makeTempDirectory()
         let file = try FileTestFixtures.writeFile("doc.txt", in: root)
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: CaptureTestSupport.baseTime))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: CaptureTestSupport.baseTime))
         let harness = try FileCaptureHarness(
             storageMode: .storeCopies,
             store: store

@@ -2,18 +2,18 @@ import Foundation
 
 /// Immutable canonical values materialized on MainActor before off-MainActor projection conversion.
 nonisolated struct CanonicalProjectionSource: Equatable, Sendable {
-    var putboards: [PutboardSnapshot]
+    var registerBins: [RegisterBinSnapshot]
     var registers: [RegisterSnapshot]
     var historyCapacity: Int
     var historyCapacityUpdatedAt: Date?
 
     init(
-        putboards: [PutboardSnapshot],
+        registerBins: [RegisterBinSnapshot],
         registers: [RegisterSnapshot],
         historyCapacity: Int = HistoryCapacity.defaultCount,
         historyCapacityUpdatedAt: Date? = nil
     ) {
-        self.putboards = putboards
+        self.registerBins = registerBins
         self.registers = registers
         self.historyCapacity = historyCapacity
         self.historyCapacityUpdatedAt = historyCapacityUpdatedAt
@@ -45,7 +45,7 @@ nonisolated enum ProjectionSnapshotConversion {
         registers.sort { StorageSnapshotSorting.projectedRegisters($0, $1) }
         try beforeEachPhase()
         return ProjectionSnapshot(
-            putboards: source.putboards,
+            registerBins: source.registerBins,
             registers: registers,
             historyCapacity: source.historyCapacity,
             historyCapacityUpdatedAt: source.historyCapacityUpdatedAt

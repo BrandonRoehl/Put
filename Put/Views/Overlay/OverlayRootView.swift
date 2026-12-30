@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Root content of the bottom-anchored Putboard overlay.
+/// Root content of the bottom-anchored RegisterBin overlay.
 struct OverlayRootView: View {
     let store: OverlayStore
     let accessController: PasteboardAccessController?
@@ -47,7 +47,7 @@ struct OverlayRootView: View {
                 )
             }
             if let emptyState = store.emptyState {
-                EmptyPutboardStateView(state: emptyState)
+                EmptyRegisterBinStateView(state: emptyState)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ClipboardHistoryStrip(store: store)

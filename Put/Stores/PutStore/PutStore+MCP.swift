@@ -67,9 +67,9 @@ extension PutStore {
 
 extension PutStore {
     /// Fallback used by test doubles that do not override the SwiftData query.
-    func registerCount(onPutboard boardID: UUID) throws -> Int {
+    func registerCount(onRegisterBin boardID: UUID) throws -> Int {
         try registers().reduce(0) { count, register in
-            count + (register.putboardID == boardID ? 1 : 0)
+            count + (register.registerBinID == boardID ? 1 : 0)
         }
     }
 
@@ -77,7 +77,7 @@ extension PutStore {
     func registerMatches(_ request: RegisterSearchRequest) async throws -> [RegisterSnapshot] {
         try Task.checkCancellation()
         let rows = try registers().filter { register in
-            guard let owner = register.putboardID, request.boardIDs.contains(owner) else {
+            guard let owner = register.registerBinID, request.boardIDs.contains(owner) else {
                 return false
             }
             if let kind = request.kind, register.kind != kind { return false }

@@ -24,18 +24,18 @@ Put watches the general pasteboard and turns every accepted copy event into one 
 
 ## Duplicate coalescing
 
-- If a new snapshot is exactly equal to the newest Register currently in **Clipboard History** (same items, representations, bytes, and order), no new Register is created: that Register's capture time, Putboard entry time, and Source app refresh and it stays first.
+- If a new snapshot is exactly equal to the newest Register currently in **Clipboard History** (same items, representations, bytes, and order), no new Register is created: that Register's capture time, Register Bin entry time, and Source app refresh and it stays first.
 - Nonconsecutive duplicates create a new Register. Copies `A, B, A, B` therefore display as `B, A, B, A`; four consecutive copies of `A` display as one `A`.
 - Remote sync imports are upserted only by stable identity. Put never performs global, cross-device, or nonconsecutive content deduplication.
-- Captures only ever touch Clipboard History; custom Putboards are never modified automatically.
+- Captures only ever touch Clipboard History; custom Register Bins are never modified automatically.
 
 ## Ordering and capacity
 
-- Every Putboard is ordered newest-entered first. A new capture's entry time is its capture time; duplicate coalescing and moves refresh entry time while moves preserve the original capture time shown on the card.
+- Every Register Bin is ordered newest-entered first. A new capture's entry time is its capture time; duplicate coalescing and moves refresh entry time while moves preserve the original capture time shown on the card.
 - History capacity applies only to Clipboard History: 100 / 1,000 / 10,000 / 100,000 Registers, default 1,000.
 - Overflow or lowering capacity evicts the oldest-entered Registers in Clipboard History until within capacity.
 - While iCloud Sync is enabled, history capacity is synchronized across devices. Evicting a sync-eligible Register deletes it everywhere; evicting a Local-only Register affects only the device holding it.
-- Custom Putboards are manual and unlimited; Put never evicts from them automatically.
+- Custom Register Bins are manual and unlimited; Put never evicts from them automatically.
 
 ## Permissions behavior
 

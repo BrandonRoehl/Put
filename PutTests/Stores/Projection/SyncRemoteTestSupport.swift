@@ -14,11 +14,11 @@ enum SyncRemoteFixtures {
         id: UUID = UUID(),
         name: String = "Remote",
         at date: Date = base
-    ) -> PutboardSnapshot {
-        PutboardSnapshot(
+    ) -> RegisterBinSnapshot {
+        RegisterBinSnapshot(
             id: id,
             name: name,
-            colorName: PutboardPalette.green.rawValue,
+            colorName: RegisterBinPalette.green.rawValue,
             orderIndex: 1,
             updatedAt: date
         )
@@ -32,7 +32,7 @@ enum SyncRemoteFixtures {
     ) -> ProjectedRegisterSnapshot {
         ProjectedRegisterSnapshot(
             id: id,
-            putboardID: owner,
+            registerBinID: owner,
             kind: .text,
             text: text,
             captureTime: date,
@@ -48,7 +48,7 @@ enum SyncRemoteFixtures {
     ) -> RegisterSnapshot {
         RegisterSnapshot(
             id: id,
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: .text,
             text: text,
             isSyncEligible: true,

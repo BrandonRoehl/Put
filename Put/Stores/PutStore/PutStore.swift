@@ -3,32 +3,32 @@ import SwiftData
 
 enum PutStoreError: Error, Equatable {
     case invalidHistoryCapacity(Int)
-    case putboardNotFound(UUID)
+    case registerBinNotFound(UUID)
     case registerNotFound(UUID)
 }
 
 /// Canonical local store seam. Capture and UI code write here, never to the projection.
 protocol PutStore: AnyObject {
-    func savePutboard(_ board: PutboardSnapshot) throws
-    /// Deletes a custom Putboard safely, moving its Registers back to Clipboard History.
-    func deletePutboard(id: UUID) throws
-    func putboard(id: UUID) throws -> PutboardSnapshot?
-    func putboards() throws -> [PutboardSnapshot]
+    func saveRegisterBin(_ board: RegisterBinSnapshot) throws
+    /// Deletes a custom RegisterBin safely, moving its Registers back to Clipboard History.
+    func deleteRegisterBin(id: UUID) throws
+    func registerBin(id: UUID) throws -> RegisterBinSnapshot?
+    func registerBins() throws -> [RegisterBinSnapshot]
 
     @discardableResult
-    func createPutboard(
+    func createRegisterBin(
         name: String,
-        color: PutboardPalette,
+        color: RegisterBinPalette,
         at date: Date
-    ) throws -> PutboardSnapshot
-    func renamePutboard(id: UUID, to name: String, at date: Date) throws -> PutboardSnapshot?
-    func recolorPutboard(
+    ) throws -> RegisterBinSnapshot
+    func renameRegisterBin(id: UUID, to name: String, at date: Date) throws -> RegisterBinSnapshot?
+    func recolorRegisterBin(
         id: UUID,
-        color: PutboardPalette,
+        color: RegisterBinPalette,
         at date: Date
-    ) throws -> PutboardSnapshot?
-    func reorderPutboards(_ orderedCustomIDs: [UUID], at date: Date) throws
-    func deleteCustomPutboard(id: UUID, at date: Date) throws
+    ) throws -> RegisterBinSnapshot?
+    func reorderRegisterBins(_ orderedCustomIDs: [UUID], at date: Date) throws
+    func deleteCustomRegisterBin(id: UUID, at date: Date) throws
 
     func saveRegister(_ register: RegisterSnapshot) throws
     func deleteRegister(id: UUID) throws
@@ -39,16 +39,16 @@ protocol PutStore: AnyObject {
     func registers() throws -> [RegisterSnapshot]
     func moveRegister(
         id: UUID,
-        toPutboard destinationID: UUID,
+        toRegisterBin destinationID: UUID,
         at date: Date
     ) throws -> RegisterSnapshot?
     func moveRegisters(
         ids: [UUID],
-        toPutboard destinationID: UUID,
+        toRegisterBin destinationID: UUID,
         at date: Date,
         accessible: Set<UUID>
     ) throws -> [UUID]
-    /// Refreshes a Register's entry time in its current Putboard so it enters at the front.
+    /// Refreshes a Register's entry time in its current RegisterBin so it enters at the front.
     func refreshEntryTime(
         id: UUID,
         at date: Date
@@ -66,7 +66,7 @@ protocol PutStore: AnyObject {
     func canonicalProjectionSource() throws -> CanonicalProjectionSource
 
     /// Idempotent remote application by stable ID, without capture rules or content dedupe.
-    func applyRemotePutboard(_ board: PutboardSnapshot) throws
+    func applyRemoteRegisterBin(_ board: RegisterBinSnapshot) throws
     func applyRemoteRegister(_ register: ProjectedRegisterSnapshot) throws
     func applyRemoteHistoryCapacity(_ count: Int, updatedAt: Date?) throws
     func applyRemote(_ snapshot: ProjectionSnapshot) throws
@@ -80,16 +80,16 @@ protocol PutStore: AnyObject {
     @discardableResult
     func trimClipboardHistory(at date: Date) throws -> [UUID]
 
-    /// Deletes every Register in Clipboard History while leaving custom Putboards untouched.
+    /// Deletes every Register in Clipboard History while leaving custom RegisterBins untouched.
     /// Canonical deletions are the seam for #13 to propagate sync-eligible removals; local-only
     /// Registers on other devices stay untouched until sync merges remote state.
     @discardableResult
     func clearClipboardHistory() throws -> Int
 
-    /// Number of Registers owned by one Putboard.
-    func registerCount(onPutboard boardID: UUID) throws -> Int
+    /// Number of Registers owned by one RegisterBin.
+    func registerCount(onRegisterBin boardID: UUID) throws -> Int
 
-    /// Reads committed preview fields for accessible Putboards, without payloads.
+    /// Reads committed preview fields for accessible RegisterBins, without payloads.
     func registerMatches(_ request: RegisterSearchRequest) async throws -> [RegisterSnapshot]
 }
 
@@ -99,7 +99,7 @@ extension PutStore {
     }
 
     func clipboardHistoryRegisters() throws -> [RegisterSnapshot] {
-        try registers(onPutboard: PutboardIdentifiers.clipboardHistory)
+        try registers(onRegisterBin: RegisterBinIdentifiers.clipboardHistory)
     }
 
     func trimClipboardHistory() throws {
@@ -127,22 +127,22 @@ extension PutStore {
         return history.count
     }
 
-    func renamePutboard(id: UUID, to name: String) throws -> PutboardSnapshot? {
-        try renamePutboard(id: id, to: name, at: Date())
+    func renameRegisterBin(id: UUID, to name: String) throws -> RegisterBinSnapshot? {
+        try renameRegisterBin(id: id, to: name, at: Date())
     }
 
-    func recolorPutboard(id: UUID, color: PutboardPalette) throws -> PutboardSnapshot? {
-        try recolorPutboard(id: id, color: color, at: Date())
+    func recolorRegisterBin(id: UUID, color: RegisterBinPalette) throws -> RegisterBinSnapshot? {
+        try recolorRegisterBin(id: id, color: color, at: Date())
     }
 
-    func deleteCustomPutboard(id: UUID) throws {
-        try deleteCustomPutboard(id: id, at: Date())
+    func deleteCustomRegisterBin(id: UUID) throws {
+        try deleteCustomRegisterBin(id: id, at: Date())
     }
 
     func moveRegister(
         id: UUID,
-        toPutboard destinationID: UUID
+        toRegisterBin destinationID: UUID
     ) throws -> RegisterSnapshot? {
-        try moveRegister(id: id, toPutboard: destinationID, at: Date())
+        try moveRegister(id: id, toRegisterBin: destinationID, at: Date())
     }
 }

@@ -8,12 +8,12 @@ private enum MoveIntentTestError: Error, Equatable {
 }
 
 struct MoveRegisterIntentTests {
-    private let historyID = PutboardIdentifiers.clipboardHistory
+    private let historyID = RegisterBinIdentifiers.clipboardHistory
 
     @Test func moveRegisterRefreshesEntryPreservesCaptureAndNotifiesOnce() throws {
         let store = try IntentFixtures.makeStore()
         let base = IntentFixtures.baseTime
-        let work = try store.createPutboard(name: "Work", color: .blue, at: base)
+        let work = try store.createRegisterBin(name: "Work", color: .blue, at: base)
         let registerID = UUID()
         let captured = base.addingTimeInterval(5)
         try IntentFixtures.saveRegister(
@@ -34,12 +34,12 @@ struct MoveRegisterIntentTests {
 
         let moved = try service.moveRegister(
             id: registerID,
-            toPutboard: work.id,
+            toRegisterBin: work.id,
             at: moveTime
         )
 
         #expect(moved.id == registerID)
-        #expect(moved.putboardID == work.id)
+        #expect(moved.registerBinID == work.id)
         #expect(moved.text == "Move me")
         #expect(moved.kind == .text)
         #expect(moved.sourceAppName == "Notes")
@@ -48,14 +48,14 @@ struct MoveRegisterIntentTests {
         #expect(moved.updatedAt == moveTime)
         #expect(try store.register(id: registerID) == moved)
         #expect(try store.clipboardHistoryRegisters().isEmpty)
-        #expect(try store.registers(onPutboard: work.id).map(\.id) == [registerID])
+        #expect(try store.registers(onRegisterBin: work.id).map(\.id) == [registerID])
         #expect(refreshCount == 1)
     }
 
-    @Test func moveRegisterToSamePutboardIsIdempotentSuccess() throws {
+    @Test func moveRegisterToSameRegisterBinIsIdempotentSuccess() throws {
         let store = try IntentFixtures.makeStore()
         let base = IntentFixtures.baseTime
-        let work = try store.createPutboard(name: "Work", color: .green, at: base)
+        let work = try store.createRegisterBin(name: "Work", color: .green, at: base)
         let registerID = UUID()
         let entered = base.addingTimeInterval(10)
         try IntentFixtures.saveRegister(
@@ -74,17 +74,17 @@ struct MoveRegisterIntentTests {
 
         let moved = try service.moveRegister(
             id: registerID,
-            toPutboard: work.id,
+            toRegisterBin: work.id,
             at: base.addingTimeInterval(100)
         )
 
         #expect(moved == before)
         #expect(try store.register(id: registerID) == before)
-        #expect(try store.registers(onPutboard: work.id).map(\.id) == [registerID])
+        #expect(try store.registers(onRegisterBin: work.id).map(\.id) == [registerID])
         #expect(refreshCount == 1)
     }
 
-    @Test func moveRegisterRejectsMissingRegisterAndPutboardWithoutRefresh() throws {
+    @Test func moveRegisterRejectsMissingRegisterAndRegisterBinWithoutRefresh() throws {
         let store = try IntentFixtures.makeStore()
         let base = IntentFixtures.baseTime
         let registerID = UUID()
@@ -104,15 +104,15 @@ struct MoveRegisterIntentTests {
         #expect(throws: PutIntentError.registerNotFound(missingRegisterID)) {
             try service.moveRegister(
                 id: missingRegisterID,
-                toPutboard: historyID,
+                toRegisterBin: historyID,
                 at: base.addingTimeInterval(10)
             )
         }
         let missingBoardID = UUID()
-        #expect(throws: PutIntentError.putboardNotFound(missingBoardID)) {
+        #expect(throws: PutIntentError.registerBinNotFound(missingBoardID)) {
             try service.moveRegister(
                 id: registerID,
-                toPutboard: missingBoardID,
+                toRegisterBin: missingBoardID,
                 at: base.addingTimeInterval(10)
             )
         }
@@ -124,9 +124,9 @@ struct MoveRegisterIntentTests {
     @Test func moveRegisterRejectsLockedDestinationAndInaccessibleSource() throws {
         let store = try IntentFixtures.makeStore()
         let base = IntentFixtures.baseTime
-        let access = FakePutboardAccess()
-        let accessible = try store.createPutboard(name: "Work", color: .blue, at: base)
-        let locked = try store.createPutboard(name: "Locked", color: .red, at: base)
+        let access = FakeRegisterBinAccess()
+        let accessible = try store.createRegisterBin(name: "Work", color: .blue, at: base)
+        let locked = try store.createRegisterBin(name: "Locked", color: .red, at: base)
         access.lockedBoardIDs.insert(locked.id)
         let registerID = UUID()
         try IntentFixtures.saveRegister(
@@ -150,17 +150,17 @@ struct MoveRegisterIntentTests {
         var refreshCount = 0
         service.onStoreMutated = { refreshCount += 1 }
 
-        #expect(throws: PutIntentError.putboardInaccessible(locked.id)) {
+        #expect(throws: PutIntentError.registerBinInaccessible(locked.id)) {
             try service.moveRegister(
                 id: registerID,
-                toPutboard: locked.id,
+                toRegisterBin: locked.id,
                 at: base.addingTimeInterval(10)
             )
         }
         #expect(throws: PutIntentError.registerNotFound(lockedRegisterID)) {
             try service.moveRegister(
                 id: lockedRegisterID,
-                toPutboard: accessible.id,
+                toRegisterBin: accessible.id,
                 at: base.addingTimeInterval(10)
             )
         }
@@ -173,7 +173,7 @@ struct MoveRegisterIntentTests {
     @Test func moveRegisterIntoHistoryAppliesCapacityEviction() throws {
         let store = try IntentFixtures.makeStore()
         let base = IntentFixtures.baseTime
-        let custom = try store.createPutboard(name: "Custom", color: .orange, at: base)
+        let custom = try store.createRegisterBin(name: "Custom", color: .orange, at: base)
         try store.setHistoryCapacity(100)
         var historyIDs: [UUID] = []
         for index in 0..<100 {
@@ -204,11 +204,11 @@ struct MoveRegisterIntentTests {
 
         let moved = try service.moveRegister(
             id: movingID,
-            toPutboard: historyID,
+            toRegisterBin: historyID,
             at: moveTime
         )
 
-        #expect(moved.putboardID == historyID)
+        #expect(moved.registerBinID == historyID)
         #expect(moved.entryTime == moveTime)
         #expect(moved.captureTime == captured)
         let history = try store.clipboardHistoryRegisters()
@@ -216,14 +216,14 @@ struct MoveRegisterIntentTests {
         #expect(history.first?.id == movingID)
         #expect(try store.register(id: historyIDs[0]) == nil)
         #expect(try store.register(id: historyIDs[1]) != nil)
-        #expect(try store.registers(onPutboard: custom.id).isEmpty)
+        #expect(try store.registers(onRegisterBin: custom.id).isEmpty)
         #expect(refreshCount == 1)
     }
 
     @Test func moveRegisterSaveFailureReturnsStorageErrorWithoutRefresh() throws {
         let store = try IntentFixtures.makeStore()
         let base = IntentFixtures.baseTime
-        let work = try store.createPutboard(name: "Work", color: .purple, at: base)
+        let work = try store.createRegisterBin(name: "Work", color: .purple, at: base)
         let registerID = UUID()
         try IntentFixtures.saveRegister(
             in: store,
@@ -241,7 +241,7 @@ struct MoveRegisterIntentTests {
         #expect(throws: PutIntentError.storageFailure) {
             try service.moveRegister(
                 id: registerID,
-                toPutboard: work.id,
+                toRegisterBin: work.id,
                 at: base.addingTimeInterval(100)
             )
         }
@@ -253,7 +253,7 @@ struct MoveRegisterIntentTests {
     @Test func moveIntentReturnsUpdatedEntityAndRunsSharedRefreshHooks() throws {
         let store = try IntentFixtures.makeStore()
         let base = IntentFixtures.baseTime
-        let access = FakePutboardAccess()
+        let access = FakeRegisterBinAccess()
         let moveTime = base.addingTimeInterval(250)
         let services = PutAppServices(
             store: store,
@@ -267,7 +267,7 @@ struct MoveRegisterIntentTests {
             refreshSync: { syncCount += 1 },
             presentOverlay: {}
         )
-        let work = try store.createPutboard(name: "Work", color: .green, at: base)
+        let work = try store.createRegisterBin(name: "Work", color: .green, at: base)
         let captured = base.addingTimeInterval(3)
         let registerID = UUID()
         try IntentFixtures.saveRegister(
@@ -281,17 +281,17 @@ struct MoveRegisterIntentTests {
             entryTime: base.addingTimeInterval(10),
             updatedAt: base.addingTimeInterval(10)
         )
-        let sourceBoard = try #require(try store.putboard(id: historyID))
-        let destinationBoard = try #require(try store.putboard(id: work.id))
+        let sourceBoard = try #require(try store.registerBin(id: historyID))
+        let destinationBoard = try #require(try store.registerBin(id: work.id))
         let registerEntity = RegisterEntity(
             register: try #require(try store.register(id: registerID)),
-            putboard: sourceBoard
+            registerBin: sourceBoard
         )
-        let putboardEntity = PutboardEntity(snapshot: destinationBoard)
+        let registerBinEntity = RegisterBinEntity(snapshot: destinationBoard)
 
-        let result = try MoveRegisterToPutboardIntent.resolve(
+        let result = try MoveRegisterToRegisterBinIntent.resolve(
             register: registerEntity,
-            putboard: putboardEntity,
+            registerBin: registerBinEntity,
             services: services
         )
 
@@ -299,22 +299,22 @@ struct MoveRegisterIntentTests {
         #expect(result.kind == .text)
         #expect(result.summary == "Chained from Get Latest")
         #expect(result.sourceAppName == "Safari")
-        #expect(result.putboardName == "Work")
+        #expect(result.registerBinName == "Work")
         #expect(result.captureTime == captured)
         #expect(result.entryTime == moveTime)
-        #expect(try store.register(id: registerID)?.putboardID == work.id)
+        #expect(try store.register(id: registerID)?.registerBinID == work.id)
         #expect(reloadCount == 1)
         #expect(syncCount == 1)
         #expect(
-            String(localized: MoveRegisterToPutboardIntent.title)
-                == "Move Register to Putboard"
+            String(localized: MoveRegisterToRegisterBinIntent.title)
+                == "Move Register to Bin"
         )
     }
 
     @Test func moveIntentValidationAndSaveFailuresRunNoSuccessRefresh() throws {
         let store = try IntentFixtures.makeStore()
         let base = IntentFixtures.baseTime
-        let access = FakePutboardAccess()
+        let access = FakeRegisterBinAccess()
         let services = PutAppServices(
             store: store,
             access: access,
@@ -327,8 +327,8 @@ struct MoveRegisterIntentTests {
             refreshSync: { syncCount += 1 },
             presentOverlay: {}
         )
-        let work = try store.createPutboard(name: "Work", color: .blue, at: base)
-        let locked = try store.createPutboard(name: "Locked", color: .red, at: base)
+        let work = try store.createRegisterBin(name: "Work", color: .blue, at: base)
+        let locked = try store.createRegisterBin(name: "Locked", color: .red, at: base)
         access.lockedBoardIDs.insert(locked.id)
         let registerID = UUID()
         try IntentFixtures.saveRegister(
@@ -338,40 +338,40 @@ struct MoveRegisterIntentTests {
             text: "Attempt",
             entryTime: base
         )
-        let historyBoard = try #require(try store.putboard(id: historyID))
+        let historyBoard = try #require(try store.registerBin(id: historyID))
         let registerSnapshot = try #require(try store.register(id: registerID))
         let registerEntity = RegisterEntity(
             register: registerSnapshot,
-            putboard: historyBoard
+            registerBin: historyBoard
         )
-        let lockedEntity = PutboardEntity(
-            snapshot: try #require(try store.putboard(id: locked.id))
+        let lockedEntity = RegisterBinEntity(
+            snapshot: try #require(try store.registerBin(id: locked.id))
         )
-        let workEntity = PutboardEntity(
-            snapshot: try #require(try store.putboard(id: work.id))
+        let workEntity = RegisterBinEntity(
+            snapshot: try #require(try store.registerBin(id: work.id))
         )
 
-        #expect(throws: PutIntentError.putboardInaccessible(locked.id)) {
-            try MoveRegisterToPutboardIntent.resolve(
+        #expect(throws: PutIntentError.registerBinInaccessible(locked.id)) {
+            try MoveRegisterToRegisterBinIntent.resolve(
                 register: registerEntity,
-                putboard: lockedEntity,
+                registerBin: lockedEntity,
                 services: services
             )
         }
 
         let missingBoardID = UUID()
-        let missingBoardEntity = PutboardEntity(
-            snapshot: PutboardSnapshot(
+        let missingBoardEntity = RegisterBinEntity(
+            snapshot: RegisterBinSnapshot(
                 id: missingBoardID,
                 name: "Missing",
-                colorName: PutboardPalette.gray.rawValue,
+                colorName: RegisterBinPalette.gray.rawValue,
                 orderIndex: 2
             )
         )
-        #expect(throws: PutIntentError.putboardNotFound(missingBoardID)) {
-            try MoveRegisterToPutboardIntent.resolve(
+        #expect(throws: PutIntentError.registerBinNotFound(missingBoardID)) {
+            try MoveRegisterToRegisterBinIntent.resolve(
                 register: registerEntity,
-                putboard: missingBoardEntity,
+                registerBin: missingBoardEntity,
                 services: services
             )
         }
@@ -380,26 +380,26 @@ struct MoveRegisterIntentTests {
         let missingRegisterEntity = RegisterEntity(
             register: RegisterSnapshot(
                 id: missingRegisterID,
-                putboardID: historyID,
+                registerBinID: historyID,
                 kind: .text,
                 text: "Gone",
                 entryTime: base
             ),
-            putboard: historyBoard
+            registerBin: historyBoard
         )
         #expect(throws: PutIntentError.registerNotFound(missingRegisterID)) {
-            try MoveRegisterToPutboardIntent.resolve(
+            try MoveRegisterToRegisterBinIntent.resolve(
                 register: missingRegisterEntity,
-                putboard: workEntity,
+                registerBin: workEntity,
                 services: services
             )
         }
 
         store.injectedSaveFailure = MoveIntentTestError.saveFailed
         #expect(throws: PutIntentError.storageFailure) {
-            try MoveRegisterToPutboardIntent.resolve(
+            try MoveRegisterToRegisterBinIntent.resolve(
                 register: registerEntity,
-                putboard: workEntity,
+                registerBin: workEntity,
                 services: services
             )
         }

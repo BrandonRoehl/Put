@@ -1,6 +1,6 @@
 # Single-flight Register commits and Direct Paste
 
-Selected Register commit, card commit, Quick Paste, and Direct Paste form one latest-action-wins lifecycle. Starting a newer action or dismissing the Putboard overlay invalidates the previous action; every asynchronous action revalidates its generation and current overlay state after suspension and immediately before user-visible side effects. Cancellation is silent, and an obsolete activation waiter cannot post Command-V or present fallback UI.
+Selected Register commit, card commit, Quick Paste, and Direct Paste form one latest-action-wins lifecycle. Starting a newer action or dismissing the Register Bin overlay invalidates the previous action; every asynchronous action revalidates its generation and current overlay state after suspension and immediately before user-visible side effects. Cancellation is silent, and an obsolete activation waiter cannot post Command-V or present fallback UI.
 
 This prevents stale Register commits and stale pastes into a previous app while allowing the user's latest intended action to proceed. It applies equally to cached snapshots, newly loaded snapshots, file-health checks, commit-plan preparation, and Direct Paste activation waits.
 

@@ -1,61 +1,61 @@
 # Put
 
-A macOS clipboard history and Putboard app. It captures what you copy as Registers, keeps them in Clipboard History, and lets you organize them into Putboards.
+A macOS clipboard history and Register Bin app. It captures what you copy as Registers, keeps them in Clipboard History, and lets you organize them into Register Bins.
 
 ## Language
 
 ### Capture and navigation
 
 **Register**:
-One captured pasteboard snapshot: the complete clipboard state produced by a single copy event, including every item and representation (e.g. copying seven files at once is one Register). A Register belongs to exactly one **Putboard** at a time.
+One captured pasteboard snapshot: the complete clipboard state produced by a single copy event, including every item and representation (e.g. copying seven files at once is one Register). A Register belongs to exactly one **Register Bin** at a time.
 _Avoid_: Clip, entry, item, card
 
-**Putboard**:
-A named, colored collection of **Registers**, shown as a tab in the Putboard overlay. Every **Register** belongs to exactly one Putboard.
-_Avoid_: Pinboard, board, tab
+**Register Bin**:
+A named, colored collection of **Registers**, also called a **Bin**, shown as a tab in the Register Bin overlay. Every **Register** belongs to exactly one Register Bin.
+_Avoid_: Putboard, Pasteboard, Pinboard, board, tab
 
 **Clipboard History**:
-The built-in, undeletable **Putboard** that captures arrive in automatically. It is the only Putboard bound by **history capacity**, and it cannot be locked.
+The built-in, undeletable **Register Bin** that captures arrive in automatically. It is the only Register Bin bound by **history capacity**, and it cannot be locked.
 _Avoid_: History, clipboard list
 
-**Locked Putboard**:
-A custom **Putboard** whose **Registers** are hidden on this Mac until device-owner authentication (Touch ID or Mac login password) succeeds. Lock state is device-local and is a UI privacy lock, not encryption or cross-device access control.
-_Avoid_: Private pinboard, encrypted Putboard
+**Locked Register Bin**:
+A custom **Register Bin** whose **Registers** are hidden on this Mac until device-owner authentication (Touch ID or Mac login password) succeeds. Lock state is device-local and is a UI privacy lock, not encryption or cross-device access control.
+_Avoid_: Private pinboard, encrypted Register Bin
 
 **Session unlock**:
-A **Locked Putboard** unlocked for the current **Putboard overlay** presentation only. Every overlay dismissal clears session unlocks and re-locks all **Locked Putboards**.
+A **Locked Register Bin** unlocked for the current **Register Bin overlay** presentation only. Every overlay dismissal clears session unlocks and re-locks all **Locked Register Bins**.
 _Avoid_: Temporary unlock, permanent unlock
 
 **History capacity**:
-The maximum number of **Registers** held by **Clipboard History** (100, 1,000, 10,000, or 100,000; default 1,000). Custom **Putboards** are not capped. While iCloud Sync is enabled, this capacity is shared across devices; eviction of sync-eligible Registers applies everywhere.
+The maximum number of **Registers** held by **Clipboard History** (100, 1,000, 10,000, or 100,000; default 1,000). Custom **Register Bins** are not capped. While iCloud Sync is enabled, this capacity is shared across devices; eviction of sync-eligible Registers applies everywhere.
 _Avoid_: History limit, retention
 
-**Putboard order**:
-Newest-entered first within a **Putboard**. A new capture enters when it is captured; consecutive duplicate coalescing, moving a **Register**, and committing it refresh its entry time. Moving preserves the original capture time shown to the user.
+**Register Bin order**:
+Newest-entered first within a **Register Bin**. A new capture enters when it is captured; consecutive duplicate coalescing, moving a **Register**, and committing it refresh its entry time. Moving preserves the original capture time shown to the user.
 _Avoid_: Capture order, insertion order
 
 **Duplicate coalescing**:
 When a new snapshot exactly matches the newest **Register** currently in **Clipboard History**, refreshing that Register's capture time, entry time, and **Source app** instead of adding another Register. Nonconsecutive matches and remote sync imports are never deduplicated by content.
 _Avoid_: Global deduplication, cross-device deduplication
 
-**Putboard overlay**:
-The borderless panel opened by Activate Put that shows the Putboard tab bar and the active **Putboard**'s **Registers**.
+**Register Bin overlay**:
+The borderless panel opened by Activate Put that shows the Register Bin tab bar and the active **Register Bin**'s **Registers**.
 _Avoid_: Paste window, clipboard window, popup
 
 **Search**:
-The live filter over **Registers** in the active **Putboard**, optionally scoped through the **Putboard filter** to selected accessible Putboards and narrowed by **Register kind**, **Source app**, and capture-date filters. Search changes which Registers are shown; stored Registers remain unchanged. Query or filter changes select the first visible Register (collapsing any multi-selection to that focused Register) and scroll to the start; exiting restores the unsearched view.
+The live filter over **Registers** in the active **Register Bin**, optionally scoped through the **Register Bin filter** to selected accessible Register Bins and narrowed by **Register kind**, **Source app**, and capture-date filters. Search changes which Registers are shown; stored Registers remain unchanged. Query or filter changes select the first visible Register (collapsing any multi-selection to that focused Register) and scroll to the start; exiting restores the unsearched view.
 _Avoid_: Filter mode, query state
 
-**Putboard filter**:
-The session-scoped multi-select control in overlay **Search** that chooses which accessible Putboards are searched. It defaults to the active Putboard, always keeps at least one Putboard selected, and resets with Search; with an empty query it never changes the active Putboard's normal Register list.
+**Register Bin filter**:
+The session-scoped multi-select control in overlay **Search** that chooses which accessible Register Bins are searched. It defaults to the active Register Bin, always keeps at least one Register Bin selected, and resets with Search; with an empty query it never changes the active Register Bin's normal Register list.
 _Avoid_: Board filter, scope picker
 
 **Selected Registers**:
-The set of visible **Registers** currently marked in the **Putboard overlay**; every selected Register shows the selection treatment. At most one selected Register is the **Focused Register**, which is always a member of any non-empty selection.
+The set of visible **Registers** currently marked in the **Register Bin overlay**; every selected Register shows the selection treatment. At most one selected Register is the **Focused Register**, which is always a member of any non-empty selection.
 _Avoid_: Checked items, highlighted entries
 
 **Focused Register**:
-The one selected **Register** that Enter, Quick Paste, copying, preview targeting, and the distinct focus emphasis use; plain click selects and focuses only that Register, right-click preserves a multi-selection while focusing the clicked Register, Command-click moves focus, Shift-click/Shift-arrows set focus to the range target, and plain arrows collapse selection to the newly focused Register.
+The one selected **Register** that Enter, Quick Paste, copying, and preview targeting use; plain click selects and focuses only that Register, right-click preserves a multi-selection while focusing the clicked Register, Command-click moves focus, Shift-click/Shift-arrows set focus to the range target, and plain arrows collapse selection to the newly focused Register.
 _Avoid_: Active clip, current item
 
 **Register preview**:
@@ -63,15 +63,15 @@ The full-detail popover anchored above the selected **Register** card, opened an
 _Avoid_: Quick Look window, detail view, expanded card
 
 **Overlay toggle**:
-The action that opens the **Putboard overlay** when closed and closes it when open. Activate Put, the menu-bar icon, and manually reopening the running app all perform the overlay toggle.
+The action that opens the **Register Bin overlay** when closed and closes it when open. Activate Put, the menu-bar icon, and manually reopening the running app all perform the overlay toggle.
 _Avoid_: App visibility, show/hide window
 
 **Outside interaction**:
-A mouse-down outside the **Putboard overlay**'s panel and its popovers (**Register preview** and **Putboard filter**) while the overlay is open. Any outside interaction dismisses the overlay; keyboard input, hovering, and scrolling do not. A drag initiated outside begins with an outside interaction; a drag initiated inside the overlay does not.
+A mouse-down outside the **Register Bin overlay**'s panel and its popovers (**Register preview** and **Register Bin filter**) while the overlay is open. Any outside interaction dismisses the overlay; keyboard input, hovering, and scrolling do not. A drag initiated outside begins with an outside interaction; a drag initiated inside the overlay does not.
 _Avoid_: Click-outside, background click
 
 **Modifier hint**:
-A transient footer indication on a **Register** card shown while its modifier is held and the **Putboard overlay** is open: the Quick Paste badge on the first nine cards and the Plain Text Mode modifier glyph on every card.
+A transient footer indication on a **Register** card shown while its modifier is held and the **Register Bin overlay** is open: the Quick Paste badge on the first nine cards and the Plain Text Mode modifier glyph on every card.
 _Avoid_: Shortcut hint, key badge
 
 **Source app**:

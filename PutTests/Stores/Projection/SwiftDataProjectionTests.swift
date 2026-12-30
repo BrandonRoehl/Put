@@ -47,7 +47,7 @@ struct SwiftDataProjectionTests {
             )
         )
         transport.stop()
-        let snapshot = ProjectionSnapshot(putboards: [], registers: [])
+        let snapshot = ProjectionSnapshot(registerBins: [], registers: [])
         #expect(throws: ProjectionTransportError.stopped) {
             try transport.upload(snapshot)
         }

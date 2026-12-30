@@ -2,7 +2,7 @@ import AppIntents
 import Foundation
 
 /// Stable App Entity representation of a Register. Exposes readable metadata and
-/// never binary image/file payloads. Locked Putboard Registers never resolve.
+/// never binary image/file payloads. Locked RegisterBin Registers never resolve.
 nonisolated struct RegisterEntity: AppEntity {
     static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Register")
     static let defaultQuery = RegisterEntityQuery()
@@ -18,8 +18,8 @@ nonisolated struct RegisterEntity: AppEntity {
     @Property(title: "Source App")
     var sourceAppName: String?
 
-    @Property(title: "Putboard")
-    var putboardName: String
+    @Property(title: "Bin")
+    var registerBinName: String
 
     @Property(title: "Captured")
     var captureTime: Date?
@@ -27,12 +27,12 @@ nonisolated struct RegisterEntity: AppEntity {
     @Property(title: "Entered")
     var entryTime: Date?
 
-    init(register: RegisterSnapshot, putboard: PutboardSnapshot) {
+    init(register: RegisterSnapshot, registerBin: RegisterBinSnapshot) {
         self.id = register.id
         self.kind = RegisterKindOption(kind: register.kind)
         self.summary = Self.summaryText(for: register)
         self.sourceAppName = register.sourceAppName
-        self.putboardName = putboard.name
+        self.registerBinName = registerBin.name
         self.captureTime = register.captureTime
         self.entryTime = register.entryTime
     }
@@ -40,7 +40,7 @@ nonisolated struct RegisterEntity: AppEntity {
     var displayRepresentation: DisplayRepresentation {
         DisplayRepresentation(
             title: "\(kind.displayName) · \(Self.displaySnippet(summary))",
-            subtitle: "\(putboardName)",
+            subtitle: "\(registerBinName)",
             image: .init(systemName: kind.symbolName)
         )
     }
@@ -97,18 +97,18 @@ nonisolated struct RegisterEntityQuery: EntityStringQuery {
         let injected = services
         return try await MainActor.run {
             let service = try Self.preparedService(injected)
-            let boards = try service.accessiblePutboards()
+            let boards = try service.accessibleRegisterBins()
             let boardsByID = Dictionary(uniqueKeysWithValues: boards.map { ($0.id, $0) })
             var seen = Set<UUID>()
             var entities: [RegisterEntity] = []
             for id in identifiers where seen.insert(id).inserted {
                 guard let register = try service.accessibleRegister(id: id),
-                    let ownerID = register.putboardID,
+                    let ownerID = register.registerBinID,
                     let board = boardsByID[ownerID]
                 else {
                     continue
                 }
-                entities.append(RegisterEntity(register: register, putboard: board))
+                entities.append(RegisterEntity(register: register, registerBin: board))
             }
             return entities
         }
@@ -138,14 +138,14 @@ nonisolated struct RegisterEntityQuery: EntityStringQuery {
         limit: Int?
     ) throws -> [RegisterEntity] {
         let boardsByID = Dictionary(
-            uniqueKeysWithValues: try service.accessiblePutboards().map { ($0.id, $0) }
+            uniqueKeysWithValues: try service.accessibleRegisterBins().map { ($0.id, $0) }
         )
         let bounded = limit.map { Array(registers.prefix($0)) } ?? registers
         return bounded.compactMap { register in
-            guard let ownerID = register.putboardID, let board = boardsByID[ownerID] else {
+            guard let ownerID = register.registerBinID, let board = boardsByID[ownerID] else {
                 return nil
             }
-            return RegisterEntity(register: register, putboard: board)
+            return RegisterEntity(register: register, registerBin: board)
         }
     }
 

@@ -5,7 +5,7 @@ import Testing
 
 struct MCPToolContractTests {
     private let base = MCPTestSupport.base
-    private let historyID = PutboardIdentifiers.clipboardHistory
+    private let historyID = RegisterBinIdentifiers.clipboardHistory
 
     private func makeStore() throws -> SwiftDataPutStore {
         try MCPTestSupport.makeStore()
@@ -118,7 +118,7 @@ struct MCPToolContractTests {
             entryTime: entry,
             in: store
         )
-        let service = PutMCPToolService(store: store, access: UnrestrictedPutboardAccess())
+        let service = PutMCPToolService(store: store, access: UnrestrictedRegisterBinAccess())
 
         let textResult = try await service.callTool(
             name: "get_register",
@@ -133,11 +133,11 @@ struct MCPToolContractTests {
         let sourceApp = try #require(textDetail["source_app"]?.objectValue)
         #expect(sourceApp["bundle_id"]?.stringValue == "com.apple.TextEdit")
         #expect(sourceApp["name"]?.stringValue == "TextEdit")
-        let putboard = try #require(textDetail["putboard"]?.objectValue)
-        #expect(putboard["id"]?.stringValue == work.id.uuidString)
-        #expect(putboard["name"]?.stringValue == "Work")
-        #expect(putboard["color"]?.stringValue == "blue")
-        #expect(putboard["register_count"]?.intValue == 2)
+        let registerBin = try #require(textDetail["registerBin"]?.objectValue)
+        #expect(registerBin["id"]?.stringValue == work.id.uuidString)
+        #expect(registerBin["name"]?.stringValue == "Work")
+        #expect(registerBin["color"]?.stringValue == "blue")
+        #expect(registerBin["register_count"]?.intValue == 2)
         #expect(textDetail["capture_time"]?.stringValue == iso8601(capture))
         #expect(textDetail["entry_time"]?.stringValue == iso8601(entry))
         #expect(textDetail["is_local_only"]?.boolValue == false)
@@ -248,7 +248,7 @@ struct MCPToolContractTests {
                 in: store
             )
         }
-        let service = PutMCPToolService(store: store, access: UnrestrictedPutboardAccess())
+        let service = PutMCPToolService(store: store, access: UnrestrictedRegisterBinAccess())
 
         func IDs(_ arguments: [String: MCPJSONValue]) async throws -> [String] {
             let result = try await service.callTool(
@@ -269,7 +269,7 @@ struct MCPToolContractTests {
         #expect(!limited.contains(link.id.uuidString))
 
         let filteredBoard = try await IDs([
-            "putboard_id": .string(historyID.uuidString),
+            "register_bin_id": .string(historyID.uuidString),
             "limit": .integer(10),
         ])
         #expect(filteredBoard == [newest.id.uuidString, old.id.uuidString])
@@ -299,10 +299,10 @@ struct MCPToolContractTests {
                 arguments: ["kind": .string("unknown")]
             )
         }
-        await #expect(throws: MCPToolServiceError.invalidParams("putboard_id must be a valid UUID")) {
+        await #expect(throws: MCPToolServiceError.invalidParams("register_bin_id must be a valid UUID")) {
             try await service.callTool(
                 name: "list_recent_registers",
-                arguments: ["putboard_id": .string("nope")]
+                arguments: ["register_bin_id": .string("nope")]
             )
         }
         await #expect(throws: MCPToolServiceError.invalidParams("Unexpected argument: query")) {
@@ -311,27 +311,27 @@ struct MCPToolContractTests {
                 arguments: ["query": .string("not allowed")]
             )
         }
-        await #expect(throws: MCPToolServiceError.toolError("Putboard not found")) {
+        await #expect(throws: MCPToolServiceError.toolError("Bin not found")) {
             try await service.callTool(
                 name: "list_recent_registers",
-                arguments: ["putboard_id": .string(UUID().uuidString)]
+                arguments: ["register_bin_id": .string(UUID().uuidString)]
             )
         }
     }
 
-    @Test func createPutboardValidatesTrimsDefaultsColorAndRefreshes() async throws {
+    @Test func createRegisterBinValidatesTrimsDefaultsColorAndRefreshes() async throws {
         let store = try makeStore()
         let timestamp = base.addingTimeInterval(99)
         var refreshCount = 0
         let service = PutMCPToolService(
             store: store,
-            access: UnrestrictedPutboardAccess(),
+            access: UnrestrictedRegisterBinAccess(),
             now: { timestamp },
             onStoreMutated: { refreshCount += 1 }
         )
 
         let defaultResult = try await service.callTool(
-            name: "create_putboard",
+            name: "create_register_bin",
             arguments: ["name": .string("  New Board  ")]
         )
         let summary = try #require(defaultResult.objectValue)
@@ -341,13 +341,13 @@ struct MCPToolContractTests {
         #expect(summary["is_clipboard_history"]?.boolValue == false)
         #expect(summary["register_count"]?.intValue == 0)
         #expect(refreshCount == 1)
-        let saved = try #require(try store.putboard(id: boardID))
+        let saved = try #require(try store.registerBin(id: boardID))
         #expect(saved.name == "New Board")
         #expect(saved.color == .gray)
         #expect(saved.updatedAt == timestamp)
 
         let colored = try await service.callTool(
-            name: "create_putboard",
+            name: "create_register_bin",
             arguments: [
                 "name": .string("Blue Board"),
                 "color": .string("blue"),
@@ -356,33 +356,33 @@ struct MCPToolContractTests {
         #expect(colored.objectValue?["color"]?.stringValue == "blue")
         #expect(refreshCount == 2)
 
-        let boardsBefore = try store.putboards().count
+        let boardsBefore = try store.registerBins().count
         await #expect(throws: MCPToolServiceError.toolError("Name cannot be blank")) {
             try await service.callTool(
-                name: "create_putboard",
+                name: "create_register_bin",
                 arguments: ["name": .string("   ")]
             )
         }
         #expect(refreshCount == 2)
-        #expect(try store.putboards().count == boardsBefore)
+        #expect(try store.registerBins().count == boardsBefore)
         await #expect(throws: MCPToolServiceError.invalidParams("name is required")) {
-            try await service.callTool(name: "create_putboard", arguments: [:])
+            try await service.callTool(name: "create_register_bin", arguments: [:])
         }
         await #expect(throws: MCPToolServiceError.invalidParams("name must be a string")) {
             try await service.callTool(
-                name: "create_putboard",
+                name: "create_register_bin",
                 arguments: ["name": .integer(1)]
             )
         }
         await #expect(throws: MCPToolServiceError.invalidParams("color must be one of: red, orange, yellow, green, blue, purple, pink, gray")) {
             try await service.callTool(
-                name: "create_putboard",
+                name: "create_register_bin",
                 arguments: ["name": .string("Board"), "color": .string("teal")]
             )
         }
         await #expect(throws: MCPToolServiceError.invalidParams("Unexpected argument: extra")) {
             try await service.callTool(
-                name: "create_putboard",
+                name: "create_register_bin",
                 arguments: ["name": .string("Board"), "extra": .bool(true)]
             )
         }
@@ -390,13 +390,13 @@ struct MCPToolContractTests {
         store.injectedSaveFailure = PutStoreError.invalidHistoryCapacity(0)
         await #expect(throws: MCPToolServiceError.toolError("Storage failure")) {
             try await service.callTool(
-                name: "create_putboard",
+                name: "create_register_bin",
                 arguments: ["name": .string("Failing Board")]
             )
         }
         #expect(refreshCount == 2)
-        #expect(try store.putboards().count == boardsBefore)
-        #expect(try store.putboards().allSatisfy { $0.name != "Failing Board" })
+        #expect(try store.registerBins().count == boardsBefore)
+        #expect(try store.registerBins().allSatisfy { $0.name != "Failing Board" })
     }
 
     @Test func moveRegisterUsesCanonicalMoveIsIdempotentAndRefreshes() async throws {
@@ -416,7 +416,7 @@ struct MCPToolContractTests {
         var refreshCount = 0
         let service = PutMCPToolService(
             store: store,
-            access: UnrestrictedPutboardAccess(),
+            access: UnrestrictedRegisterBinAccess(),
             now: { moveTime },
             onStoreMutated: { refreshCount += 1 }
         )
@@ -425,45 +425,45 @@ struct MCPToolContractTests {
             name: "move_register",
             arguments: [
                 "register_id": .string(register.id.uuidString),
-                "putboard_id": .string(destination.id.uuidString),
+                "register_bin_id": .string(destination.id.uuidString),
             ]
         )
         let movedSummary = try #require(movedResult.objectValue)
         #expect(movedSummary["id"]?.stringValue == register.id.uuidString)
         #expect(movedSummary["kind"]?.stringValue == "text")
         #expect(movedSummary["text_preview"]?.stringValue == "Movable")
-        let movedBoard = try #require(movedSummary["putboard"]?.objectValue)
+        let movedBoard = try #require(movedSummary["registerBin"]?.objectValue)
         #expect(movedBoard["id"]?.stringValue == destination.id.uuidString)
         #expect(movedBoard["name"]?.stringValue == "Destination")
         #expect(movedBoard["register_count"]?.intValue == 1)
         #expect(refreshCount == 1)
         let stored = try #require(try store.register(id: register.id))
-        #expect(stored.putboardID == destination.id)
+        #expect(stored.registerBinID == destination.id)
         #expect(stored.captureTime == capture)
         #expect(stored.entryTime == moveTime)
-        #expect(try store.registerCount(onPutboard: source.id) == 0)
+        #expect(try store.registerCount(onRegisterBin: source.id) == 0)
 
         let idempotent = try await service.callTool(
             name: "move_register",
             arguments: [
                 "register_id": .string(register.id.uuidString),
-                "putboard_id": .string(destination.id.uuidString),
+                "register_bin_id": .string(destination.id.uuidString),
             ]
         )
-        #expect(idempotent.objectValue?["putboard"]?.objectValue?["id"]?.stringValue == destination.id.uuidString)
+        #expect(idempotent.objectValue?["registerBin"]?.objectValue?["id"]?.stringValue == destination.id.uuidString)
         #expect(refreshCount == 2)
         let afterIdempotent = try #require(try store.register(id: register.id))
-        #expect(afterIdempotent.putboardID == destination.id)
+        #expect(afterIdempotent.registerBinID == destination.id)
         #expect(afterIdempotent.entryTime == moveTime)
         #expect(afterIdempotent.captureTime == capture)
 
         await #expect(throws: MCPToolServiceError.invalidParams("register_id is required")) {
             try await service.callTool(
                 name: "move_register",
-                arguments: ["putboard_id": .string(destination.id.uuidString)]
+                arguments: ["register_bin_id": .string(destination.id.uuidString)]
             )
         }
-        await #expect(throws: MCPToolServiceError.invalidParams("putboard_id is required")) {
+        await #expect(throws: MCPToolServiceError.invalidParams("register_bin_id is required")) {
             try await service.callTool(
                 name: "move_register",
                 arguments: ["register_id": .string(register.id.uuidString)]
@@ -474,7 +474,7 @@ struct MCPToolContractTests {
                 name: "move_register",
                 arguments: [
                     "register_id": .string("bad"),
-                    "putboard_id": .string(destination.id.uuidString),
+                    "register_bin_id": .string(destination.id.uuidString),
                 ]
             )
         }
@@ -483,16 +483,16 @@ struct MCPToolContractTests {
                 name: "move_register",
                 arguments: [
                     "register_id": .string(UUID().uuidString),
-                    "putboard_id": .string(destination.id.uuidString),
+                    "register_bin_id": .string(destination.id.uuidString),
                 ]
             )
         }
-        await #expect(throws: MCPToolServiceError.toolError("Putboard not found")) {
+        await #expect(throws: MCPToolServiceError.toolError("Bin not found")) {
             try await service.callTool(
                 name: "move_register",
                 arguments: [
                     "register_id": .string(register.id.uuidString),
-                    "putboard_id": .string(UUID().uuidString),
+                    "register_bin_id": .string(UUID().uuidString),
                 ]
             )
         }
@@ -503,11 +503,11 @@ struct MCPToolContractTests {
                 name: "move_register",
                 arguments: [
                     "register_id": .string(register.id.uuidString),
-                    "putboard_id": .string(source.id.uuidString),
+                    "register_bin_id": .string(source.id.uuidString),
                 ]
             )
         }
         #expect(refreshCount == 2)
-        #expect(try store.register(id: register.id)?.putboardID == destination.id)
+        #expect(try store.register(id: register.id)?.registerBinID == destination.id)
     }
 }

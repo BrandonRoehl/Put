@@ -15,12 +15,12 @@ extension OverlayStore {
         at date: Date = Date()
     ) throws {
         guard let store, !ids.isEmpty else { return }
-        guard isPutboardAccessible(destinationID) else {
-            showNotice("Unlock the Putboard to move Registers.")
-            throw PutboardAccessError.inaccessiblePutboard(destinationID)
+        guard isRegisterBinAccessible(destinationID) else {
+            showNotice("Unlock the Bin to move Registers.")
+            throw RegisterBinAccessError.inaccessibleRegisterBin(destinationID)
         }
         let moved = try store.moveRegisters(
-            ids: ids, toPutboard: destinationID, at: date, accessible: accessiblePutboardIDs
+            ids: ids, toRegisterBin: destinationID, at: date, accessible: accessibleRegisterBinIDs
         )
         finishMutation(Set(moved))
     }
@@ -35,7 +35,7 @@ extension OverlayStore {
         try moveRegisters(ids: ids, to: destinationID, at: date)
     }
 
-    /// Moves a committed Register to the front of its current Putboard.
+    /// Moves a committed Register to the front of its current RegisterBin.
     func recordCommit(registerID: UUID, at date: Date = Date()) {
         guard let store else { return }
         _ = try? store.refreshEntryTime(id: registerID, at: date)
@@ -49,7 +49,7 @@ extension OverlayStore {
     /// Deletes every existing Register for `ids` in one atomic store operation.
     func deleteRegisters(ids: [UUID], at date: Date = Date()) throws {
         guard let store, !ids.isEmpty else { return }
-        finishMutation(try store.deleteRegisters(ids: ids, accessible: accessiblePutboardIDs))
+        finishMutation(try store.deleteRegisters(ids: ids, accessible: accessibleRegisterBinIDs))
     }
 
     private func finishMutation(_ changed: Set<UUID>) {
@@ -72,13 +72,13 @@ extension OverlayStore {
         try deleteSelectedRegisters()
     }
 
-    /// Handles a Register or Putboard-tab drop onto a tab through the same
+    /// Handles a Register or RegisterBin-tab drop onto a tab through the same
     /// access rules as programmatic moves. Inaccessible Register targets show a
     /// notice and reject without mutating; tab reorder remains allowed.
     @discardableResult
     func handleDrop(_ items: [PutDragPayload], onto boardID: UUID) -> Bool {
         guard let payload = items.first,
-            let board = putboards.first(where: { $0.id == boardID })
+            let board = registerBins.first(where: { $0.id == boardID })
         else {
             return false
         }
@@ -87,16 +87,16 @@ extension OverlayStore {
             return dropRegisters([registerID], onto: board)
         case .registers(let registerIDs):
             return dropRegisters(registerIDs, onto: board)
-        case .putboardTab(let draggedID):
+        case .registerBinTab(let draggedID):
             guard board.isCustom else { return false }
-            movePutboardTab(id: draggedID, to: boardID)
+            moveRegisterBinTab(id: draggedID, to: boardID)
             return true
         }
     }
 
-    private func dropRegisters(_ ids: [UUID], onto board: PutboardSnapshot) -> Bool {
+    private func dropRegisters(_ ids: [UUID], onto board: RegisterBinSnapshot) -> Bool {
         guard !ids.isEmpty else { return false }
-        guard isPutboardAccessible(board.id) else {
+        guard isRegisterBinAccessible(board.id) else {
             showNotice("Unlock “\(board.name)” to move Registers.")
             return false
         }
@@ -107,7 +107,7 @@ extension OverlayStore {
                 try moveRegisters(ids: ids, to: board.id)
             }
             return true
-        } catch let error as PutboardAccessError {
+        } catch let error as RegisterBinAccessError {
             showNotice(error.message)
             return false
         } catch {

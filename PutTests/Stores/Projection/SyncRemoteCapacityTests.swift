@@ -19,14 +19,14 @@ struct SyncRemoteCapacityTests {
             text: "custom \(index)",
             at: base.addingTimeInterval(Double(index))
         )
-        register.putboardID = boardID
+        register.registerBinID = boardID
         return register
     }
 
     @Test func individualRemoteCapacityPreservesTimestampAndEvictsAtomically() throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
-        let custom = try store.createPutboard(name: "Keep", color: .green, at: base)
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
+        let custom = try store.createRegisterBin(name: "Keep", color: .green, at: base)
         try SyncRemoteFixtures.seedHistory(store, count: 105)
         for index in 0..<3 {
             try store.saveRegister(customRegister(index, on: custom.id))
@@ -48,7 +48,7 @@ struct SyncRemoteCapacityTests {
         #expect(history.count == 100)
         #expect(history.first?.text == "history 104")
         #expect(history.last?.text == "history 5")
-        #expect(try store.registers(onPutboard: custom.id).count == 3)
+        #expect(try store.registers(onRegisterBin: custom.id).count == 3)
         #expect(
             try StorageFixtures.persistedSetting(
                 forKey: "launchAtLogin",
@@ -59,20 +59,20 @@ struct SyncRemoteCapacityTests {
 
     @Test func completeSnapshotAppliesCapacityAndEvictionWithBoardsAndRegisters() throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
-        let custom = try store.createPutboard(name: "Unlimited", color: .purple, at: base)
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
+        let custom = try store.createRegisterBin(name: "Unlimited", color: .purple, at: base)
         try SyncRemoteFixtures.seedHistory(store, count: 105)
         for index in 0..<10 {
             try store.saveRegister(customRegister(index, on: custom.id))
         }
-        let newBoard = SyncRemoteFixtures.board(name: "Remote Putboard")
+        let newBoard = SyncRemoteFixtures.board(name: "Remote Bin")
         let newRegister = SyncRemoteFixtures.register(
             owner: newBoard.id,
             text: "remote owned",
             at: base.addingTimeInterval(200)
         )
         let snapshot = ProjectionSnapshot(
-            putboards: [newBoard],
+            registerBins: [newBoard],
             registers: [newRegister],
             historyCapacity: 100,
             historyCapacityUpdatedAt: base.addingTimeInterval(201)
@@ -80,24 +80,24 @@ struct SyncRemoteCapacityTests {
 
         try store.applyRemote(snapshot)
 
-        #expect(try store.putboard(id: newBoard.id) == newBoard)
-        #expect(try store.register(id: newRegister.id)?.putboardID == newBoard.id)
+        #expect(try store.registerBin(id: newBoard.id) == newBoard)
+        #expect(try store.register(id: newRegister.id)?.registerBinID == newBoard.id)
         #expect(try store.historyCapacity() == 100)
         #expect(try store.clipboardHistoryRegisters().count == 100)
         #expect(try store.register(id: newRegister.id) != nil)
-        #expect(try store.registers(onPutboard: custom.id).count == 10)
+        #expect(try store.registers(onRegisterBin: custom.id).count == 10)
     }
 
     @Test func remoteCapacityEvictionLeavesCustomBoardsUnlimited() throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
-        let custom = try store.createPutboard(name: "Unlimited", color: .purple, at: base)
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
+        let custom = try store.createRegisterBin(name: "Unlimited", color: .purple, at: base)
         let localOnlyID = UUID()
         let oldest = base.addingTimeInterval(-1)
         try store.saveRegister(
             RegisterSnapshot(
                 id: localOnlyID,
-                putboardID: PutboardIdentifiers.clipboardHistory,
+                registerBinID: RegisterBinIdentifiers.clipboardHistory,
                 kind: .image,
                 localPayload: Data([1, 2, 3]),
                 isSyncEligible: false,
@@ -111,7 +111,7 @@ struct SyncRemoteCapacityTests {
             try store.saveRegister(customRegister(index, on: custom.id))
         }
         let snapshot = ProjectionSnapshot(
-            putboards: [],
+            registerBins: [],
             registers: [],
             historyCapacity: 100,
             historyCapacityUpdatedAt: base.addingTimeInterval(200)
@@ -121,7 +121,7 @@ struct SyncRemoteCapacityTests {
 
         #expect(try store.register(id: localOnlyID) == nil)
         #expect(try store.clipboardHistoryRegisters().count == 100)
-        #expect(try store.registers(onPutboard: custom.id).count == 10)
+        #expect(try store.registers(onRegisterBin: custom.id).count == 10)
         #expect(
             try store.projectionSnapshot().registers.allSatisfy { $0.id != localOnlyID }
         )

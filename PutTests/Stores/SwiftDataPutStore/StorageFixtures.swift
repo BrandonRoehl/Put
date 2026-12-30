@@ -26,10 +26,10 @@ enum StorageFixtures {
             .sorted { StorageSnapshotSorting.registers($0, $1) }
     }
 
-    static func persistedPutboards(of store: SwiftDataPutStore) throws -> [PutboardSnapshot] {
+    static func persistedRegisterBins(of store: SwiftDataPutStore) throws -> [RegisterBinSnapshot] {
         try ModelContext(store.container)
-            .fetch(FetchDescriptor<Putboard>())
-            .map { PutboardSnapshot(model: $0) }
+            .fetch(FetchDescriptor<RegisterBin>())
+            .map { RegisterBinSnapshot(model: $0) }
             .sorted { StorageSnapshotSorting.boards($0, $1) }
     }
 
@@ -45,12 +45,12 @@ enum StorageFixtures {
     }
 
     static func seed(_ store: some PutStore) throws {
-        try store.savePutboard(.clipboardHistory(updatedAt: timestamp))
-        try store.savePutboard(
-            PutboardSnapshot(
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: timestamp))
+        try store.saveRegisterBin(
+            RegisterBinSnapshot(
                 id: customBoardID,
                 name: "Work",
-                colorName: PutboardPalette.blue.rawValue,
+                colorName: RegisterBinPalette.blue.rawValue,
                 orderIndex: 1,
                 updatedAt: timestamp
             )
@@ -58,7 +58,7 @@ enum StorageFixtures {
         try store.saveRegister(
             RegisterSnapshot(
                 id: historyRegisterID,
-                putboardID: PutboardIdentifiers.clipboardHistory,
+                registerBinID: RegisterBinIdentifiers.clipboardHistory,
                 kind: .text,
                 text: "Clipboard History text",
                 isSyncEligible: true,
@@ -70,7 +70,7 @@ enum StorageFixtures {
         try store.saveRegister(
             RegisterSnapshot(
                 id: customRegisterID,
-                putboardID: customBoardID,
+                registerBinID: customBoardID,
                 kind: .link,
                 text: "https://example.com",
                 isSyncEligible: true,
@@ -82,7 +82,7 @@ enum StorageFixtures {
         try store.saveRegister(
             RegisterSnapshot(
                 id: localOnlyRegisterID,
-                putboardID: PutboardIdentifiers.clipboardHistory,
+                registerBinID: RegisterBinIdentifiers.clipboardHistory,
                 kind: .image,
                 localPayload: Data([0x89, 0x50, 0x4E, 0x47]),
                 isSyncEligible: false,

@@ -1,7 +1,7 @@
 import Foundation
 
 enum ProjectionSyncError: Error, Equatable {
-    case duplicatePutboardIdentity(UUID)
+    case duplicateRegisterBinIdentity(UUID)
     case duplicateRegisterIdentity(UUID)
 }
 
@@ -17,8 +17,8 @@ nonisolated struct ProjectionHistoryCapacityUpdate: Equatable, Sendable {
 
 /// Pure merge plan over Sendable snapshots, applied by the owning MainActor store.
 nonisolated struct ProjectionReconciliationPlan: Equatable, Sendable {
-    var putboardsToApply: [PutboardSnapshot] = []
-    var putboardIDsToDelete: [UUID] = []
+    var registerBinsToApply: [RegisterBinSnapshot] = []
+    var registerBinIDsToDelete: [UUID] = []
     var registersToApply: [ProjectedRegisterSnapshot] = []
     var registerIDsToDelete: [UUID] = []
     var historyCapacityUpdate: ProjectionHistoryCapacityUpdate?
@@ -78,11 +78,11 @@ struct SyncProjectionReconciler {
 private extension SyncProjectionReconciler {
     func apply(_ plan: ProjectionReconciliationPlan) throws {
         try Task.checkCancellation()
-        guard !plan.putboardsToApply.isEmpty else {
+        guard !plan.registerBinsToApply.isEmpty else {
             return try applyRemainingPlanPhases(plan)
         }
-        for board in plan.putboardsToApply {
-            try store.applyRemotePutboard(board)
+        for board in plan.registerBinsToApply {
+            try store.applyRemoteRegisterBin(board)
         }
         try Task.checkCancellation()
         try applyRemainingPlanPhases(plan)
@@ -90,8 +90,8 @@ private extension SyncProjectionReconciler {
 
     private func applyRemainingPlanPhases(_ plan: ProjectionReconciliationPlan) throws {
         try Task.checkCancellation()
-        for id in plan.putboardIDsToDelete {
-            try store.deleteCustomPutboard(id: id, at: Date())
+        for id in plan.registerBinIDsToDelete {
+            try store.deleteCustomRegisterBin(id: id, at: Date())
         }
         try Task.checkCancellation()
         for register in plan.registersToApply {
@@ -130,14 +130,14 @@ nonisolated enum ProjectionReconciliationPlanner {
             duplicateError: ProjectionSyncError.duplicateRegisterIdentity
         )
         let localBoardsByID = try indexed(
-            local.putboards,
+            local.registerBins,
             by: \.id,
-            duplicateError: ProjectionSyncError.duplicatePutboardIdentity
+            duplicateError: ProjectionSyncError.duplicateRegisterBinIdentity
         )
         let remoteBoardsByID = try indexed(
-            remote.putboards,
+            remote.registerBins,
             by: \.id,
-            duplicateError: ProjectionSyncError.duplicatePutboardIdentity
+            duplicateError: ProjectionSyncError.duplicateRegisterBinIdentity
         )
         let baselineRegistersByID = try indexed(
             baseline.registers,
@@ -145,11 +145,11 @@ nonisolated enum ProjectionReconciliationPlanner {
             duplicateError: ProjectionSyncError.duplicateRegisterIdentity
         )
         let baselineBoardsByID = try indexed(
-            baseline.putboards,
+            baseline.registerBins,
             by: \.id,
-            duplicateError: ProjectionSyncError.duplicatePutboardIdentity
+            duplicateError: ProjectionSyncError.duplicateRegisterBinIdentity
         )
-        let hasRemoteBoards = !remote.putboards.isEmpty
+        let hasRemoteBoards = !remote.registerBins.isEmpty
         try Task.checkCancellation()
 
         var plan = ProjectionReconciliationPlan()
@@ -233,12 +233,12 @@ nonisolated enum ProjectionReconciliationPlanner {
         local: ProjectionSnapshot,
         remote: ProjectionSnapshot,
         baseline: [UUID: ProjectionSyncBaseline.Entry],
-        localByID: [UUID: PutboardSnapshot],
-        remoteByID: [UUID: PutboardSnapshot],
+        localByID: [UUID: RegisterBinSnapshot],
+        remoteByID: [UUID: RegisterBinSnapshot],
         deletesMissing: Bool,
         into plan: inout ProjectionReconciliationPlan
     ) throws {
-        for remoteBoard in remote.putboards {
+        for remoteBoard in remote.registerBins {
             try Task.checkCancellation()
             if let localBoard = localByID[remoteBoard.id] {
                 let entry = baseline[remoteBoard.id]
@@ -247,16 +247,16 @@ nonisolated enum ProjectionReconciliationPlanner {
                     remoteDate: remoteBoard.updatedAt,
                     baseline: entry
                 ) {
-                    plan.putboardsToApply.append(remoteBoard)
+                    plan.registerBinsToApply.append(remoteBoard)
                 }
             } else if baseline[remoteBoard.id] == nil {
-                plan.putboardsToApply.append(remoteBoard)
+                plan.registerBinsToApply.append(remoteBoard)
             }
         }
         guard deletesMissing else { return }
-        for localBoard in local.putboards
+        for localBoard in local.registerBins
         where !localBoard.isClipboardHistory
-            && localBoard.id != PutboardIdentifiers.clipboardHistory
+            && localBoard.id != RegisterBinIdentifiers.clipboardHistory
         {
             try Task.checkCancellation()
             guard remoteByID[localBoard.id] == nil,
@@ -265,7 +265,7 @@ nonisolated enum ProjectionReconciliationPlanner {
                 continue
             }
             if !isLocalChange(localBoard.updatedAt, baseline: entry) {
-                plan.putboardIDsToDelete.append(localBoard.id)
+                plan.registerBinIDsToDelete.append(localBoard.id)
             }
         }
     }

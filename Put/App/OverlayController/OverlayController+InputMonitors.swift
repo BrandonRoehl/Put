@@ -58,7 +58,7 @@ extension OverlayController {
 
     func handleLocalKeyDown(_ event: NSEvent) -> NSEvent? {
         store.updateModifierFlags(event.modifierFlags)
-        if store.isEditingPutboardName {
+        if store.isEditingRegisterBinName {
             if event.keyCode == 53 {
                 store.cancelRename()
                 return nil

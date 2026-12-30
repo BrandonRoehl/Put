@@ -1,8 +1,8 @@
 import Foundation
 
-enum PutboardSettingKeys {
-    static let lastViewedPutboardID = "lastViewedPutboardID"
-    static let lockedPutboardIDs = "lockedPutboardIDs"
+enum RegisterBinSettingKeys {
+    static let lastViewedRegisterBinID = "lastViewedRegisterBinID"
+    static let lockedRegisterBinIDs = "lockedRegisterBinIDs"
 }
 
 enum GeneralSettingKeys {

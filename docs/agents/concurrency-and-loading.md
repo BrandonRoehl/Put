@@ -63,13 +63,13 @@ The completion bar is exhaustive: every changed asynchronous operation has expli
 - Give one implementation ownership of visible/prepared ranges, in-flight IDs, coalescing, cancellation, and eviction.
 - Use cached full snapshots for loaded actions and snapshot-only reads for offscreen actions. Recheck referenced-file health for every action.
 - Query only the newest History Register for consecutive duplicate coalescing and only owned overflow rows for capacity eviction.
-- Make derived-data migration bounded and resumable. Preserve exact Putboard order and case/diacritic Search behavior.
+- Make derived-data migration bounded and resumable. Preserve exact Register Bin order and case/diacritic Search behavior.
 
 **Don't:**
 
 - Materialize every Register or every document's complete searchable text for a viewport, duplicate comparison, eviction, or keystroke.
 - Build image thumbnails, rich-text card presentation, or Source app appearance for an action that needs only a snapshot.
-- Prefetch the whole Putboard or retain full presentation for all summary identities.
+- Prefetch the whole Register Bin or retain full presentation for all summary identities.
 - Replace every stack with a lazy stack; a natural-width `GeometryReader` can force all children to exist.
 - Truncate stored or restored pasteboard representations to make a card cheaper.
 

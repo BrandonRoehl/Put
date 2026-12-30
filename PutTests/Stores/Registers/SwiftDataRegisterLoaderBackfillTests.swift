@@ -6,11 +6,11 @@ import Testing
 
 struct SwiftDataRegisterLoaderBackfillTests {
     private let base = CaptureTestSupport.baseTime
-    private let historyID = PutboardIdentifiers.clipboardHistory
+    private let historyID = RegisterBinIdentifiers.clipboardHistory
 
     private func makeStore() throws -> SwiftDataPutStore {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         return store
     }
 
@@ -68,7 +68,7 @@ struct SwiftDataRegisterLoaderBackfillTests {
         )
 
         let summaryTask = Task {
-            try await loader.summaries(onPutboard: historyID, matching: "")
+            try await loader.summaries(onRegisterBin: historyID, matching: "")
         }
         await gate.waitUntilEntered()
         // If unsearched summaries awaited migration, cancelling while the gate is
@@ -91,7 +91,7 @@ struct SwiftDataRegisterLoaderBackfillTests {
 
         await gate.release()
         let completed = try await loader.summaries(
-            onPutboard: historyID,
+            onRegisterBin: historyID,
             matching: "legacy row 4"
         )
         #expect(completed.visible.map(\.id) == [ids[4]])
@@ -118,7 +118,7 @@ struct SwiftDataRegisterLoaderBackfillTests {
         )
 
         let result = try await loader.summaries(
-            onPutboard: historyID,
+            onRegisterBin: historyID,
             matching: "legacy row 3"
         )
 
@@ -157,8 +157,8 @@ struct SwiftDataRegisterLoaderBackfillTests {
 
         let completedBatchCount = batches.batches.count
         let completedFetchCount = batchFetches.count
-        _ = try await loader.summaries(onPutboard: historyID, matching: "")
-        _ = try await loader.summaries(onPutboard: historyID, matching: "legacy row 3")
+        _ = try await loader.summaries(onRegisterBin: historyID, matching: "")
+        _ = try await loader.summaries(onRegisterBin: historyID, matching: "legacy row 3")
         #expect(batches.batches.count == completedBatchCount)
         #expect(fetches.observations(for: .backfillBatch).count == completedFetchCount)
 
@@ -169,7 +169,7 @@ struct SwiftDataRegisterLoaderBackfillTests {
             fetchObserver: { secondFetches.record($0) }
         )
         let secondResult = try await secondLoader.summaries(
-            onPutboard: historyID,
+            onRegisterBin: historyID,
             matching: "legacy row 3"
         )
         #expect(secondResult.visible.map(\.id) == [ids[3]])
@@ -180,7 +180,7 @@ struct SwiftDataRegisterLoaderBackfillTests {
         async throws
     {
         let store = try makeStore()
-        let otherBoard = try store.createPutboard(name: "Other", color: .blue, at: base)
+        let otherBoard = try store.createRegisterBin(name: "Other", color: .blue, at: base)
         let legacyIDs = try seedLegacyHistory(in: store, count: 5) { index in
             index == 0 ? "Café Legacy First" : "Cafe Legacy \(index)"
         }
@@ -188,7 +188,7 @@ struct SwiftDataRegisterLoaderBackfillTests {
         try SearchBackfillFixtures.insertLegacy(
             into: store,
             id: otherID,
-            putboardID: otherBoard.id,
+            registerBinID: otherBoard.id,
             text: "Other Board Café Legacy",
             entryTime: base.addingTimeInterval(20),
             searchableText: nil
@@ -198,7 +198,7 @@ struct SwiftDataRegisterLoaderBackfillTests {
         try store.saveRegister(
             RegisterSnapshot(
                 id: currentID,
-                putboardID: historyID,
+                registerBinID: historyID,
                 kind: .text,
                 text: "CAFÉ Current",
                 sourceAppName: "Notes",
@@ -220,7 +220,7 @@ struct SwiftDataRegisterLoaderBackfillTests {
             }
         )
         let searchTask = Task {
-            try await loader.summaries(onPutboard: historyID, matching: "cafe")
+            try await loader.summaries(onRegisterBin: historyID, matching: "cafe")
         }
         await gate.waitUntilEntered()
         await gate.release()
@@ -253,7 +253,7 @@ struct SwiftDataRegisterLoaderBackfillTests {
         )
 
         let searchTask = Task {
-            try await loader.summaries(onPutboard: historyID, matching: "legacy")
+            try await loader.summaries(onRegisterBin: historyID, matching: "legacy")
         }
         await gate.waitUntilEntered()
         searchTask.cancel()
@@ -272,7 +272,7 @@ struct SwiftDataRegisterLoaderBackfillTests {
         let savedBefore = try SearchBackfillFixtures.searchableTextByID(of: store)
 
         let resumed = try await loader.summaries(
-            onPutboard: historyID,
+            onRegisterBin: historyID,
             matching: "legacy"
         )
         #expect(resumed.visible.map(\.id) == Array(ids.reversed()))
@@ -303,7 +303,7 @@ struct SwiftDataRegisterLoaderBackfillTests {
 
         var caught: Error?
         do {
-            _ = try await loader.summaries(onPutboard: historyID, matching: "legacy")
+            _ = try await loader.summaries(onRegisterBin: historyID, matching: "legacy")
         } catch {
             caught = error
         }
@@ -316,7 +316,7 @@ struct SwiftDataRegisterLoaderBackfillTests {
         let savedBefore = try SearchBackfillFixtures.searchableTextByID(of: store)
 
         let resumed = try await loader.summaries(
-            onPutboard: historyID,
+            onRegisterBin: historyID,
             matching: "legacy"
         )
         #expect(resumed.visible.map(\.id) == Array(ids.reversed()))
@@ -340,10 +340,10 @@ struct SwiftDataRegisterLoaderBackfillTests {
             fetchObserver: { fetches.record($0) }
         )
 
-        let unsearched = try await loader.summaries(onPutboard: historyID, matching: "")
+        let unsearched = try await loader.summaries(onRegisterBin: historyID, matching: "")
         #expect(unsearched.active.isEmpty)
         #expect(unsearched.visible.isEmpty)
-        let searched = try await loader.summaries(onPutboard: historyID, matching: "missing")
+        let searched = try await loader.summaries(onRegisterBin: historyID, matching: "missing")
         #expect(searched.active.isEmpty)
         #expect(searched.visible.isEmpty)
         #expect(batches.batches.isEmpty)
@@ -354,8 +354,8 @@ struct SwiftDataRegisterLoaderBackfillTests {
         #expect(try SearchBackfillFixtures.hasCompletionMarker(in: store))
 
         let completedFetchCount = fetches.observations(for: .backfillBatch).count
-        _ = try await loader.summaries(onPutboard: historyID, matching: "")
-        _ = try await loader.summaries(onPutboard: historyID, matching: "missing")
+        _ = try await loader.summaries(onRegisterBin: historyID, matching: "")
+        _ = try await loader.summaries(onRegisterBin: historyID, matching: "missing")
         #expect(fetches.observations(for: .backfillBatch).count == completedFetchCount)
 
         let reopenedFetches = RegisterFetchRecorder()
@@ -364,7 +364,7 @@ struct SwiftDataRegisterLoaderBackfillTests {
             fetchObserver: { reopenedFetches.record($0) }
         )
         let reopenedResult = try await reopened.summaries(
-            onPutboard: historyID,
+            onRegisterBin: historyID,
             matching: "missing"
         )
         #expect(reopenedResult.active.isEmpty)
@@ -387,7 +387,7 @@ struct SwiftDataRegisterLoaderBackfillTests {
             fetchObserver: { fetches.record($0) }
         )
 
-        let unsearched = try await loader.summaries(onPutboard: historyID, matching: "")
+        let unsearched = try await loader.summaries(onRegisterBin: historyID, matching: "")
         #expect(unsearched.active.map(\.id) == Array(ids.reversed()))
         let unsearchedFetch = try #require(
             summaryObservation(fetches.observations, query: "")
@@ -396,7 +396,7 @@ struct SwiftDataRegisterLoaderBackfillTests {
         #expect(unsearchedFetch.properties?.contains("snapshotPayload") == false)
 
         let result = try await loader.summaries(
-            onPutboard: historyID,
+            onRegisterBin: historyID,
             matching: "legacy row 204"
         )
         #expect(result.visible.map(\.id) == [ids[204]])
@@ -446,7 +446,7 @@ struct SwiftDataRegisterLoaderBackfillTests {
         )
         let register = RegisterSnapshot(
             id: UUID(),
-            putboardID: historyID,
+            registerBinID: historyID,
             kind: .files,
             text: "Register Body",
             sourceAppName: "Notes",
@@ -470,7 +470,7 @@ struct SwiftDataRegisterLoaderBackfillTests {
 
         let valid = RegisterSnapshot(
             id: UUID(),
-            putboardID: historyID,
+            registerBinID: historyID,
             kind: .files,
             text: "Register Body",
             sourceAppName: "Notes",
@@ -507,7 +507,7 @@ struct SwiftDataRegisterLoaderBackfillTests {
         store.context.insert(
             Register(
                 id: id,
-                putboardID: historyID,
+                registerBinID: historyID,
                 kindRawValue: RegisterKind.files.rawValue,
                 text: "Preserved Body",
                 sourceAppBundleID: "com.example.App",
@@ -529,7 +529,7 @@ struct SwiftDataRegisterLoaderBackfillTests {
         )
 
         let result = try await loader.summaries(
-            onPutboard: historyID,
+            onRegisterBin: historyID,
             matching: "preserved file"
         )
         #expect(result.visible.map(\.id) == [id])
@@ -568,14 +568,14 @@ struct SwiftDataRegisterLoaderBackfillTests {
         )
 
         let result = try await loader.summaries(
-            onPutboard: historyID,
+            onRegisterBin: historyID,
             matching: "legacy eligible"
         )
 
         #expect(result.visible.map(\.id) == [legacyID])
         #expect(try SearchBackfillFixtures.hasCompletionMarker(in: store))
         let after = try SwiftDataPutStore(container: store.container).projectionSnapshot()
-        #expect(after.putboards == before.putboards)
+        #expect(after.registerBins == before.registerBins)
         #expect(after.registers == before.registers)
         #expect(after.historyCapacity == before.historyCapacity)
         #expect(after.historyCapacityUpdatedAt == before.historyCapacityUpdatedAt)

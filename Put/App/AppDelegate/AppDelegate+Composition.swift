@@ -190,10 +190,10 @@ extension AppDelegate {
                 switch action {
                 case .activatePut:
                     overlayController?.toggle()
-                case .showNextPutboard:
-                    overlayController?.showNextPutboard()
-                case .showPreviousPutboard:
-                    overlayController?.showPreviousPutboard()
+                case .showNextRegisterBin:
+                    overlayController?.showNextRegisterBin()
+                case .showPreviousRegisterBin:
+                    overlayController?.showPreviousRegisterBin()
                 }
             },
             onQuickPasteModifierChange: { [weak overlayController] modifier in

@@ -5,7 +5,7 @@ import Foundation
 nonisolated struct SearchRegistersIntent: AppIntent {
     static let title: LocalizedStringResource = "Search Registers"
     static let description = IntentDescription(
-        "Searches accessible Registers by text, optionally filtered by Putboard or kind.",
+        "Searches accessible Registers by text, optionally filtered by Bin or kind.",
         categoryName: "Registers",
         searchKeywords: ["Put", "Register", "search", "clipboard"],
         resultValueName: "Registers"
@@ -13,10 +13,10 @@ nonisolated struct SearchRegistersIntent: AppIntent {
 
     static var parameterSummary: some ParameterSummary {
         When(
-            \.$putboard,
+            \.$registerBin,
             .hasAnyValue,
             {
-                Summary("Search \(\.$kind) in \(\.$putboard) for \(\.$query) up to \(\.$limit)")
+                Summary("Search \(\.$kind) in \(\.$registerBin) for \(\.$query) up to \(\.$limit)")
             },
             otherwise: {
                 Summary("Search all \(\.$kind) Registers for \(\.$query), limit \(\.$limit)")
@@ -27,8 +27,8 @@ nonisolated struct SearchRegistersIntent: AppIntent {
     @Parameter(title: "Query")
     var query: String
 
-    @Parameter(title: "Putboard")
-    var putboard: PutboardEntity?
+    @Parameter(title: "Bin")
+    var registerBin: RegisterBinEntity?
 
     @Parameter(title: "Kind", default: .any)
     var kind: RegisterKindOption
@@ -38,12 +38,12 @@ nonisolated struct SearchRegistersIntent: AppIntent {
 
     func perform() async throws -> some IntentResult & ReturnsValue<[RegisterEntity]> {
         let query = query
-        let putboard = putboard
+        let registerBin = registerBin
         let kind = kind
         let limit = limit
         let entities = try await Self.resolve(
             query: query,
-            putboard: putboard,
+            registerBin: registerBin,
             kind: kind,
             limit: limit,
             services: PutAppServices.shared
@@ -55,7 +55,7 @@ nonisolated struct SearchRegistersIntent: AppIntent {
     @MainActor
     static func resolve(
         query: String,
-        putboard: PutboardEntity?,
+        registerBin: RegisterBinEntity?,
         kind: RegisterKindOption,
         limit: Int = PutIntentService.defaultSearchLimit,
         services: PutAppServices
@@ -64,17 +64,17 @@ nonisolated struct SearchRegistersIntent: AppIntent {
         let registers = try await service.searchRegisters(
             query: query,
             kind: kind.registerKind,
-            putboardID: putboard?.id,
+            registerBinID: registerBin?.id,
             limit: limit
         )
         let boardsByID = Dictionary(
-            uniqueKeysWithValues: try service.accessiblePutboards().map { ($0.id, $0) }
+            uniqueKeysWithValues: try service.accessibleRegisterBins().map { ($0.id, $0) }
         )
         return registers.compactMap { register in
-            guard let ownerID = register.putboardID, let board = boardsByID[ownerID] else {
+            guard let ownerID = register.registerBinID, let board = boardsByID[ownerID] else {
                 return nil
             }
-            return RegisterEntity(register: register, putboard: board)
+            return RegisterEntity(register: register, registerBin: board)
         }
     }
 }

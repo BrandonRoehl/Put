@@ -2,8 +2,8 @@ import Foundation
 import SwiftData
 
 extension SwiftDataPutStore {
-    func fetchPutboard(id: UUID) throws -> Putboard? {
-        let descriptor = FetchDescriptor<Putboard>(predicate: #Predicate { $0.id == id })
+    func fetchRegisterBin(id: UUID) throws -> RegisterBin? {
+        let descriptor = FetchDescriptor<RegisterBin>(predicate: #Predicate { $0.id == id })
         return try context.fetch(descriptor).first
     }
 
@@ -33,7 +33,7 @@ extension SwiftDataPutStore {
         }
     }
 
-    func apply(_ board: PutboardSnapshot, to model: Putboard) {
+    func apply(_ board: RegisterBinSnapshot, to model: RegisterBin) {
         model.isClipboardHistory = board.isClipboardHistory
         model.name = board.name
         model.colorName = board.colorName
@@ -42,7 +42,7 @@ extension SwiftDataPutStore {
     }
 
     func apply(_ register: RegisterSnapshot, to model: Register) {
-        model.putboardID = register.putboardID
+        model.registerBinID = register.registerBinID
         model.kindRawValue = register.kind.rawValue
         model.text = register.text
         model.sourceAppBundleID = register.sourceAppBundleID
@@ -74,8 +74,8 @@ extension SwiftDataPutStore {
         }
     }
 
-    func isHistoryBoard(_ model: Putboard) -> Bool {
-        model.isClipboardHistory || model.id == PutboardIdentifiers.clipboardHistory
+    func isHistoryBoard(_ model: RegisterBin) -> Bool {
+        model.isClipboardHistory || model.id == RegisterBinIdentifiers.clipboardHistory
     }
 
     func freshEntryBase(after latest: Date?, now: Date) -> Date {
@@ -90,13 +90,13 @@ extension SwiftDataPutStore {
         return max(now, previous.addingTimeInterval(entryStep))
     }
 
-    /// Latest entry time among other Registers on a Putboard, without loading the whole board.
-    func latestOtherEntryTime(onPutboard boardID: UUID?, excluding excludedIDs: [UUID]) throws
+    /// Latest entry time among other Registers on a RegisterBin, without loading the whole board.
+    func latestOtherEntryTime(onRegisterBin boardID: UUID?, excluding excludedIDs: [UUID]) throws
         -> Date?
     {
         var descriptor = FetchDescriptor<Register>(
             predicate: #Predicate { register in
-                register.putboardID == boardID && !excludedIDs.contains(register.id)
+                register.registerBinID == boardID && !excludedIDs.contains(register.id)
             },
             sortBy: [SortDescriptor(\.entryTime, order: .reverse)]
         )
@@ -104,7 +104,7 @@ extension SwiftDataPutStore {
         return try context.fetch(descriptor).first?.entryTime
     }
 
-    func boardModelOrder(_ lhs: Putboard, _ rhs: Putboard) -> Bool {
+    func boardModelOrder(_ lhs: RegisterBin, _ rhs: RegisterBin) -> Bool {
         if lhs.orderIndex != rhs.orderIndex { return lhs.orderIndex < rhs.orderIndex }
         return lhs.id.uuidString < rhs.id.uuidString
     }
@@ -116,16 +116,16 @@ extension SwiftDataPutStore {
         } else {
             limit = max(0, try historyCapacity())
         }
-        let historyID = PutboardIdentifiers.clipboardHistory
+        let historyID = RegisterBinIdentifiers.clipboardHistory
         var countDescriptor = FetchDescriptor<Register>(
-            predicate: #Predicate { register in register.putboardID == historyID }
+            predicate: #Predicate { register in register.registerBinID == historyID }
         )
         countDescriptor.includePendingChanges = true
         let historyCount = try context.fetchCount(countDescriptor)
         guard historyCount > limit else { return [] }
 
         var descriptor = FetchDescriptor<Register>(
-            predicate: #Predicate { register in register.putboardID == historyID },
+            predicate: #Predicate { register in register.registerBinID == historyID },
             sortBy: [
                 SortDescriptor(\.entryTime, order: .forward),
                 SortDescriptor(\.id, order: .reverse),

@@ -18,7 +18,7 @@ struct ShortcutValidationTests {
         #expect(model.rows.map(\.action) == HotKeyAction.allCases)
         #expect(
             model.rows.map(\.title) == [
-                "Activate Put", "Show next Putboard", "Show previous Putboard",
+                "Activate Put", "Show next Bin", "Show previous Bin",
             ]
         )
         #expect(model.rows.map(\.value) == ["⇧⌘V", "⌘]", "⌘["])
@@ -36,8 +36,8 @@ struct ShortcutValidationTests {
         #expect(
             registrar.activeBindings == [
                 GlobalHotKeyID.activatePut: .activatePutDefault,
-                GlobalHotKeyID.showNextPutboard: .showNextPutboardDefault,
-                GlobalHotKeyID.showPreviousPutboard: .showPreviousPutboardDefault,
+                GlobalHotKeyID.showNextRegisterBin: .showNextRegisterBinDefault,
+                GlobalHotKeyID.showPreviousRegisterBin: .showPreviousRegisterBinDefault,
             ]
         )
         #expect(
@@ -57,7 +57,7 @@ struct ShortcutValidationTests {
         #expect(state.finish() == .activatePut)
         #expect(!state.isRecording)
 
-        state.begin(for: .showPreviousPutboard)
+        state.begin(for: .showPreviousRegisterBin)
         state.cancel()
         #expect(state.recordingAction == nil)
         #expect(state.finish() == nil)
@@ -97,14 +97,14 @@ struct ShortcutValidationTests {
 
         let bindings: [HotKeyAction: HotKeyBinding] = [
             .activatePut: .activatePutDefault,
-            .showNextPutboard: .showNextPutboardDefault,
+            .showNextRegisterBin: .showNextRegisterBinDefault,
         ]
         #expect(
             ShortcutValidation.duplicate(
-                of: .showNextPutboardDefault,
+                of: .showNextRegisterBinDefault,
                 for: .activatePut,
                 in: bindings
-            ) == .showNextPutboard
+            ) == .showNextRegisterBin
         )
         #expect(
             ShortcutValidation.duplicate(

@@ -348,7 +348,7 @@ struct SyncRefreshConcurrencyTests {
         ])
         let register = RegisterSnapshot(
             id: UUID(),
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: .text,
             text: "synced",
             snapshotPayload: try JSONEncoder().encode(snapshot),
@@ -358,7 +358,7 @@ struct SyncRefreshConcurrencyTests {
             updatedAt: base
         )
         let source = CanonicalProjectionSource(
-            putboards: [.clipboardHistory(updatedAt: base)],
+            registerBins: [.clipboardHistory(updatedAt: base)],
             registers: [register],
             historyCapacity: 100,
             historyCapacityUpdatedAt: base

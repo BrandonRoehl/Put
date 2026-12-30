@@ -5,7 +5,7 @@ import Foundation
 nonisolated struct GetLatestRegisterIntent: AppIntent {
     static let title: LocalizedStringResource = "Get Latest Register"
     static let description = IntentDescription(
-        "Returns the newest matching Register from Put, optionally filtered by kind or Putboard.",
+        "Returns the newest matching Register from Put, optionally filtered by kind or Bin.",
         categoryName: "Registers",
         searchKeywords: ["Put", "Register", "clipboard", "latest"],
         resultValueName: "Register"
@@ -13,10 +13,10 @@ nonisolated struct GetLatestRegisterIntent: AppIntent {
 
     static var parameterSummary: some ParameterSummary {
         When(
-            \.$putboard,
+            \.$registerBin,
             .hasAnyValue,
             {
-                Summary("Get latest \(\.$kind) Register from \(\.$putboard)")
+                Summary("Get latest \(\.$kind) Register from \(\.$registerBin)")
             },
             otherwise: {
                 Summary("Get latest \(\.$kind) Register")
@@ -27,15 +27,15 @@ nonisolated struct GetLatestRegisterIntent: AppIntent {
     @Parameter(title: "Kind", default: .any)
     var kind: RegisterKindOption
 
-    @Parameter(title: "Putboard")
-    var putboard: PutboardEntity?
+    @Parameter(title: "Bin")
+    var registerBin: RegisterBinEntity?
 
     func perform() async throws -> some IntentResult & ReturnsValue<RegisterEntity?> {
         let kind = kind
-        let putboard = putboard
+        let registerBin = registerBin
         let entity = try await Self.resolve(
             kind: kind,
-            putboard: putboard,
+            registerBin: registerBin,
             services: PutAppServices.shared
         )
         return .result(value: entity)
@@ -45,20 +45,20 @@ nonisolated struct GetLatestRegisterIntent: AppIntent {
     @MainActor
     static func resolve(
         kind: RegisterKindOption,
-        putboard: PutboardEntity?,
+        registerBin: RegisterBinEntity?,
         services: PutAppServices
     ) async throws -> RegisterEntity? {
         let service = try services.preparedIntentService()
         guard
             let register = try await service.latestRegister(
                 kind: kind.registerKind,
-                putboardID: putboard?.id
+                registerBinID: registerBin?.id
             )
         else {
             return nil
         }
-        guard let ownerID = register.putboardID else { return nil }
-        let board = try service.accessiblePutboard(id: ownerID)
-        return RegisterEntity(register: register, putboard: board)
+        guard let ownerID = register.registerBinID else { return nil }
+        let board = try service.accessibleRegisterBin(id: ownerID)
+        return RegisterEntity(register: register, registerBin: board)
     }
 }

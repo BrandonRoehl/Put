@@ -5,7 +5,7 @@ import Testing
 
 struct OverlaySearchTests {
     private let base = CaptureTestSupport.baseTime
-    private let historyID = PutboardIdentifiers.clipboardHistory
+    private let historyID = RegisterBinIdentifiers.clipboardHistory
 
     private func rep(_ type: String, _ data: Data) -> PasteboardRepresentationSnapshot {
         PasteboardRepresentationSnapshot(type: type, data: data)
@@ -32,7 +32,7 @@ struct OverlaySearchTests {
         let date = base.addingTimeInterval(time)
         return RegisterSnapshot(
             id: UUID(),
-            putboardID: boardID ?? historyID,
+            registerBinID: boardID ?? historyID,
             kind: .text,
             text: text,
             sourceAppName: sourceApp,
@@ -45,7 +45,7 @@ struct OverlaySearchTests {
 
     private func makeStore() throws -> SwiftDataPutStore {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         return store
     }
 
@@ -90,7 +90,7 @@ struct OverlaySearchTests {
         let rich = try save(
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: historyID,
+                registerBinID: historyID,
                 kind: .richText,
                 snapshotPayload: try JSONEncoder().encode(richSnapshot),
                 isSyncEligible: true,
@@ -108,7 +108,7 @@ struct OverlaySearchTests {
         let link = try save(
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: historyID,
+                registerBinID: historyID,
                 kind: .link,
                 snapshotPayload: try JSONEncoder().encode(linkSnapshot),
                 isSyncEligible: true,
@@ -135,7 +135,7 @@ struct OverlaySearchTests {
         let referenced = try save(
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: historyID,
+                registerBinID: historyID,
                 kind: .files,
                 localMetadataPayload: try JSONEncoder().encode(referencedMetadata),
                 isSyncEligible: false,
@@ -162,7 +162,7 @@ struct OverlaySearchTests {
         let copied = try save(
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: historyID,
+                registerBinID: historyID,
                 kind: .files,
                 localMetadataPayload: try JSONEncoder().encode(copiedMetadata),
                 isSyncEligible: false,
@@ -175,7 +175,7 @@ struct OverlaySearchTests {
         let snapshotNamedFile = try save(
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: historyID,
+                registerBinID: historyID,
                 kind: .files,
                 snapshotPayload: try JSONEncoder().encode(
                     PasteboardSnapshot(items: [
@@ -198,7 +198,7 @@ struct OverlaySearchTests {
         let image = try save(
             RegisterSnapshot(
                 id: UUID(),
-                putboardID: historyID,
+                registerBinID: historyID,
                 kind: .image,
                 snapshotPayload: try JSONEncoder().encode(
                     PasteboardSnapshot(items: [
@@ -235,9 +235,9 @@ struct OverlaySearchTests {
         #expect(overlay.emptyState == .noSearchResults)
     }
 
-    @Test func searchIsScopedToActivePutboardOrdersAndSelectsFirstVisible() async throws {
+    @Test func searchIsScopedToActiveRegisterBinOrdersAndSelectsFirstVisible() async throws {
         let store = try makeStore()
-        let board = try store.createPutboard(name: "Other", color: .blue, at: base)
+        let board = try store.createRegisterBin(name: "Other", color: .blue, at: base)
         let newest = try save(
             textRegister("Alpha One", time: 10),
             in: store
@@ -283,7 +283,7 @@ struct OverlaySearchTests {
         #expect(overlay.selectedRegister?.text == "Alpha One")
         #expect(overlay.scrollToStartToken > missingScrollToken)
         #expect(
-            try store.registers(onPutboard: historyID).map(\.id)
+            try store.registers(onRegisterBin: historyID).map(\.id)
                 == [newest.id, beta.id, oldest.id]
         )
         overlay.selectNext()
@@ -298,7 +298,7 @@ struct OverlaySearchTests {
         #expect(overlay.selectedRegisterID == newest.id)
         let resetSearchToken = overlay.searchResetToken
         let resetScrollToken = overlay.scrollToStartToken
-        await overlay.selectPutboardForTesting(id: board.id)
+        await overlay.selectRegisterBinForTesting(id: board.id)
         #expect(overlay.searchQuery.isEmpty)
         #expect(overlay.visibleRegisters.map(\.text) == ["Alpha Hidden"])
         #expect(overlay.selectedRegister?.text == "Alpha Hidden")
@@ -310,7 +310,7 @@ struct OverlaySearchTests {
         let store = try makeStore()
         _ = try save(textRegister("Alpha Two", time: 2), in: store)
         let beta = try save(textRegister("Beta", time: 1), in: store)
-        let emptyBoard = try store.createPutboard(name: "Empty", color: .gray, at: base)
+        let emptyBoard = try store.createRegisterBin(name: "Empty", color: .gray, at: base)
 
         let overlay = makeOverlay(store: store)
         await overlay.presentForTesting()
@@ -341,16 +341,16 @@ struct OverlaySearchTests {
         #expect(overlay.emptyState == nil)
 
         await overlay.presentForTesting()
-        await overlay.selectPutboardForTesting(id: emptyBoard.id)
-        #expect(overlay.emptyState == .customPutboard)
+        await overlay.selectRegisterBinForTesting(id: emptyBoard.id)
+        #expect(overlay.emptyState == .customRegisterBin)
         overlay.toggleSearch()
         await overlay.updateSearchForTesting("nothing")
         #expect(overlay.emptyState == .noSearchResults)
         await overlay.updateSearchForTesting("")
-        #expect(overlay.emptyState == .customPutboard)
+        #expect(overlay.emptyState == .customRegisterBin)
 
         let controller = makeController(store: overlay)
-        await overlay.selectPutboardForTesting(id: historyID)
+        await overlay.selectRegisterBinForTesting(id: historyID)
         overlay.selectNext()
         #expect(overlay.selectedRegister?.text == "Beta")
         overlay.toggleSearch()
@@ -370,7 +370,7 @@ struct OverlaySearchTests {
 
     @Test func deletingOrMovingWhileFilteredKeepsSelectionAndFallsBackToNeighbor() async throws {
         let store = try makeStore()
-        let custom = try store.createPutboard(name: "Custom", color: .purple, at: base)
+        let custom = try store.createRegisterBin(name: "Custom", color: .purple, at: base)
         let newest = try save(textRegister("Newest", time: 3), in: store)
         let middle = try save(textRegister("Middle", time: 2), in: store)
         let oldest = try save(textRegister("Oldest", time: 1), in: store)

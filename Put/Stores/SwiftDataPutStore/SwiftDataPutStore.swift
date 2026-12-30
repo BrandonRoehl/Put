@@ -49,30 +49,30 @@ final class SwiftDataPutStore: PutStore {
         return models
     }
 
-    // MARK: - Putboards
+    // MARK: - RegisterBins
 
-    func savePutboard(_ board: PutboardSnapshot) throws {
-        if let model = try fetchPutboard(id: board.id) {
+    func saveRegisterBin(_ board: RegisterBinSnapshot) throws {
+        if let model = try fetchRegisterBin(id: board.id) {
             apply(board, to: model)
         } else {
-            let model = Putboard(id: board.id)
+            let model = RegisterBin(id: board.id)
             apply(board, to: model)
             context.insert(model)
         }
         try context.save()
     }
 
-    func deletePutboard(id: UUID) throws {
-        try deleteCustomPutboard(id: id, at: Date())
+    func deleteRegisterBin(id: UUID) throws {
+        try deleteCustomRegisterBin(id: id, at: Date())
     }
 
-    func putboard(id: UUID) throws -> PutboardSnapshot? {
-        try fetchPutboard(id: id).map { PutboardSnapshot(model: $0) }
+    func registerBin(id: UUID) throws -> RegisterBinSnapshot? {
+        try fetchRegisterBin(id: id).map { RegisterBinSnapshot(model: $0) }
     }
 
-    func putboards() throws -> [PutboardSnapshot] {
-        try context.fetch(FetchDescriptor<Putboard>())
-            .map { PutboardSnapshot(model: $0) }
+    func registerBins() throws -> [RegisterBinSnapshot] {
+        try context.fetch(FetchDescriptor<RegisterBin>())
+            .map { RegisterBinSnapshot(model: $0) }
             .sorted { StorageSnapshotSorting.boards($0, $1) }
     }
 
@@ -92,8 +92,8 @@ final class SwiftDataPutStore: PutStore {
         let models = try fetchRegisters(descriptor)
         if let accessible {
             for model in models {
-                if let owner = model.putboardID, !accessible.contains(owner) {
-                    throw PutboardAccessError.inaccessiblePutboard(owner)
+                if let owner = model.registerBinID, !accessible.contains(owner) {
+                    throw RegisterBinAccessError.inaccessibleRegisterBin(owner)
                 }
             }
         }
@@ -127,9 +127,9 @@ final class SwiftDataPutStore: PutStore {
     }
 
     func newestClipboardHistoryRegister() throws -> RegisterSnapshot? {
-        let historyID = PutboardIdentifiers.clipboardHistory
+        let historyID = RegisterBinIdentifiers.clipboardHistory
         var descriptor = FetchDescriptor<Register>(
-            predicate: #Predicate { register in register.putboardID == historyID },
+            predicate: #Predicate { register in register.registerBinID == historyID },
             sortBy: [
                 SortDescriptor(\.entryTime, order: .reverse),
                 SortDescriptor(\.id, order: .forward),
@@ -183,7 +183,7 @@ final class SwiftDataPutStore: PutStore {
 
     func canonicalProjectionSource() throws -> CanonicalProjectionSource {
         CanonicalProjectionSource(
-            putboards: try putboards(),
+            registerBins: try registerBins(),
             registers: try registers(),
             historyCapacity: try historyCapacity(),
             historyCapacityUpdatedAt: try fetchSetting(key: HistoryCapacity.settingKey)?.updatedAt

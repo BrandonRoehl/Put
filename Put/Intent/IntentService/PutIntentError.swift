@@ -3,8 +3,8 @@ import Foundation
 /// User-facing App Intents errors. Every failure maps to a clear localized message.
 enum PutIntentError: Error, Equatable, LocalizedError {
     case registerNotFound(UUID)
-    case putboardNotFound(UUID)
-    case putboardInaccessible(UUID)
+    case registerBinNotFound(UUID)
+    case registerBinInaccessible(UUID)
     case blankText
     case blankURL
     case relativeURL
@@ -16,10 +16,10 @@ enum PutIntentError: Error, Equatable, LocalizedError {
         switch self {
         case .registerNotFound:
             "The requested Register no longer exists."
-        case .putboardNotFound:
-            "The requested Putboard no longer exists."
-        case .putboardInaccessible:
-            "That Putboard is locked. Unlock it in Put before using it from Shortcuts or Siri."
+        case .registerBinNotFound:
+            "The requested Bin no longer exists."
+        case .registerBinInaccessible:
+            "That Bin is locked. Unlock it in Put before using it from Shortcuts or Siri."
         case .blankText:
             "Text cannot be blank or contain only whitespace."
         case .blankURL:

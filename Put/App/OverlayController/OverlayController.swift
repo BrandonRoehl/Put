@@ -3,7 +3,7 @@ import Carbon
 import QuartzCore
 import SwiftUI
 
-/// Owns the Putboard overlay panel, placement, keyboard handling, and commit flow.
+/// Owns the RegisterBin overlay panel, placement, keyboard handling, and commit flow.
 final class OverlayController: NSObject {
     static let mouseDownEventMask: NSEvent.EventTypeMask = [
         .leftMouseDown, .rightMouseDown, .otherMouseDown,
@@ -124,18 +124,18 @@ final class OverlayController: NSObject {
         toggle()
     }
 
-    func showNextPutboard() {
+    func showNextRegisterBin() {
         if !isOpen {
             present()
         }
-        store.showNextPutboard()
+        store.showNextRegisterBin()
     }
 
-    func showPreviousPutboard() {
+    func showPreviousRegisterBin() {
         if !isOpen {
             present()
         }
-        store.showPreviousPutboard()
+        store.showPreviousRegisterBin()
     }
 
     func present(preferClipboardHistory: Bool = false) {
@@ -205,7 +205,7 @@ final class OverlayController: NSObject {
             store.dismissPreview()
             return
         }
-        if store.isEditingPutboardName {
+        if store.isEditingRegisterBinName {
             store.cancelRename()
             return
         }

@@ -1,11 +1,11 @@
 import Foundation
 
-/// Context-menu actions offered for a Putboard tab.
+/// Context-menu actions offered for a RegisterBin tab.
 ///
-/// An inaccessible Putboard offers only Unlock Putboard…, never Rename,
-/// Change Color, Lock, or Delete. Accessible custom Putboards offer the normal
-/// management actions plus Lock Putboard.
-struct PutboardTabMenuConfiguration: Equatable, Sendable {
+/// An inaccessible RegisterBin offers only Unlock RegisterBin…, never Rename,
+/// Change Color, Lock, or Delete. Accessible custom RegisterBins offer the normal
+/// management actions plus Lock RegisterBin.
+struct RegisterBinTabMenuConfiguration: Equatable, Sendable {
     var offersRename = false
     var offersChangeColor = false
     var offersLock = false
@@ -17,22 +17,22 @@ struct PutboardTabMenuConfiguration: Equatable, Sendable {
 }
 
 extension OverlayStore {
-    func tabMenuConfiguration(for board: PutboardSnapshot) -> PutboardTabMenuConfiguration {
-        guard board.isCustom else { return PutboardTabMenuConfiguration() }
-        if isPutboardAccessible(board.id) {
-            return PutboardTabMenuConfiguration(
+    func tabMenuConfiguration(for board: RegisterBinSnapshot) -> RegisterBinTabMenuConfiguration {
+        guard board.isCustom else { return RegisterBinTabMenuConfiguration() }
+        if isRegisterBinAccessible(board.id) {
+            return RegisterBinTabMenuConfiguration(
                 offersRename: true,
                 offersChangeColor: true,
                 offersLock: true,
                 offersDelete: true,
-                isLockEnabled: canLockPutboard(id: board.id),
-                unavailableReason: putboardUnlockUnavailableReason
+                isLockEnabled: canLockRegisterBin(id: board.id),
+                unavailableReason: registerBinUnlockUnavailableReason
             )
         }
-        return PutboardTabMenuConfiguration(
+        return RegisterBinTabMenuConfiguration(
             offersUnlock: true,
-            isUnlockEnabled: isPutboardAuthenticationAvailable,
-            unavailableReason: putboardUnlockUnavailableReason
+            isUnlockEnabled: isRegisterBinAuthenticationAvailable,
+            unavailableReason: registerBinUnlockUnavailableReason
         )
     }
 }

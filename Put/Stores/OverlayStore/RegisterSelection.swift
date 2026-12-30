@@ -1,6 +1,6 @@
 import Foundation
 
-/// Pure selection transition state for the Putboard overlay's Register cards.
+/// Pure selection transition state for the RegisterBin overlay's Register cards.
 ///
 /// Invariants:
 /// - A non-empty selection always has a focused Register, and the focused ID is

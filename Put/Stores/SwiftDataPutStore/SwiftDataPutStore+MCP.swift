@@ -2,9 +2,9 @@ import Foundation
 import SwiftData
 
 extension SwiftDataPutStore {
-    func registerCount(onPutboard boardID: UUID) throws -> Int {
+    func registerCount(onRegisterBin boardID: UUID) throws -> Int {
         let descriptor = FetchDescriptor<Register>(
-            predicate: #Predicate { register in register.putboardID == boardID }
+            predicate: #Predicate { register in register.registerBinID == boardID }
         )
         return try context.fetchCount(descriptor)
     }

@@ -1,6 +1,6 @@
 import CoreGraphics
 
-/// Geometry for the bottom-anchored Putboard overlay.
+/// Geometry for the bottom-anchored RegisterBin overlay.
 nonisolated enum OverlayLayout {
     static let minimumHeight: CGFloat = 300
     static let maximumHeight: CGFloat = 420

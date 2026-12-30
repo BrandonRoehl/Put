@@ -5,37 +5,37 @@ import Testing
 @testable import Put
 
 struct EntityQueryTests {
-    @Test func putboardEntityMapsSnapshotAndQueriesAccessiblePutboardsInOrder() async throws {
+    @Test func registerBinEntityMapsSnapshotAndQueriesAccessibleRegisterBinsInOrder() async throws {
         let store = try IntentFixtures.makeStore()
-        let access = FakePutboardAccess()
+        let access = FakeRegisterBinAccess()
         let services = PutAppServices(store: store, access: access)
-        let work = try store.createPutboard(
+        let work = try store.createRegisterBin(
             name: "Café Work",
             color: .blue,
             at: IntentFixtures.baseTime
         )
-        let locked = try store.createPutboard(
+        let locked = try store.createRegisterBin(
             name: "Secret",
             color: .red,
             at: IntentFixtures.baseTime
         )
         access.lockedBoardIDs.insert(locked.id)
-        let query = PutboardEntityQuery(services: services)
+        let query = RegisterBinEntityQuery(services: services)
 
         let all = try await query.suggestedEntities()
-        #expect(all.map(\.id) == [PutboardIdentifiers.clipboardHistory, work.id])
+        #expect(all.map(\.id) == [RegisterBinIdentifiers.clipboardHistory, work.id])
         let history = try #require(all.first)
         #expect(history.name == "Clipboard History")
         #expect(history.isClipboardHistory)
-        #expect(history.colorName == PutboardPalette.gray.rawValue)
+        #expect(history.colorName == RegisterBinPalette.gray.rawValue)
         let workEntity = try #require(all.last)
         #expect(workEntity.name == "Café Work")
-        #expect(workEntity.colorName == PutboardPalette.blue.rawValue)
+        #expect(workEntity.colorName == RegisterBinPalette.blue.rawValue)
         #expect(!workEntity.isClipboardHistory)
         #expect(workEntity.colorDisplayName == "Blue")
         let workDisplay = workEntity.displayRepresentation
         #expect(String(localized: workDisplay.title) == "Café Work")
-        #expect(workDisplay.subtitle.map { String(localized: $0) } == "Blue Putboard")
+        #expect(workDisplay.subtitle.map { String(localized: $0) } == "Blue Bin")
         #expect(workDisplay.image == .init(systemName: "clipboard.fill"))
 
         let selected = try await query.entities(
@@ -43,30 +43,30 @@ struct EntityQueryTests {
         )
         #expect(selected.map(\.id) == [work.id])
         let ordered = try await query.entities(
-            for: [work.id, PutboardIdentifiers.clipboardHistory]
+            for: [work.id, RegisterBinIdentifiers.clipboardHistory]
         )
-        #expect(ordered.map(\.id) == [PutboardIdentifiers.clipboardHistory, work.id])
+        #expect(ordered.map(\.id) == [RegisterBinIdentifiers.clipboardHistory, work.id])
 
         let accented = try await query.entities(matching: "cafe")
         #expect(accented.map(\.id) == [work.id])
         let caseInsensitive = try await query.entities(matching: "WORK")
         #expect(caseInsensitive.map(\.id) == [work.id])
         let empty = try await query.entities(matching: "")
-        #expect(empty.map(\.id) == [PutboardIdentifiers.clipboardHistory, work.id])
+        #expect(empty.map(\.id) == [RegisterBinIdentifiers.clipboardHistory, work.id])
         let missing = try await query.entities(matching: "nothing matches")
         #expect(missing.isEmpty)
     }
 
     @Test func registerEntityExposesReadableMetadataWithoutPayloads() async throws {
         let store = try IntentFixtures.makeStore()
-        let access = FakePutboardAccess()
+        let access = FakeRegisterBinAccess()
         let services = PutAppServices(store: store, access: access)
-        let work = try store.createPutboard(
+        let work = try store.createRegisterBin(
             name: "Work",
             color: .green,
             at: IntentFixtures.baseTime
         )
-        let locked = try store.createPutboard(
+        let locked = try store.createRegisterBin(
             name: "Locked",
             color: .gray,
             at: IntentFixtures.baseTime
@@ -88,7 +88,7 @@ struct EntityQueryTests {
         try IntentFixtures.saveRegister(
             in: store,
             id: imageID,
-            on: PutboardIdentifiers.clipboardHistory,
+            on: RegisterBinIdentifiers.clipboardHistory,
             kind: .image,
             localPayload: Data([0x89, 0x50, 0x4E, 0x47]),
             isSyncEligible: false,
@@ -112,7 +112,7 @@ struct EntityQueryTests {
         #expect(textEntity.kind == .text)
         #expect(textEntity.summary == "First line second line")
         #expect(textEntity.sourceAppName == "Notes")
-        #expect(textEntity.putboardName == "Work")
+        #expect(textEntity.registerBinName == "Work")
         #expect(textEntity.entryTime == entered)
         #expect(textEntity.captureTime == entered)
 
@@ -120,7 +120,7 @@ struct EntityQueryTests {
         let imageEntity = try #require(imageEntities.first)
         #expect(imageEntity.kind == .image)
         #expect(imageEntity.summary == "Image")
-        #expect(imageEntity.putboardName == "Clipboard History")
+        #expect(imageEntity.registerBinName == "Clipboard History")
         #expect(!imageEntity.summary.contains("PNG"))
     }
 
@@ -128,14 +128,14 @@ struct EntityQueryTests {
         async throws
     {
         let store = try IntentFixtures.makeStore()
-        let access = FakePutboardAccess()
+        let access = FakeRegisterBinAccess()
         let services = PutAppServices(store: store, access: access)
-        let work = try store.createPutboard(
+        let work = try store.createRegisterBin(
             name: "Work",
             color: .purple,
             at: IntentFixtures.baseTime
         )
-        let locked = try store.createPutboard(
+        let locked = try store.createRegisterBin(
             name: "Locked",
             color: .gray,
             at: IntentFixtures.baseTime
@@ -153,7 +153,7 @@ struct EntityQueryTests {
         try IntentFixtures.saveRegister(
             in: store,
             id: accentedID,
-            on: PutboardIdentifiers.clipboardHistory,
+            on: RegisterBinIdentifiers.clipboardHistory,
             text: "Résumé final",
             entryTime: IntentFixtures.baseTime.addingTimeInterval(10)
         )
@@ -195,10 +195,10 @@ struct EntityQueryTests {
         #expect(bounded.last?.id == expectedNewestIDs[5])
     }
 
-    @Test func registerEntityDisplayNamesIncludeKindSnippetAndPutboard() async throws {
+    @Test func registerEntityDisplayNamesIncludeKindSnippetAndRegisterBin() async throws {
         let store = try IntentFixtures.makeStore()
         let services = PutAppServices(store: store)
-        let work = try store.createPutboard(
+        let work = try store.createRegisterBin(
             name: "Links",
             color: .orange,
             at: IntentFixtures.baseTime
@@ -220,11 +220,11 @@ struct EntityQueryTests {
         #expect(display.image == .init(systemName: "link"))
     }
 
-    @Test func latestIntentMapsEntitiesAndRejectsLockedPutboardEntity() async throws {
+    @Test func latestIntentMapsEntitiesAndRejectsLockedRegisterBinEntity() async throws {
         let store = try IntentFixtures.makeStore()
-        let access = FakePutboardAccess()
+        let access = FakeRegisterBinAccess()
         let services = PutAppServices(store: store, access: access)
-        let locked = try store.createPutboard(
+        let locked = try store.createRegisterBin(
             name: "Locked",
             color: .red,
             at: IntentFixtures.baseTime
@@ -235,7 +235,7 @@ struct EntityQueryTests {
         try IntentFixtures.saveRegister(
             in: store,
             id: linkID,
-            on: PutboardIdentifiers.clipboardHistory,
+            on: RegisterBinIdentifiers.clipboardHistory,
             kind: .link,
             text: "https://example.com",
             sourceAppName: "Safari",
@@ -244,7 +244,7 @@ struct EntityQueryTests {
         try IntentFixtures.saveRegister(
             in: store,
             id: textID,
-            on: PutboardIdentifiers.clipboardHistory,
+            on: RegisterBinIdentifiers.clipboardHistory,
             kind: .text,
             text: "newer text",
             entryTime: IntentFixtures.baseTime.addingTimeInterval(30)
@@ -259,37 +259,37 @@ struct EntityQueryTests {
         let latestLink = try #require(
             try await GetLatestRegisterIntent.resolve(
                 kind: .link,
-                putboard: nil,
+                registerBin: nil,
                 services: services
             )
         )
         #expect(latestLink.id == linkID)
-        #expect(latestLink.putboardName == "Clipboard History")
+        #expect(latestLink.registerBinName == "Clipboard History")
         #expect(latestLink.sourceAppName == "Safari")
         let noImage = try await GetLatestRegisterIntent.resolve(
             kind: .image,
-            putboard: nil,
+            registerBin: nil,
             services: services
         )
         #expect(noImage == nil)
-        let unlockedBoardEntity = PutboardEntity(
-            snapshot: PutboardSnapshot.clipboardHistory()
+        let unlockedBoardEntity = RegisterBinEntity(
+            snapshot: RegisterBinSnapshot.clipboardHistory()
         )
         let latestAny = try await GetLatestRegisterIntent.resolve(
             kind: .any,
-            putboard: unlockedBoardEntity,
+            registerBin: unlockedBoardEntity,
             services: services
         )
         #expect(latestAny?.id == textID)
-        let lockedEntity = PutboardEntity(
-            snapshot: try #require(try store.putboard(id: locked.id))
+        let lockedEntity = RegisterBinEntity(
+            snapshot: try #require(try store.registerBin(id: locked.id))
         )
         await #expect(
-            throws: PutIntentError.putboardInaccessible(locked.id)
+            throws: PutIntentError.registerBinInaccessible(locked.id)
         ) {
             try await GetLatestRegisterIntent.resolve(
                 kind: .any,
-                putboard: lockedEntity,
+                registerBin: lockedEntity,
                 services: services
             )
         }

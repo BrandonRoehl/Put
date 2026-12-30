@@ -111,7 +111,7 @@ enum ImageExportFixtures {
     ) throws -> RegisterSnapshot {
         RegisterSnapshot(
             id: id,
-            putboardID: PutboardIdentifiers.clipboardHistory,
+            registerBinID: RegisterBinIdentifiers.clipboardHistory,
             kind: kind,
             text: text,
             snapshotPayload: try snapshot.map { try JSONEncoder().encode($0) },

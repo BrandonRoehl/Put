@@ -6,12 +6,12 @@ import Testing
 struct MCPJSONRPCHandlerTests {
     private func makeHandler(
         store: SwiftDataPutStore? = nil,
-        access: (any PutboardAccessProviding)? = nil
+        access: (any RegisterBinAccessProviding)? = nil
     ) throws -> (MCPJSONRPCHandler, SwiftDataPutStore) {
         let store = try store ?? MCPTestSupport.makeStore()
         let service = PutMCPToolService(
             store: store,
-            access: access ?? UnrestrictedPutboardAccess()
+            access: access ?? UnrestrictedRegisterBinAccess()
         )
         return (MCPJSONRPCHandler(toolService: service, appVersion: "9.9"), store)
     }
@@ -151,7 +151,7 @@ struct MCPJSONRPCHandlerTests {
                 id: .integer(6),
                 method: "tools/call",
                 params: .object([
-                    "name": .string("list_putboards"),
+                    "name": .string("list_register_bins"),
                     "arguments": .array([]),
                 ])
             ),
@@ -247,8 +247,8 @@ struct MCPJSONRPCHandlerTests {
         #expect(tools.count == 6)
         #expect(
             tools.compactMap { $0.objectValue?["name"]?.stringValue } == [
-                "list_putboards", "search_registers", "get_register",
-                "list_recent_registers", "create_putboard", "move_register",
+                "list_register_bins", "search_registers", "get_register",
+                "list_recent_registers", "create_register_bin", "move_register",
             ])
 
         let list = try #require(tools[0].objectValue)
@@ -265,7 +265,7 @@ struct MCPJSONRPCHandlerTests {
         #expect(searchInput["additionalProperties"]?.boolValue == false)
         let properties = try #require(searchInput["properties"]?.objectValue)
         #expect(properties["query"]?.objectValue?["type"]?.stringValue == "string")
-        #expect(properties["putboard_id"]?.objectValue?["format"]?.stringValue == "uuid")
+        #expect(properties["register_bin_id"]?.objectValue?["format"]?.stringValue == "uuid")
         let kind = try #require(properties["kind"]?.objectValue)
         #expect(
             kind["enum"]?.arrayValue?.compactMap(\.stringValue) == [
@@ -290,7 +290,7 @@ struct MCPJSONRPCHandlerTests {
         let getOutput = try #require(get["outputSchema"]?.objectValue)
         let getOutputProperties = try #require(getOutput["properties"]?.objectValue)
         for key in [
-            "id", "kind", "text", "urls", "file_names", "source_app", "putboard",
+            "id", "kind", "text", "urls", "file_names", "source_app", "registerBin",
             "capture_time", "entry_time", "is_local_only", "has_image_data",
             "has_file_data",
         ] {
@@ -315,7 +315,7 @@ struct MCPJSONRPCHandlerTests {
         #expect(recentInput["additionalProperties"]?.boolValue == false)
         let recentProperties = try #require(recentInput["properties"]?.objectValue)
         #expect(
-            recentProperties["putboard_id"]?.objectValue?["format"]?.stringValue == "uuid"
+            recentProperties["register_bin_id"]?.objectValue?["format"]?.stringValue == "uuid"
         )
         #expect(
             recentProperties["kind"]?.objectValue?["enum"]?.arrayValue?
@@ -340,7 +340,7 @@ struct MCPJSONRPCHandlerTests {
         let color = try #require(createProperties["color"]?.objectValue)
         #expect(
             color["enum"]?.arrayValue?.compactMap(\.stringValue)
-                == PutboardPalette.allCases.map(\.rawValue))
+                == RegisterBinPalette.allCases.map(\.rawValue))
         #expect(color["default"]?.stringValue == "gray")
         let createOutput = try #require(create["outputSchema"]?.objectValue)
         let createOutputProperties = try #require(createOutput["properties"]?.objectValue)
@@ -354,27 +354,27 @@ struct MCPJSONRPCHandlerTests {
         #expect(moveInput["additionalProperties"]?.boolValue == false)
         #expect(
             moveInput["required"]?.arrayValue?.compactMap(\.stringValue) == [
-                "register_id", "putboard_id",
+                "register_id", "register_bin_id",
             ])
         let moveProperties = try #require(moveInput["properties"]?.objectValue)
         #expect(moveProperties["register_id"]?.objectValue?["format"]?.stringValue == "uuid")
-        #expect(moveProperties["putboard_id"]?.objectValue?["format"]?.stringValue == "uuid")
+        #expect(moveProperties["register_bin_id"]?.objectValue?["format"]?.stringValue == "uuid")
         let moveOutput = try #require(move["outputSchema"]?.objectValue)
         let moveOutputProperties = try #require(moveOutput["properties"]?.objectValue)
         #expect(moveOutputProperties["text_preview"]?.objectValue != nil)
-        #expect(moveOutputProperties["putboard"]?.objectValue != nil)
+        #expect(moveOutputProperties["registerBin"]?.objectValue != nil)
     }
 
     @Test func toolsCallReturnsStructuredContentAndToolErrors() async throws {
         let store = try MCPTestSupport.makeStore()
         let locked = try MCPTestSupport.saveBoard(name: "Locked", order: 1, in: store)
         _ = try MCPTestSupport.saveRegister(
-            boardID: PutboardIdentifiers.clipboardHistory,
+            boardID: RegisterBinIdentifiers.clipboardHistory,
             text: "Findable text",
             in: store
         )
         _ = try MCPTestSupport.saveRegister(boardID: locked.id, text: "Hidden", in: store)
-        let access = FakePutboardAccess()
+        let access = FakeRegisterBinAccess()
         access.lockedBoardIDs = [locked.id]
         let (handler, _) = try makeHandler(store: store, access: access)
 
@@ -411,7 +411,7 @@ struct MCPJSONRPCHandlerTests {
                 method: "tools/call",
                 params: .object([
                     "name": .string("search_registers"),
-                    "arguments": .object(["putboard_id": .string(locked.id.uuidString)]),
+                    "arguments": .object(["register_bin_id": .string(locked.id.uuidString)]),
                 ])
             )
         )
@@ -421,7 +421,7 @@ struct MCPJSONRPCHandlerTests {
         #expect(errorResult["isError"]?.boolValue == true)
         #expect(errorResult["structuredContent"] == nil)
         let errorContent = try #require(errorResult["content"]?.arrayValue)
-        #expect(errorContent[0].objectValue?["text"]?.stringValue == "Putboard not found")
+        #expect(errorContent[0].objectValue?["text"]?.stringValue == "Bin not found")
     }
 
     @Test func handlerDispatchesGetAndRecentToolsWithEquivalentNotFoundErrors() async throws {
@@ -432,7 +432,7 @@ struct MCPJSONRPCHandlerTests {
         let missingID = UUID(uuidString: "40000000-0000-0000-0000-000000000003")!
         _ = try MCPTestSupport.saveRegister(
             id: accessibleID,
-            boardID: PutboardIdentifiers.clipboardHistory,
+            boardID: RegisterBinIdentifiers.clipboardHistory,
             text: "Visible detail",
             entryTime: MCPTestSupport.base.addingTimeInterval(10),
             in: store
@@ -444,7 +444,7 @@ struct MCPJSONRPCHandlerTests {
             entryTime: MCPTestSupport.base.addingTimeInterval(20),
             in: store
         )
-        let access = FakePutboardAccess()
+        let access = FakeRegisterBinAccess()
         access.lockedBoardIDs = [locked.id]
         let (handler, _) = try makeHandler(store: store, access: access)
 
@@ -529,12 +529,12 @@ struct MCPJSONRPCHandlerTests {
     @Test func toolsCallDispatchesWriteToolsAndReturnsToolErrors() async throws {
         let store = try MCPTestSupport.makeStore()
         let locked = try MCPTestSupport.saveBoard(name: "Locked", order: 1, in: store)
-        let access = FakePutboardAccess()
+        let access = FakeRegisterBinAccess()
         access.lockedBoardIDs = [locked.id]
         let registerID = UUID()
         _ = try MCPTestSupport.saveRegister(
             id: registerID,
-            boardID: PutboardIdentifiers.clipboardHistory,
+            boardID: RegisterBinIdentifiers.clipboardHistory,
             text: "Move via handler",
             captureTime: MCPTestSupport.base.addingTimeInterval(2),
             entryTime: MCPTestSupport.base.addingTimeInterval(10),
@@ -556,7 +556,7 @@ struct MCPJSONRPCHandlerTests {
                 id: .integer(1),
                 method: "tools/call",
                 params: .object([
-                    "name": .string("create_putboard"),
+                    "name": .string("create_register_bin"),
                     "arguments": .object(["name": .string("   ")]),
                 ])
             )
@@ -576,7 +576,7 @@ struct MCPJSONRPCHandlerTests {
                 id: .integer(2),
                 method: "tools/call",
                 params: .object([
-                    "name": .string("create_putboard"),
+                    "name": .string("create_register_bin"),
                     "arguments": .object([
                         "name": .string("  Handler Board  "),
                         "color": .string("pink"),
@@ -607,7 +607,7 @@ struct MCPJSONRPCHandlerTests {
                     "name": .string("move_register"),
                     "arguments": .object([
                         "register_id": .string(registerID.uuidString),
-                        "putboard_id": .string(locked.id.uuidString),
+                        "register_bin_id": .string(locked.id.uuidString),
                     ]),
                 ])
             )
@@ -618,10 +618,10 @@ struct MCPJSONRPCHandlerTests {
         #expect(lockedResult["isError"]?.boolValue == true)
         #expect(
             lockedResult["content"]?.arrayValue?.first?.objectValue?["text"]?.stringValue
-                == "Putboard not found")
+                == "Bin not found")
         #expect(lockedResult["structuredContent"] == nil)
         #expect(refreshCount == 1)
-        #expect(try store.register(id: registerID)?.putboardID == PutboardIdentifiers.clipboardHistory)
+        #expect(try store.register(id: registerID)?.registerBinID == RegisterBinIdentifiers.clipboardHistory)
 
         let moved = try await send(
             handler,
@@ -632,7 +632,7 @@ struct MCPJSONRPCHandlerTests {
                     "name": .string("move_register"),
                     "arguments": .object([
                         "register_id": .string(registerID.uuidString),
-                        "putboard_id": .string(boardID.uuidString),
+                        "register_bin_id": .string(boardID.uuidString),
                     ]),
                 ])
             )
@@ -645,9 +645,9 @@ struct MCPJSONRPCHandlerTests {
             movedResult["structuredContent"]?.objectValue
         )
         #expect(movedSummary["id"]?.stringValue == registerID.uuidString)
-        #expect(movedSummary["putboard"]?.objectValue?["id"]?.stringValue == boardID.uuidString)
-        #expect(movedSummary["putboard"]?.objectValue?["register_count"]?.intValue == 1)
+        #expect(movedSummary["registerBin"]?.objectValue?["id"]?.stringValue == boardID.uuidString)
+        #expect(movedSummary["registerBin"]?.objectValue?["register_count"]?.intValue == 1)
         #expect(refreshCount == 2)
-        #expect(try store.register(id: registerID)?.putboardID == boardID)
+        #expect(try store.register(id: registerID)?.registerBinID == boardID)
     }
 }

@@ -2,9 +2,9 @@ import Foundation
 import SwiftData
 
 extension SwiftDataPutStore {
-    func applyRemotePutboard(_ board: PutboardSnapshot) throws {
+    func applyRemoteRegisterBin(_ board: RegisterBinSnapshot) throws {
         do {
-            try stageRemotePutboard(board)
+            try stageRemoteRegisterBin(board)
         } catch {
             context.rollback()
             throw error
@@ -40,8 +40,8 @@ extension SwiftDataPutStore {
         try validateHistoryCapacity(snapshot.historyCapacity)
         let evictedIDs: [UUID]
         do {
-            for board in snapshot.putboards {
-                try stageRemotePutboard(board)
+            for board in snapshot.registerBins {
+                try stageRemoteRegisterBin(board)
             }
             for register in snapshot.registers {
                 try stageRemoteRegister(register)
@@ -70,18 +70,18 @@ private extension SwiftDataPutStore {
         }
     }
 
-    func stageRemotePutboard(_ board: PutboardSnapshot) throws {
-        if let model = try fetchPutboard(id: board.id) {
+    func stageRemoteRegisterBin(_ board: RegisterBinSnapshot) throws {
+        if let model = try fetchRegisterBin(id: board.id) {
             apply(board, to: model)
         } else {
-            let model = Putboard(id: board.id)
+            let model = RegisterBin(id: board.id)
             apply(board, to: model)
             context.insert(model)
         }
     }
 
     func stageRemoteRegister(_ register: ProjectedRegisterSnapshot) throws {
-        let ownerID = try validatedOwnerID(register.putboardID)
+        let ownerID = try validatedOwnerID(register.registerBinID)
         let target: Register
         if let existing = try fetchRegister(id: register.id) {
             guard RegisterSnapshot(model: existing).isProjectionEligible else { return }
@@ -90,7 +90,7 @@ private extension SwiftDataPutStore {
             target = Register(id: register.id)
             context.insert(target)
         }
-        target.putboardID = ownerID
+        target.registerBinID = ownerID
         target.kindRawValue = register.kind.rawValue
         target.text = register.text
         // Synced payloads are remote-authoritative; Source app and local payloads stay local.

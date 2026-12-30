@@ -30,8 +30,8 @@ extension OverlayStore {
         await loadVisibleRegistersForTesting()
     }
 
-    func selectPutboardForTesting(id: UUID) async {
-        selectPutboard(id: id)
+    func selectRegisterBinForTesting(id: UUID) async {
+        selectRegisterBin(id: id)
         await loadVisibleRegistersForTesting()
     }
 

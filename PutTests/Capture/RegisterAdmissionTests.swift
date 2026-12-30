@@ -6,11 +6,11 @@ import Testing
 
 struct RegisterAdmissionTests {
     private let base = CaptureTestSupport.baseTime
-    private let historyID = PutboardIdentifiers.clipboardHistory
+    private let historyID = RegisterBinIdentifiers.clipboardHistory
 
     private func makeStoreWithHistory() throws -> SwiftDataPutStore {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         return store
     }
 
@@ -22,7 +22,7 @@ struct RegisterAdmissionTests {
     ) -> RegisterSnapshot {
         RegisterSnapshot(
             id: id,
-            putboardID: owner,
+            registerBinID: owner,
             kind: .text,
             text: text,
             isSyncEligible: true,
@@ -42,9 +42,9 @@ struct RegisterAdmissionTests {
         #expect(try StorageFixtures.persistedRegisters(of: store) == [register])
     }
 
-    @Test func customPutboardOwnerIsUnlimitedAndUntouchedByHistoryEviction() throws {
+    @Test func customRegisterBinOwnerIsUnlimitedAndUntouchedByHistoryEviction() throws {
         let store = try makeStoreWithHistory()
-        let custom = try store.createPutboard(name: "Keep", color: .blue, at: base)
+        let custom = try store.createRegisterBin(name: "Keep", color: .blue, at: base)
         try store.setSetting("1", forKey: HistoryCapacity.settingKey)
 
         for index in 0..<3 {
@@ -64,12 +64,12 @@ struct RegisterAdmissionTests {
         )
 
         #expect(
-            try store.registers(onPutboard: custom.id).map(\.text)
+            try store.registers(onRegisterBin: custom.id).map(\.text)
                 == ["custom 2", "custom 1", "custom 0"]
         )
         #expect(try store.clipboardHistoryRegisters().map(\.text) == ["new history"])
         #expect(
-            try store.registers(onPutboard: custom.id).count == 3
+            try store.registers(onRegisterBin: custom.id).count == 3
         )
     }
 
@@ -80,39 +80,39 @@ struct RegisterAdmissionTests {
         try store.saveRegister(register)
 
         let saved = try #require(try store.register(id: register.id))
-        #expect(saved.putboardID == historyID)
+        #expect(saved.registerBinID == historyID)
         #expect(try store.clipboardHistoryRegisters().map(\.id) == [register.id])
-        #expect(try StorageFixtures.persistedRegisters(of: store).first?.putboardID == historyID)
+        #expect(try StorageFixtures.persistedRegisters(of: store).first?.registerBinID == historyID)
     }
 
     @Test func nilOwnerWithoutClipboardHistoryFailsWithoutPersistingRegister() throws {
         let store = try StorageFixtures.makeStore()
         let historyMissing = textRegister(owner: nil, text: "No history", at: base)
 
-        #expect(throws: PutStoreError.putboardNotFound(historyID)) {
+        #expect(throws: PutStoreError.registerBinNotFound(historyID)) {
             try store.saveRegister(historyMissing)
         }
         #expect(try store.registers().isEmpty)
         #expect(try StorageFixtures.persistedRegisters(of: store).isEmpty)
 
-        let custom = try store.createPutboard(name: "Only custom", color: .green, at: base)
+        let custom = try store.createRegisterBin(name: "Only custom", color: .green, at: base)
         let stillMissing = textRegister(owner: nil, text: "Still no history", at: base)
-        #expect(throws: PutStoreError.putboardNotFound(historyID)) {
+        #expect(throws: PutStoreError.registerBinNotFound(historyID)) {
             try store.saveRegister(stillMissing)
         }
         #expect(try StorageFixtures.persistedRegisters(of: store).isEmpty)
-        #expect(try StorageFixtures.persistedPutboards(of: store).map(\.id) == [custom.id])
+        #expect(try StorageFixtures.persistedRegisterBins(of: store).map(\.id) == [custom.id])
 
         let explicitCustom = textRegister(owner: custom.id, text: "Explicit owner", at: base)
         try store.saveRegister(explicitCustom)
-        #expect(try store.register(id: explicitCustom.id)?.putboardID == custom.id)
+        #expect(try store.register(id: explicitCustom.id)?.registerBinID == custom.id)
     }
 
     @Test func newRegisterWithUnknownOwnerFailsLeavingPersistedStateUnchanged() throws {
         let store = try StorageFixtures.makeStore()
         try StorageFixtures.seed(store)
         let registersBefore = try StorageFixtures.persistedRegisters(of: store)
-        let boardsBefore = try StorageFixtures.persistedPutboards(of: store)
+        let boardsBefore = try StorageFixtures.persistedRegisterBins(of: store)
         let unknownOwner = UUID()
         let register = textRegister(
             owner: unknownOwner,
@@ -120,12 +120,12 @@ struct RegisterAdmissionTests {
             at: base.addingTimeInterval(100)
         )
 
-        #expect(throws: PutStoreError.putboardNotFound(unknownOwner)) {
+        #expect(throws: PutStoreError.registerBinNotFound(unknownOwner)) {
             try store.saveRegister(register)
         }
 
         #expect(try StorageFixtures.persistedRegisters(of: store) == registersBefore)
-        #expect(try StorageFixtures.persistedPutboards(of: store) == boardsBefore)
+        #expect(try StorageFixtures.persistedRegisterBins(of: store) == boardsBefore)
         #expect(try store.register(id: register.id) == nil)
     }
 
@@ -137,14 +137,14 @@ struct RegisterAdmissionTests {
         )
         let unknownOwner = UUID()
         var updated = original
-        updated.putboardID = unknownOwner
+        updated.registerBinID = unknownOwner
         updated.text = "changed"
         updated.captureTime = base.addingTimeInterval(10)
         updated.entryTime = base.addingTimeInterval(11)
         updated.updatedAt = base.addingTimeInterval(12)
         let registersBefore = try StorageFixtures.persistedRegisters(of: store)
 
-        #expect(throws: PutStoreError.putboardNotFound(unknownOwner)) {
+        #expect(throws: PutStoreError.registerBinNotFound(unknownOwner)) {
             try store.saveRegister(updated)
         }
 
@@ -154,7 +154,7 @@ struct RegisterAdmissionTests {
 
     @Test func canonicalAdmissionEvictsHistoryOverflowWithoutSeparateTrim() throws {
         let store = try makeStoreWithHistory()
-        let custom = try store.createPutboard(name: "Keep", color: .blue, at: base)
+        let custom = try store.createRegisterBin(name: "Keep", color: .blue, at: base)
         try store.setSetting("2", forKey: HistoryCapacity.settingKey)
         let old = textRegister(owner: historyID, text: "old", at: base)
         let middle = textRegister(
@@ -180,6 +180,6 @@ struct RegisterAdmissionTests {
         #expect(try StorageFixtures.persistedRegisters(of: store) == expected)
         #expect(try store.clipboardHistoryRegisters().map(\.id) == [newest.id, middle.id])
         #expect(try store.register(id: old.id) == nil)
-        #expect(try store.registers(onPutboard: custom.id).map(\.id) == [customRegister.id])
+        #expect(try store.registers(onRegisterBin: custom.id).map(\.id) == [customRegister.id])
     }
 }

@@ -178,12 +178,12 @@ nonisolated final class PresentationFileCheckWitness: MissingReferenceChecking,
 
 struct SwiftDataRegisterLoaderPresentationTests {
     private let base = CaptureTestSupport.baseTime
-    private let historyID = PutboardIdentifiers.clipboardHistory
+    private let historyID = RegisterBinIdentifiers.clipboardHistory
     private let fixedNow = Date(timeIntervalSince1970: 1_800_000_000)
 
     private func makeStore() throws -> SwiftDataPutStore {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         return store
     }
 
@@ -197,7 +197,7 @@ struct SwiftDataRegisterLoaderPresentationTests {
         let date = base.addingTimeInterval(time)
         let snapshot = RegisterSnapshot(
             id: UUID(),
-            putboardID: historyID,
+            registerBinID: historyID,
             kind: .text,
             text: text,
             sourceAppBundleID: sourceAppBundleID,
@@ -497,7 +497,7 @@ struct SwiftDataRegisterLoaderPresentationTests {
         )
         let rich = RegisterSnapshot(
             id: UUID(),
-            putboardID: historyID,
+            registerBinID: historyID,
             kind: .richText,
             text: "Hello rich",
             sourceAppBundleID: "com.apple.finder",
@@ -510,7 +510,7 @@ struct SwiftDataRegisterLoaderPresentationTests {
         )
         let image = RegisterSnapshot(
             id: UUID(),
-            putboardID: historyID,
+            registerBinID: historyID,
             kind: .image,
             sourceAppBundleID: "com.apple.finder",
             sourceAppName: "Finder",
@@ -522,7 +522,7 @@ struct SwiftDataRegisterLoaderPresentationTests {
         )
         let file = RegisterSnapshot(
             id: UUID(),
-            putboardID: historyID,
+            registerBinID: historyID,
             kind: .files,
             text: "missing-presentation.txt",
             sourceAppBundleID: "com.example.missing",

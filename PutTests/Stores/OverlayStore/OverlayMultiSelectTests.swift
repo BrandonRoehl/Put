@@ -7,20 +7,20 @@ import Testing
 
 struct OverlayMultiSelectTests {
     private let base = CaptureTestSupport.baseTime
-    private let historyID = PutboardIdentifiers.clipboardHistory
+    private let historyID = RegisterBinIdentifiers.clipboardHistory
 
     private func makeStore(texts: [String]) throws -> (
         store: SwiftDataPutStore,
         ids: [UUID]
     ) {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         var ids: [UUID] = []
         for (index, text) in texts.enumerated() {
             let date = base.addingTimeInterval(Double(texts.count - index))
             let register = RegisterSnapshot(
                 id: UUID(),
-                putboardID: historyID,
+                registerBinID: historyID,
                 kind: .text,
                 text: text,
                 isSyncEligible: true,
@@ -427,7 +427,7 @@ struct OverlayMultiSelectTests {
         let id = UUID()
         let register = RegisterSnapshot(
             id: id,
-            putboardID: historyID,
+            registerBinID: historyID,
             kind: .text,
             text: "Gone",
             isSyncEligible: true,
@@ -493,7 +493,7 @@ struct OverlayMultiSelectTests {
         try store.saveRegister(
             RegisterSnapshot(
                 id: newID,
-                putboardID: historyID,
+                registerBinID: historyID,
                 kind: .text,
                 text: "New capture",
                 isSyncEligible: true,
@@ -565,9 +565,9 @@ struct OverlayMultiSelectTests {
         #expect(overlay.selectedRegisterID == ids[1])
     }
 
-    @Test func dismissPutboardSwitchAndEmptyResultsResetSelection() async throws {
+    @Test func dismissRegisterBinSwitchAndEmptyResultsResetSelection() async throws {
         let (store, ids) = try makeStore(texts: ["A", "B", "C"])
-        let custom = try store.createPutboard(
+        let custom = try store.createRegisterBin(
             name: "Custom",
             color: .blue,
             at: base.addingTimeInterval(50)
@@ -575,7 +575,7 @@ struct OverlayMultiSelectTests {
         let customTime = base.addingTimeInterval(60)
         let customRegister = RegisterSnapshot(
             id: UUID(),
-            putboardID: custom.id,
+            registerBinID: custom.id,
             kind: .text,
             text: "Custom one",
             isSyncEligible: true,
@@ -596,11 +596,11 @@ struct OverlayMultiSelectTests {
         await overlay.presentForTesting()
         overlay.extendSelection(to: ids[2])
         #expect(overlay.selectedRegisterIDs.count == 3)
-        await overlay.selectPutboardForTesting(id: custom.id)
+        await overlay.selectRegisterBinForTesting(id: custom.id)
         #expect(overlay.selectedRegisterIDs == [customRegister.id])
         #expect(overlay.selectedRegisterID == customRegister.id)
 
-        overlay.selectPutboard(id: historyID)
+        overlay.selectRegisterBin(id: historyID)
         await overlay.loadVisibleRegistersForTesting()
         overlay.extendSelection(to: ids[2])
         await overlay.updateSearchForTesting("missing")
@@ -744,14 +744,14 @@ struct OverlayMultiSelectTests {
 
     @Test func bulkMoveThroughOverlayMovesGroupPreservesOrderAndReconcilesSelection() async throws {
         let (store, ids) = try makeStore(texts: ["A", "B", "C", "D", "E"])
-        let custom = try store.createPutboard(
+        let custom = try store.createRegisterBin(
             name: "Custom",
             color: .green,
             at: base.addingTimeInterval(10)
         )
         let existing = RegisterSnapshot(
             id: UUID(),
-            putboardID: custom.id,
+            registerBinID: custom.id,
             kind: .text,
             text: "Existing",
             isSyncEligible: true,
@@ -776,11 +776,11 @@ struct OverlayMultiSelectTests {
         #expect(reads == [3])
         await overlay.loadVisibleRegistersForTesting()
 
-        let destination = try store.registers(onPutboard: custom.id)
+        let destination = try store.registers(onRegisterBin: custom.id)
         #expect(destination.map(\.id) == [ids[0], ids[2], ids[4], existing.id])
         for register in destination.prefix(3) {
             #expect(register.captureTime == captures[register.id]!)
-            #expect(register.putboardID == custom.id)
+            #expect(register.registerBinID == custom.id)
         }
         #expect(destination[0].entryTime == moveTime)
         #expect(destination[0].entryTime! > destination[1].entryTime!)
@@ -793,7 +793,7 @@ struct OverlayMultiSelectTests {
 
         let missingDestination = UUID()
         #expect(
-            throws: PutboardAccessError.inaccessiblePutboard(missingDestination)
+            throws: RegisterBinAccessError.inaccessibleRegisterBin(missingDestination)
         ) {
             try overlay.moveSelectedRegisters(
                 to: missingDestination,
@@ -829,7 +829,7 @@ struct OverlayMultiSelectTests {
         #expect(overlay.selectedRegisterID == nil)
     }
 
-    @Test func movingSelectionToCurrentPutboardIsNoOpAndPreservesSelection() async throws {
+    @Test func movingSelectionToCurrentRegisterBinIsNoOpAndPreservesSelection() async throws {
         let (store, ids) = try makeStore(texts: ["A", "B", "C"])
         let overlay = makeOverlay(store: store)
         await overlay.presentForTesting()
@@ -925,9 +925,9 @@ struct OverlayMultiSelectTests {
         #expect(overlay.selectedRegisterID == ids[4])
     }
 
-    @Test func emptyPutboardSelectionOperationsAreNoOps() async throws {
+    @Test func emptyRegisterBinSelectionOperationsAreNoOps() async throws {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
         let overlay = makeOverlay(store: store)
         await overlay.presentForTesting()
 

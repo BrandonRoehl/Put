@@ -6,13 +6,13 @@ import Testing
 struct OverlayStoreTests {
     private func makeStoreWithRegisters() throws -> SwiftDataPutStore {
         let store = try StorageFixtures.makeStore()
-        try store.savePutboard(.clipboardHistory(updatedAt: CaptureTestSupport.baseTime))
+        try store.saveRegisterBin(.clipboardHistory(updatedAt: CaptureTestSupport.baseTime))
         for (index, text) in ["Oldest", "Middle", "Newest"].enumerated() {
             let time = CaptureTestSupport.baseTime.addingTimeInterval(Double(index))
             try store.saveRegister(
                 RegisterSnapshot(
                     id: UUID(),
-                    putboardID: PutboardIdentifiers.clipboardHistory,
+                    registerBinID: RegisterBinIdentifiers.clipboardHistory,
                     kind: .text,
                     text: text,
                     isSyncEligible: true,
@@ -88,7 +88,7 @@ struct OverlayStoreTests {
         try store.saveRegister(
             RegisterSnapshot(
                 id: newID,
-                putboardID: PutboardIdentifiers.clipboardHistory,
+                registerBinID: RegisterBinIdentifiers.clipboardHistory,
                 kind: .text,
                 text: "Live capture",
                 isSyncEligible: true,

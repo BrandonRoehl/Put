@@ -72,7 +72,7 @@ enum GeneralSettingsFixtures {
     ) throws -> RegisterSnapshot {
         let register = RegisterSnapshot(
             id: UUID(),
-            putboardID: boardID,
+            registerBinID: boardID,
             kind: .text,
             text: text,
             isSyncEligible: true,
