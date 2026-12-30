@@ -10,6 +10,19 @@ import Foundation
 @MainActor
 final class PutAppServices {
     static let shared: PutAppServices = {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--ui-testing") {
+            do {
+                return PutAppServices(
+                    store: try SwiftDataPutStore(
+                        configuration: PutStoreConfiguration.canonical(inMemory: true)
+                    )
+                )
+            } catch {
+                fatalError("Could not create UI test store: \(error)")
+            }
+        }
+        #endif
         let exporter = LocalImageFileExporter(rootURL: makeImageExportsRoot())
         return PutAppServices(
             store: makeCanonicalStore(imageExportMaintenance: exporter),

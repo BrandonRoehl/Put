@@ -6,6 +6,7 @@ import Foundation
 enum OverlayMouseDownTarget: Equatable {
     case previewPopover
     case filterPopover
+    case sheet
     case panel
     case outside
 }
@@ -58,6 +59,9 @@ extension OverlayController {
 
     func handleLocalKeyDown(_ event: NSEvent) -> NSEvent? {
         store.updateModifierFlags(event.modifierFlags)
+        if let panel, event.window?.sheetParent === panel {
+            return event
+        }
         if store.isEditingRegisterBinName {
             if event.keyCode == 53 {
                 store.cancelRename()
@@ -126,8 +130,13 @@ extension OverlayController {
         if store.isFilterPopoverWindowNumber(windowNumber) {
             return .filterPopover
         }
-        if let panel, windowNumber == panel.windowNumber {
-            return .panel
+        if let panel {
+            if windowNumber == panel.attachedSheet?.windowNumber {
+                return .sheet
+            }
+            if windowNumber == panel.windowNumber {
+                return .panel
+            }
         }
         return .outside
     }
@@ -139,7 +148,7 @@ extension OverlayController {
     ) {
         store.updateModifierFlags(modifierFlags)
         switch mouseDownTarget(forWindowNumber: windowNumber) {
-        case .previewPopover, .filterPopover:
+        case .previewPopover, .filterPopover, .sheet:
             break
         case .panel:
             store.dismissPreview()

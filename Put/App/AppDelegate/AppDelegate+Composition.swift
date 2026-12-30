@@ -2,7 +2,47 @@ import AppKit
 import Foundation
 
 extension AppDelegate {
+    #if DEBUG
+    private func launchUITestOverlay() {
+        let services = PutAppServices.shared
+        do {
+            try services.prepare()
+            try services.store.createRegisterBin(name: "UI Test Bin", color: .red, at: Date())
+        } catch {
+            fatalError("Could not prepare UI test store: \(error)")
+        }
+        let store = services.store
+        let overlayStore = OverlayStore(
+            store: store,
+            loader: SwiftDataRegisterLoader(container: store.container)
+        )
+        let menuController = AppMenuController()
+        let toastController = ToastController()
+        let executor = CommitExecutor(
+            pasteboard: SystemPasteboardAdapter(),
+            toastPresenter: toastController,
+            recordOwnWrite: { _ in }
+        )
+        let controller = OverlayController(
+            store: overlayStore,
+            menuController: menuController,
+            commitExecutor: executor
+        )
+        self.overlayStore = overlayStore
+        self.menuController = menuController
+        self.toastController = toastController
+        self.overlayController = controller
+        controller.present(preferClipboardHistory: true)
+    }
+    #endif
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--ui-testing") {
+            launchUITestOverlay()
+            return
+        }
+        #endif
         let launchReason = LaunchReason.current()
         let services = PutAppServices.shared
         let store = services.store
