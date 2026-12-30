@@ -23,6 +23,10 @@ final class FakeShortcutRegistrar: HotKeyRegistering {
         if failingBindings.contains(binding) || failingIDs.contains(id) {
             return false
         }
+        // Match Carbon: a combination already registered under another id is rejected.
+        if activeBindings.contains(where: { $0.key != id && $0.value == binding }) {
+            return false
+        }
         activeBindings[id] = binding
         actions[id] = action
         return true

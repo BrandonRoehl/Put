@@ -54,10 +54,11 @@ final class ShortcutHotKeyRegistrar {
     }
 
     /// Persists then activates a new binding; rolls registration back if saving fails.
+    /// Returns nil on success, or why the binding could not be applied.
     @discardableResult
-    func apply(_ binding: HotKeyBinding, for action: HotKeyAction) -> Bool {
+    func apply(_ binding: HotKeyBinding, for action: HotKeyAction) -> ShortcutRejection? {
         let previous = activeBindings[action]
-        guard register(binding, for: action) else { return false }
+        guard register(binding, for: action) else { return .unavailable }
         do {
             try store.setHotKeyBinding(binding, for: action)
         } catch {
@@ -66,10 +67,10 @@ final class ShortcutHotKeyRegistrar {
             } else {
                 unregister(action)
             }
-            return false
+            return .saveFailed
         }
         activeBindings[action] = binding
-        return true
+        return nil
     }
 
     @discardableResult

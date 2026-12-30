@@ -90,4 +90,37 @@ struct ShortcutRecordingState: Equatable, Sendable {
         recordingAction = nil
         return action
     }
+
+    /// What the Shortcuts tab should do in response to a recording or focus change.
+    enum FocusEvent: Equatable, Sendable {
+        /// A row started or stopped recording.
+        case recordingActionChanged
+        /// Keyboard focus moved to a row, or left every row.
+        case recordingFocusChanged
+    }
+
+    enum FocusDecision: Equatable, Sendable {
+        case none
+        case clearFocus
+        case startMonitoring
+        case stopMonitoring
+        case cancelRecording
+    }
+
+    /// Focus is requested synchronously when recording begins, but SwiftUI applies
+    /// `@FocusState` on a later update. A recording change never cancels recording
+    /// for a focus value that has not caught up yet. Only a focus change can cancel.
+    func decision(
+        for event: FocusEvent,
+        focusedRow: HotKeyAction?
+    ) -> FocusDecision {
+        switch event {
+        case .recordingActionChanged:
+            guard let action = recordingAction else { return .clearFocus }
+            return focusedRow == action ? .startMonitoring : .none
+        case .recordingFocusChanged:
+            guard let action = recordingAction else { return .stopMonitoring }
+            return focusedRow == action ? .startMonitoring : .cancelRecording
+        }
+    }
 }

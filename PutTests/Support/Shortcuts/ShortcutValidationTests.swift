@@ -124,4 +124,38 @@ struct ShortcutValidationTests {
             ) == nil
         )
     }
+
+    @Test func recordingFocusDecisionsDoNotCancelBeforeFocusArrives() {
+        var state = ShortcutRecordingState()
+
+        // Recording starts; SwiftUI has not applied focus to the row yet.
+        state.begin(for: .activatePut)
+        #expect(
+            state.decision(for: .recordingActionChanged, focusedRow: nil) == .none
+        )
+        #expect(state.recordingAction == .activatePut)
+
+        // Focus arrives on the recording row.
+        #expect(
+            state.decision(for: .recordingFocusChanged, focusedRow: .activatePut)
+                == .startMonitoring
+        )
+
+        // Focus leaves the recording row.
+        #expect(
+            state.decision(for: .recordingFocusChanged, focusedRow: nil)
+                == .cancelRecording
+        )
+
+        // Recording row clears; focus is cleared and monitoring stops.
+        state.cancel()
+        #expect(
+            state.decision(for: .recordingActionChanged, focusedRow: nil)
+                == .clearFocus
+        )
+        #expect(
+            state.decision(for: .recordingFocusChanged, focusedRow: nil)
+                == .stopMonitoring
+        )
+    }
 }

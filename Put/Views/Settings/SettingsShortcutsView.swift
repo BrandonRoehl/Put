@@ -14,6 +14,10 @@ struct SettingsShortcutsView: View {
                 ForEach(model.rows, id: \.action) { row in
                     hotKeyRow(row)
                 }
+                Button(ShortcutsPresentation.restoreDefaultsButtonTitle) {
+                    model.restoreDefaultBindings()
+                }
+                .disabled(!model.canRestoreDefaultBindings)
                 if let message = model.hotKeyMessage {
                     inlineMessage(message)
                 }
@@ -62,10 +66,20 @@ struct SettingsShortcutsView: View {
         .formStyle(.grouped)
         .background(WindowNumberReader { hostWindowNumber = $0 })
         .onChange(of: model.recordingAction) { _, _ in
-            reconcileRecordingState()
+            applyFocusDecision(
+                model.recordingState.decision(
+                    for: .recordingActionChanged,
+                    focusedRow: recordingFocus
+                )
+            )
         }
-        .onChange(of: recordingFocus) { _, _ in
-            reconcileRecordingState()
+        .onChange(of: recordingFocus) { _, focused in
+            applyFocusDecision(
+                model.recordingState.decision(
+                    for: .recordingFocusChanged,
+                    focusedRow: focused
+                )
+            )
         }
         .onReceive(
             NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)
@@ -123,6 +137,14 @@ struct SettingsShortcutsView: View {
             .focused($recordingFocus, equals: row.action)
             .accessibilityLabel("\(row.title) shortcut")
             .accessibilityValue(row.value)
+            Button(ShortcutsPresentation.restoreDefaultButtonTitle) {
+                model.restoreDefaultBinding(for: row.action)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .frame(width: 22, height: 22)
+            .disabled(!row.canRestoreDefault)
+            .accessibilityLabel("Restore default \(row.title)")
             Button(ShortcutsPresentation.clearButtonTitle) {
                 model.clearBinding(for: row.action)
             }
@@ -160,18 +182,23 @@ struct SettingsShortcutsView: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// Recording stays active only while the row matching `recordingAction` holds focus.
-    private func reconcileRecordingState() {
-        guard let action = model.recordingAction else {
+    private func applyFocusDecision(
+        _ decision: ShortcutRecordingState.FocusDecision
+    ) {
+        switch decision {
+        case .none:
+            break
+        case .clearFocus:
             recordingFocus = nil
             updateKeyMonitor(isRecording: false)
-            return
-        }
-        guard recordingFocus == action else {
+        case .startMonitoring:
+            updateKeyMonitor(isRecording: true)
+        case .stopMonitoring:
+            updateKeyMonitor(isRecording: false)
+        case .cancelRecording:
             model.cancelRecording()
-            return
+            updateKeyMonitor(isRecording: false)
         }
-        updateKeyMonitor(isRecording: true)
     }
 
     private func updateKeyMonitor(isRecording: Bool) {
