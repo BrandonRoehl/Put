@@ -1,4 +1,58 @@
+import AppKit
 import SwiftUI
+
+/// Shared text metrics for how many preview lines fit in the card body.
+enum PreviewTextMetrics {
+    static let baseFontSize: CGFloat = 12
+    static let verticalPadding: CGFloat = 10
+
+    static func lineHeight(forFontSize fontSize: CGFloat) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: fontSize)
+        return NSLayoutManager().defaultLineHeight(for: font)
+    }
+
+    static func maxLineCount(height: CGFloat, lineHeight: CGFloat) -> Int {
+        // Use the bottom padding for one more line when it fits, so text reaches the last row.
+        let availableHeight = height - verticalPadding
+        guard availableHeight > 0 else { return 1 }
+        return max(1, Int(floor(availableHeight / lineHeight)))
+    }
+}
+
+/// Ruled-paper metrics derived from the current scaled preview font size.
+struct RuledPaperMetrics {
+    static let horizontalPadding: CGFloat = 12
+    static let verticalPadding: CGFloat = PreviewTextMetrics.verticalPadding
+
+    /// Small gap so text sits just above each rule instead of touching it.
+    static let baselineClearance: CGFloat = 1.5
+
+    let fontSize: CGFloat
+    let lineHeight: CGFloat
+    let firstBaselineY: CGFloat
+    let firstRuleY: CGFloat
+
+    init(fontSize: CGFloat) {
+        self.fontSize = fontSize
+        let font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        let lineHeight = NSLayoutManager().defaultLineHeight(for: font)
+        self.lineHeight = lineHeight
+        let contentHeight = font.ascender - font.descender
+        let leading = (lineHeight - contentHeight) / 2
+        firstBaselineY = Self.verticalPadding + font.ascender + leading
+        firstRuleY = firstBaselineY + Self.baselineClearance
+    }
+
+    func linePositions(height: CGFloat) -> [CGFloat] {
+        var positions: [CGFloat] = []
+        var y = firstRuleY
+        while y < height + lineHeight {
+            positions.append(y)
+            y += lineHeight
+        }
+        return positions
+    }
+}
 
 /// Body templates for the five Register kinds and mixed previews.
 struct RegisterCardPreview: View {
@@ -7,6 +61,10 @@ struct RegisterCardPreview: View {
 
     var metadata: RegisterCardMetadata {
         presentation.metadata
+    }
+
+    private var previewFontSize: CGFloat {
+        PreviewTextMetrics.baseFontSize * SystemTextSize.shared.scale
     }
 
     @ViewBuilder var body: some View {
@@ -27,37 +85,47 @@ struct RegisterCardPreview: View {
     }
 
     private var ruledPaperPreview: some View {
-        ZStack(alignment: .topLeading) {
-            CardPalette.ruledPaper
-            GeometryReader { geometry in
+        GeometryReader { geometry in
+            let metrics = RuledPaperMetrics(fontSize: previewFontSize)
+            let maxLines = PreviewTextMetrics.maxLineCount(
+                height: geometry.size.height,
+                lineHeight: metrics.lineHeight
+            )
+            ZStack(alignment: .topLeading) {
+                CardPalette.ruledPaper
                 Path { path in
-                    var y: CGFloat = 26
-                    while y < geometry.size.height {
+                    for y in metrics.linePositions(height: geometry.size.height) {
                         path.move(to: CGPoint(x: 0, y: y))
                         path.addLine(to: CGPoint(x: geometry.size.width, y: y))
-                        y += 20
                     }
                 }
                 .stroke(Color.blue.opacity(0.13), lineWidth: 1)
+                .clipped()
+                Text(presentation.plainPreviewText)
+                    .font(
+                        .system(
+                            size: metrics.fontSize,
+                            weight: .regular,
+                            design: .monospaced
+                        )
+                    )
+                    .foregroundStyle(Color.primary.opacity(0.82))
+                    .lineLimit(maxLines)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .padding(.horizontal, RuledPaperMetrics.horizontalPadding)
+                    .padding(.vertical, RuledPaperMetrics.verticalPadding)
             }
-            Text(presentation.plainPreviewText)
-                .font(.system(size: 12, weight: .regular, design: .monospaced))
-                .foregroundStyle(Color.primary.opacity(0.82))
-                .lineLimit(5)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var richTextPreview: some View {
-        cleanBody {
+        cleanBody { maxLines in
             Text(presentation.richText ?? AttributedString(presentation.plainPreviewText))
-                .font(.system(size: 12))
+                .font(.system(size: previewFontSize))
                 .foregroundStyle(Color.primary.opacity(0.84))
-                .lineLimit(5)
+                .lineLimit(maxLines)
                 .multilineTextAlignment(.leading)
         }
     }
@@ -69,11 +137,11 @@ struct RegisterCardPreview: View {
         } else {
             text = presentation.plainPreviewText
         }
-        return cleanBody {
+        return cleanBody { maxLines in
             Text(text)
-                .font(.system(size: 12, weight: .medium))
+                .font(.system(size: previewFontSize, weight: .medium))
                 .foregroundStyle(Color.primary.opacity(0.84))
-                .lineLimit(5)
+                .lineLimit(maxLines)
                 .multilineTextAlignment(.leading)
                 .textSelection(.disabled)
         }
@@ -99,11 +167,21 @@ struct RegisterCardPreview: View {
         }
     }
 
-    private func cleanBody<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        content()
+    private func cleanBody<Content: View>(
+        @ViewBuilder content: @escaping (Int) -> Content
+    ) -> some View {
+        let lineHeight = PreviewTextMetrics.lineHeight(forFontSize: previewFontSize)
+        return GeometryReader { geometry in
+            content(
+                PreviewTextMetrics.maxLineCount(
+                    height: geometry.size.height,
+                    lineHeight: lineHeight
+                )
+            )
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
+            .padding(.horizontal, RuledPaperMetrics.horizontalPadding)
+            .padding(.vertical, PreviewTextMetrics.verticalPadding)
             .background(CardPalette.surface)
+        }
     }
 }
