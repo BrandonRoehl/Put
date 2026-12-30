@@ -65,11 +65,21 @@ struct SettingsShortcutsView: View {
         }
         .formStyle(.grouped)
         .background(WindowNumberReader { hostWindowNumber = $0 })
-        .onChange(of: model.recordingAction) { _, action in
-            reconcileRecordingAction(action)
+        .onChange(of: model.recordingAction) { _, _ in
+            applyFocusDecision(
+                model.recordingState.decision(
+                    for: .recordingActionChanged,
+                    focusedRow: recordingFocus
+                )
+            )
         }
         .onChange(of: recordingFocus) { _, focused in
-            reconcileRecordingFocus(focused)
+            applyFocusDecision(
+                model.recordingState.decision(
+                    for: .recordingFocusChanged,
+                    focusedRow: focused
+                )
+            )
         }
         .onReceive(
             NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)
@@ -172,29 +182,23 @@ struct SettingsShortcutsView: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// Focus is requested synchronously when recording begins, but SwiftUI applies
-    /// `@FocusState` on a later update. Do not treat that initial mismatch as focus loss.
-    private func reconcileRecordingAction(_ action: HotKeyAction?) {
-        guard let action else {
+    private func applyFocusDecision(
+        _ decision: ShortcutRecordingState.FocusDecision
+    ) {
+        switch decision {
+        case .none:
+            break
+        case .clearFocus:
             recordingFocus = nil
             updateKeyMonitor(isRecording: false)
-            return
-        }
-        guard recordingFocus == action else { return }
-        updateKeyMonitor(isRecording: true)
-    }
-
-    /// Recording stays active only while the row matching `recordingAction` holds focus.
-    private func reconcileRecordingFocus(_ focused: HotKeyAction?) {
-        guard let action = model.recordingAction else {
+        case .startMonitoring:
+            updateKeyMonitor(isRecording: true)
+        case .stopMonitoring:
             updateKeyMonitor(isRecording: false)
-            return
-        }
-        guard focused == action else {
+        case .cancelRecording:
             model.cancelRecording()
-            return
+            updateKeyMonitor(isRecording: false)
         }
-        updateKeyMonitor(isRecording: true)
     }
 
     private func updateKeyMonitor(isRecording: Bool) {
