@@ -99,8 +99,12 @@ final class RunningApplicationPreviousApp: PreviousAppActivating, FrontmostAppCh
     }
 #endif
 
+protocol DirectPasteActivationWaiting {
+    func wait(for checker: any FrontmostAppChecking) async -> Bool
+}
+
 /// Polls frontmost state with an injectable clock until the activation deadline.
-struct DirectPasteActivationWaiter {
+struct DirectPasteActivationWaiter: DirectPasteActivationWaiting {
     static let timeoutSeconds: TimeInterval = 2.0
     static let pollInterval: Duration = .milliseconds(50)
     static let maxPolls = 40
@@ -108,10 +112,12 @@ struct DirectPasteActivationWaiter {
     let clock: any ClipboardClock
 
     func wait(for checker: any FrontmostAppChecking) async -> Bool {
+        if Task.isCancelled { return false }
         if checker.isFrontmost() { return true }
         let deadline = clock.now().addingTimeInterval(Self.timeoutSeconds)
         var polls = 0
         while clock.now() < deadline, polls < Self.maxPolls {
+            if Task.isCancelled { return false }
             do {
                 try await clock.sleep(for: Self.pollInterval)
             } catch {
@@ -121,7 +127,7 @@ struct DirectPasteActivationWaiter {
             if checker.isFrontmost() { return true }
             polls += 1
         }
-        return checker.isFrontmost()
+        return !Task.isCancelled && checker.isFrontmost()
     }
 }
 
