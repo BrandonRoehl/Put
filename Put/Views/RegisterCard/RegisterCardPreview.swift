@@ -1,11 +1,13 @@
-import AppKit
 import SwiftUI
 
 /// Body templates for the five Register kinds and mixed previews.
 struct RegisterCardPreview: View {
-    let register: RegisterSnapshot
-    let metadata: RegisterCardMetadata
+    let presentation: RegisterCardPresentation
     var onLocate: ((Int) -> Void)?
+
+    var metadata: RegisterCardMetadata {
+        presentation.metadata
+    }
 
     @ViewBuilder var body: some View {
         switch metadata.template {
@@ -38,7 +40,7 @@ struct RegisterCardPreview: View {
                 }
                 .stroke(Color.blue.opacity(0.13), lineWidth: 1)
             }
-            Text(plainPreviewText)
+            Text(presentation.plainPreviewText)
                 .font(.system(size: 12, weight: .regular, design: .monospaced))
                 .foregroundStyle(Color.primary.opacity(0.82))
                 .lineLimit(5)
@@ -51,18 +53,8 @@ struct RegisterCardPreview: View {
     }
 
     private var richTextPreview: some View {
-        let preview = firstPreviewItem
-        let data: Data?
-        let fallback: String
-        if case .richText(let richData, let plainText) = preview {
-            data = richData
-            fallback = plainText
-        } else {
-            data = nil
-            fallback = plainPreviewText
-        }
-        return cleanBody {
-            Text(RegisterCardAttributedText.make(data: data, plainText: fallback))
+        cleanBody {
+            Text(presentation.richText ?? AttributedString(presentation.plainPreviewText))
                 .font(.system(size: 12))
                 .foregroundStyle(Color.primary.opacity(0.84))
                 .lineLimit(5)
@@ -71,12 +63,11 @@ struct RegisterCardPreview: View {
     }
 
     private var linkPreview: some View {
-        let preview = firstPreviewItem
         let text: String
-        if case .link(let linkText) = preview {
+        if case .link(let linkText) = metadata.items.first {
             text = linkText
         } else {
-            text = plainPreviewText
+            text = presentation.plainPreviewText
         }
         return cleanBody {
             Text(text)
@@ -89,16 +80,11 @@ struct RegisterCardPreview: View {
     }
 
     private var imagePreview: some View {
-        let preview = firstPreviewItem
-        var data: Data?
-        if case .image(let imageData) = preview {
-            data = imageData
-        }
-        return GeometryReader { geometry in
+        GeometryReader { geometry in
             ZStack {
                 CardPalette.imageBackground
-                if let data, let image = NSImage(data: data) {
-                    Image(nsImage: image)
+                if let image = presentation.image {
+                    Image(decorative: image.cgImage, scale: 1)
                         .resizable()
                         .interpolation(.high)
                         .scaledToFill()
@@ -119,19 +105,5 @@ struct RegisterCardPreview: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .background(CardPalette.surface)
-    }
-
-    private var firstPreviewItem: RegisterCardPreviewItem? {
-        metadata.items.first
-    }
-
-    private var plainPreviewText: String {
-        guard let first = metadata.items.first else { return register.text ?? "" }
-        switch first {
-        case .text(let text): return text
-        case .richText(_, let plainText): return plainText
-        case .link(let text): return text
-        case .image, .file: return register.text ?? ""
-        }
     }
 }

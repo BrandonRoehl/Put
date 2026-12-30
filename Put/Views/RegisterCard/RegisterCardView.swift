@@ -3,35 +3,29 @@ import SwiftUI
 
 /// One Register card in the overlay strip.
 struct RegisterCardView: View {
-    let register: RegisterSnapshot
+    let presentation: RegisterCardPresentation
     let isSelected: Bool
     var quickPasteBadge: String? = nil
     var plainTextModifierGlyph: String? = nil
-    var missingReferences: [MissingFileReference] = []
     var onLocate: ((Int) -> Void)? = nil
     let onCommit: () -> Void
 
     @State private var isHovered = false
 
+    private var metadata: RegisterCardMetadata {
+        presentation.metadata
+    }
+
     private var cardShape: RoundedRectangle {
         RoundedRectangle(cornerRadius: 14, style: .continuous)
     }
 
-    private var metadata: RegisterCardMetadata {
-        RegisterCardMetadata.make(
-            for: register,
-            quickPasteBadge: quickPasteBadge,
-            plainTextModifierGlyph: plainTextModifierGlyph,
-            missingReferences: missingReferences
-        )
-    }
-
     private var headerTint: SourceAppTint {
-        SourceAppTintResolver.tint(forBundleID: register.sourceAppBundleID)
+        presentation.sourceAppTint
     }
 
     private var sourceAppIcon: NSImage {
-        SourceAppIconResolver.icon(forBundleID: register.sourceAppBundleID)
+        presentation.sourceAppIcon.image
     }
 
     var body: some View {
@@ -83,7 +77,7 @@ struct RegisterCardView: View {
                     Text(metadata.kindLabel)
                         .font(.system(size: 13, weight: .semibold))
                 }
-                Text(RelativeCaptureTime.text(for: register.captureTime, relativeTo: Date()))
+                Text(presentation.captureTimeText)
                     .font(.system(size: 11, weight: .medium))
                     .opacity(0.86)
             }
@@ -102,7 +96,7 @@ struct RegisterCardView: View {
     }
 
     private var preview: some View {
-        RegisterCardPreview(register: register, metadata: metadata, onLocate: onLocate)
+        RegisterCardPreview(presentation: presentation, onLocate: onLocate)
     }
 
     private var footer: some View {
@@ -111,15 +105,15 @@ struct RegisterCardView: View {
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Color.secondary)
             HStack(spacing: 0) {
-                if let badge = metadata.quickPasteBadge {
-                    Text(badge)
+                if let quickPasteBadge {
+                    Text(quickPasteBadge)
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(Color.secondary)
                         .accessibilityHidden(true)
                 }
                 Spacer(minLength: 0)
-                if let glyph = metadata.plainTextModifierGlyph {
-                    Text(glyph)
+                if let plainTextModifierGlyph {
+                    Text(plainTextModifierGlyph)
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(Color.secondary)
                         .accessibilityHidden(true)

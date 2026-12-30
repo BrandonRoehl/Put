@@ -1,7 +1,7 @@
 import Foundation
 
 /// Pasteboard type names Put inspects when capturing and restoring snapshots.
-enum PasteboardTypeName {
+nonisolated enum PasteboardTypeName {
     static let utf8PlainText = "public.utf8-plain-text"
     static let plainText = "public.plain-text"
     static let text = "public.text"
@@ -44,7 +44,7 @@ enum PasteboardTypeName {
 }
 
 /// One pasteboard item representation with its exact type and bytes.
-struct PasteboardRepresentationSnapshot: Codable, Equatable, Sendable {
+nonisolated struct PasteboardRepresentationSnapshot: Codable, Equatable, Sendable {
     var type: String
     var data: Data
 
@@ -55,7 +55,7 @@ struct PasteboardRepresentationSnapshot: Codable, Equatable, Sendable {
 }
 
 /// One pasteboard item containing all advertised representations in order.
-struct PasteboardItemSnapshot: Codable, Equatable, Sendable {
+nonisolated struct PasteboardItemSnapshot: Codable, Equatable, Sendable {
     var representations: [PasteboardRepresentationSnapshot]
     /// Attributed-string data and plain fallback for rich-text items.
     var richText: RichTextSnapshot?
@@ -70,7 +70,7 @@ struct PasteboardItemSnapshot: Codable, Equatable, Sendable {
 }
 
 /// Complete pasteboard state for one copy event: every item and representation.
-struct PasteboardSnapshot: Codable, Equatable, Sendable {
+nonisolated struct PasteboardSnapshot: Codable, Equatable, Sendable {
     var items: [PasteboardItemSnapshot]
 
     init(items: [PasteboardItemSnapshot]) {

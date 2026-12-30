@@ -1,7 +1,7 @@
 import Foundation
 
 /// Pure card presentation metadata derived from a Register and its snapshot.
-struct RegisterCardMetadata: Equatable, Sendable {
+nonisolated struct RegisterCardMetadata: Equatable, Sendable {
     var kind: RegisterKind
     var template: RegisterCardTemplate
     var kindLabel: String

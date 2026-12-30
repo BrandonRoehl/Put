@@ -1,29 +1,74 @@
 import SwiftUI
 
+private struct StripScrollMetrics: Equatable {
+    var offsetX: CGFloat
+    var viewportWidth: CGFloat
+}
+
+private final class StripMetricsBox {
+    var value = StripScrollMetrics(offsetX: 0, viewportWidth: 0)
+}
+
 /// Horizontal strip of the active Putboard's visible Register cards.
 struct ClipboardHistoryStrip: View {
     let store: OverlayStore
 
+    @State private var metrics = StripMetricsBox()
+    @State private var visibleRange: Range<Int> = 0..<0
+
     var body: some View {
         GeometryReader { geometry in
-            let cardHeight = max(150, geometry.size.height - 24)
-            let visibleRegisters = store.visibleRegisters
+            let cardHeight = OverlayLayout.registerCardHeight(
+                forStripHeight: geometry.size.height
+            )
+            let summaries = store.visibleRegisterSummaries
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 14) {
-                        ForEach(Array(visibleRegisters.enumerated()), id: \.element.id) {
-                            index, register in
-                            card(for: register, slot: index + 1, height: cardHeight)
-                                .id(register.id)
+                    LazyHStack(spacing: OverlayLayout.registerCardSpacing) {
+                        ForEach(summaries, id: \.id) { summary in
+                            Group {
+                                if let loaded = store.loadedRegister(for: summary.id) {
+                                    card(for: loaded, height: cardHeight)
+                                } else {
+                                    RegisterCardPlaceholderView()
+                                        .frame(
+                                            width: OverlayLayout.registerCardWidth,
+                                            height: cardHeight
+                                        )
+                                }
+                            }
+                            .id(summary.id)
                         }
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 12)
+                    .padding(.horizontal, OverlayLayout.registerStripHorizontalPadding)
+                    .padding(.vertical, OverlayLayout.registerStripVerticalPadding)
+                }
+                .onScrollGeometryChange(for: StripScrollMetrics.self) { geometry in
+                    StripScrollMetrics(
+                        offsetX: geometry.contentOffset.x,
+                        viewportWidth: geometry.containerSize.width
+                    )
+                } action: { _, newValue in
+                    metrics.value = newValue
+                    updateVisibleRange(registerCount: store.visibleRegisterSummaries.count)
                 }
                 .onAppear {
+                    metrics.value = StripScrollMetrics(
+                        offsetX: 0,
+                        viewportWidth: geometry.size.width
+                    )
+                    updateVisibleRange(registerCount: store.visibleRegisterSummaries.count)
                     scrollToStart(proxy)
                 }
+                .onChange(of: store.visibleRegisterSummaries.count) { _, newCount in
+                    updateVisibleRange(registerCount: newCount)
+                }
+                .task(id: visibleRange) {
+                    await store.setVisibleRange(visibleRange)
+                }
                 .onChange(of: store.scrollToStartToken) { _, _ in
+                    metrics.value.offsetX = 0
+                    updateVisibleRange(registerCount: store.visibleRegisterSummaries.count)
                     scrollToStart(proxy)
                 }
                 .onChange(of: store.scrollToSelectionToken) { _, _ in
@@ -37,8 +82,19 @@ struct ClipboardHistoryStrip: View {
         }
     }
 
+    private func updateVisibleRange(registerCount: Int) {
+        let newRange = RegisterStripViewport.visibleRange(
+            contentOffsetX: metrics.value.offsetX,
+            viewportWidth: metrics.value.viewportWidth,
+            registerCount: registerCount
+        )
+        if newRange != visibleRange {
+            visibleRange = newRange
+        }
+    }
+
     private func scrollToStart(_ proxy: ScrollViewProxy) {
-        if let firstID = store.visibleRegisters.first?.id {
+        if let firstID = store.visibleRegisterSummaries.first?.id {
             proxy.scrollTo(firstID, anchor: .leading)
         }
     }
@@ -53,45 +109,47 @@ struct ClipboardHistoryStrip: View {
 
     private func scrollTo(_ id: UUID, proxy: ScrollViewProxy) {
         let anchor: UnitPoint =
-            id == store.visibleRegisters.first?.id ? .leading : .center
+            id == store.visibleRegisterSummaries.first?.id ? .leading : .center
         withAnimation(.easeOut(duration: 0.18)) {
             proxy.scrollTo(id, anchor: anchor)
         }
     }
 
     private func card(
-        for register: RegisterSnapshot,
-        slot: Int,
+        for loaded: LoadedRegister,
         height: CGFloat
     ) -> some View {
-        RegisterCardView(
-            register: register,
-            isSelected: store.selectedRegisterID == register.id,
-            quickPasteBadge: store.quickPasteBadge(for: slot),
+        let registerID = loaded.snapshot.id
+        return RegisterCardView(
+            presentation: loaded.presentation,
+            isSelected: store.selectedRegisterID == registerID,
+            quickPasteBadge: store.quickPasteBadge(forRegisterID: registerID),
             plainTextModifierGlyph: store.activePlainTextGlyph,
-            missingReferences: store.missingReferences(for: register.id),
             onLocate: { referenceIndex in
                 store.presentLocatePanel(
-                    registerID: register.id,
+                    registerID: registerID,
                     referenceIndex: referenceIndex
                 )
             }
         ) {
-            store.commit(registerID: register.id)
+            store.commit(registerID: registerID)
         }
-        .frame(width: 232, height: height)
-        .draggable(PutDragPayload.register(register.id))
+        .frame(
+            width: OverlayLayout.registerCardWidth,
+            height: height
+        )
+        .draggable(PutDragPayload.register(registerID))
         .contextMenu {
             Menu("Move to Putboard") {
-                ForEach(store.otherPutboards(for: register), id: \.id) { board in
+                ForEach(store.otherPutboards(for: loaded.snapshot), id: \.id) { board in
                     Button(board.name) {
-                        try? store.moveRegister(id: register.id, to: board.id)
+                        try? store.moveRegister(id: registerID, to: board.id)
                     }
                 }
             }
             Divider()
             Button("Delete", role: .destructive) {
-                try? store.deleteRegister(id: register.id)
+                try? store.deleteRegister(id: registerID)
             }
         }
     }

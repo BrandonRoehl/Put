@@ -1,0 +1,182 @@
+import AppKit
+import CoreGraphics
+import Foundation
+import ImageIO
+import SwiftUI
+
+/// Decoded bitmap ready for SwiftUI rendering without doing image I/O in a view body.
+nonisolated struct DecodedRegisterImage: @unchecked Sendable {
+    let cgImage: CGImage
+}
+
+/// App icon resolved off-main for SwiftUI rendering.
+nonisolated struct SendableSourceAppIcon: @unchecked Sendable {
+    let image: NSImage
+}
+
+/// Pre-decoded compact preview item used by mixed Register cards.
+nonisolated enum RegisterCardDecodedPreviewItem: Sendable {
+    case text(String)
+    case richText(AttributedString, plainText: String)
+    case link(String)
+    case image(DecodedRegisterImage?)
+    case file(
+        name: String,
+        isZip: Bool,
+        isMissing: Bool,
+        missingReferenceIndex: Int?
+    )
+}
+
+/// Everything a Register card renders, derived off the main actor.
+nonisolated struct RegisterCardPresentation: Sendable {
+    var metadata: RegisterCardMetadata
+    var missingReferences: [MissingFileReference]
+    var sourceAppTint: SourceAppTint
+    var sourceAppIcon: SendableSourceAppIcon
+    var captureTimeText: String
+    var plainPreviewText: String
+    var richText: AttributedString?
+    var image: DecodedRegisterImage?
+    var mixedItems: [RegisterCardDecodedPreviewItem]
+}
+
+/// A full Register snapshot paired with its derived card presentation.
+nonisolated struct LoadedRegister: Sendable {
+    var snapshot: RegisterSnapshot
+    var presentation: RegisterCardPresentation
+}
+
+/// Builds card presentation data from a Register snapshot without touching UI state.
+nonisolated enum RegisterCardPresentationBuilder {
+    static let imageThumbnailMaxPixelSize = 512
+
+    static func make(
+        register: RegisterSnapshot,
+        missingReferences: [MissingFileReference],
+        now: Date = Date()
+    ) -> LoadedRegister {
+        let metadata = RegisterCardMetadata.make(
+            for: register,
+            missingReferences: missingReferences
+        )
+        let richText = decodedRichText(register: register, metadata: metadata)
+        let image = decodedImage(metadata: metadata)
+        let mixedItems = decodedMixedItems(metadata: metadata)
+        let sourceAppTint = SourceAppTintResolver.tint(forBundleID: register.sourceAppBundleID)
+        let sourceAppIcon = SendableSourceAppIcon(
+            image: SourceAppIconResolver.icon(forBundleID: register.sourceAppBundleID)
+        )
+        return LoadedRegister(
+            snapshot: register,
+            presentation: RegisterCardPresentation(
+                metadata: metadata,
+                missingReferences: missingReferences,
+                sourceAppTint: sourceAppTint,
+                sourceAppIcon: sourceAppIcon,
+                captureTimeText: RelativeCaptureTime.text(
+                    for: register.captureTime,
+                    relativeTo: now
+                ),
+                plainPreviewText: plainPreviewText(register: register, metadata: metadata),
+                richText: richText,
+                image: image,
+                mixedItems: mixedItems
+            )
+        )
+    }
+
+    private static func decodedRichText(
+        register: RegisterSnapshot,
+        metadata: RegisterCardMetadata
+    ) -> AttributedString? {
+        guard metadata.template == .richText else { return nil }
+        guard case .richText(let data, let plainText) = metadata.items.first else {
+            return AttributedString(plainPreviewText(register: register, metadata: metadata))
+        }
+        return RegisterCardAttributedText.make(data: data, plainText: plainText)
+    }
+
+    static func plainPreviewText(
+        register: RegisterSnapshot,
+        metadata: RegisterCardMetadata
+    ) -> String {
+        guard let first = metadata.items.first else { return register.text ?? "" }
+        switch first {
+        case .text(let text): return text
+        case .richText(_, let plainText): return plainText
+        case .link(let text): return text
+        case .image, .file: return register.text ?? ""
+        }
+    }
+
+    private static func decodedImage(metadata: RegisterCardMetadata) -> DecodedRegisterImage? {
+        guard metadata.template == .image else { return nil }
+        guard case .image(let data) = metadata.items.first else { return nil }
+        return decodeImage(data)
+    }
+
+    private static func decodedMixedItems(
+        metadata: RegisterCardMetadata
+    ) -> [RegisterCardDecodedPreviewItem] {
+        guard metadata.template == .mixed else { return [] }
+        return mixedSourceItems(metadata: metadata).map { item in
+            switch item {
+            case .text(let text):
+                return .text(text)
+            case .richText(let data, let plainText):
+                return .richText(
+                    RegisterCardAttributedText.make(data: data, plainText: plainText),
+                    plainText: plainText
+                )
+            case .link(let text):
+                return .link(text)
+            case .image(let data):
+                return .image(decodeImage(data))
+            case .file(let name, let isZip, let isMissing, let missingReferenceIndex):
+                return .file(
+                    name: name,
+                    isZip: isZip,
+                    isMissing: isMissing,
+                    missingReferenceIndex: missingReferenceIndex
+                )
+            }
+        }
+    }
+
+    static func mixedSourceItems(
+        metadata: RegisterCardMetadata
+    ) -> [RegisterCardPreviewItem] {
+        guard metadata.hasMissingReference else {
+            return Array(metadata.items.prefix(2))
+        }
+        let missing = metadata.items.filter { item in
+            if case .file(_, _, true, _) = item { return true }
+            return false
+        }
+        guard !missing.isEmpty else { return Array(metadata.items.prefix(2)) }
+        return Array((missing + metadata.items.filter { !missing.contains($0) }).prefix(2))
+    }
+
+    static func decodeImage(_ data: Data?) -> DecodedRegisterImage? {
+        guard let data, let source = CGImageSourceCreateWithData(data as CFData, nil) else {
+            return nil
+        }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceThumbnailMaxPixelSize: imageThumbnailMaxPixelSize,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+        ]
+        if let image = CGImageSourceCreateThumbnailAtIndex(
+            source,
+            0,
+            options as CFDictionary
+        ) {
+            return DecodedRegisterImage(cgImage: image)
+        }
+        if let image = CGImageSourceCreateImageAtIndex(source, 0, nil) {
+            return DecodedRegisterImage(cgImage: image)
+        }
+        return nil
+    }
+}

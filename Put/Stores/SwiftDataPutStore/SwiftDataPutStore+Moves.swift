@@ -31,6 +31,7 @@ extension SwiftDataPutStore {
             model.putboardID = destinationID
             model.entryTime = base.addingTimeInterval(-Double(index) * entryStep)
             model.updatedAt = date
+            model.searchableText = RegisterSnapshot(model: model).searchableText
         }
         if destinationID == PutboardIdentifiers.clipboardHistory {
             _ = try evictOverflowingHistory(at: date)

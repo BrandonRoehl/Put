@@ -1,7 +1,7 @@
 import Foundation
 
 /// Builds card preview rows, including display names and missing-reference indices.
-enum RegisterCardPreviewItemBuilder {
+nonisolated enum RegisterCardPreviewItemBuilder {
     static func make(
         snapshotItems: [PasteboardItemSnapshot],
         metadata: LocalRegisterMetadata?,

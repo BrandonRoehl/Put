@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 
 /// Encodes, decodes, and inspects attributed strings without touching the pasteboard.
-enum RichTextCodec {
+nonisolated enum RichTextCodec {
     static func snapshot(for item: PasteboardItemSnapshot) -> RichTextSnapshot? {
         guard let representation = richestRepresentation(in: item) else { return nil }
         let rawPlainText = item.plainTextRepresentationString
@@ -125,7 +125,7 @@ enum RichTextCodec {
     }
 }
 
-private enum RichTextKind: CaseIterable {
+nonisolated private enum RichTextKind: CaseIterable {
     case rtfd
     case rtf
     case html

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Persisted-size policy for Registers, including opaque and managed bytes.
-enum RegisterByteAccounting {
+nonisolated enum RegisterByteAccounting {
     nonisolated static let maxPersistedBytes = 100_000_000
 
     static func persistedBytes(

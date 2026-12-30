@@ -7,12 +7,14 @@ extension OverlayStore {
         at date: Date = Date()
     ) throws {
         guard let store else { return }
-        let previousIndex = registers.firstIndex { $0.id == id }
+        let previousIndex = activeRegisterSummaries.firstIndex { $0.id == id }
         let wasSelected = selectedRegisterID == id
         _ = try store.moveRegister(id: id, toPutboard: destinationID, at: date)
-        loadRegisters()
         storeDidMutate()
-        restoreSelection(afterMutatingAt: previousIndex, selectionRemoved: wasSelected)
+        reloadAfterRegisterMutation(
+            previousIndex: previousIndex,
+            selectionRemoved: wasSelected
+        )
     }
 
     func moveRegisters(
@@ -22,23 +24,27 @@ extension OverlayStore {
     ) throws {
         guard let store else { return }
         let previousIndex = ids.compactMap { id in
-            registers.firstIndex { $0.id == id }
+            activeRegisterSummaries.firstIndex { $0.id == id }
         }.min()
         let selectionMoved = selectedRegisterID.map(ids.contains) ?? false
         _ = try store.moveRegisters(ids: ids, toPutboard: destinationID, at: date)
-        loadRegisters()
         storeDidMutate()
-        restoreSelection(afterMutatingAt: previousIndex, selectionRemoved: selectionMoved)
+        reloadAfterRegisterMutation(
+            previousIndex: previousIndex,
+            selectionRemoved: selectionMoved
+        )
     }
 
     func deleteRegister(id: UUID, at date: Date = Date()) throws {
         guard let store else { return }
-        let previousIndex = registers.firstIndex { $0.id == id }
+        let previousIndex = activeRegisterSummaries.firstIndex { $0.id == id }
         let wasSelected = selectedRegisterID == id
         try store.deleteRegister(id: id)
-        loadRegisters()
         storeDidMutate()
-        restoreSelection(afterMutatingAt: previousIndex, selectionRemoved: wasSelected)
+        reloadAfterRegisterMutation(
+            previousIndex: previousIndex,
+            selectionRemoved: wasSelected
+        )
     }
 
     func deleteSelectedRegister() throws {
@@ -46,23 +52,20 @@ extension OverlayStore {
         try deleteRegister(id: selectedRegisterID)
     }
 
-    private func restoreSelection(
-        afterMutatingAt previousIndex: Int?,
+    private func reloadAfterRegisterMutation(
+        previousIndex: Int?,
         selectionRemoved: Bool
     ) {
-        if selectionRemoved {
-            selectNeighbor(around: previousIndex)
+        if usesLazyLoading {
+            scheduleLazyReload(
+                completion: .restoreSelection(
+                    previousIndex: previousIndex,
+                    selectionRemoved: selectionRemoved
+                )
+            )
             return
         }
-        if let selectedRegisterID,
-            registers.contains(where: { $0.id == selectedRegisterID })
-        {
-            return
-        }
-        if selectedRegisterID != nil {
-            selectNeighbor(around: previousIndex)
-            return
-        }
-        setSelectedRegisterID(visibleRegisters.first?.id)
+        loadRegisters()
+        restoreSelection(afterMutatingAt: previousIndex, selectionRemoved: selectionRemoved)
     }
 }

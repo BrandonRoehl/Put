@@ -1,6 +1,6 @@
 import Foundation
 
-enum RegisterCardPreviewItem: Equatable, Sendable {
+nonisolated enum RegisterCardPreviewItem: Equatable, Sendable {
     case text(String)
     case richText(Data?, plainText: String)
     case link(String)

@@ -1,6 +1,6 @@
 import Foundation
 
-enum RegisterCardTemplate: Equatable, Sendable {
+nonisolated enum RegisterCardTemplate: Equatable, Sendable {
     case ruledPaper
     case richText
     case link
