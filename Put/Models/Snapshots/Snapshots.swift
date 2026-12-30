@@ -95,8 +95,8 @@ nonisolated struct RegisterSnapshot: Equatable, Sendable {
     /// Sanitized snapshot containing only sync-safe representations, encoded for projection.
     var syncSafeSnapshotPayload: Data? {
         guard let safe = capturedSnapshot?.syncSafe else { return nil }
-        let encoder = JSONEncoder()
         // Stable key order keeps repeated projection snapshots equal.
+        let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         return try? encoder.encode(safe)
     }
