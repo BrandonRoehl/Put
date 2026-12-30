@@ -773,9 +773,9 @@ struct OverlayLazyLoadingTests {
         #expect(overlay.loadedRegister(for: ids[6]) == nil)
         #expect(overlay.loadedRegister(for: ids[8]) == nil)
 
-        let full = try #require(CommitPlanner.plan(for: complex))
+        let full = try #require(await CommitPlanner.plan(for: complex))
         let plain = try #require(
-            CommitPlanner.plan(for: complex, plainTextOnly: true)
+            await CommitPlanner.plan(for: complex, plainTextOnly: true)
         )
         #expect(full.pasteboardSnapshot == complex.capturedSnapshot)
         #expect(full.pasteboardSnapshot.items.map(\.representations.count) == [2, 2])

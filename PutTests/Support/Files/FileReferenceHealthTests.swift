@@ -142,7 +142,7 @@ struct FileReferenceHealthTests {
         #expect(committed.count == 1)
         let register = try #require(committed.first)
         let plan = try #require(
-            CommitPlanner.plan(for: register, fileReferences: harness.fileReferences)
+            await CommitPlanner.plan(for: register, fileReferences: harness.fileReferences)
         )
         #expect(
             plan.pasteboardSnapshot.items.compactMap(\.firstFileURL)
