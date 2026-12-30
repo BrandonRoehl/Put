@@ -400,4 +400,25 @@ struct OverlaySearchTests {
         secondOverlay.searchQuery = ""
         #expect(secondOverlay.selectedRegister?.text == "Gamma")
     }
+
+    @Test func reloadWhileFilteredFallsBackToFullListNeighbor() throws {
+        let store = try makeStore()
+        _ = try save(textRegister("Newest", time: 3), in: store)
+        let middle = try save(textRegister("Middle", time: 2), in: store)
+        let oldest = try save(textRegister("Oldest", time: 1), in: store)
+
+        let overlay = OverlayStore(store: store)
+        overlay.markPresented()
+        overlay.selectNext()
+        #expect(overlay.selectedRegisterID == middle.id)
+        overlay.searchQuery = "newest"
+        #expect(overlay.visibleRegisters.map(\.text) == ["Newest"])
+
+        try store.deleteRegister(id: middle.id)
+        overlay.reloadRegisters()
+
+        #expect(overlay.registers.map(\.text) == ["Newest", "Oldest"])
+        #expect(overlay.selectedRegisterID == oldest.id)
+        #expect(overlay.visibleRegisters.map(\.text) == ["Newest"])
+    }
 }

@@ -21,6 +21,7 @@ final class OverlayStore {
     private(set) var editingPutboardID: UUID?
     private(set) var searchResetToken = 0
     private(set) var scrollToStartToken = 0
+    private(set) var scrollToSelectionToken = 0
     private var searchQueryStorage = ""
 
     @ObservationIgnored
@@ -126,6 +127,7 @@ final class OverlayStore {
 
     func expandSearch() {
         isSearchExpanded = true
+        isSearchFieldFocused = true
     }
 
     func collapseSearch() {
@@ -133,6 +135,7 @@ final class OverlayStore {
         isSearchFieldFocused = false
         searchQueryStorage = ""
         searchResetToken += 1
+        scrollToSelectionToken += 1
     }
 
     func updateSearchQuery(_ newValue: String) {
@@ -158,13 +161,21 @@ final class OverlayStore {
 
     /// Reloads the active Putboard while keeping selection when it still exists.
     func reloadRegisters() {
+        let previousSelection = selectedRegisterID
+        let previousIndex = previousSelection.flatMap { id in
+            registers.firstIndex { $0.id == id }
+        }
         loadRegisters()
         if let selectedRegisterID,
             registers.contains(where: { $0.id == selectedRegisterID })
         {
             return
         }
-        selectedRegisterID = visibleRegisters.first?.id
+        if previousSelection != nil && !searchQueryStorage.isEmpty {
+            selectNeighbor(around: previousIndex)
+        } else {
+            selectedRegisterID = visibleRegisters.first?.id
+        }
     }
 
     func selectPrevious() {

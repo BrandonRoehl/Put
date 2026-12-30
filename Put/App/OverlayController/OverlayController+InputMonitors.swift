@@ -64,11 +64,7 @@ extension OverlayController {
             handleQuickPaste(slot: slot)
             return nil
         }
-        if store.isSearchFieldFocused {
-            if event.keyCode == 53 {
-                handleEscape()
-                return nil
-            }
+        if store.isSearchFieldFocused && event.keyCode != 53 {
             return event
         }
         switch event.keyCode {
@@ -99,7 +95,15 @@ extension OverlayController {
     }
 
     private func quickPasteSlot(for event: NSEvent) -> Int? {
-        guard store.quickPasteModifier.isHeld(in: event.modifierFlags) else { return nil }
+        let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        let quickPasteFlags = store.quickPasteModifier.flags
+        let combinedFlags = quickPasteFlags.union(store.plainTextModifier.flags)
+        guard flags == quickPasteFlags || flags == combinedFlags else { return nil }
+        if store.isSearchFieldFocused,
+            flags.intersection([.command, .control]).isEmpty
+        {
+            return nil
+        }
         return Self.quickPasteKeyCodes[event.keyCode]
     }
 

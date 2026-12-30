@@ -37,7 +37,9 @@ struct OverlayControllerKeyRoutingTests {
 
     private func makeController(
         store: OverlayStore,
-        flags: @escaping () -> NSEvent.ModifierFlags = { [] }
+        flags: @escaping () -> NSEvent.ModifierFlags = { [] },
+        plainTextModifier: PlainTextModifier = .shift,
+        quickPasteModifier: PlainTextModifier = .command
     ) -> OverlayController {
         let executor = CommitExecutor(
             pasteboard: FakePasteboard(),
@@ -48,6 +50,8 @@ struct OverlayControllerKeyRoutingTests {
             store: store,
             menuController: AppMenuController(),
             commitExecutor: executor,
+            plainTextModifier: plainTextModifier,
+            quickPasteModifier: quickPasteModifier,
             modifierFlagsProvider: flags
         )
     }
@@ -160,7 +164,52 @@ struct OverlayControllerKeyRoutingTests {
         #expect(!overlay.isPresented)
     }
 
-    @Test func cardShortcutsStillWorkWhenSearchFieldIsNotFocused() throws {
+    @Test func expandingSearchImmediatelyRoutesEditingKeysToField() throws {
+        let store = try makeStore()
+        _ = try saveText("Alpha", at: 2, in: store)
+        _ = try saveText("Beta", at: 1, in: store)
+
+        let overlay = OverlayStore(store: store)
+        overlay.markPresented()
+        overlay.toggleSearch()
+        #expect(overlay.isSearchFieldFocused)
+        let controller = makeController(store: overlay)
+
+        let backspace = try keyEvent(keyCode: 51, characters: "\u{7F}")
+        #expect(controller.handleLocalKeyDown(backspace) === backspace)
+        #expect(overlay.registers.count == 2)
+    }
+
+    @Test func focusedSearchKeepsShiftedDigitsForTheField() throws {
+        let store = try makeStore()
+        let alpha = try saveText("Alpha", at: 2, in: store)
+        _ = try saveText("Beta", at: 1, in: store)
+
+        var committedIDs: [UUID] = []
+        let overlay = OverlayStore(store: store) { committedIDs.append($0.id) }
+        overlay.markPresented()
+        overlay.toggleSearch()
+        let controller = makeController(
+            store: overlay,
+            flags: { [.shift] },
+            plainTextModifier: .command,
+            quickPasteModifier: .shift
+        )
+
+        let shiftedDigit = try keyEvent(
+            keyCode: UInt16(kVK_ANSI_1),
+            characters: "!",
+            modifiers: [.shift]
+        )
+        #expect(controller.handleLocalKeyDown(shiftedDigit) === shiftedDigit)
+        #expect(committedIDs.isEmpty)
+
+        overlay.collapseSearch()
+        #expect(controller.handleLocalKeyDown(shiftedDigit) == nil)
+        #expect(committedIDs == [alpha.id])
+    }
+
+    @Test func registerShortcutsStillWorkWhenSearchFieldIsNotFocused() throws {
         let store = try makeStore()
         let alpha = try saveText("Alpha", at: 2, in: store)
         let beta = try saveText("Beta", at: 1, in: store)

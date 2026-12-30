@@ -12,15 +12,7 @@ extension OverlayStore {
         _ = try store.moveRegister(id: id, toPutboard: destinationID, at: date)
         loadRegisters()
         storeDidMutate()
-        if wasSelected {
-            selectNeighbor(around: previousIndex)
-        } else if let selectedRegisterID,
-            registers.contains(where: { $0.id == selectedRegisterID })
-        {
-            return
-        } else {
-            setSelectedRegisterID(visibleRegisters.first?.id)
-        }
+        restoreSelection(afterMutatingAt: previousIndex, selectionRemoved: wasSelected)
     }
 
     func moveRegisters(
@@ -36,15 +28,7 @@ extension OverlayStore {
         _ = try store.moveRegisters(ids: ids, toPutboard: destinationID, at: date)
         loadRegisters()
         storeDidMutate()
-        if selectionMoved {
-            selectNeighbor(around: previousIndex)
-        } else if let selectedRegisterID,
-            registers.contains(where: { $0.id == selectedRegisterID })
-        {
-            return
-        } else {
-            setSelectedRegisterID(visibleRegisters.first?.id)
-        }
+        restoreSelection(afterMutatingAt: previousIndex, selectionRemoved: selectionMoved)
     }
 
     func deleteRegister(id: UUID, at date: Date = Date()) throws {
@@ -54,19 +38,31 @@ extension OverlayStore {
         try store.deleteRegister(id: id)
         loadRegisters()
         storeDidMutate()
-        if wasSelected {
-            selectNeighbor(around: previousIndex)
-        } else if let selectedRegisterID,
-            registers.contains(where: { $0.id == selectedRegisterID })
-        {
-            return
-        } else {
-            setSelectedRegisterID(visibleRegisters.first?.id)
-        }
+        restoreSelection(afterMutatingAt: previousIndex, selectionRemoved: wasSelected)
     }
 
     func deleteSelectedRegister() throws {
         guard let selectedRegisterID else { return }
         try deleteRegister(id: selectedRegisterID)
+    }
+
+    private func restoreSelection(
+        afterMutatingAt previousIndex: Int?,
+        selectionRemoved: Bool
+    ) {
+        if selectionRemoved {
+            selectNeighbor(around: previousIndex)
+            return
+        }
+        if let selectedRegisterID,
+            registers.contains(where: { $0.id == selectedRegisterID })
+        {
+            return
+        }
+        if selectedRegisterID != nil {
+            selectNeighbor(around: previousIndex)
+            return
+        }
+        setSelectedRegisterID(visibleRegisters.first?.id)
     }
 }
