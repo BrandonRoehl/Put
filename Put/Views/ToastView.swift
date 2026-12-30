@@ -17,7 +17,7 @@ struct ToastView: View {
             .background {
                 shape
                     .fill(.clear)
-                    .glassEffect(.clear, in: shape)
+                    .glassEffect(.regular, in: shape)
             }
             .accessibilityElement(children: .combine)
             .accessibilityLabel(Text(spec.accessibilityAnnouncement))
