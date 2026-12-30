@@ -1,6 +1,6 @@
 # Settings — General
 
-Shared Settings uses the native SwiftUI `Settings` scene with standard macOS Settings tabs ("General" / "Shortcuts" / "Rules" / "Sync"), a resizable native window with a 280 pt minimum width, and grouped `Form` sections with section footer captions.
+Shared Settings uses the native SwiftUI `Settings` scene with standard macOS Settings tabs ("General" / "Shortcuts" / "Rules" / "Sync" / "MCP"), a resizable native window with a 280 pt minimum width, and grouped `Form` sections with section footer captions.
 
 ## Opening Settings
 
