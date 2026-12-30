@@ -50,8 +50,8 @@ struct RegisterCardView: View {
         .glassEffect(.regular.tint(CardPalette.surface), in: cardShape)
         .background {
             if isSelected || isFocused {
-                cardShape.inset(by: -3)
-                    .strokeBorder(Color.accentColor, lineWidth: 3)
+                cardShape.inset(by: -5)
+					.strokeBorder(Color.accentColor, lineWidth: 5)
             }
         }
         .scaleEffect((previewHovered ?? isHovered) && !reduceMotion ? 1.025 : 1)
