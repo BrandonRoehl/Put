@@ -138,6 +138,29 @@ struct ClipboardHistoryStrip: View {
             width: OverlayLayout.registerCardWidth,
             height: height
         )
+        .popover(
+            isPresented: Binding(
+                get: { store.isPreviewPresented(for: registerID) },
+                set: { presented in
+                    if !presented { store.dismissPreview() }
+                }
+            ),
+            attachmentAnchor: .rect(.bounds),
+            arrowEdge: .bottom
+        ) {
+            RegisterPreviewView(
+                loaded: loaded,
+                onLocate: { referenceIndex in
+                    store.presentLocatePanel(
+                        registerID: registerID,
+                        referenceIndex: referenceIndex
+                    )
+                },
+                onWindowNumberChange: { windowNumber in
+                    store.setPreviewPopoverWindowNumber(windowNumber)
+                }
+            )
+        }
         .draggable(PutDragPayload.register(registerID))
         .contextMenu {
             Menu("Move to Putboard") {

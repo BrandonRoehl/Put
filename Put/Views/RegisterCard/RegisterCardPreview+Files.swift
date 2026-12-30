@@ -52,30 +52,14 @@ extension RegisterCardPreview {
         isMissing: Bool,
         missingReferenceIndex: Int?
     ) -> some View {
-        HStack(spacing: 6) {
-            Image(
-                systemName: isMissing
-                    ? "exclamationmark.triangle.fill"
-                    : (isZip ? "zipper.page" : "text.rectangle.page")
-            )
-            .font(.system(size: 12, weight: .medium))
-            Text(name)
-                .font(.system(size: 11, weight: .medium))
-                .lineLimit(1)
-            Spacer(minLength: 0)
-            if isMissing, let missingReferenceIndex, let onLocate {
-                LocateButton { onLocate(missingReferenceIndex) }
-            }
-        }
-        .foregroundStyle(isMissing ? Color.orange : Color.primary.opacity(0.78))
-        .padding(.horizontal, isMissing ? 6 : 0)
-        .padding(.vertical, isMissing ? 4 : 0)
-        .background(
-            isMissing ? Color.orange.opacity(0.12) : Color.clear,
-            in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+        RegisterFileRow(
+            name: name,
+            isZip: isZip,
+            isMissing: isMissing,
+            missingReferenceIndex: missingReferenceIndex,
+            onLocate: onLocate
         )
     }
-
 }
 
 struct LocateButton: View {

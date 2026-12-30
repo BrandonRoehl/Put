@@ -16,8 +16,16 @@ final class OverlayStore {
     private(set) var activeRegisterSummaries: [RegisterSummary] = []
     private(set) var visibleRegisterSummaries: [RegisterSummary] = []
     private(set) var isLoadingSummaries = false
-    private var loadedRegisters: [UUID: LoadedRegister] = [:]
+    private var loadedRegisters: [UUID: LoadedRegister] = [:] {
+        didSet {
+            guard let previewed = previewRegisterID,
+                loadedRegisters[previewed] == nil
+            else { return }
+            dismissPreview()
+        }
+    }
     private(set) var selectedRegisterID: UUID?
+    private(set) var previewRegisterID: UUID?
     var plainTextModifier: PlainTextModifier = .shift
     var quickPasteModifier: PlainTextModifier = .command
     var alwaysPastePlainText = false
@@ -39,6 +47,9 @@ final class OverlayStore {
 
     @ObservationIgnored
     let loader: (any RegisterLoading)?
+
+    @ObservationIgnored
+    private var previewPopoverWindowNumber: Int?
 
     @ObservationIgnored
     private var summaryLoadGeneration = 0
@@ -110,6 +121,45 @@ final class OverlayStore {
         editingPutboardID != nil
     }
 
+    var isPreviewPresented: Bool {
+        previewRegisterID != nil
+    }
+
+    func isPreviewPresented(for registerID: UUID) -> Bool {
+        previewRegisterID == registerID && selectedRegisterID == registerID
+    }
+
+    func togglePreview() {
+        guard let selectedRegisterID, loadedRegisters[selectedRegisterID] != nil else {
+            dismissPreview()
+            return
+        }
+        if previewRegisterID == selectedRegisterID {
+            dismissPreview()
+        } else {
+            previewRegisterID = selectedRegisterID
+        }
+    }
+
+    func dismissPreview() {
+        previewRegisterID = nil
+        previewPopoverWindowNumber = nil
+    }
+
+    func setPreviewPopoverWindowNumber(_ windowNumber: Int?) {
+        guard let windowNumber else { return }
+        previewPopoverWindowNumber = windowNumber
+    }
+
+    func isPreviewPopoverWindowNumber(_ windowNumber: Int) -> Bool {
+        previewPopoverWindowNumber == windowNumber
+    }
+
+    func isPreviewPopoverWindow(_ window: NSWindow?) -> Bool {
+        guard let window else { return false }
+        return isPreviewPopoverWindowNumber(window.windowNumber)
+    }
+
     var activePlainTextGlyph: String? {
         isPlainTextModifierHeld ? plainTextModifier.displayGlyph : nil
     }
@@ -143,7 +193,8 @@ final class OverlayStore {
         pendingRegisterActionTask?.cancel()
         pendingRegisterActionTask = nil
         isPresented = false
-        selectedRegisterID = nil
+        dismissPreview()
+        setSelectedRegisterID(nil)
         isPlainTextModifierHeld = false
         isQuickPasteModifierHeld = false
         isSearchExpanded = false
@@ -182,11 +233,13 @@ final class OverlayStore {
     }
 
     func expandSearch() {
+        dismissPreview()
         isSearchExpanded = true
         isSearchFieldFocused = true
     }
 
     func collapseSearch() {
+        dismissPreview()
         isSearchExpanded = false
         isSearchFieldFocused = false
         let queryChanged = !searchQueryStorage.isEmpty
@@ -207,6 +260,7 @@ final class OverlayStore {
 
     func updateSearchQuery(_ newValue: String) {
         guard newValue != searchQueryStorage else { return }
+        dismissPreview()
         searchQueryStorage = newValue
         if usesLazyLoading {
             scheduleLazySummaryLoad(query: newValue, completion: .keepSelection)
@@ -266,7 +320,7 @@ final class OverlayStore {
         if previousSelection != nil && !searchQueryStorage.isEmpty {
             selectNeighbor(around: previousIndex)
         } else {
-            selectedRegisterID = visibleRegisterSummaries.first?.id
+            setSelectedRegisterID(visibleRegisterSummaries.first?.id)
         }
     }
 
@@ -279,9 +333,10 @@ final class OverlayStore {
     }
 
     func moveSelection(by delta: Int) {
+        dismissPreview()
         let visible = visibleRegisterSummaries
         guard !visible.isEmpty else {
-            selectedRegisterID = nil
+            setSelectedRegisterID(nil)
             return
         }
         let currentIndex =
@@ -289,7 +344,7 @@ final class OverlayStore {
                 visible.firstIndex { $0.id == id }
             } ?? 0
         let targetIndex = min(max(currentIndex + delta, 0), visible.count - 1)
-        selectedRegisterID = visible[targetIndex].id
+        setSelectedRegisterID(visible[targetIndex].id)
     }
 
     // MARK: - Viewport loading
@@ -413,7 +468,7 @@ final class OverlayStore {
 
         switch completion {
         case .selectFirstVisible:
-            selectedRegisterID = visibleRegisterSummaries.first?.id
+            setSelectedRegisterID(visibleRegisterSummaries.first?.id)
         case .keepSelection:
             break
         case .keepSelectionAndRevealSelection:
@@ -427,7 +482,7 @@ final class OverlayStore {
             if previousSelection != nil && queryWasNonEmpty {
                 selectNeighbor(around: previousActiveIndex)
             } else {
-                selectedRegisterID = visibleRegisterSummaries.first?.id
+                setSelectedRegisterID(visibleRegisterSummaries.first?.id)
             }
         case .restoreSelection(let previousIndex, let selectionRemoved):
             restoreSelection(afterMutatingAt: previousIndex, selectionRemoved: selectionRemoved)
@@ -479,6 +534,9 @@ final class OverlayStore {
     }
 
     func setSelectedRegisterID(_ id: UUID?) {
+        if previewRegisterID != id {
+            dismissPreview()
+        }
         selectedRegisterID = id
     }
 
@@ -493,25 +551,26 @@ final class OverlayStore {
     }
 
     func resetBoardPresentation() {
+        dismissPreview()
         searchQueryStorage = ""
         searchResetToken += 1
         scrollToStartToken += 1
         if usesLazyLoading {
             clearLazyRegisterData()
-            selectedRegisterID = nil
+            setSelectedRegisterID(nil)
         } else {
             visibleRegisterSummaries = activeRegisterSummaries
-            selectedRegisterID = visibleRegisterSummaries.first?.id
+            setSelectedRegisterID(visibleRegisterSummaries.first?.id)
         }
     }
 
     func selectNeighbor(around index: Int?) {
         guard !activeRegisterSummaries.isEmpty else {
-            selectedRegisterID = nil
+            setSelectedRegisterID(nil)
             return
         }
         let target = min(max(index ?? 0, 0), activeRegisterSummaries.count - 1)
-        selectedRegisterID = activeRegisterSummaries[target].id
+        setSelectedRegisterID(activeRegisterSummaries[target].id)
     }
 
     func restoreSelection(afterMutatingAt previousIndex: Int?, selectionRemoved: Bool) {
