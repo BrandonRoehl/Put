@@ -1,6 +1,15 @@
 import Foundation
 
 nonisolated extension LocalFileReferenceService {
+    /// Nonisolated, Sendable commit-planning seam. Marked `@concurrent` so
+    /// bookmark resolution, security-scoped access checks, managed-copy
+    /// existence checks, and snapshot construction never run on MainActor.
+    @concurrent
+    func resolvedCommitSnapshot(for register: RegisterSnapshot) async -> PasteboardSnapshot? {
+        guard !Task.isCancelled else { return nil }
+        return resolvedSnapshot(for: register)
+    }
+
     /// Any unresolved, deleted, or missing managed-copy reference.
     func missingReferences(for register: RegisterSnapshot) -> [MissingFileReference] {
         guard let metadata = register.localMetadata else { return [] }

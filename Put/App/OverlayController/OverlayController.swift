@@ -234,7 +234,7 @@ final class OverlayController: NSObject {
         let task = directPaste.commit(
             register,
             plainTextOnly: plainTextOnly,
-            fileReferences: store.fileReferences,
+            fileReferences: store.fileReferences?.commitFileResolver,
             previousApp: previousApp,
             beforeCompletion: { [weak self] in
                 self?.completeCommitDismissal()

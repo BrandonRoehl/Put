@@ -182,7 +182,7 @@ final class DirectPasteHarness {
     func commit(
         _ register: RegisterSnapshot,
         plainTextOnly: Bool = false,
-        fileReferences: (any FileReferenceServicing)? = nil,
+        fileReferences: (any CommitFileResolving)? = nil,
         backgroundCapturePaused: Bool = false,
         previousApp: FakePreviousApp? = nil
     ) -> Task<Void, Never> {

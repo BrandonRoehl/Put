@@ -73,52 +73,6 @@ nonisolated final class GatedCommitPlanner: CommitPlanning, @unchecked Sendable 
     }
 }
 
-nonisolated final class MainActorFileReferenceSpy: FileReferenceServicing, @unchecked Sendable {
-    var resolved: PasteboardSnapshot?
-    private(set) var resolvedSnapshotCalls = 0
-    private(set) var resolvedOnMainThreads: [Bool] = []
-
-    @concurrent
-    func prepare(_ input: FileCapturePreparationInput) async throws -> StagedFileCapture {
-        Issue.record("Unexpected file capture preparation")
-        throw FileReferenceError.storageFailed
-    }
-
-    @concurrent
-    func finalize(_ staged: StagedFileCapture) async throws -> FinalizedFileCapture {
-        Issue.record("Unexpected file capture finalization")
-        throw FileReferenceError.storageFailed
-    }
-
-    @concurrent
-    func discardStaged(_ staged: StagedFileCapture) async {}
-
-    @concurrent
-    func discardFinalized(_ finalized: FinalizedFileCapture) async {}
-
-    func missingReferences(for register: RegisterSnapshot) -> [MissingFileReference] {
-        []
-    }
-
-    func resolvedSnapshot(for register: RegisterSnapshot) -> PasteboardSnapshot? {
-        resolvedSnapshotCalls += 1
-        resolvedOnMainThreads.append(testIsMainThread())
-        return resolved
-    }
-
-    @MainActor
-    @discardableResult
-    func relink(
-        registerID: UUID,
-        referenceIndex: Int,
-        to url: URL,
-        in store: any PutStore
-    ) throws -> RegisterSnapshot {
-        Issue.record("Unexpected relink")
-        throw FileReferenceError.storageFailed
-    }
-}
-
 struct CommitPlanPreparationTests {
     private let base = CaptureTestSupport.baseTime
 
@@ -395,80 +349,6 @@ struct CommitPlanPreparationTests {
         #expect(harness.pasteboard.writtenSnapshots == [.plainText("Second")])
         #expect(harness.presenter.specs == [.copyOnly])
         #expect(harness.accessibility.isTrustedCalls == 1)
-    }
-
-    @Test func trackedFilePreparationUsesExplicitMainActorResolutionHop() async throws {
-        let originalURL = URL(fileURLWithPath: "/tmp/original.txt")
-        let resolvedURL = URL(fileURLWithPath: "/tmp/resolved.txt")
-        let storedSnapshot = PasteboardSnapshot(items: [
-            PasteboardItemSnapshot(representations: [
-                PasteboardRepresentationSnapshot(
-                    type: PasteboardTypeName.fileURL,
-                    data: Data(originalURL.absoluteString.utf8)
-                ),
-                PasteboardRepresentationSnapshot(
-                    type: PasteboardTypeName.utf8PlainText,
-                    data: Data("original.txt".utf8)
-                ),
-            ])
-        ])
-        let resolvedSnapshot = PasteboardSnapshot(items: [
-            PasteboardItemSnapshot(representations: [
-                PasteboardRepresentationSnapshot(
-                    type: PasteboardTypeName.fileURL,
-                    data: Data(resolvedURL.absoluteString.utf8)
-                ),
-                PasteboardRepresentationSnapshot(
-                    type: PasteboardTypeName.utf8PlainText,
-                    data: Data("resolved.txt".utf8)
-                ),
-            ])
-        ])
-        let metadata = LocalRegisterMetadata(
-            storageMode: .reference,
-            files: [
-                FileReferenceMetadata(
-                    itemIndex: 0,
-                    representationIndex: 0,
-                    elementIndex: 0,
-                    displayName: "resolved.txt",
-                    originalPath: originalURL.path,
-                    kind: .securityScopedBookmark(Data([1, 2, 3]))
-                )
-            ]
-        )
-        let register = try register(
-            kind: .files,
-            snapshot: storedSnapshot,
-            text: originalURL.path,
-            localMetadata: metadata
-        )
-        let spy = MainActorFileReferenceSpy()
-        spy.resolved = resolvedSnapshot
-
-        let full = try #require(
-            await CommitPlanner.plan(for: register, fileReferences: spy)
-        )
-        #expect(spy.resolvedSnapshotCalls == 1)
-        #expect(spy.resolvedOnMainThreads == [true])
-        #expect(full.pasteboardSnapshot == resolvedSnapshot)
-        #expect(!full.isPlainTextOnly)
-
-        let plain = try #require(
-            await CommitPlanner.plan(
-                for: register,
-                plainTextOnly: true,
-                fileReferences: spy
-            )
-        )
-        #expect(spy.resolvedSnapshotCalls == 2)
-        #expect(spy.resolvedOnMainThreads == [true, true])
-        #expect(plain.pasteboardSnapshot == .plainText(resolvedURL.path))
-        #expect(plain.isPlainTextOnly)
-
-        spy.resolved = nil
-        #expect(await CommitPlanner.plan(for: register, fileReferences: spy) == nil)
-        #expect(await CommitPlanner.plan(for: register, fileReferences: nil) == nil)
     }
 
     @Test func accessibilityActivationPostingAndPasteboardWritesStayOnMainActor() async throws {

@@ -23,25 +23,24 @@ nonisolated struct CommitPlan: Equatable, Sendable {
 
 /// Immutable inputs for off-MainActor commit-plan preparation.
 ///
-/// `resolveTrackedFiles` is the temporary explicit MainActor resolution hop for
-/// tracked file references until #70 introduces a nonisolated Sendable
-/// file-resolution seam.
+/// Tracked file references resolve through the narrow nonisolated, Sendable
+/// `CommitFileResolving` interface rather than the MainActor file service.
 nonisolated struct CommitPlanRequest: Sendable {
     var register: RegisterSnapshot
     var plainTextOnly: Bool
     var backgroundCapturePaused: Bool
-    var resolveTrackedFiles: (@MainActor @Sendable () async -> PasteboardSnapshot?)?
+    var fileResolver: (any CommitFileResolving)?
 
     init(
         register: RegisterSnapshot,
         plainTextOnly: Bool = false,
         backgroundCapturePaused: Bool = false,
-        resolveTrackedFiles: (@MainActor @Sendable () async -> PasteboardSnapshot?)? = nil
+        fileResolver: (any CommitFileResolving)? = nil
     ) {
         self.register = register
         self.plainTextOnly = plainTextOnly
         self.backgroundCapturePaused = backgroundCapturePaused
-        self.resolveTrackedFiles = resolveTrackedFiles
+        self.fileResolver = fileResolver
     }
 }
 
@@ -62,11 +61,13 @@ nonisolated struct CommitPlanner: CommitPlanning {
         if let storedSnapshot {
             let hasTrackedFiles = !(register.localMetadata?.files.isEmpty ?? true)
             if hasTrackedFiles {
-                guard let resolveTrackedFiles = request.resolveTrackedFiles else {
+                guard let fileResolver = request.fileResolver else {
                     return nil
                 }
                 if Task.isCancelled { return nil }
-                guard let resolved = await resolveTrackedFiles(), !resolved.isEmpty else {
+                guard let resolved = await fileResolver.resolvedCommitSnapshot(for: register),
+                    !resolved.isEmpty
+                else {
                     return nil
                 }
                 if Task.isCancelled { return nil }
@@ -110,18 +111,14 @@ nonisolated struct CommitPlanner: CommitPlanning {
     static func request(
         for register: RegisterSnapshot,
         plainTextOnly: Bool = false,
-        fileReferences: (any FileReferenceServicing)? = nil,
+        fileReferences: (any CommitFileResolving)? = nil,
         backgroundCapturePaused: Bool = false
     ) -> CommitPlanRequest {
-        let resolver: (@MainActor @Sendable () async -> PasteboardSnapshot?)? =
-            fileReferences.map { service in
-                { @MainActor in service.resolvedSnapshot(for: register) }
-            }
-        return CommitPlanRequest(
+        CommitPlanRequest(
             register: register,
             plainTextOnly: plainTextOnly,
             backgroundCapturePaused: backgroundCapturePaused,
-            resolveTrackedFiles: resolver
+            fileResolver: fileReferences
         )
     }
 
@@ -131,7 +128,7 @@ nonisolated struct CommitPlanner: CommitPlanning {
     static func plan(
         for register: RegisterSnapshot,
         plainTextOnly: Bool = false,
-        fileReferences: (any FileReferenceServicing)? = nil,
+        fileReferences: (any CommitFileResolving)? = nil,
         directPaste: DirectPasteAvailability = .unavailable,
         backgroundCapturePaused: Bool = false
     ) async -> CommitPlan? {

@@ -2,8 +2,9 @@ import Foundation
 
 /// File capture, health, relink, and restore service seam.
 nonisolated protocol FileReferenceServicing: AnyObject, FileCapturePreparing {
+    /// Narrow Sendable resolver that commit planning may call off MainActor.
+    var commitFileResolver: any CommitFileResolving { get }
     nonisolated func missingReferences(for register: RegisterSnapshot) -> [MissingFileReference]
-    nonisolated func resolvedSnapshot(for register: RegisterSnapshot) -> PasteboardSnapshot?
     @MainActor
     @discardableResult
     func relink(
@@ -16,11 +17,17 @@ nonisolated protocol FileReferenceServicing: AnyObject, FileCapturePreparing {
 
 /// Stores file references or managed copies and resolves them for restore.
 ///
-/// The service holds only immutable injected providers. File staging and resolution are
-/// nonisolated; managed staging/finalization work crosses immutable `Sendable` values so
-/// no mutable transaction is shared between executors.
+/// The service holds immutable injected providers. File capture preparation and commit
+/// resolution are nonisolated; managed staging/finalization work crosses immutable
+/// `Sendable` values so no mutable transaction is shared between executors.
+///
+/// `@unchecked Sendable` invariant: all stored collaborators are immutable references
+/// configured at initialization and the service holds no mutable state. Nonisolated
+/// resolution only calls the bookmark provider, managed-file path lookup, and
+/// thread-safe `FileManager` existence checks; relink remains a MainActor transaction
+/// over snapshot values.
 nonisolated final class LocalFileReferenceService: FileReferenceServicing, MissingReferenceChecking,
-    @unchecked Sendable
+    CommitFileResolving, @unchecked Sendable
 {
     nonisolated let bookmarks: any BookmarkProviding
     nonisolated let managed: any ManagedFileStoring
@@ -35,6 +42,8 @@ nonisolated final class LocalFileReferenceService: FileReferenceServicing, Missi
         self.managed = managed
         self.fileManager = fileManager
     }
+
+    var commitFileResolver: any CommitFileResolving { self }
 
     func displayName(for url: URL) -> String {
         let name = url.lastPathComponent

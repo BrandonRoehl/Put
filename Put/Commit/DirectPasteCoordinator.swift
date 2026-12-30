@@ -102,7 +102,7 @@ final class DirectPasteCoordinator {
     func commit(
         _ register: RegisterSnapshot,
         plainTextOnly: Bool,
-        fileReferences: (any FileReferenceServicing)?,
+        fileReferences: (any CommitFileResolving)?,
         previousApp: PreviousAppTarget?,
         beforeCompletion: @escaping () -> Void,
         backgroundCapturePaused: Bool = false

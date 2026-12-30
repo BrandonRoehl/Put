@@ -22,6 +22,8 @@ nonisolated final class FakeBookmarkProvider: BookmarkProviding {
     private(set) var accessStops: [URL] = []
     private(set) var creationMainThreadFlags: [Bool] = []
     private(set) var createdURLs: [URL] = []
+    private(set) var accessStartOnMainThreads: [Bool] = []
+    private(set) var accessStopOnMainThreads: [Bool] = []
     private var nextID = 0
     private var creationCount = 0
 
@@ -51,11 +53,13 @@ nonisolated final class FakeBookmarkProvider: BookmarkProviding {
 
     func startAccessing(_ url: URL) -> Bool {
         accessStarts.append(url)
+        accessStartOnMainThreads.append(testIsMainThread())
         return startAccessResult
     }
 
     func stopAccessing(_ url: URL) {
         accessStops.append(url)
+        accessStopOnMainThreads.append(testIsMainThread())
     }
 
     func url(forBookmark data: Data) -> URL? {
