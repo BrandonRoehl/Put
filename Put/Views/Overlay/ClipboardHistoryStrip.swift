@@ -127,7 +127,7 @@ struct ClipboardHistoryStrip: View {
         height: CGFloat
     ) -> some View {
         let registerID = loaded.snapshot.id
-        return RegisterCardView(
+        let cardView = RegisterCardView(
             presentation: loaded.presentation,
             isSelected: store.isRegisterSelected(registerID),
             isFocused: store.isRegisterFocused(registerID),
@@ -155,6 +155,7 @@ struct ClipboardHistoryStrip: View {
             width: OverlayLayout.registerCardWidth,
             height: height
         )
+        return cardView
         .background(
             RegisterCardContextClickMonitor {
                 store.prepareContextMenu(for: registerID)
@@ -183,7 +184,20 @@ struct ClipboardHistoryStrip: View {
                 }
             )
         }
-        .draggable(store.dragPayload(for: loaded.snapshot))
+        .draggable(store.dragPayload(for: loaded.snapshot)) {
+            cardView.overlay(alignment: .topTrailing) {
+                if store.isRegisterSelected(registerID),
+                    store.selectedRegisterIDsInVisibleOrder.count > 1
+                {
+                    Text(store.selectedRegisterIDsInVisibleOrder.count, format: .number)
+                        .font(.caption.bold())
+                        .foregroundStyle(.white)
+                        .padding(6)
+                        .background(.blue, in: Circle())
+                        .padding(6)
+                }
+            }
+        }
         .contextMenu {
             cardContextMenu(for: registerID, source: loaded.snapshot)
         }

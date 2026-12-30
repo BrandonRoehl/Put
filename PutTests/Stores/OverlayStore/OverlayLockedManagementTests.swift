@@ -454,6 +454,40 @@ struct OverlayLockedManagementTests {
         await overlay.loadVisibleRegistersForTesting()
     }
 
+    @Test func droppingOntoCurrentBinPreservesRegistersAndMixedDropMovesOnlyOthers()
+        async throws
+    {
+        let fixture = try seedFixture()
+        let overlay = makeOverlay(store: fixture.store, provider: FakeRegisterBinUnlockProvider())
+        await overlay.presentForTesting()
+
+        let original = try fixture.store.registers()
+        #expect(overlay.handleDrop([.register(fixture.history1.id)], onto: historyID))
+        #expect(
+            overlay.handleDrop(
+                [.registers([fixture.history2.id, fixture.history1.id])],
+                onto: historyID
+            )
+        )
+        #expect(try fixture.store.registers() == original)
+
+        let alreadyInDestination = try #require(
+            try fixture.store.register(id: fixture.history1.id)
+        )
+        let moving = try #require(try fixture.store.register(id: fixture.other1.id))
+        #expect(
+            overlay.handleDrop(
+                [.registers([fixture.history1.id, fixture.other1.id])],
+                onto: historyID
+            )
+        )
+        #expect(try fixture.store.register(id: fixture.history1.id) == alreadyInDestination)
+        let moved = try #require(try fixture.store.register(id: fixture.other1.id))
+        #expect(moved.registerBinID == historyID)
+        #expect(moved.captureTime == moving.captureTime)
+        await overlay.loadVisibleRegistersForTesting()
+    }
+
     @Test func programmaticMovesIntoOrOutOfInaccessibleRegisterBinAreRejectedAtomically()
         async throws
     {
