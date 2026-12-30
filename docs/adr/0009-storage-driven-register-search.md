@@ -46,7 +46,9 @@ keystroke of another query.
   searchable text.
 - Putboard scope changes, including filter selections, are consumed from the
   shared accessible-Putboard seam so inaccessible/locked Putboards never enter
-  the predicate or filter choices.
+  the predicate or filter choices. Search never reads lock storage directly;
+  overlay session unlocking exposes a locked Putboard to search until overlay
+  dismissal re-locks it and refreshes the scope and filter choices.
 - Query or filter replacement cancels obsolete loader work, and generation plus
   scope checks in the overlay reject late completions before they can replace
   results, selection, or scroll state.
