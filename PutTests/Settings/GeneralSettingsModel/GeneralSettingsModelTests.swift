@@ -15,22 +15,28 @@ struct GeneralSettingsModelTests {
         #expect(launch.setCalls == [true])
         #expect(!model.alwaysPastePlainText)
         #expect(model.fileStorageMode == .reference)
+        #expect(!model.pasteImagesAsFiles)
         #expect(!model.soundEffectsEnabled)
         #expect(model.showMenuBarIcon)
+        #expect(model.showPutDuringScreenSharing)
         #expect(model.historyCapacity == 1_000)
         #expect(model.historyCapacityIndex == 1)
         #expect(try store.launchAtLogin())
         #expect(try !store.alwaysPastePlainText())
         #expect(try store.fileStorageMode() == .reference)
+        #expect(try !store.pasteImagesAsFiles())
         #expect(try !store.soundEffectsEnabled())
         #expect(try store.showMenuBarIcon())
+        #expect(try store.showPutDuringScreenSharing())
 
         let baseline = try store.projectionSnapshot()
         model.setLaunchAtLoginEnabled(false)
         model.setAlwaysPastePlainText(true)
         model.setFileStorageMode(.storeCopies)
+        model.setPasteImagesAsFiles(true)
         model.setSoundEffectsEnabled(true)
         model.setShowMenuBarIcon(false)
+        model.setShowPutDuringScreenSharing(false)
         #expect(try store.projectionSnapshot() == baseline)
 
         model.setHistoryCapacity(10_000)
@@ -40,8 +46,10 @@ struct GeneralSettingsModelTests {
         #expect(!reloaded.launchAtLoginEnabled)
         #expect(reloaded.alwaysPastePlainText)
         #expect(reloaded.fileStorageMode == .storeCopies)
+        #expect(reloaded.pasteImagesAsFiles)
         #expect(reloaded.soundEffectsEnabled)
         #expect(!reloaded.showMenuBarIcon)
+        #expect(!reloaded.showPutDuringScreenSharing)
         #expect(reloaded.historyCapacity == 10_000)
     }
 
@@ -140,7 +148,7 @@ struct GeneralSettingsModelTests {
         #expect(unsupported.openSettingsCalls.callCount == 0)
     }
 
-    @Test func alwaysPastePlainTextPersistsAndChangesCommitPlanningLive() throws {
+    @Test func alwaysPastePlainTextPersistsAndChangesCommitPlanningLive() async throws {
         let store = try StorageFixtures.makeStore()
         try store.savePutboard(.clipboardHistory(updatedAt: GeneralSettingsFixtures.base))
         let snapshot = CaptureTestSupport.snapshot(
@@ -164,7 +172,7 @@ struct GeneralSettingsModelTests {
             updatedAt: GeneralSettingsFixtures.base
         )
         try store.saveRegister(register)
-        let overlay = OverlayStore(store: store)
+        let overlay = OverlayStore(loader: LocalRegisterLoader())
         let model = GeneralSettingsFixtures.makeModel(
             store: store,
             onAlwaysPastePlainTextChange: { overlay.alwaysPastePlainText = $0 }
@@ -183,22 +191,22 @@ struct GeneralSettingsModelTests {
             modifierFlagsProvider: { flags }
         )
 
-        controller.commit(register)
+        await controller.commit(register)?.value
         #expect(pasteboard.writtenSnapshots.last == snapshot)
 
         model.setAlwaysPastePlainText(true)
         #expect(try store.alwaysPastePlainText())
         #expect(overlay.alwaysPastePlainText)
-        controller.commit(register)
+        await controller.commit(register)?.value
         #expect(pasteboard.writtenSnapshots.last == .plainText("Hello"))
 
         model.setAlwaysPastePlainText(false)
         flags = .shift
-        controller.commit(register)
+        await controller.commit(register)?.value
         #expect(pasteboard.writtenSnapshots.last == .plainText("Hello"))
 
         flags = []
-        controller.commit(register)
+        await controller.commit(register)?.value
         #expect(pasteboard.writtenSnapshots.last == snapshot)
     }
 
@@ -295,7 +303,7 @@ struct GeneralSettingsModelTests {
         #expect(try store.registers(onPutboard: custom.id).count == 3)
     }
 
-    @Test func clearClipboardHistoryConfirmCopyDeletesOnlyHistoryAndRefreshesOverlay() throws {
+    @Test func clearClipboardHistoryConfirmCopyDeletesOnlyHistoryAndRefreshesOverlay() async throws {
         #expect(ClearClipboardHistoryCopy.message.contains("this device's Clipboard History"))
         #expect(ClearClipboardHistoryCopy.message.contains("Custom Putboards are untouched"))
         let store = try StorageFixtures.makeStore()
@@ -321,8 +329,11 @@ struct GeneralSettingsModelTests {
                 in: store
             )
         }
-        let overlay = OverlayStore(store: store)
-        overlay.markPresented()
+        let overlay = OverlayStore(
+            store: store,
+            loader: SwiftDataRegisterLoader(container: store.container)
+        )
+        await overlay.presentForTesting()
         overlay.selectNext()
         #expect(overlay.selectedRegister != nil)
         let model = GeneralSettingsFixtures.makeModel(
@@ -331,6 +342,7 @@ struct GeneralSettingsModelTests {
         )
 
         #expect(model.clearClipboardHistory() == 3)
+        await overlay.loadVisibleRegistersForTesting()
         #expect(try store.clipboardHistoryRegisters().isEmpty)
         #expect(try store.registers(onPutboard: custom.id).map(\.text) == ["custom 1", "custom 0"])
         #expect(overlay.activePutboardID == PutboardIdentifiers.clipboardHistory)
@@ -345,9 +357,11 @@ struct GeneralSettingsModelTests {
             at: GeneralSettingsFixtures.base.addingTimeInterval(20),
             in: store
         )
-        overlay.markPresented()
+        await overlay.presentForTesting()
         overlay.selectPutboard(id: custom.id)
+        await overlay.loadVisibleRegistersForTesting()
         #expect(model.clearClipboardHistory() == 1)
+        await overlay.loadVisibleRegistersForTesting()
         #expect(overlay.activePutboardID == custom.id)
         #expect(overlay.registers.map(\.text) == ["custom 1", "custom 0"])
         #expect(try store.clipboardHistoryRegisters().isEmpty)
@@ -418,7 +432,10 @@ struct GeneralSettingsModelTests {
     }
 
     @Test func settingsTabsAndSyncPresentationMatchSpec() {
-        #expect(SettingsTab.allCases.map(\.title) == ["General", "Shortcuts", "Rules", "Sync"])
+        #expect(
+            SettingsTab.allCases.map(\.title)
+                == ["General", "Shortcuts", "Rules", "Sync", "MCP"]
+        )
         #expect(SettingsTab.allCases.allSatisfy { !$0.symbolName.isEmpty })
         #expect(SyncSettingsPresentation.title == "Enable iCloud Sync")
         #expect(SyncSettingsPresentation.statusTitle == "Status")

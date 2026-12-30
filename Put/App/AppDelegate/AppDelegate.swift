@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var captureRulesModel: CaptureRulesModel?
     var shortcutsSettingsModel: ShortcutsSettingsModel?
     var syncSettingsModel: SyncSettingsModel?
+    var mcpSettingsModel: MCPSettingsModel?
     let settingsSceneModel = SettingsSceneModel()
     private lazy var settingsSceneOpener = SettingsSceneOpener()
 
@@ -25,10 +26,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         pasteboardAccessController?.stop()
         clipboardMonitor?.stop()
+        mcpSettingsModel?.stopForTermination()
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
-        syncSettingsModel?.refreshNow()
+        syncSettingsModel?.requestRefresh()
         captureRulesModel?.refreshIcons()
     }
 

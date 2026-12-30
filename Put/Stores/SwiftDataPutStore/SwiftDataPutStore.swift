@@ -4,23 +4,43 @@ import SwiftData
 /// Canonical local SwiftData store. Never configured with CloudKit.
 final class SwiftDataPutStore: PutStore {
     let container: ModelContainer
+    lazy var search = SwiftDataRegisterSearch(container: container)
     let context: ModelContext
+    let imageExportMaintenance: (any ImageExportMaintaining)?
     /// Deterministic test seam: the next saveOrRollback fails and rolls back.
     var injectedSaveFailure: Error?
     /// Deterministic test seam for observing Register fetch breadth through public operations.
     var registerFetchObserver: ((FetchDescriptor<Register>, Int) -> Void)?
 
-    init(container: ModelContainer) {
+    init(
+        container: ModelContainer,
+        imageExportMaintenance: (any ImageExportMaintaining)? = nil
+    ) {
         self.container = container
         self.context = ModelContext(container)
+        self.imageExportMaintenance = imageExportMaintenance
     }
 
-    convenience init(configuration: ModelConfiguration) throws {
+    convenience init(
+        configuration: ModelConfiguration,
+        imageExportMaintenance: (any ImageExportMaintaining)? = nil
+    ) throws {
         let container = try ModelContainer(
             for: CanonicalSchema.schema,
             configurations: [configuration]
         )
-        self.init(container: container)
+        self.init(container: container, imageExportMaintenance: imageExportMaintenance)
+    }
+
+    /// Best-effort cleanup for derived image exports after canonical deletion succeeds.
+    func cleanupImageExports(for registerIDs: [UUID]) {
+        guard let imageExportMaintenance, !registerIDs.isEmpty else { return }
+        imageExportMaintenance.removeExports(for: registerIDs)
+    }
+
+    /// Register identities used by the launch sweep for orphaned image exports.
+    func registerIDs() throws -> Set<UUID> {
+        Set(try context.fetch(FetchDescriptor<Register>()).map(\.id))
     }
 
     func fetchRegisters(_ descriptor: FetchDescriptor<Register>) throws -> [Register] {
@@ -59,9 +79,41 @@ final class SwiftDataPutStore: PutStore {
     // MARK: - Registers
 
     func deleteRegister(id: UUID) throws {
-        guard let model = try fetchRegister(id: id) else { return }
-        context.delete(model)
-        try context.save()
+        _ = try removeRegisters(try mutationModels(ids: [id], accessible: nil))
+    }
+
+    /// Resolve ownership once, before touching any model. Single-Register
+    /// storage operations have already applied their caller's access policy.
+    func mutationModels(ids: [UUID], accessible: Set<UUID>?) throws -> [Register] {
+        guard !ids.isEmpty else { return [] }
+        let descriptor = FetchDescriptor<Register>(
+            predicate: #Predicate { register in ids.contains(register.id) }
+        )
+        let models = try fetchRegisters(descriptor)
+        if let accessible {
+            for model in models {
+                if let owner = model.putboardID, !accessible.contains(owner) {
+                    throw PutboardAccessError.inaccessiblePutboard(owner)
+                }
+            }
+        }
+        return models
+    }
+
+    @discardableResult
+    func deleteRegisters(ids: [UUID], accessible: Set<UUID>) throws -> Set<UUID> {
+        try removeRegisters(try mutationModels(ids: ids, accessible: accessible))
+    }
+
+    private func removeRegisters(_ models: [Register]) throws -> Set<UUID> {
+        guard !models.isEmpty else { return [] }
+        let registerIDs = models.map(\.id)
+        for model in models {
+            context.delete(model)
+        }
+        try saveOrRollback()
+        cleanupImageExports(for: registerIDs)
+        return Set(registerIDs)
     }
 
     func register(id: UUID) throws -> RegisterSnapshot? {
@@ -108,14 +160,16 @@ final class SwiftDataPutStore: PutStore {
             throw PutStoreError.invalidHistoryCapacity(count)
         }
         let now = Date()
+        let evictedIDs: [UUID]
         do {
             try stageHistoryCapacity(count, updatedAt: now)
-            _ = try evictOverflowingHistory(at: now, capacity: count)
+            evictedIDs = try evictOverflowingHistory(at: now, capacity: count)
         } catch {
             context.rollback()
             throw error
         }
         try saveOrRollback()
+        cleanupImageExports(for: evictedIDs)
     }
 
     func historyCapacity() throws -> Int {
@@ -127,19 +181,18 @@ final class SwiftDataPutStore: PutStore {
 
     // MARK: - Projection source
 
+    func canonicalProjectionSource() throws -> CanonicalProjectionSource {
+        CanonicalProjectionSource(
+            putboards: try putboards(),
+            registers: try registers(),
+            historyCapacity: try historyCapacity(),
+            historyCapacityUpdatedAt: try fetchSetting(key: HistoryCapacity.settingKey)?.updatedAt
+        )
+    }
+
     func projectionSnapshot() throws -> ProjectionSnapshot {
-        let boards = try putboards()
-        let registers = try registers()
-            .filter(\.isProjectionEligible)
-            .map { ProjectedRegisterSnapshot(canonical: $0) }
-            .sorted { StorageSnapshotSorting.projectedRegisters($0, $1) }
-        let capacity = try historyCapacity()
-        let capacityUpdatedAt = try fetchSetting(key: HistoryCapacity.settingKey)?.updatedAt
-        return ProjectionSnapshot(
-            putboards: boards,
-            registers: registers,
-            historyCapacity: capacity,
-            historyCapacityUpdatedAt: capacityUpdatedAt
+        try ProjectionSnapshotConversion.convertSynchronously(
+            try canonicalProjectionSource()
         )
     }
 }

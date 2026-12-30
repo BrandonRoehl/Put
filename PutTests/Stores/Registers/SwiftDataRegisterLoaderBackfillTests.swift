@@ -141,11 +141,14 @@ struct SwiftDataRegisterLoaderBackfillTests {
         let searchedFetch = try #require(
             summaryObservation(fetches.observations, query: "legacy row 3")
         )
-        #expect(
-            searchedFetch.properties == [
-                "id", "entryTime", "searchableText",
-            ]
-        )
+        #expect(searchedFetch.properties == ["id", "entryTime"])
+        let searchedFetches = fetches.observations.filter {
+            if case .summaries(let query) = $0.purpose {
+                return query == "legacy row 3"
+            }
+            return false
+        }
+        #expect(searchedFetches.allSatisfy { $0.properties == ["id", "entryTime"] })
         #expect(try SearchBackfillFixtures.hasCompletionMarker(in: store))
         #expect(
             try SearchBackfillFixtures.persistedRegisters(of: store)

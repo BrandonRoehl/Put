@@ -47,7 +47,7 @@ struct FileStorageModeTests {
         try FileManager.default.removeItem(at: folder)
         try FileManager.default.removeItem(at: file)
         let plan = try #require(
-            CommitPlanner.plan(for: register, fileReferences: harness.fileReferences)
+            await CommitPlanner.plan(for: register, fileReferences: harness.fileReferences)
         )
         let restoredURLs = plan.pasteboardSnapshot.items.compactMap(\.firstFileURL)
         #expect(restoredURLs.count == 2)
@@ -62,7 +62,7 @@ struct FileStorageModeTests {
         #expect(try Data(contentsOf: restoredURLs[1]) == fileBytes)
 
         let plain = try #require(
-            CommitPlanner.plan(
+            await CommitPlanner.plan(
                 for: register,
                 plainTextOnly: true,
                 fileReferences: harness.fileReferences
@@ -112,7 +112,7 @@ struct FileStorageModeTests {
         )
         #expect(harness.fileReferences.missingReferences(for: second).isEmpty)
         let plan = try #require(
-            CommitPlanner.plan(for: second, fileReferences: harness.fileReferences)
+            await CommitPlanner.plan(for: second, fileReferences: harness.fileReferences)
         )
         let restored = try #require(plan.pasteboardSnapshot.items.first?.firstFileURL)
         #expect(restored.path.hasPrefix(harness.managedStore.rootURL.path))

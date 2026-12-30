@@ -4,50 +4,78 @@ import SwiftData
 /// Background SwiftData reader for lightweight summaries, search, and viewport
 /// Register snapshots plus their derived card presentations.
 actor SwiftDataRegisterLoader: RegisterLoading {
-    static let defaultBackfillBatchSize = 100
+    static let maxConcurrentPresentations = 4
+
+    typealias PresentationBuilder = @Sendable (
+        RegisterSnapshot,
+        [MissingFileReference]
+    ) throws -> LoadedRegister
 
     private let container: ModelContainer
     private let fileReferences: (any MissingReferenceChecking)?
-    private let backfillBatchSize: Int
-    private let backfillObserver: (@Sendable (SearchTextBackfillBatch) async throws -> Void)?
+    private let search: SwiftDataRegisterSearch
     private let fetchObserver: (@Sendable (RegisterFetchObservation) -> Void)?
-    private var backfillTask: Task<Void, Never>?
-    private var backfillError: Error?
-    private var didCompleteSearchTextBackfill = false
+    private let makePresentation: PresentationBuilder
 
     init(
         container: ModelContainer,
         fileReferences: (any MissingReferenceChecking)? = nil,
-        searchTextBackfillBatchSize: Int = SwiftDataRegisterLoader.defaultBackfillBatchSize,
+        search: SwiftDataRegisterSearch? = nil,
+        searchTextBackfillBatchSize: Int = SwiftDataRegisterSearch.defaultBackfillBatchSize,
         searchTextBackfillObserver: (@Sendable (SearchTextBackfillBatch) async throws -> Void)? =
             nil,
-        fetchObserver: (@Sendable (RegisterFetchObservation) -> Void)? = nil
+        fetchObserver: (@Sendable (RegisterFetchObservation) -> Void)? = nil,
+        makePresentation: @escaping PresentationBuilder = {
+            try RegisterCardPresentationBuilder.makeCancellable(
+                register: $0,
+                missingReferences: $1
+            )
+        }
     ) {
         self.container = container
         self.fileReferences = fileReferences
-        self.backfillBatchSize = max(1, searchTextBackfillBatchSize)
-        self.backfillObserver = searchTextBackfillObserver
+        self.search = search ?? SwiftDataRegisterSearch(
+            container: container, batchSize: searchTextBackfillBatchSize,
+            observer: searchTextBackfillObserver, fetchObserver: fetchObserver
+        )
         self.fetchObserver = fetchObserver
+        self.makePresentation = makePresentation
     }
 
     func summaries(
         onPutboard putboardID: UUID,
         matching query: String
     ) async throws -> RegisterSummaryList {
-        try Task.checkCancellation()
-        if query.isEmpty {
-            startSearchTextBackfillIfNeeded()
-            return try fetchSummaries(onPutboard: putboardID, query: "")
-        }
-        try await ensureSearchTextBackfillCompleted()
-        try Task.checkCancellation()
-        return try fetchSummaries(onPutboard: putboardID, query: query)
+        try await summaries(onPutboards: [putboardID], matching: query)
+    }
+
+    func summaries(
+        onPutboards putboardIDs: [UUID],
+        matching query: String
+    ) async throws -> RegisterSummaryList {
+        try await search.summaries(onPutboards: putboardIDs, matching: query)
+    }
+
+    func summaries(
+        onPutboards ids: [UUID], matching query: String, filters: SearchFilters,
+        now: Date, calendar: Calendar, cachedActive: [RegisterSummary]? = nil
+    ) async throws -> RegisterSummaryList {
+        try await search.summaries(
+            onPutboards: ids, matching: query, filters: filters, now: now,
+            calendar: calendar, cachedActive: cachedActive
+        )
+    }
+
+    func sourceApps(onPutboards ids: [UUID]) async throws -> [SearchSourceAppOption] {
+        try await search.sourceApps(onPutboards: ids)
     }
 
     func loadRegisters(ids: [UUID]) async throws -> [LoadedRegister] {
         try Task.checkCancellation()
         guard !ids.isEmpty else { return [] }
-        let uniqueIDs = Array(Set(ids))
+        var seenIDs = Set<UUID>()
+        let uniqueIDs = ids.filter { seenIDs.insert($0).inserted }
+        try Task.checkCancellation()
         let context = ModelContext(container)
         let descriptor = FetchDescriptor<Register>(
             predicate: #Predicate { register in uniqueIDs.contains(register.id) }
@@ -61,7 +89,42 @@ actor SwiftDataRegisterLoader: RegisterLoading {
                 resultCount: models.count
             )
         )
-        return models.map(loadedRegister(from:))
+        try Task.checkCancellation()
+
+        // Materialize immutable snapshots and serial file health on the owning
+        // actor before any child task begins. Models and the ModelContext never
+        // cross the presentation concurrency seam.
+        var modelsByID: [UUID: Register] = [:]
+        modelsByID.reserveCapacity(models.count)
+        for (index, model) in models.enumerated() {
+            if index % 64 == 0 {
+                try Task.checkCancellation()
+            }
+            modelsByID[model.id] = model
+        }
+        var requests: [PresentationRequest] = []
+        requests.reserveCapacity(models.count)
+        for (index, id) in uniqueIDs.enumerated() {
+            if index % 32 == 0 {
+                try Task.checkCancellation()
+            }
+            guard let model = modelsByID[id] else { continue }
+            let snapshot = RegisterSnapshot(model: model)
+            try Task.checkCancellation()
+            // File-health adapters stay serialized on this actor; they are not
+            // assumed to be safe for concurrent calls.
+            let missing = fileReferences?.missingReferences(for: snapshot) ?? []
+            try Task.checkCancellation()
+            requests.append(
+                PresentationRequest(
+                    index: requests.count,
+                    snapshot: snapshot,
+                    missingReferences: missing
+                )
+            )
+        }
+        try Task.checkCancellation()
+        return try await buildPresentations(for: requests)
     }
 
     func loadSnapshot(id: UUID) async throws -> RegisterSnapshot? {
@@ -85,245 +148,120 @@ actor SwiftDataRegisterLoader: RegisterLoading {
     }
 
     func canCommit(_ snapshot: RegisterSnapshot) async -> Bool {
+        guard !Task.isCancelled else { return false }
         guard let fileReferences else {
-            return snapshot.localFileReferences.isEmpty
+            return !Task.isCancelled
+                && snapshot.localFileReferences.isEmpty
         }
-        return fileReferences.missingReferences(for: snapshot).isEmpty
+        let missing = fileReferences.missingReferences(for: snapshot)
+        guard !Task.isCancelled else { return false }
+        return missing.isEmpty
     }
 
-    private func loadedRegister(from model: Register) -> LoadedRegister {
-        let snapshot = RegisterSnapshot(model: model)
-        let missing = fileReferences?.missingReferences(for: snapshot) ?? []
-        return RegisterCardPresentationBuilder.make(
-            register: snapshot,
-            missingReferences: missing
-        )
-    }
-
-    // MARK: - Summaries
-
-    private func fetchSummaries(
-        onPutboard putboardID: UUID,
-        query: String
-    ) throws -> RegisterSummaryList {
-        let context = ModelContext(container)
-        var descriptor = FetchDescriptor<Register>(
-            predicate: #Predicate { register in register.putboardID == putboardID }
-        )
-        let properties: [String]
-        if query.isEmpty {
-            descriptor.propertiesToFetch = [\.id, \.entryTime]
-            properties = ["id", "entryTime"]
-        } else {
-            descriptor.propertiesToFetch = [\.id, \.entryTime, \.searchableText]
-            properties = ["id", "entryTime", "searchableText"]
-        }
-        let models = try context.fetch(descriptor)
-        fetchObserver?(
-            RegisterFetchObservation(
-                purpose: .summaries(query: query),
-                properties: properties,
-                fetchLimit: descriptor.fetchLimit,
-                resultCount: models.count
-            )
-        )
-        let rows: [(id: UUID, entryTime: Date?, searchText: String)] =
-            query.isEmpty
-            ? models.map { ($0.id, $0.entryTime, "") }
-            : models.map { ($0.id, $0.entryTime, $0.searchableText ?? "") }
-        let sorted = rows.sorted { lhs, rhs in
-            let lhsEntry = lhs.entryTime ?? .distantPast
-            let rhsEntry = rhs.entryTime ?? .distantPast
-            if lhsEntry != rhsEntry { return lhsEntry > rhsEntry }
-            return lhs.id.uuidString < rhs.id.uuidString
-        }
-        let active = sorted.map { RegisterSummary(id: $0.id) }
-        let visible =
-            query.isEmpty
-            ? active
-            : sorted
-                .filter {
-                    RegisterSnapshot.matches(searchableText: $0.searchText, query: query)
+    /// Builds independent presentations with a fixed, small concurrency bound.
+    /// Only immutable snapshot requests and the `@Sendable` builder cross into
+    /// child tasks; completed results are placed by request index so completion
+    /// order cannot change the returned order.
+    private func buildPresentations(
+        for requests: [PresentationRequest]
+    ) async throws -> [LoadedRegister] {
+        guard !requests.isEmpty else { return [] }
+        try Task.checkCancellation()
+        let builder = makePresentation
+        let concurrency = min(Self.maxConcurrentPresentations, requests.count)
+        let cancellation = PresentationCancellationFlag()
+        var results = [LoadedRegister?](repeating: nil, count: requests.count)
+        try await withThrowingTaskGroup(of: PresentationResult.self) { group in
+            for index in 0..<concurrency {
+                let request = requests[index]
+                group.addTask(priority: .userInitiated) {
+                    try await PresentationBuildWorker.build(
+                        request,
+                        using: builder,
+                        cancellation: cancellation
+                    )
                 }
-                .map { RegisterSummary(id: $0.id) }
-        return RegisterSummaryList(active: active, visible: visible)
-    }
-
-    // MARK: - Legacy derived-text backfill
-
-    private func startSearchTextBackfillIfNeeded() {
-        guard backfillTask == nil, !didCompleteSearchTextBackfill else { return }
-        backfillError = nil
-        let task = Task(priority: .utility) { [weak self] in
-            guard let self else { return }
-            await self.runSearchTextBackfill()
-        }
-        backfillTask = task
-    }
-
-    private func ensureSearchTextBackfillCompleted() async throws {
-        while true {
-            try Task.checkCancellation()
-            if didCompleteSearchTextBackfill { return }
-            startSearchTextBackfillIfNeeded()
-            guard let task = backfillTask else {
-                if didCompleteSearchTextBackfill { return }
-                if let backfillError { throw backfillError }
-                continue
             }
-            await withTaskCancellationHandler {
-                await task.value
-            } onCancel: {
-                task.cancel()
+            var nextIndex = concurrency
+            while let result = try await group.next() {
+                results[result.index] = result.loaded
+                if Task.isCancelled || cancellation.isCancelled {
+                    cancellation.cancel()
+                    group.cancelAll()
+                    throw CancellationError()
+                }
+                guard nextIndex < requests.count else { continue }
+                let request = requests[nextIndex]
+                nextIndex += 1
+                group.addTask(priority: .userInitiated) {
+                    try await PresentationBuildWorker.build(
+                        request,
+                        using: builder,
+                        cancellation: cancellation
+                    )
+                }
             }
-            try Task.checkCancellation()
-            if didCompleteSearchTextBackfill { return }
-            if let backfillError { throw backfillError }
-            // A different cancelled waiter may have stopped the shared task;
-            // a live caller retries from the remaining legacy rows.
         }
-    }
-
-    private func runSearchTextBackfill() async {
-        do {
-            try await performSearchTextBackfill()
-            backfillError = nil
-        } catch is CancellationError {
-            backfillError = nil
-        } catch {
-            backfillError = error
-        }
-        backfillTask = nil
-    }
-
-    private func performSearchTextBackfill() async throws {
         try Task.checkCancellation()
-        if try hasCompletionMarker() {
-            didCompleteSearchTextBackfill = true
-            return
-        }
-
-        var batchIndex = 0
-        var needsVerification = false
-        while true {
-            try Task.checkCancellation()
-            let batchIDs = try migrateNextBackfillBatch()
-            if batchIDs.isEmpty {
-                needsVerification = true
-                break
-            }
-            batchIndex += 1
-            if let backfillObserver {
-                try await backfillObserver(
-                    SearchTextBackfillBatch(index: batchIndex, registerIDs: batchIDs)
-                )
-            }
-            try Task.checkCancellation()
-        }
-
-        guard needsVerification else { return }
-        while true {
-            try Task.checkCancellation()
-            let remaining = try countLegacyRegisters()
-            if remaining == 0 { break }
-            let batchIDs = try migrateNextBackfillBatch()
-            guard !batchIDs.isEmpty else {
-                throw SearchTextBackfillError.rowsRemainAfterEmptyBatch(remaining)
-            }
-            batchIndex += 1
-            if let backfillObserver {
-                try await backfillObserver(
-                    SearchTextBackfillBatch(index: batchIndex, registerIDs: batchIDs)
-                )
-            }
-            try Task.checkCancellation()
-        }
-
-        try Task.checkCancellation()
-        try writeCompletionMarker()
-        didCompleteSearchTextBackfill = true
-    }
-
-    /// Migrates one bounded batch in a fresh context and saves only that batch.
-    private func migrateNextBackfillBatch() throws -> [UUID] {
-        let context = ModelContext(container)
-        var descriptor = FetchDescriptor<Register>(
-            predicate: #Predicate { register in register.searchableText == nil }
-        )
-        descriptor.fetchLimit = backfillBatchSize
-        descriptor.propertiesToFetch = [
-            \.id, \.text, \.sourceAppName, \.snapshotPayload, \.localMetadataPayload,
-        ]
-        let models = try context.fetch(descriptor)
-        fetchObserver?(
-            RegisterFetchObservation(
-                purpose: .backfillBatch,
-                properties: [
-                    "id", "text", "sourceAppName", "snapshotPayload", "localMetadataPayload",
-                ],
-                fetchLimit: backfillBatchSize,
-                resultCount: models.count
-            )
-        )
-        guard !models.isEmpty else { return [] }
-
-        var migratedIDs: [UUID] = []
-        migratedIDs.reserveCapacity(models.count)
-        for model in models {
-            let snapshot = RegisterSnapshot(
-                id: model.id,
-                putboardID: nil,
-                kind: .text,
-                text: model.text,
-                sourceAppName: model.sourceAppName,
-                snapshotPayload: model.snapshotPayload,
-                localMetadataPayload: model.localMetadataPayload
-            )
-            let capturedSnapshot = snapshot.capturedSnapshot
-            let localMetadata = snapshot.localMetadata
-            model.searchableText = snapshot.searchableText(
-                capturedSnapshot: capturedSnapshot,
-                localMetadata: localMetadata
-            )
-            migratedIDs.append(model.id)
-        }
-        try context.save()
-        return migratedIDs
-    }
-
-    private func countLegacyRegisters() throws -> Int {
-        let context = ModelContext(container)
-        let descriptor = FetchDescriptor<Register>(
-            predicate: #Predicate { register in register.searchableText == nil }
-        )
-        return try context.fetchCount(descriptor)
-    }
-
-    private func hasCompletionMarker() throws -> Bool {
-        let context = ModelContext(container)
-        let key = SearchTextBackfillSettingKeys.completed
-        let descriptor = FetchDescriptor<AppSetting>(
-            predicate: #Predicate { setting in setting.key == key }
-        )
-        return try !context.fetch(descriptor).isEmpty
-    }
-
-    private func writeCompletionMarker() throws {
-        let context = ModelContext(container)
-        let key = SearchTextBackfillSettingKeys.completed
-        let descriptor = FetchDescriptor<AppSetting>(
-            predicate: #Predicate { setting in setting.key == key }
-        )
-        if let existing = try context.fetch(descriptor).first {
-            existing.value = "1"
-            existing.updatedAt = Date()
-        } else {
-            context.insert(AppSetting(key: key, value: "1", updatedAt: Date()))
-        }
-        try context.save()
+        return results.compactMap { $0 }
     }
 }
 
-private enum SearchTextBackfillError: Error, Equatable {
-    case rowsRemainAfterEmptyBatch(Int)
+private nonisolated struct PresentationRequest: Sendable {
+    let index: Int
+    let snapshot: RegisterSnapshot
+    let missingReferences: [MissingFileReference]
+}
+
+private nonisolated struct PresentationResult: Sendable {
+    let index: Int
+    let loaded: LoadedRegister
+}
+
+/// `@unchecked Sendable` invariant: `NSLock` guards the single boolean flag so
+/// sibling presentation tasks and the scheduling parent can observe cancellation
+/// without touching actor state.
+private nonisolated final class PresentationCancellationFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var cancelled = false
+
+    var isCancelled: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return cancelled
+    }
+
+    func cancel() {
+        lock.lock()
+        cancelled = true
+        lock.unlock()
+    }
+}
+
+private nonisolated enum PresentationBuildWorker {
+    /// `@concurrent` keeps value-only presentation builds off the loader actor and
+    /// off MainActor so the bounded group can run them in parallel.
+    @concurrent
+    static func build(
+        _ request: PresentationRequest,
+        using makePresentation: @escaping @Sendable (
+            RegisterSnapshot,
+            [MissingFileReference]
+        ) throws -> LoadedRegister,
+        cancellation: PresentationCancellationFlag
+    ) async throws -> PresentationResult {
+        try checkCancellation(cancellation)
+        let loaded = try makePresentation(request.snapshot, request.missingReferences)
+        try checkCancellation(cancellation)
+        return PresentationResult(index: request.index, loaded: loaded)
+    }
+
+    private static func checkCancellation(
+        _ cancellation: PresentationCancellationFlag
+    ) throws {
+        if Task.isCancelled || cancellation.isCancelled {
+            cancellation.cancel()
+            throw CancellationError()
+        }
+    }
 }

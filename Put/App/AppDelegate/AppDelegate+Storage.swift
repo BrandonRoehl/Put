@@ -12,30 +12,15 @@ extension AppDelegate {
         return base.appendingPathComponent("Put/ManagedFiles", isDirectory: true)
     }
 
-    static func makeCanonicalStore() -> SwiftDataPutStore {
-        do {
-            let fileManager = FileManager.default
-            let baseURL = try fileManager.url(
-                for: .applicationSupportDirectory,
-                in: .userDomainMask,
-                appropriateFor: nil,
-                create: true
-            )
-            let directory = baseURL.appendingPathComponent("Put", isDirectory: true)
-            try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-            let storeURL = directory.appendingPathComponent("PutLocal.store")
-            return try SwiftDataPutStore(
-                configuration: PutStoreConfiguration.canonical(url: storeURL)
-            )
-        } catch {
-            NSLog("Put: failed to open persistent store, using in-memory store: \(error)")
-            do {
-                return try SwiftDataPutStore(
-                    configuration: PutStoreConfiguration.canonical(inMemory: true)
-                )
-            } catch {
-                fatalError("Put could not create an in-memory canonical store: \(error)")
-            }
-        }
+    static func imageExportsRoot() -> URL {
+        PutAppServices.makeImageExportsRoot()
+    }
+
+    static func makeCanonicalStore(
+        imageExportMaintenance: (any ImageExportMaintaining)? = nil
+    ) -> SwiftDataPutStore {
+        PutAppServices.makeCanonicalStore(
+            imageExportMaintenance: imageExportMaintenance
+        )
     }
 }

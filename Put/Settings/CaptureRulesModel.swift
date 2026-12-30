@@ -73,6 +73,8 @@ final class CaptureRulesModel {
     }
 
     func icon(for app: ExcludedApp) -> NSImage {
+        // Observation dependency: refreshIcons() advances this generation so
+        // SwiftUI re-evaluates rows after cached icon invalidation.
         _ = iconCacheGeneration
         return iconProvider.icon(for: app)
     }

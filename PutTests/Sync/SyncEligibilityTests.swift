@@ -137,7 +137,7 @@ struct SyncEligibilityTests {
         harness.monitor.onOutcome = { outcome in
             switch outcome {
             case .captured, .coalesced:
-                model.refreshNow()
+                model.requestRefresh()
             default:
                 break
             }
@@ -146,12 +146,12 @@ struct SyncEligibilityTests {
         let first = await harness.copy("A", at: base)
         let firstRegisterID = try #require(store.clipboardHistoryRegisters().first?.id)
         #expect(try #require(first).isCaptured)
-        model.refreshNow()
+        await model.waitForRefresh()
         #expect(Set(factory.transports[0].remoteSnapshot.registers.map(\.id)).count == 1)
 
         let second = await harness.copy("A", at: base.addingTimeInterval(5))
         #expect(second == .coalesced(firstRegisterID))
-        model.refreshNow()
+        await model.waitForRefresh()
         #expect(try store.clipboardHistoryRegisters().count == 1)
         #expect(factory.transports[0].remoteSnapshot.registers.count == 1)
         #expect(
@@ -182,7 +182,8 @@ struct SyncEligibilityTests {
         try store.applyRemoteRegister(remoteFirst)
         try store.applyRemoteRegister(remoteFirst)
         try store.applyRemoteRegister(remoteSecond)
-        model.refreshNow()
+        model.requestRefresh()
+        await model.waitForRefresh()
         #expect(try store.registers().map(\.id).filter { $0 == remoteFirstID }.count == 1)
         #expect(try store.register(id: remoteFirstID)?.text == "same remote content")
         #expect(try store.register(id: remoteSecondID)?.text == "same remote content")

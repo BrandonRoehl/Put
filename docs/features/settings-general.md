@@ -1,6 +1,6 @@
 # Settings — General
 
-Shared Settings uses the native SwiftUI `Settings` scene with standard macOS Settings tabs ("General" / "Shortcuts" / "Rules" / "Sync"), a resizable native window with a 280 pt minimum width, and grouped `Form` sections with section footer captions.
+Shared Settings uses the native SwiftUI `Settings` scene with standard macOS Settings tabs ("General" / "Shortcuts" / "Rules" / "Sync" / "MCP"), a resizable native window with a 280 pt minimum width, and grouped `Form` sections with section footer captions.
 
 ## Opening Settings
 
@@ -17,6 +17,7 @@ Shared Settings uses the native SwiftUI `Settings` scene with standard macOS Set
   - "Always paste as Plain Text" checkbox, default OFF.
 - **Files & Images**:
   - "File and image storage" picker with two options: "Reference files on disk" (default) and "Store copies in Put". Applies to future captures only (details in `content-types-and-files.md`).
+  - "Paste images as files" checkbox, default OFF. Device-local, read at commit time so changes apply immediately, and never synced. When on, image Register commits also append an exported `public.file-url` representation per image item (details in `content-types-and-files.md`).
 - **Other**:
   - "Enable sound effects" checkbox, default OFF. When on, one subtle system sound plays on a successful commit only (no sound on capture or overlay open).
   - "Show Put icon in the menu bar" checkbox, default ON (details in `menu-bar-and-menus.md`).
@@ -34,6 +35,7 @@ Shared Settings uses the native SwiftUI `Settings` scene with standard macOS Set
 | Enable Direct Paste | ON (supported builds only; greyed otherwise) |
 | Always paste as Plain Text | OFF |
 | File and image storage | Reference files on disk |
+| Paste images as files | OFF |
 | Enable sound effects | OFF |
 | Show Put icon in the menu bar | ON |
 | History capacity | 1,000 (synchronized while iCloud Sync is enabled) |

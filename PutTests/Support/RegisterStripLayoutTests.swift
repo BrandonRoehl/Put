@@ -63,4 +63,102 @@ struct RegisterStripLayoutTests {
         #expect(OverlayLayout.registerCardHeight(forStripHeight: 300) == 276)
         #expect(OverlayLayout.registerCardHeight(forStripHeight: 100) == 150)
     }
+
+    @Test func preparedRangeAddsOneFixedCardOfOverscanEachSide() {
+        #expect(RegisterStripViewport.preparedOverscanCardCount == 1)
+        #expect(
+            RegisterStripViewport.preparedRange(
+                for: 2..<5,
+                registerCount: 10
+            ) == 1..<6
+        )
+    }
+
+    @Test func preparedRangeClampsAtBothEndsAndSmallResultSets() {
+        #expect(
+            RegisterStripViewport.preparedRange(
+                for: 0..<2,
+                registerCount: 5
+            ) == 0..<3
+        )
+        #expect(
+            RegisterStripViewport.preparedRange(
+                for: 3..<5,
+                registerCount: 5
+            ) == 2..<5
+        )
+        #expect(
+            RegisterStripViewport.preparedRange(
+                for: 0..<1,
+                registerCount: 1
+            ) == 0..<1
+        )
+        #expect(
+            RegisterStripViewport.preparedRange(
+                for: 0..<1,
+                registerCount: 2
+            ) == 0..<2
+        )
+        #expect(
+            RegisterStripViewport.preparedRange(
+                for: 1..<2,
+                registerCount: 2
+            ) == 0..<2
+        )
+        #expect(
+            RegisterStripViewport.preparedRange(
+                for: 0..<3,
+                registerCount: 3
+            ) == 0..<3
+        )
+    }
+
+    @Test func preparedRangeIsEmptyForEmptyInputOrVisibleRange() {
+        #expect(
+            RegisterStripViewport.preparedRange(
+                for: 0..<0,
+                registerCount: 0
+            ) == 0..<0
+        )
+        #expect(
+            RegisterStripViewport.preparedRange(
+                for: 0..<0,
+                registerCount: 10
+            ) == 0..<0
+        )
+        #expect(
+            RegisterStripViewport.preparedRange(
+                for: 5..<8,
+                registerCount: 3
+            ) == 0..<0
+        )
+    }
+
+    @Test func preparedRangeExpandsPartialCardsAndLargeScrollOffsets() {
+        let partial = RegisterStripViewport.visibleRange(
+            contentOffsetX: 266,
+            viewportWidth: 900,
+            registerCount: 10
+        )
+        #expect(partial == 1..<5)
+        #expect(
+            RegisterStripViewport.preparedRange(
+                for: partial,
+                registerCount: 10
+            ) == 0..<6
+        )
+
+        let farScrolled = RegisterStripViewport.visibleRange(
+            contentOffsetX: 20 + 246 * 500,
+            viewportWidth: 900,
+            registerCount: 1_000
+        )
+        #expect(farScrolled == 500..<504)
+        #expect(
+            RegisterStripViewport.preparedRange(
+                for: farScrolled,
+                registerCount: 1_000
+            ) == 499..<505
+        )
+    }
 }

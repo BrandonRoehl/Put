@@ -37,6 +37,11 @@ extension GeneralSettingsModel {
         try? store.setFileStorageMode(mode)
     }
 
+    func setPasteImagesAsFiles(_ enabled: Bool) {
+        pasteImagesAsFiles = enabled
+        try? store.setPasteImagesAsFiles(enabled)
+    }
+
     func setSoundEffectsEnabled(_ enabled: Bool) {
         soundEffectsEnabled = enabled
         try? store.setSoundEffectsEnabled(enabled)
@@ -46,6 +51,12 @@ extension GeneralSettingsModel {
         showMenuBarIcon = visible
         try? store.setShowMenuBarIcon(visible)
         onMenuBarVisibilityChange(visible)
+    }
+
+    func setShowPutDuringScreenSharing(_ visible: Bool) {
+        showPutDuringScreenSharing = visible
+        try? store.setShowPutDuringScreenSharing(visible)
+        onScreenSharingVisibilityChange(visible)
     }
 
     func setHistoryCapacityIndex(_ index: Int) {

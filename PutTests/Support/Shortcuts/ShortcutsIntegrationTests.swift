@@ -56,11 +56,14 @@ struct ShortcutsIntegrationTests {
         #expect(registrar.registerCalls.count == historyCount)
     }
 
-    @Test func plainTextModePersistsUpdatesOverlayLiveAndCombinesWithQuickPaste() throws {
+    @Test func plainTextModePersistsUpdatesOverlayLiveAndCombinesWithQuickPaste() async throws {
         let store = try ShortcutFixtures.makeStore()
         let (register, snapshot) = try ShortcutFixtures.richRegister()
         try store.saveRegister(register)
-        let overlay = OverlayStore(store: store)
+        let overlay = OverlayStore(
+            store: store,
+            loader: SwiftDataRegisterLoader(container: store.container)
+        )
         let pasteboard = FakePasteboard()
         let registrar = FakeShortcutRegistrar()
         var flags: NSEvent.ModifierFlags = [.command, .option]
@@ -78,7 +81,7 @@ struct ShortcutsIntegrationTests {
             onQuickPasteModifierChange: { controller.quickPasteModifier = $0 },
             onPlainTextModifierChange: { controller.plainTextModifier = $0 }
         )
-        overlay.markPresented()
+        await overlay.presentForTesting()
         #expect(Set(registrar.activeBindings.keys) == [1, 2, 3])
 
         model.setPlainTextModifier(.option)
@@ -91,10 +94,12 @@ struct ShortcutsIntegrationTests {
         #expect(overlay.activePlainTextGlyph == "⌥")
         #expect(overlay.quickPasteBadge(for: 1) == "⌘1")
 
-        controller.commit(register)
+        await controller.commit(register)?.value
         #expect(pasteboard.writtenSnapshots.last == .plainText("Hello"))
-        overlay.markPresented()
+        await overlay.presentForTesting()
         controller.handleQuickPaste(slot: 1)
+        await overlay.waitForPendingRegisterAction()
+        await controller.waitForPendingCommit()
         #expect(pasteboard.writtenSnapshots.last == .plainText("Hello"))
 
         model.setPlainTextModifier(.control)
@@ -102,21 +107,23 @@ struct ShortcutsIntegrationTests {
         #expect(!overlay.isPlainTextModifierHeld)
         #expect(overlay.activePlainTextGlyph == nil)
         #expect(overlay.quickPasteBadge(for: 1) == "⌘1")
-        controller.commit(register)
+        await controller.commit(register)?.value
         #expect(pasteboard.writtenSnapshots.last == snapshot)
 
         model.setQuickPasteModifier(.option)
         #expect(controller.quickPasteModifier == .option)
         flags = [.control, .option]
-        overlay.markPresented()
+        await overlay.presentForTesting()
         overlay.updateModifierFlags(flags)
         #expect(overlay.activePlainTextGlyph == "⌃")
         #expect(overlay.quickPasteBadge(for: 1) == "⌥1")
         controller.handleQuickPaste(slot: 1)
+        await overlay.waitForPendingRegisterAction()
+        await controller.waitForPendingCommit()
         #expect(pasteboard.writtenSnapshots.last == .plainText("Hello"))
     }
 
-    @Test func controllerTogglesAndCyclesWithReboundBindingsViaFakeRegistrar() throws {
+    @Test func controllerTogglesAndCyclesWithReboundBindingsViaFakeRegistrar() async throws {
         let store = try ShortcutFixtures.makeStore()
         _ = try store.createPutboard(name: "One", color: .blue, at: ShortcutFixtures.base)
         _ = try store.createPutboard(
@@ -124,7 +131,10 @@ struct ShortcutsIntegrationTests {
             color: .green,
             at: ShortcutFixtures.base.addingTimeInterval(1)
         )
-        let overlay = OverlayStore(store: store)
+        let overlay = OverlayStore(
+            store: store,
+            loader: SwiftDataRegisterLoader(container: store.container)
+        )
         let registrar = FakeShortcutRegistrar()
         let controller = ShortcutFixtures.makeController(
             store: overlay,
@@ -152,6 +162,7 @@ struct ShortcutsIntegrationTests {
         )
 
         registrar.fire(id: GlobalHotKeyID.activatePut)
+        await overlay.waitForPendingSummaryLoad()
         #expect(controller.isOpen)
         registrar.fire(id: GlobalHotKeyID.activatePut)
         #expect(!controller.isOpen)
@@ -162,20 +173,25 @@ struct ShortcutsIntegrationTests {
             modifierFlags: [.command, .option]
         )
         registrar.fire(id: GlobalHotKeyID.activatePut)
+        await overlay.waitForPendingSummaryLoad()
         #expect(controller.isOpen)
 
         let boardIDs = overlay.putboards.map(\.id)
         #expect(boardIDs.count == 3)
         registrar.fire(id: GlobalHotKeyID.showNextPutboard)
+        await overlay.waitForPendingSummaryLoad()
         #expect(overlay.activePutboardID == boardIDs[1])
         registrar.fire(id: GlobalHotKeyID.showNextPutboard)
+        await overlay.waitForPendingSummaryLoad()
         #expect(overlay.activePutboardID == boardIDs[2])
         registrar.fire(id: GlobalHotKeyID.showPreviousPutboard)
+        await overlay.waitForPendingSummaryLoad()
         #expect(overlay.activePutboardID == boardIDs[1])
 
         registrar.fire(id: GlobalHotKeyID.activatePut)
         #expect(!controller.isOpen)
         registrar.fire(id: GlobalHotKeyID.showNextPutboard)
+        await overlay.waitForPendingSummaryLoad()
         #expect(controller.isOpen)
         #expect(overlay.activePutboardID == boardIDs[2])
     }

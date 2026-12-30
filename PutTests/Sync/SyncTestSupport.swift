@@ -9,6 +9,7 @@ enum SyncTestError: Error, Equatable {
 final class SyncTestTransport: ProjectionTransport {
     var remoteSnapshot: ProjectionSnapshot
     private(set) var uploads: [ProjectionSnapshot] = []
+    private(set) var snapshotReads = 0
     private(set) var stopCount = 0
     var failUpload = false
 
@@ -25,7 +26,8 @@ final class SyncTestTransport: ProjectionTransport {
     }
 
     func currentSnapshot() throws -> ProjectionSnapshot {
-        remoteSnapshot
+        snapshotReads += 1
+        return remoteSnapshot
     }
 
     func stop() {
@@ -52,6 +54,7 @@ final class SyncTestTransportFactory {
 
 final class FakeCloudAccountChecker: CloudAccountChecking {
     var availability: CloudAccountAvailability
+    var checkGate: RefreshGate?
     private(set) var checkCount = 0
 
     init(availability: CloudAccountAvailability = .available) {
@@ -60,6 +63,9 @@ final class FakeCloudAccountChecker: CloudAccountChecking {
 
     func checkAvailability() async -> CloudAccountAvailability {
         checkCount += 1
+        if let checkGate {
+            await checkGate.hold()
+        }
         return availability
     }
 }
@@ -69,11 +75,16 @@ enum SyncTestFixtures {
         store: any PutStore,
         factory: SyncTestTransportFactory? = nil,
         checker: FakeCloudAccountChecker? = nil,
+        converter: any ProjectionConverting = ProjectionConverter(),
         onRemoteChange: @escaping () -> Void = {}
     ) -> (SyncSettingsModel, SyncProjectionController) {
         let factory = factory ?? SyncTestTransportFactory()
         let checker = checker ?? FakeCloudAccountChecker()
-        let controller = SyncProjectionController(store: store) { try factory.make() }
+        let controller = SyncProjectionController(
+            store: store,
+            makeTransport: { try factory.make() },
+            converter: converter
+        )
         let model = SyncSettingsModel(
             store: store,
             controller: controller,

@@ -57,7 +57,7 @@ struct SyncReconciliationTests {
         )
         transport.remoteSnapshot = remote
 
-        model.refreshNow()
+        await model.refresh()
         #expect(store.container === container)
         let localOnly = try #require(try store.register(id: StorageFixtures.localOnlyRegisterID))
         #expect(localOnly.localPayload == Data([0x89, 0x50, 0x4E, 0x47]))
@@ -78,7 +78,7 @@ struct SyncReconciliationTests {
 
         let countBefore = try store.registers().count
         let uploadCount = transport.uploads.count
-        model.refreshNow()
+        await model.refresh()
         #expect(transport.uploads.count == uploadCount + 1)
         #expect(try store.registers().count == countBefore)
         #expect(try store.register(id: StorageFixtures.localOnlyRegisterID) != nil)
@@ -95,7 +95,7 @@ struct SyncReconciliationTests {
         var remote = transport.remoteSnapshot
         remote.registers.removeAll { $0.id == StorageFixtures.historyRegisterID }
         transport.remoteSnapshot = remote
-        model.refreshNow()
+        await model.refresh()
 
         #expect(try store.register(id: StorageFixtures.historyRegisterID) == nil)
         #expect(try store.register(id: StorageFixtures.customRegisterID) != nil)
@@ -126,7 +126,7 @@ struct SyncReconciliationTests {
             return moved
         }
         transport.remoteSnapshot = remote
-        model.refreshNow()
+        await model.refresh()
 
         #expect(try store.putboard(id: StorageFixtures.customBoardID) == nil)
         let moved = try #require(try store.register(id: StorageFixtures.customRegisterID))
@@ -151,7 +151,7 @@ struct SyncReconciliationTests {
             })
 
         try store.deleteRegister(id: StorageFixtures.historyRegisterID)
-        model.refreshNow()
+        await model.refresh()
 
         #expect(try store.register(id: StorageFixtures.historyRegisterID) == nil)
         #expect(

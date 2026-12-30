@@ -19,10 +19,11 @@ private final class FakePreviousAppTargetQueue {
 struct OverlayControllerDirectPasteTests {
     private func makeController(
         harness: DirectPasteHarness,
-        targets: FakePreviousAppTargetQueue
+        targets: FakePreviousAppTargetQueue,
+        store: OverlayStore = OverlayStore(loader: LocalRegisterLoader())
     ) -> OverlayController {
         OverlayController(
-            store: OverlayStore(),
+            store: store,
             menuController: AppMenuController(),
             commitExecutor: harness.commitExecutor,
             directPaste: harness.coordinator,
@@ -42,6 +43,7 @@ struct OverlayControllerDirectPasteTests {
         let register = try DirectPasteFixture.register()
 
         controller.present()
+        await controller.store.waitForPendingSummaryLoad()
         let task = try #require(controller.commit(register))
         await waiter.waitForRequest()
         #expect(!controller.isOpen)
@@ -72,9 +74,10 @@ struct OverlayControllerDirectPasteTests {
         let register = try DirectPasteFixture.register()
 
         controller.present()
+        await controller.store.waitForPendingSummaryLoad()
         let task = try #require(controller.commit(register))
-        #expect(task.isCancelled)
         await task.value
+        #expect(task.isCancelled)
 
         #expect(waiter.targets.isEmpty)
         #expect(harness.poster.postCount == 0)
@@ -99,11 +102,13 @@ struct OverlayControllerDirectPasteTests {
         let register = try DirectPasteFixture.register()
 
         controller.present()
+        await controller.store.waitForPendingSummaryLoad()
         let firstTask = try #require(controller.commit(register))
         await waiter.waitForRequest(0)
         #expect(!controller.isOpen)
 
         controller.present()
+        await controller.store.waitForPendingSummaryLoad()
         #expect(firstTask.isCancelled)
         let latestTask = try #require(controller.commit(register))
         await waiter.waitForRequest(1)
@@ -125,5 +130,35 @@ struct OverlayControllerDirectPasteTests {
         #expect(latestApp.activateCalls == 1)
         #expect(harness.pasteboard.writtenSnapshots.count == 2)
         #expect(!controller.isOpen)
+    }
+
+    @Test func overlayActionWiresQuickPasteIntoDirectPasteThroughLoadingSeam() async throws {
+        let waiter = GatedDirectPasteActivationWaiter()
+        let harness = try DirectPasteHarness(activationWaiter: waiter)
+        harness.accessibility.trusted = true
+        let register = try DirectPasteFixture.register()
+        let overlay = OverlayStore(loader: LocalRegisterLoader(registers: [register]))
+        let controller = makeController(
+            harness: harness,
+            targets: FakePreviousAppTargetQueue([harness.previousApp]),
+            store: overlay
+        )
+        defer { controller.dismiss() }
+        overlay.onCommit = { controller.commit($0) }
+        controller.present()
+        await overlay.loadVisibleRegistersForTesting()
+        #expect(overlay.selectedRegister?.id == register.id)
+
+        overlay.quickPaste(slot: 1)
+        await overlay.waitForPendingRegisterAction()
+        await waiter.waitForRequest()
+        #expect(!controller.isOpen)
+        #expect(!overlay.isPresented)
+
+        waiter.finish(becameFrontmost: true)
+        await controller.waitForPendingCommit()
+        #expect(harness.poster.postCount == 1)
+        #expect(harness.pasteboard.writtenSnapshots == [.plainText("Clip")])
+        #expect(harness.presenter.specs.isEmpty)
     }
 }

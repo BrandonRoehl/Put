@@ -5,11 +5,19 @@ import ImageIO
 import SwiftUI
 
 /// Decoded bitmap ready for SwiftUI rendering without doing image I/O in a view body.
+///
+/// `@unchecked Sendable` invariant: `CGImage` is immutable after creation and is
+/// only read for rendering.
 nonisolated struct DecodedRegisterImage: @unchecked Sendable {
     let cgImage: CGImage
 }
 
 /// App icon resolved off-main for SwiftUI rendering.
+///
+/// `@unchecked Sendable` invariant: the wrapped `NSImage` is immutable after
+/// resolution. Source app lookup and tint drawing are serialized through
+/// `SourceAppAppearanceResolver`, cache entries are lock-guarded, and consumers
+/// only read the image for rendering. The icon is never resized or reconfigured.
 nonisolated struct SendableSourceAppIcon: @unchecked Sendable {
     let image: NSImage
 }
@@ -72,29 +80,62 @@ nonisolated enum RegisterCardPresentationBuilder {
         missingReferences: [MissingFileReference],
         now: Date = Date()
     ) -> LoadedRegister {
+        buildPresentation(
+            register: register,
+            missingReferences: missingReferences,
+            now: now,
+            checkCancellation: {}
+        )
+    }
+
+    static func makeCancellable(
+        register: RegisterSnapshot,
+        missingReferences: [MissingFileReference],
+        now: Date = Date()
+    ) throws -> LoadedRegister {
+        try buildPresentation(
+            register: register,
+            missingReferences: missingReferences,
+            now: now,
+            checkCancellation: { try Task.checkCancellation() }
+        )
+    }
+
+    private static func buildPresentation(
+        register: RegisterSnapshot,
+        missingReferences: [MissingFileReference],
+        now: Date,
+        checkCancellation: () throws -> Void
+    ) rethrows -> LoadedRegister {
+        try checkCancellation()
         let metadata = RegisterCardMetadata.make(
             for: register,
             missingReferences: missingReferences
         )
+        try checkCancellation()
         let richText = decodedRichText(register: register, metadata: metadata)
+        try checkCancellation()
         let image = decodedImage(metadata: metadata)
+        try checkCancellation()
         let mixedItems = decodedMixedItems(metadata: metadata)
+        try checkCancellation()
         let previewItems = decodedPreviewItems(
             metadata: metadata,
             singleRichText: richText
         )
-        let sourceAppTint = SourceAppTintResolver.tint(forBundleID: register.sourceAppBundleID)
-        let sourceAppIcon = SendableSourceAppIcon(
-            image: SourceAppIconResolver.icon(forBundleID: register.sourceAppBundleID)
+        try checkCancellation()
+        let sourceAppAppearance = SourceAppAppearanceResolver.resolve(
+            forBundleID: register.sourceAppBundleID
         )
         let sourceAppName = register.sourceAppName ?? "Unknown app"
+        try checkCancellation()
         return LoadedRegister(
             snapshot: register,
             presentation: RegisterCardPresentation(
                 metadata: metadata,
                 missingReferences: missingReferences,
-                sourceAppTint: sourceAppTint,
-                sourceAppIcon: sourceAppIcon,
+                sourceAppTint: sourceAppAppearance.tint,
+                sourceAppIcon: sourceAppAppearance.icon,
                 sourceAppName: sourceAppName,
                 captureTimeText: RelativeCaptureTime.text(
                     for: register.captureTime,
@@ -232,5 +273,17 @@ nonisolated enum RegisterCardPresentationBuilder {
             return DecodedRegisterImage(cgImage: image)
         }
         return nil
+    }
+
+    /// Structured off-MainActor image decode for view-owned tasks. The caller
+    /// remains responsible for cancelling its SwiftUI `.task(id:)` lifecycle.
+    @concurrent
+    static func decodeImageAsync(
+        _ data: Data?,
+        maxPixelSize: Int = imageThumbnailMaxPixelSize
+    ) async -> DecodedRegisterImage? {
+        guard !Task.isCancelled else { return nil }
+        let decoded = decodeImage(data, maxPixelSize: maxPixelSize)
+        return Task.isCancelled ? nil : decoded
     }
 }

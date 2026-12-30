@@ -36,7 +36,7 @@ private final class FakeTransportFactory {
 }
 
 struct SyncProjectionTests {
-    @Test func lifecycleUploadsEligibleDataAndSurvivesToggles() throws {
+    @Test func lifecycleUploadsEligibleDataAndSurvivesToggles() async throws {
         let store = try StorageFixtures.makeStore()
         try StorageFixtures.seed(store)
         let canonicalContainer = store.container
@@ -46,7 +46,7 @@ struct SyncProjectionTests {
         #expect(!controller.isEnabled)
         #expect(try controller.projectedSnapshot() == nil)
 
-        try controller.setEnabled(true)
+        try await controller.setEnabled(true)
         #expect(controller.isEnabled)
         let first = try #require(factory.transports.first)
         #expect(first.uploads.count == 1)
@@ -70,11 +70,11 @@ struct SyncProjectionTests {
         #expect(try store.registers().count == 3)
 
         try store.setHistoryCapacity(1_000)
-        try controller.refreshFromStore()
+        try await controller.refreshFromStore()
         #expect(first.uploads.count == 2)
         #expect(first.uploads.last?.historyCapacity == 1_000)
 
-        try controller.setEnabled(false)
+        try await controller.setEnabled(false)
         #expect(!controller.isEnabled)
         #expect(first.stopCount == 1)
         #expect(try controller.projectedSnapshot() == nil)
@@ -102,7 +102,7 @@ struct SyncProjectionTests {
             )
         )
         try store.setHistoryCapacity(10_000)
-        try controller.refreshFromStore()
+        try await controller.refreshFromStore()
         #expect(first.uploads.count == 2)
         #expect(store.container === canonicalContainer)
         #expect(try store.putboard(id: StorageFixtures.customBoardID)?.name == "Work Updated")
@@ -110,7 +110,7 @@ struct SyncProjectionTests {
         #expect(try store.register(id: newRegisterID)?.text == "captured while disabled")
         #expect(try store.register(id: StorageFixtures.localOnlyRegisterID) != nil)
 
-        try controller.setEnabled(true)
+        try await controller.setEnabled(true)
         #expect(controller.isEnabled)
         #expect(factory.transports.count == 2)
         let second = factory.transports[1]
@@ -133,7 +133,7 @@ struct SyncProjectionTests {
         #expect(try store.registers().count == 3)
     }
 
-    @Test func enableFailureRevertsToggleAndKeepsCanonicalStore() throws {
+    @Test func enableFailureRevertsToggleAndKeepsCanonicalStore() async throws {
         let store = try StorageFixtures.makeStore()
         try StorageFixtures.seed(store)
         let factory = FakeTransportFactory()
@@ -143,8 +143,8 @@ struct SyncProjectionTests {
             return transport
         }
 
-        #expect(throws: FakeProjectionError.uploadFailed) {
-            try controller.setEnabled(true)
+        await #expect(throws: FakeProjectionError.uploadFailed) {
+            try await controller.setEnabled(true)
         }
         #expect(!controller.isEnabled)
         #expect(factory.transports.first?.stopCount == 1)

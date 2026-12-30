@@ -10,7 +10,7 @@ struct DirectPasteSingleFlightTests {
         harness.accessibility.trusted = true
         let register = try DirectPasteFixture.register()
 
-        let task = try #require(harness.commit(register))
+        let task = harness.commit(register)
         await waiter.waitForRequest()
         harness.coordinator.cancelPendingCommit()
         #expect(task.isCancelled)
@@ -30,19 +30,35 @@ struct DirectPasteSingleFlightTests {
         harness.accessibility.trusted = true
         let register = try DirectPasteFixture.register()
 
-        let task = try #require(
-            harness.coordinator.commit(
-                register,
-                plainTextOnly: false,
-                fileReferences: nil,
-                previousApp: PreviousAppTarget(harness.previousApp),
-                beforeCompletion: { harness.coordinator.cancelPendingCommit() }
-            )
+        let task = harness.coordinator.commit(
+            register,
+            plainTextOnly: false,
+            fileReferences: nil,
+            previousApp: PreviousAppTarget(harness.previousApp),
+            beforeCompletion: { harness.coordinator.cancelPendingCommit() }
         )
+        await task.value
+
+        #expect(waiter.targets.isEmpty)
+        #expect(harness.poster.postCount == 0)
+        #expect(harness.presenter.specs.isEmpty)
+    }
+
+    @Test func dismissalImmediatelyAfterRequestCancelsTaskBeforePlanningRuns() async throws {
+        let waiter = GatedDirectPasteActivationWaiter()
+        let harness = try DirectPasteHarness(activationWaiter: waiter)
+        harness.accessibility.trusted = true
+        let register = try DirectPasteFixture.register()
+
+        let task = harness.commit(register)
+        harness.coordinator.cancelPendingCommit()
         #expect(task.isCancelled)
         await task.value
 
         #expect(waiter.targets.isEmpty)
+        #expect(harness.pasteboard.writtenSnapshots.isEmpty)
+        #expect(harness.accessibility.isTrustedCalls == 0)
+        #expect(harness.previousApp.activateCalls == 0)
         #expect(harness.poster.postCount == 0)
         #expect(harness.presenter.specs.isEmpty)
     }
@@ -55,9 +71,9 @@ struct DirectPasteSingleFlightTests {
         let latestApp = FakePreviousApp()
         let register = try DirectPasteFixture.register()
 
-        let firstTask = try #require(harness.commit(register, previousApp: firstApp))
+        let firstTask = harness.commit(register, previousApp: firstApp)
         await waiter.waitForRequest(0)
-        let latestTask = try #require(harness.commit(register, previousApp: latestApp))
+        let latestTask = harness.commit(register, previousApp: latestApp)
         await waiter.waitForRequest(1)
         #expect(firstTask.isCancelled)
 
@@ -85,9 +101,9 @@ struct DirectPasteSingleFlightTests {
         let latestApp = FakePreviousApp()
         let register = try DirectPasteFixture.register()
 
-        let firstTask = try #require(harness.commit(register, previousApp: firstApp))
+        let firstTask = harness.commit(register, previousApp: firstApp)
         await waiter.waitForRequest(0)
-        let latestTask = try #require(harness.commit(register, previousApp: latestApp))
+        let latestTask = harness.commit(register, previousApp: latestApp)
         await waiter.waitForRequest(1)
 
         waiter.finish(0, becameFrontmost: false)
@@ -108,7 +124,7 @@ struct DirectPasteSingleFlightTests {
         harness.poster.result = false
         let register = try DirectPasteFixture.register()
 
-        let task = try #require(harness.commit(register))
+        let task = harness.commit(register)
         await waiter.waitForRequest()
         waiter.finish(becameFrontmost: true)
         await task.value
@@ -125,15 +141,15 @@ struct DirectPasteSingleFlightTests {
         harness.accessibility.trusted = true
         let register = try DirectPasteFixture.register()
 
-        let firstTask = try #require(harness.commit(register))
+        let firstTask = harness.commit(register)
         await waiter.waitForRequest()
         try harness.coordinator.setEnabled(false)
         let replacement = harness.commit(register)
 
-        #expect(replacement == nil)
         #expect(firstTask.isCancelled)
         waiter.finish(becameFrontmost: false)
         await firstTask.value
+        await replacement.value
 
         #expect(harness.poster.postCount == 0)
         #expect(harness.presenter.specs == [.copyOnly])

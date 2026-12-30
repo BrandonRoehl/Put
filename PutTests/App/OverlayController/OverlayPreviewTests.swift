@@ -80,18 +80,22 @@ struct OverlayPreviewTests {
     private func makeOverlay(
         _ store: SwiftDataPutStore,
         onCommit: @escaping (RegisterSnapshot) -> Void = { _ in }
-    ) throws -> (OverlayStore, RegisterSnapshot) {
+    ) async throws -> (OverlayStore, RegisterSnapshot) {
         let alpha = try saveText("Alpha", at: 2, in: store)
         _ = try saveText("Beta", at: 1, in: store)
-        let overlay = OverlayStore(store: store, onCommit: onCommit)
-        overlay.markPresented()
+        let overlay = OverlayStore(
+            store: store,
+            loader: SwiftDataRegisterLoader(container: store.container),
+            onCommit: onCommit
+        )
+        await overlay.presentForTesting()
         #expect(overlay.selectedRegisterID == alpha.id)
         return (overlay, alpha)
     }
 
-    @Test func spaceOpensAndClosesPreviewForSelectedRegister() throws {
+    @Test func spaceOpensAndClosesPreviewForSelectedRegister() async throws {
         let store = try makeStore()
-        let (overlay, alpha) = try makeOverlay(store)
+        let (overlay, alpha) = try await makeOverlay(store)
         let controller = makeController(store: overlay)
 
         let space = try keyEvent(keyCode: 49, characters: " ")
@@ -104,9 +108,9 @@ struct OverlayPreviewTests {
         #expect(!overlay.isPreviewPresented)
     }
 
-    @Test func spacedSpaceWithModifierDoesNotOpenPreview() throws {
+    @Test func spacedSpaceWithModifierDoesNotOpenPreview() async throws {
         let store = try makeStore()
-        let (overlay, _) = try makeOverlay(store)
+        let (overlay, _) = try await makeOverlay(store)
         let controller = makeController(store: overlay)
 
         let shiftedSpace = try keyEvent(
@@ -118,9 +122,9 @@ struct OverlayPreviewTests {
         #expect(!overlay.isPreviewPresented)
     }
 
-    @Test func focusedSearchReceivesSpaceAsText() throws {
+    @Test func focusedSearchReceivesSpaceAsText() async throws {
         let store = try makeStore()
-        let (overlay, _) = try makeOverlay(store)
+        let (overlay, _) = try await makeOverlay(store)
         overlay.toggleSearch()
         let controller = makeController(store: overlay)
 
@@ -129,9 +133,9 @@ struct OverlayPreviewTests {
         #expect(!overlay.isPreviewPresented)
     }
 
-    @Test func arrowClosesPreviewThenMovesSelection() throws {
+    @Test func arrowClosesPreviewThenMovesSelection() async throws {
         let store = try makeStore()
-        let (overlay, _) = try makeOverlay(store)
+        let (overlay, _) = try await makeOverlay(store)
         let controller = makeController(store: overlay)
         let space = try keyEvent(keyCode: 49, characters: " ")
         _ = controller.handleLocalKeyDown(space)
@@ -143,36 +147,38 @@ struct OverlayPreviewTests {
         #expect(overlay.selectedRegisterID != selectedBefore)
     }
 
-    @Test func returnClosesPreviewThenCommitsSelectedRegister() throws {
+    @Test func returnClosesPreviewThenCommitsSelectedRegister() async throws {
         let store = try makeStore()
         var committedIDs: [UUID] = []
-        let (overlay, alpha) = try makeOverlay(store) { committedIDs.append($0.id) }
+        let (overlay, alpha) = try await makeOverlay(store) { committedIDs.append($0.id) }
         let controller = makeController(store: overlay)
         let space = try keyEvent(keyCode: 49, characters: " ")
         _ = controller.handleLocalKeyDown(space)
 
         let returnKey = try keyEvent(keyCode: 36, characters: "\r")
         #expect(controller.handleLocalKeyDown(returnKey) == nil)
+        await overlay.waitForPendingRegisterAction()
         #expect(!overlay.isPreviewPresented)
         #expect(committedIDs == [alpha.id])
     }
 
-    @Test func deleteClosesPreviewThenDeletesSelectedRegister() throws {
+    @Test func deleteClosesPreviewThenDeletesSelectedRegister() async throws {
         let store = try makeStore()
-        let (overlay, _) = try makeOverlay(store)
+        let (overlay, _) = try await makeOverlay(store)
         let controller = makeController(store: overlay)
         let space = try keyEvent(keyCode: 49, characters: " ")
         _ = controller.handleLocalKeyDown(space)
 
         let delete = try keyEvent(keyCode: 51, characters: "\u{7F}")
         #expect(controller.handleLocalKeyDown(delete) == nil)
+        await overlay.loadVisibleRegistersForTesting()
         #expect(!overlay.isPreviewPresented)
         #expect(overlay.registers.count == 1)
     }
 
-    @Test func escapeClosesPreviewBeforeLeavingOverlay() throws {
+    @Test func escapeClosesPreviewBeforeLeavingOverlay() async throws {
         let store = try makeStore()
-        let (overlay, _) = try makeOverlay(store)
+        let (overlay, _) = try await makeOverlay(store)
         let controller = makeController(store: overlay)
         let space = try keyEvent(keyCode: 49, characters: " ")
         _ = controller.handleLocalKeyDown(space)
@@ -186,9 +192,9 @@ struct OverlayPreviewTests {
         #expect(!overlay.isPresented)
     }
 
-    @Test func dismissingOverlayAndSelectionChangesClosePreview() throws {
+    @Test func dismissingOverlayAndSelectionChangesClosePreview() async throws {
         let store = try makeStore()
-        let (overlay, _) = try makeOverlay(store)
+        let (overlay, _) = try await makeOverlay(store)
 
         overlay.togglePreview()
         #expect(overlay.isPreviewPresented)
@@ -201,10 +207,13 @@ struct OverlayPreviewTests {
         #expect(!overlay.isPreviewPresented)
     }
 
-    @Test func spaceWithoutSelectionOpensNoPreview() throws {
+    @Test func spaceWithoutSelectionOpensNoPreview() async throws {
         let store = try makeStore()
-        let overlay = OverlayStore(store: store)
-        overlay.markPresented()
+        let overlay = OverlayStore(
+            store: store,
+            loader: SwiftDataRegisterLoader(container: store.container)
+        )
+        await overlay.presentForTesting()
         let controller = makeController(store: overlay)
 
         let space = try keyEvent(keyCode: 49, characters: " ")
@@ -212,9 +221,9 @@ struct OverlayPreviewTests {
         #expect(!overlay.isPreviewPresented)
     }
 
-    @Test func holdingSpaceRepeatDoesNotTogglePreview() throws {
+    @Test func holdingSpaceRepeatDoesNotTogglePreview() async throws {
         let store = try makeStore()
-        let (overlay, _) = try makeOverlay(store)
+        let (overlay, _) = try await makeOverlay(store)
         let controller = makeController(store: overlay)
 
         let space = try keyEvent(keyCode: 49, characters: " ")
@@ -237,9 +246,9 @@ struct OverlayPreviewTests {
         #expect(!overlay.isPreviewPresented)
     }
 
-    @Test func putboardRenameFieldReceivesSpaceAsText() throws {
+    @Test func putboardRenameFieldReceivesSpaceAsText() async throws {
         let store = try makeStore()
-        let (overlay, _) = try makeOverlay(store)
+        let (overlay, _) = try await makeOverlay(store)
         overlay.setEditingPutboardID(UUID())
         let controller = makeController(store: overlay)
 
@@ -248,11 +257,12 @@ struct OverlayPreviewTests {
         #expect(!overlay.isPreviewPresented)
     }
 
-    @Test func clickInsidePopoverKeepsOverlayAndPreviewOpen() throws {
+    @Test func clickInsidePopoverKeepsOverlayAndPreviewOpen() async throws {
         let store = try makeStore()
-        let (overlay, _) = try makeOverlay(store)
+        let (overlay, _) = try await makeOverlay(store)
         let controller = makeController(store: overlay)
         controller.present()
+        await overlay.loadVisibleRegistersForTesting()
         defer { controller.dismiss() }
         overlay.togglePreview()
         #expect(overlay.isPreviewPresented)
@@ -272,11 +282,39 @@ struct OverlayPreviewTests {
         #expect(controller.isOpen)
     }
 
-    @Test func clickInPanelClosesPreviewAndExternalClickClosesOverlay() throws {
+    @Test func clickInsideFilterPopoverKeepsOverlayOpen() async throws {
         let store = try makeStore()
-        let (overlay, _) = try makeOverlay(store)
+        let (overlay, _) = try await makeOverlay(store)
         let controller = makeController(store: overlay)
         controller.present()
+        await overlay.loadVisibleRegistersForTesting()
+        defer { controller.dismiss() }
+        overlay.toggleSearch()
+
+        let popoverNumber = 424243
+        overlay.setFilterPopoverWindowNumber(popoverNumber)
+        #expect(
+            controller.mouseDownTarget(forWindowNumber: popoverNumber)
+                == .filterPopover
+        )
+        controller.handleLocalMouseDown(
+            windowNumber: popoverNumber,
+            modifierFlags: [],
+            mouseDown: mouseDown()
+        )
+        #expect(controller.isOpen)
+        #expect(overlay.isSearchExpanded)
+
+        controller.dismiss()
+        overlay.setFilterPopoverWindowNumber(nil)
+    }
+
+    @Test func clickInPanelClosesPreviewAndExternalClickClosesOverlay() async throws {
+        let store = try makeStore()
+        let (overlay, _) = try await makeOverlay(store)
+        let controller = makeController(store: overlay)
+        controller.present()
+        await overlay.loadVisibleRegistersForTesting()
         defer { controller.dismiss() }
         overlay.togglePreview()
         #expect(overlay.isPreviewPresented)
@@ -303,15 +341,16 @@ struct OverlayPreviewTests {
         #expect(!controller.isOpen)
     }
 
-    @Test func clickingAnotherCardClosesPreviewThenCommitsThatCard() throws {
+    @Test func clickingAnotherCardClosesPreviewThenCommitsThatCard() async throws {
         let store = try makeStore()
         var committedIDs: [UUID] = []
-        let (overlay, alpha) = try makeOverlay(store) { committedIDs.append($0.id) }
+        let (overlay, alpha) = try await makeOverlay(store) { committedIDs.append($0.id) }
         let beta = try #require(
             overlay.visibleRegisters.first(where: { $0.id != alpha.id })
         )
         let controller = makeController(store: overlay)
         controller.present()
+        await overlay.loadVisibleRegistersForTesting()
         defer { controller.dismiss() }
         overlay.togglePreview()
         #expect(overlay.isPreviewPresented)
@@ -324,6 +363,7 @@ struct OverlayPreviewTests {
         )
         #expect(!overlay.isPreviewPresented)
         overlay.commit(registerID: beta.id)
+        await overlay.waitForPendingRegisterAction()
         #expect(committedIDs == [beta.id])
     }
 }

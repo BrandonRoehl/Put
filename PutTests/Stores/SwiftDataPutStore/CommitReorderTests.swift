@@ -130,7 +130,7 @@ struct CommitReorderTests {
         harness.accessibility.trusted = true
         harness.previousApp.frontmost = true
         let commitTime = base.addingTimeInterval(100)
-        let overlay = OverlayStore(store: store)
+        let overlay = OverlayStore(store: store, loader: SwiftDataRegisterLoader(container: store.container))
 
         let task = harness.coordinator.commit(
             oldest,
@@ -141,7 +141,7 @@ struct CommitReorderTests {
                 overlay.recordCommit(registerID: oldest.id, at: commitTime)
             }
         )
-        await task?.value
+        await task.value
 
         #expect(harness.poster.postCount == 1)
         let registers = try store.clipboardHistoryRegisters()
@@ -152,7 +152,7 @@ struct CommitReorderTests {
         #expect(registers.first?.updatedAt == commitTime)
     }
 
-    @Test func quickPasteCommitRefreshesEntryTimeAndOrder() throws {
+    @Test func quickPasteCommitRefreshesEntryTimeAndOrder() async throws {
         let store = try StorageFixtures.makeStore()
         try store.savePutboard(.clipboardHistory(updatedAt: base))
         let oldest = try seed(
@@ -165,16 +165,18 @@ struct CommitReorderTests {
             toastPresenter: FakeToastPresenter(),
             recordOwnWrite: { _ in }
         )
-        let overlay = OverlayStore(store: store)
+        let overlay = OverlayStore(store: store, loader: SwiftDataRegisterLoader(container: store.container))
         let controller = OverlayController(
             store: overlay,
             menuController: AppMenuController(),
             commitExecutor: executor
         )
         overlay.onCommit = { controller.commit($0) }
-        overlay.markPresented()
+        await overlay.presentForTesting()
 
         controller.handleQuickPaste(slot: 2)
+        await overlay.waitForPendingRegisterAction()
+        await controller.waitForPendingCommit()
 
         #expect(pasteboard.writtenSnapshots == [.plainText("Oldest")])
         let registers = try store.clipboardHistoryRegisters()
@@ -210,6 +212,7 @@ struct CommitReorderTests {
         overlay.selectNext()
 
         let committed = await overlay.commitSelectedLazily()
+        await controller.waitForPendingCommit()
 
         #expect(committed?.id == oldest.id)
         #expect(pasteboard.writtenSnapshots == [.plainText("Oldest")])
@@ -220,7 +223,7 @@ struct CommitReorderTests {
         #expect(registers.first?.entryTime != oldest.entryTime)
     }
 
-    @Test func syncRoundTripCarriesRefreshedEntryTimeAndOrder() throws {
+    @Test func syncRoundTripCarriesRefreshedEntryTimeAndOrder() async throws {
         let storeA = try StorageFixtures.makeStore()
         let storeB = try StorageFixtures.makeStore()
         let oldestID = UUID()
@@ -249,13 +252,13 @@ struct CommitReorderTests {
         let transport = SyncTestTransport()
         let controllerA = SyncProjectionController(store: storeA) { transport }
         let controllerB = SyncProjectionController(store: storeB) { transport }
-        try controllerA.setEnabled(true)
-        try controllerB.setEnabled(true)
+        try await controllerA.setEnabled(true)
+        try await controllerB.setEnabled(true)
 
         let commitTime = base.addingTimeInterval(100)
         _ = try storeA.refreshEntryTime(id: oldestID, at: commitTime)
-        try controllerA.refreshFromStore()
-        try controllerB.refreshFromStore()
+        try await controllerA.refreshFromStore()
+        try await controllerB.refreshFromStore()
 
         let registers = try storeB.clipboardHistoryRegisters()
         #expect(registers.map(\.text) == ["Oldest", "Newest"])
@@ -282,7 +285,7 @@ struct CommitReorderTests {
         #expect(registers.first(where: { $0.id == oldest.id })?.updatedAt == oldest.updatedAt)
     }
 
-    @Test func commitMovesRegisterToFrontOfItsPutboard() throws {
+    @Test func commitMovesRegisterToFrontOfItsPutboard() async throws {
         let store = try StorageFixtures.makeStore()
         try store.savePutboard(.clipboardHistory(updatedAt: base))
         let oldest = try seed(store, boardID: PutboardIdentifiers.clipboardHistory, text: "Oldest", offset: 0)
@@ -295,14 +298,14 @@ struct CommitReorderTests {
             toastPresenter: FakeToastPresenter(),
             recordOwnWrite: { _ in }
         )
-        let overlayStore = OverlayStore(store: store)
+        let overlayStore = OverlayStore(store: store, loader: SwiftDataRegisterLoader(container: store.container))
         let controller = OverlayController(
             store: overlayStore,
             menuController: AppMenuController(),
             commitExecutor: executor
         )
 
-        controller.commit(oldest)
+        await controller.commit(oldest)?.value
 
         #expect(pasteboard.writtenSnapshots == [.plainText("Oldest")])
         let registers = try store.clipboardHistoryRegisters()
@@ -312,7 +315,7 @@ struct CommitReorderTests {
         #expect(registers.first?.entryTime != oldest.entryTime)
     }
 
-    @Test func failedCommitWriteLeavesOrderUnchanged() throws {
+    @Test func failedCommitWriteLeavesOrderUnchanged() async throws {
         let store = try StorageFixtures.makeStore()
         try store.savePutboard(.clipboardHistory(updatedAt: base))
         let oldest = try seed(store, boardID: PutboardIdentifiers.clipboardHistory, text: "Oldest", offset: 0)
@@ -325,14 +328,14 @@ struct CommitReorderTests {
             toastPresenter: FakeToastPresenter(),
             recordOwnWrite: { _ in }
         )
-        let overlayStore = OverlayStore(store: store)
+        let overlayStore = OverlayStore(store: store, loader: SwiftDataRegisterLoader(container: store.container))
         let controller = OverlayController(
             store: overlayStore,
             menuController: AppMenuController(),
             commitExecutor: executor
         )
 
-        controller.commit(oldest)
+        await controller.commit(oldest)?.value
 
         #expect(try store.clipboardHistoryRegisters().map(\.id) == [newest.id, oldest.id])
         #expect(try store.register(id: oldest.id)?.entryTime == oldest.entryTime)

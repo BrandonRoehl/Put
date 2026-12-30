@@ -4,6 +4,9 @@ import CoreGraphics
 /// indices that intersect it. Card widths and spacing are fixed, so no layout
 /// measurement is required.
 nonisolated enum RegisterStripViewport {
+    /// Fixed, predictable overscan of one adjacent card on each side.
+    static let preparedOverscanCardCount = 1
+
     static func visibleRange(
         contentOffsetX: CGFloat,
         viewportWidth: CGFloat,
@@ -22,5 +25,23 @@ nonisolated enum RegisterStripViewport {
         let end = min(registerCount - 1, lastCandidate)
         guard end >= start else { return 0..<0 }
         return start..<(end + 1)
+    }
+
+    /// Expands the visible Register indices by bounded adjacent overscan and
+    /// clamps the result to the active list. Empty visible or input ranges stay
+    /// empty.
+    static func preparedRange(
+        for visibleRange: Range<Int>,
+        registerCount: Int,
+        overscanCardCount: Int = preparedOverscanCardCount
+    ) -> Range<Int> {
+        guard registerCount > 0, !visibleRange.isEmpty else { return 0..<0 }
+        let lower = min(max(visibleRange.lowerBound, 0), registerCount)
+        let upper = min(max(visibleRange.upperBound, lower), registerCount)
+        guard lower < upper else { return 0..<0 }
+        let overscan = max(0, overscanCardCount)
+        let preparedLower = max(0, lower - overscan)
+        let preparedUpper = min(registerCount, upper + overscan)
+        return preparedLower..<preparedUpper
     }
 }

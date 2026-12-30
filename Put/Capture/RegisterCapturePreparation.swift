@@ -50,14 +50,18 @@ nonisolated struct RegisterCapturePreparer: RegisterCapturePreparing {
     func prepare(
         _ input: RegisterCapturePreparationInput
     ) async -> RegisterCapturePreparationOutcome {
+        guard !Task.isCancelled else { return .storageFailed }
         let snapshot = input.snapshot.enrichingRichText()
+        guard !Task.isCancelled else { return .storageFailed }
         guard let kind = snapshot.registerKind else {
             return .unsupported
         }
         let plainText = snapshot.plainTextProjection
+        guard !Task.isCancelled else { return .storageFailed }
         guard let snapshotPayload = try? JSONEncoder().encode(snapshot) else {
             return .storageFailed
         }
+        guard !Task.isCancelled else { return .storageFailed }
         return .prepared(
             PreparedRegisterCapture(
                 snapshot: snapshot,

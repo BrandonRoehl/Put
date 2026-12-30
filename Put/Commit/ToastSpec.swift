@@ -1,7 +1,7 @@
 import Foundation
 
 /// Presentation and timing instructions for a Liquid Glass toast.
-struct ToastSpec: Equatable, Sendable {
+nonisolated struct ToastSpec: Equatable, Sendable {
     var message: String
     var keycap: String?
     var fadeIn: Double

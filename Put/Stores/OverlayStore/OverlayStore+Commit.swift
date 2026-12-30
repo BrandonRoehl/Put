@@ -21,23 +21,15 @@ extension OverlayStore {
     }
 
     func canCommitSnapshot(_ snapshot: RegisterSnapshot) async -> Bool {
-        guard let loader else {
-            return snapshot.localFileReferences.isEmpty
-        }
-        return await loader.canCommit(snapshot)
+        await loader.canCommit(snapshot)
     }
 
     func commitSelected() {
-        if usesLazyLoading {
-            let generation = beginRegisterAction()
-            let task = Task { [weak self] in
-                await self?.commitSelectedLazily(generation: generation)
-            }
-            retainRegisterActionTask(task, generation: generation)
-            return
+        let generation = beginRegisterAction()
+        let task = Task { [weak self] in
+            await self?.commitSelectedLazily(generation: generation)
         }
-        guard let selectedRegister, canCommit(selectedRegister) else { return }
-        onCommit?(selectedRegister)
+        retainRegisterActionTask(task, generation: generation)
     }
 
     @discardableResult
@@ -64,20 +56,11 @@ extension OverlayStore {
     }
 
     func commit(registerID: UUID) {
-        if usesLazyLoading {
-            let generation = beginRegisterAction()
-            let task = Task { [weak self] in
-                await self?.commitLazily(registerID: registerID, generation: generation)
-            }
-            retainRegisterActionTask(task, generation: generation)
-            return
+        let generation = beginRegisterAction()
+        let task = Task { [weak self] in
+            await self?.commitLazily(registerID: registerID, generation: generation)
         }
-        guard let register = visibleRegisters.first(where: { $0.id == registerID }),
-            canCommit(register)
-        else {
-            return
-        }
-        onCommit?(register)
+        retainRegisterActionTask(task, generation: generation)
     }
 
     @discardableResult
@@ -112,22 +95,12 @@ extension OverlayStore {
 
     @discardableResult
     func quickPaste(slot: Int) -> RegisterSnapshot? {
-        if usesLazyLoading {
-            let generation = beginRegisterAction()
-            let task = Task { [weak self] in
-                await self?.quickPasteLazily(slot: slot, generation: generation)
-            }
-            retainRegisterActionTask(task, generation: generation)
-            return nil
+        let generation = beginRegisterAction()
+        let task = Task { [weak self] in
+            await self?.quickPasteLazily(slot: slot, generation: generation)
         }
-        guard isPresented,
-            let register = visibleRegister(atQuickPasteSlot: slot),
-            canCommit(register)
-        else {
-            return nil
-        }
-        onCommit?(register)
-        return register
+        retainRegisterActionTask(task, generation: generation)
+        return nil
     }
 
     @discardableResult
@@ -186,6 +159,7 @@ extension OverlayStore {
         guard !Task.isCancelled,
             generation == registerActionGeneration,
             isPresented,
+            isPutboardAccessible(activePutboardID),
             visibleRegisterSummaries.contains(where: { $0.id == id })
         else {
             return false
@@ -198,8 +172,7 @@ extension OverlayStore {
         generation: Int,
         requiresSelection: Bool
     ) async -> RegisterSnapshot? {
-        guard let loader,
-            isCurrentRegisterAction(generation, id: id, requiresSelection: requiresSelection)
+        guard isCurrentRegisterAction(generation, id: id, requiresSelection: requiresSelection)
         else {
             return nil
         }
@@ -215,15 +188,16 @@ extension OverlayStore {
     }
 
     /// Relinks exactly one missing reference and reloads the overlay.
+    @MainActor
     func relinkMissingReference(
         registerID: UUID,
         referenceIndex: Int,
         to url: URL
-    ) throws {
+    ) async throws {
         guard let store, let fileReferences else {
             throw FileReferenceError.storageFailed
         }
-        _ = try fileReferences.relink(
+        _ = try await fileReferences.relink(
             registerID: registerID,
             referenceIndex: referenceIndex,
             to: url,
@@ -233,6 +207,7 @@ extension OverlayStore {
     }
 
     /// Opens the standard file/directory picker for one missing reference.
+    @MainActor
     func presentLocatePanel(registerID: UUID, referenceIndex: Int) {
         let panel = NSOpenPanel()
         panel.title = "Locate File"
@@ -242,9 +217,9 @@ extension OverlayStore {
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = false
         panel.begin { [weak self] response in
-            Task { [weak self] in
+            Task { @MainActor [weak self] in
                 guard response == .OK, let url = panel.url else { return }
-                try? self?.relinkMissingReference(
+                try? await self?.relinkMissingReference(
                     registerID: registerID,
                     referenceIndex: referenceIndex,
                     to: url

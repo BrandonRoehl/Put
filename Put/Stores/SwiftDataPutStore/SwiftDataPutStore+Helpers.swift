@@ -9,7 +9,7 @@ extension SwiftDataPutStore {
 
     func fetchRegister(id: UUID) throws -> Register? {
         let descriptor = FetchDescriptor<Register>(predicate: #Predicate { $0.id == id })
-        return try context.fetch(descriptor).first
+        return try fetchRegisters(descriptor).first
     }
 
     func fetchSetting(key: String) throws -> AppSetting? {

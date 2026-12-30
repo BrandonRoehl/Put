@@ -42,7 +42,7 @@ struct ShortcutValidationTests {
         )
         #expect(
             Set(SettingsTab.allCases.map(\.title))
-                == ["General", "Shortcuts", "Rules", "Sync"]
+                == ["General", "Shortcuts", "Rules", "Sync", "MCP"]
         )
     }
 

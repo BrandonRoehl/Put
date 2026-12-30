@@ -172,7 +172,7 @@ struct PutStoreTests {
         #expect(try store.register(id: firstID)?.entryTime == updated.entryTime)
     }
 
-    @Test func remoteUpsertPreservesLocalFields() throws {
+    @Test func remoteUpsertPreservesLocalFields() async throws {
         let store = try StorageFixtures.makeStore()
         try store.savePutboard(.clipboardHistory())
         let eligibleID = UUID()
@@ -232,7 +232,7 @@ struct PutStoreTests {
         #expect(stored.capturedSnapshot == remoteSnapshot)
         #expect(stored.localPayload == nil)
         #expect(stored.isSyncEligible == true)
-        let plan = try #require(CommitPlanner.plan(for: stored))
+        let plan = try #require(await CommitPlanner.plan(for: stored))
         #expect(plan.pasteboardSnapshot == remoteSnapshot)
 
         let collision = ProjectedRegisterSnapshot(
@@ -254,7 +254,7 @@ struct PutStoreTests {
         #expect(unchanged.localMetadataPayload == metadata)
     }
 
-    @Test func linkPayloadProjectsAndSurvivesRemoteUpsert() throws {
+    @Test func linkPayloadProjectsAndSurvivesRemoteUpsert() async throws {
         let store = try StorageFixtures.makeStore()
         try store.savePutboard(.clipboardHistory())
         let id = UUID()
@@ -330,11 +330,11 @@ struct PutStoreTests {
         #expect(stored.kind == .link)
         #expect(stored.sourceAppBundleID == "com.example.Browser")
         #expect(stored.capturedSnapshot == remoteSnapshot)
-        let plan = try #require(CommitPlanner.plan(for: stored))
+        let plan = try #require(await CommitPlanner.plan(for: stored))
         #expect(plan.pasteboardSnapshot == remoteSnapshot)
     }
 
-    @Test func richTextPayloadProjectsAndSurvivesRemoteUpsert() throws {
+    @Test func richTextPayloadProjectsAndSurvivesRemoteUpsert() async throws {
         let store = try StorageFixtures.makeStore()
         try store.savePutboard(.clipboardHistory())
         let id = UUID()
@@ -408,7 +408,7 @@ struct PutStoreTests {
 
         let stored = try #require(try store.register(id: id))
         #expect(stored.capturedSnapshot == remoteSnapshot)
-        let plan = try #require(CommitPlanner.plan(for: stored))
+        let plan = try #require(await CommitPlanner.plan(for: stored))
         #expect(plan.pasteboardSnapshot == remoteSnapshot)
     }
 

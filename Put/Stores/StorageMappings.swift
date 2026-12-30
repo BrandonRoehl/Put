@@ -8,10 +8,44 @@ nonisolated enum StorageSnapshotSorting {
     }
 
     static func registers(_ lhs: RegisterSnapshot, _ rhs: RegisterSnapshot) -> Bool {
-        let lhsEntry = lhs.entryTime ?? .distantPast
-        let rhsEntry = rhs.entryTime ?? .distantPast
-        if lhsEntry != rhsEntry { return lhsEntry > rhsEntry }
-        return lhs.id.uuidString < rhs.id.uuidString
+        registerEntryOrder(
+            lhsEntry: lhs.entryTime,
+            lhsID: lhs.id,
+            rhsEntry: rhs.entryTime,
+            rhsID: rhs.id
+        )
+    }
+
+    /// Putboard order for Register identities: newest entry first, then stable UUID order.
+    static func registerEntryOrder(
+        lhsEntry: Date?,
+        lhsID: UUID,
+        rhsEntry: Date?,
+        rhsID: UUID
+    ) -> Bool {
+        let lhsDate = lhsEntry ?? .distantPast
+        let rhsDate = rhsEntry ?? .distantPast
+        if lhsDate != rhsDate { return lhsDate > rhsDate }
+        return lhsID.uuidString < rhsID.uuidString
+    }
+
+    /// Cross-Putboard Search order: newest entry first, then Putboard order,
+    /// then stable UUID order as the deterministic tie-breaker.
+    static func multiPutboardRegisterOrder(
+        lhsEntry: Date?,
+        lhsPutboardIndex: Int,
+        lhsID: UUID,
+        rhsEntry: Date?,
+        rhsPutboardIndex: Int,
+        rhsID: UUID
+    ) -> Bool {
+        let lhsDate = lhsEntry ?? .distantPast
+        let rhsDate = rhsEntry ?? .distantPast
+        if lhsDate != rhsDate { return lhsDate > rhsDate }
+        if lhsPutboardIndex != rhsPutboardIndex {
+            return lhsPutboardIndex < rhsPutboardIndex
+        }
+        return lhsID.uuidString < rhsID.uuidString
     }
 
     static func projectedRegisters(

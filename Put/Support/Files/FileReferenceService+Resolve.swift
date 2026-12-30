@@ -1,6 +1,15 @@
 import Foundation
 
 nonisolated extension LocalFileReferenceService {
+    /// Nonisolated, Sendable commit-planning seam. Marked `@concurrent` so
+    /// bookmark resolution, security-scoped access checks, managed-copy
+    /// existence checks, and snapshot construction never run on MainActor.
+    @concurrent
+    func resolvedCommitSnapshot(for register: RegisterSnapshot) async -> PasteboardSnapshot? {
+        guard !Task.isCancelled else { return nil }
+        return resolvedSnapshot(for: register)
+    }
+
     /// Any unresolved, deleted, or missing managed-copy reference.
     func missingReferences(for register: RegisterSnapshot) -> [MissingFileReference] {
         guard let metadata = register.localMetadata else { return [] }
@@ -65,6 +74,11 @@ nonisolated extension LocalFileReferenceService {
     }
 
     /// Relinks one missing reference and persists the updated Register.
+    ///
+    /// MainActor owns the canonical Register read, validation, byte-cap decision, and save.
+    /// Bookmark creation, managed staging/copying/byte counting, finalization, and cleanup
+    /// execute through the nonisolated preparation seam. The persisted Register identity is
+    /// revalidated before saving so an overlapping relink cannot write stale metadata.
     @MainActor
     @discardableResult
     func relink(
@@ -72,79 +86,127 @@ nonisolated extension LocalFileReferenceService {
         referenceIndex: Int,
         to url: URL,
         in store: any PutStore
-    ) throws -> RegisterSnapshot {
-        guard let register = try store.register(id: registerID) else {
+    ) async throws -> RegisterSnapshot {
+        try Task.checkCancellation()
+        guard let base = try store.register(id: registerID) else {
             throw FileReferenceError.registerNotFound
         }
-        let updated = try updatedRegister(
-            relinking: register,
-            referenceIndex: referenceIndex,
-            to: url
-        )
-        guard
-            RegisterByteAccounting.persistedBytes(for: updated)
-                <= RegisterByteAccounting.maxPersistedBytes
-        else {
-            discardRelinkedManagedCopy(in: updated, index: referenceIndex)
-            throw FileReferenceError.tooLarge
-        }
-        try store.saveRegister(updated)
-        return updated
-    }
-
-    /// Returns a Register with exactly one reference relinked to a new file URL.
-    @MainActor
-    func updatedRegister(
-        relinking register: RegisterSnapshot,
-        referenceIndex: Int,
-        to url: URL
-    ) throws -> RegisterSnapshot {
-        guard var metadata = register.localMetadata,
+        guard let metadata = base.localMetadata,
             metadata.files.indices.contains(referenceIndex)
         else {
             throw FileReferenceError.missingReference
         }
-        guard fileManager.fileExists(atPath: url.path) else {
-            throw FileReferenceError.missingSource
-        }
-        guard var snapshot = register.capturedSnapshot else {
+        guard let baseSnapshot = base.capturedSnapshot else {
             throw FileReferenceError.missingSnapshot
         }
-        var file = metadata.files[referenceIndex]
-        switch file.kind {
-        case .securityScopedBookmark:
-            do {
-                file.kind = .securityScopedBookmark(
-                    try bookmarks.createBookmark(for: url)
+        let preparation = relinkPreparation
+        let staged: StagedFileCapture
+        do {
+            staged = try await preparation.prepareRelink(
+                FileRelinkPreparationInput(
+                    register: base,
+                    referenceIndex: referenceIndex,
+                    replacementURL: url,
+                    groupID: UUID()
                 )
-            } catch {
-                throw FileReferenceError.storageFailed
-            }
-            file.managedByteCount = 0
-        case .managedCopy:
-            let copied = try copyRelinkedItem(from: url)
-            file.kind = .managedCopy(relativePath: copied.path)
-            file.managedByteCount = copied.bytes
+            )
+        } catch let error as CancellationError {
+            throw error
+        } catch let error as FileReferenceError {
+            throw error
+        } catch {
+            throw FileReferenceError.storageFailed
         }
-        file.displayName = displayName(for: url)
-        file.originalPath = url.path
-        metadata.files[referenceIndex] = file
+        if Task.isCancelled {
+            await preparation.discardStaged(staged)
+            throw CancellationError()
+        }
+        let updated: RegisterSnapshot
+        do {
+            updated = try makeUpdatedRegister(
+                from: base,
+                snapshot: baseSnapshot,
+                metadata: staged.metadata,
+                referenceIndex: referenceIndex,
+                replacementURL: url
+            )
+        } catch {
+            await preparation.discardStaged(staged)
+            throw error
+        }
+        guard RegisterByteAccounting.persistedBytes(for: updated) <= byteCap else {
+            await preparation.discardStaged(staged)
+            throw FileReferenceError.tooLarge
+        }
+        let finalized: FinalizedFileCapture
+        do {
+            finalized = try await preparation.finalize(staged)
+        } catch {
+            await preparation.discardStaged(staged)
+            if Task.isCancelled || error is CancellationError {
+                throw CancellationError()
+            }
+            if let fileError = error as? FileReferenceError {
+                throw fileError
+            }
+            throw FileReferenceError.storageFailed
+        }
+        if Task.isCancelled {
+            await preparation.discardFinalized(finalized)
+            throw CancellationError()
+        }
+        let current: RegisterSnapshot?
+        do {
+            current = try store.register(id: registerID)
+        } catch {
+            await preparation.discardFinalized(finalized)
+            throw error
+        }
+        guard let current else {
+            await preparation.discardFinalized(finalized)
+            throw FileReferenceError.registerNotFound
+        }
+        guard current == base else {
+            await preparation.discardFinalized(finalized)
+            throw CancellationError()
+        }
+        do {
+            try store.saveRegister(updated)
+        } catch {
+            await preparation.discardFinalized(finalized)
+            throw error
+        }
+        return updated
+    }
+
+    /// Builds the updated Register value on MainActor from immutable staged metadata.
+    func makeUpdatedRegister(
+        from register: RegisterSnapshot,
+        snapshot: PasteboardSnapshot,
+        metadata: LocalRegisterMetadata?,
+        referenceIndex: Int,
+        replacementURL url: URL
+    ) throws -> RegisterSnapshot {
+        guard let metadata, metadata.files.indices.contains(referenceIndex) else {
+            throw FileReferenceError.storageFailed
+        }
+        let file = metadata.files[referenceIndex]
         let occurrence = PasteboardFileOccurrence(
             itemIndex: file.itemIndex,
             representationIndex: file.representationIndex,
             elementIndex: file.elementIndex,
             url: url
         )
-        snapshot = snapshot.replacingFileURL(occurrence: occurrence, with: url)
+        let updatedSnapshot = snapshot.replacingFileURL(occurrence: occurrence, with: url)
         guard let metadataPayload = try? JSONEncoder().encode(metadata),
-            let snapshotPayload = try? JSONEncoder().encode(snapshot)
+            let snapshotPayload = try? JSONEncoder().encode(updatedSnapshot)
         else {
             throw FileReferenceError.storageFailed
         }
         var updated = register
         updated.localMetadataPayload = metadataPayload
         updated.snapshotPayload = snapshotPayload
-        updated.text = snapshot.plainTextProjection ?? register.text
+        updated.text = updatedSnapshot.plainTextProjection ?? register.text
         updated.updatedAt = Date()
         return updated
     }
@@ -154,38 +216,5 @@ private extension LocalFileReferenceService {
     struct RepresentationKey: Hashable {
         var itemIndex: Int
         var representationIndex: Int
-    }
-
-    func copyRelinkedItem(from url: URL) throws -> (path: String, bytes: Int) {
-        let groupID = UUID()
-        let staging: URL
-        do {
-            staging = try managed.makeStagingDirectory(groupID: groupID)
-        } catch {
-            throw FileReferenceError.storageFailed
-        }
-        let name = displayName(for: url)
-        let relativeInGroup = "0/\(name)"
-        let destination = staging.appendingPathComponent(relativeInGroup)
-        do {
-            try managed.copyItem(at: url, to: destination)
-            let bytes = managed.byteCount(at: destination)
-            try managed.commit(staging: staging, groupID: groupID)
-            return ("\(groupID.uuidString)/\(relativeInGroup)", bytes)
-        } catch {
-            managed.delete(staging)
-            throw FileReferenceError.storageFailed
-        }
-    }
-
-    func discardRelinkedManagedCopy(in register: RegisterSnapshot, index: Int) {
-        guard let metadata = register.localMetadata,
-            metadata.files.indices.contains(index),
-            case .managedCopy(let relativePath) = metadata.files[index].kind,
-            let group = relativePath.split(separator: "/").first
-        else {
-            return
-        }
-        managed.delete(managed.url(forRelativePath: String(group)))
     }
 }

@@ -137,6 +137,235 @@ struct SwiftDataRegisterLoaderTests {
         #expect(appMatch.visible.map(\.id) == [oldest.id])
     }
 
+    @Test func searchMatchesComposedDecomposedPunctuationAndTieBreakOrder() async throws {
+        let store = try makeStore()
+        let composed = try save(
+            textRegister("Café 100% [x] Unique?", time: 6, sourceApp: "Notes"),
+            in: store
+        )
+        let decomposed = try save(
+            textRegister("Cafe\u{301} Decomposed", time: 5, sourceApp: "Café Source"),
+            in: store
+        )
+        let linkSnapshot = PasteboardSnapshot(items: [
+            PasteboardItemSnapshot(representations: [
+                PasteboardRepresentationSnapshot(
+                    type: PasteboardTypeName.url,
+                    data: Data("https://example.com/Unique-Path?x=1&y=2".utf8)
+                )
+            ])
+        ])
+        let link = try save(
+            RegisterSnapshot(
+                id: UUID(),
+                putboardID: historyID,
+                kind: .link,
+                snapshotPayload: try JSONEncoder().encode(linkSnapshot),
+                isSyncEligible: true,
+                captureTime: base.addingTimeInterval(4),
+                entryTime: base.addingTimeInterval(4),
+                updatedAt: base.addingTimeInterval(4)
+            ),
+            in: store
+        )
+        let metadata = LocalRegisterMetadata(
+            storageMode: .reference,
+            files: [
+                FileReferenceMetadata(
+                    itemIndex: 0,
+                    representationIndex: 0,
+                    elementIndex: 0,
+                    displayName: "Re\u{301}sume\u{301}.PDF",
+                    originalPath: "/tmp/Resume.pdf",
+                    kind: .securityScopedBookmark(Data())
+                )
+            ]
+        )
+        let file = try save(
+            RegisterSnapshot(
+                id: UUID(),
+                putboardID: historyID,
+                kind: .files,
+                localMetadataPayload: try JSONEncoder().encode(metadata),
+                isSyncEligible: false,
+                captureTime: base.addingTimeInterval(3),
+                entryTime: base.addingTimeInterval(3),
+                updatedAt: base.addingTimeInterval(3)
+            ),
+            in: store
+        )
+        let tieLowID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+        let tieHighID = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
+        let tieDate = base.addingTimeInterval(1)
+        _ = try save(
+            RegisterSnapshot(
+                id: tieHighID,
+                putboardID: historyID,
+                kind: .text,
+                text: "Tie Match High",
+                isSyncEligible: true,
+                captureTime: tieDate,
+                entryTime: tieDate,
+                updatedAt: tieDate
+            ),
+            in: store
+        )
+        _ = try save(
+            RegisterSnapshot(
+                id: tieLowID,
+                putboardID: historyID,
+                kind: .text,
+                text: "Tie match Low",
+                isSyncEligible: true,
+                captureTime: tieDate,
+                entryTime: tieDate,
+                updatedAt: tieDate
+            ),
+            in: store
+        )
+
+        let loader = SwiftDataRegisterLoader(container: store.container)
+        let all = try await loader.summaries(onPutboard: historyID, matching: "")
+        #expect(
+            all.active.map(\.id) == [
+                composed.id, decomposed.id, link.id, file.id, tieLowID, tieHighID,
+            ]
+        )
+        #expect(all.visible == all.active)
+
+        let cafe = try await loader.summaries(onPutboard: historyID, matching: "CAFE")
+        #expect(cafe.visible.map(\.id) == [composed.id, decomposed.id])
+        #expect(cafe.active.map(\.id) == all.active.map(\.id))
+
+        let decomposedQuery = try await loader.summaries(
+            onPutboard: historyID,
+            matching: "cafe\u{301}"
+        )
+        #expect(decomposedQuery.visible.map(\.id) == [composed.id, decomposed.id])
+
+        let punctuation = try await loader.summaries(
+            onPutboard: historyID,
+            matching: "100% [x] unique?"
+        )
+        #expect(punctuation.visible.map(\.id) == [composed.id])
+        let percent = try await loader.summaries(onPutboard: historyID, matching: "%")
+        #expect(percent.visible.map(\.id) == [composed.id])
+        let brackets = try await loader.summaries(onPutboard: historyID, matching: "[x]")
+        #expect(brackets.visible.map(\.id) == [composed.id])
+
+        let linkMatch = try await loader.summaries(
+            onPutboard: historyID,
+            matching: "unique-path?x=1&y=2"
+        )
+        #expect(linkMatch.visible.map(\.id) == [link.id])
+
+        let fileMatch = try await loader.summaries(
+            onPutboard: historyID,
+            matching: "re\u{301}sume\u{301}.pdf"
+        )
+        #expect(fileMatch.visible.map(\.id) == [file.id])
+
+        let sourceMatch = try await loader.summaries(
+            onPutboard: historyID,
+            matching: "cafe\u{301} source"
+        )
+        #expect(sourceMatch.visible.map(\.id) == [decomposed.id])
+
+        let tieMatch = try await loader.summaries(onPutboard: historyID, matching: "tie match")
+        #expect(tieMatch.visible.map(\.id) == [tieLowID, tieHighID])
+    }
+
+    @Test func searchedSummariesFetchOnlyLightweightIdentities() async throws {
+        let store = try makeStore()
+        let matching = try save(
+            textRegister("Needle Match", time: 3, sourceApp: "Notes"),
+            in: store
+        )
+        let other = try save(textRegister("Other", time: 2), in: store)
+        _ = try save(textRegister("Third", time: 1), in: store)
+        let fetches = RegisterFetchRecorder()
+        let loader = SwiftDataRegisterLoader(
+            container: store.container,
+            fetchObserver: { fetches.record($0) }
+        )
+
+        let unsearched = try await loader.summaries(onPutboard: historyID, matching: "")
+        let unsearchedSummaries = fetches.observations.filter {
+            if case .summaries = $0.purpose { return true }
+            return false
+        }
+        #expect(unsearchedSummaries.count == 1)
+        #expect(unsearchedSummaries.first?.properties == ["id", "entryTime"])
+        #expect(unsearched.active.count == 3)
+
+        let searched = try await loader.summaries(onPutboard: historyID, matching: "needle")
+        #expect(searched.visible.map(\.id) == [matching.id])
+        #expect(searched.active.map(\.id).contains(other.id))
+        let searchedFetches = fetches.observations.filter {
+            if case .summaries(let query) = $0.purpose { return query == "needle" }
+            return false
+        }
+        #expect(searchedFetches.count == 2)
+        #expect(searchedFetches.allSatisfy { $0.properties == ["id", "entryTime"] })
+        #expect(
+            searchedFetches.allSatisfy { observation in
+                let properties = observation.properties ?? []
+                return !properties.contains("searchableText")
+                    && !properties.contains("snapshotPayload")
+                    && !properties.contains("localPayload")
+                    && !properties.contains("localMetadataPayload")
+            }
+        )
+        #expect(searchedFetches.map(\.resultCount) == [3, 1])
+    }
+
+    @Test func largeIdentityFixtureAvoidsMaterializingSearchableText() async throws {
+        let store = try makeStore()
+        let count = 100_000
+        let targetIndex = 54_321
+        let targetID = UUID(uuidString: "00000000-0000-0000-0000-000000054321")!
+        let context = store.context
+        for index in 0..<count {
+            let date = base.addingTimeInterval(Double(index) * 0.001)
+            context.insert(
+                Register(
+                    id: index == targetIndex ? targetID : UUID(),
+                    putboardID: historyID,
+                    kindRawValue: RegisterKind.text.rawValue,
+                    text: nil,
+                    searchableText: index == targetIndex
+                        ? "Unique Scale Needle"
+                        : "Scale Row \(index)",
+                    isSyncEligible: true,
+                    captureTime: date,
+                    entryTime: date,
+                    updatedAt: date
+                )
+            )
+        }
+        try context.save()
+
+        let fetches = RegisterFetchRecorder()
+        let loader = SwiftDataRegisterLoader(
+            container: store.container,
+            fetchObserver: { fetches.record($0) }
+        )
+        let result = try await loader.summaries(
+            onPutboard: historyID,
+            matching: "unique scale needle"
+        )
+
+        #expect(result.visible.map(\.id) == [targetID])
+        #expect(result.active.count == count)
+        let summaryFetches = fetches.observations.filter {
+            if case .summaries = $0.purpose { return true }
+            return false
+        }
+        #expect(summaryFetches.count == 2)
+        #expect(summaryFetches.allSatisfy { $0.properties == ["id", "entryTime"] })
+        #expect(summaryFetches.map(\.resultCount) == [count, 1])
+    }
+
     @Test func movingLegacyRegisterPreservesSearchableText() async throws {
         let store = try makeStore()
         let board = try store.createPutboard(name: "Custom", color: .green, at: base)

@@ -35,6 +35,17 @@ struct OverlayControllerKeyRoutingTests {
         return register
     }
 
+    private func makeOverlay(
+        store: SwiftDataPutStore,
+        onCommit: ((RegisterSnapshot) -> Void)? = nil
+    ) -> OverlayStore {
+        OverlayStore(
+            store: store,
+            loader: SwiftDataRegisterLoader(container: store.container),
+            onCommit: onCommit
+        )
+    }
+
     private func makeController(
         store: OverlayStore,
         flags: @escaping () -> NSEvent.ModifierFlags = { [] },
@@ -77,17 +88,17 @@ struct OverlayControllerKeyRoutingTests {
         )
     }
 
-    @Test func focusedSearchPassesTextEditingKeysToFieldWithoutDeletingOrCommitting() throws {
+    @Test func focusedSearchPassesTextEditingKeysToFieldWithoutDeletingOrCommitting() async throws {
         let store = try makeStore()
         let alpha = try saveText("Alpha", at: 2, in: store)
         _ = try saveText("Beta", at: 1, in: store)
 
         var committedIDs: [UUID] = []
-        let overlay = OverlayStore(store: store) { committedIDs.append($0.id) }
-        overlay.markPresented()
+        let overlay = makeOverlay(store: store) { committedIDs.append($0.id) }
+        await overlay.presentForTesting()
         overlay.toggleSearch()
         overlay.setSearchFieldFocused(true)
-        overlay.searchQuery = "alpha"
+        await overlay.updateSearchForTesting("alpha")
         let controller = makeController(store: overlay)
 
         let registerIDs = overlay.registers.map(\.id)
@@ -111,17 +122,17 @@ struct OverlayControllerKeyRoutingTests {
         #expect(controller.handleLocalKeyDown(characterKey) === characterKey)
     }
 
-    @Test func focusedSearchKeepsSearchToggleAndQuickPasteShortcuts() throws {
+    @Test func focusedSearchKeepsSearchToggleAndQuickPasteShortcuts() async throws {
         let store = try makeStore()
         _ = try saveText("Alpha One", at: 2, in: store)
         let beta = try saveText("Beta", at: 1, in: store)
 
         var committedIDs: [UUID] = []
-        let overlay = OverlayStore(store: store) { committedIDs.append($0.id) }
-        overlay.markPresented()
+        let overlay = makeOverlay(store: store) { committedIDs.append($0.id) }
+        await overlay.presentForTesting()
         overlay.toggleSearch()
         overlay.setSearchFieldFocused(true)
-        overlay.searchQuery = "beta"
+        await overlay.updateSearchForTesting("beta")
         let controller = makeController(store: overlay, flags: { [.command] })
 
         let quickPaste = try keyEvent(
@@ -130,6 +141,8 @@ struct OverlayControllerKeyRoutingTests {
             modifiers: [.command]
         )
         #expect(controller.handleLocalKeyDown(quickPaste) == nil)
+        await overlay.waitForPendingRegisterAction()
+        await controller.waitForPendingCommit()
         #expect(committedIDs == [beta.id])
 
         let commandF = try keyEvent(
@@ -138,24 +151,26 @@ struct OverlayControllerKeyRoutingTests {
             modifiers: [.command]
         )
         #expect(controller.handleLocalKeyDown(commandF) == nil)
+        await overlay.waitForPendingSummaryLoad()
         #expect(!overlay.isSearchExpanded)
         #expect(overlay.searchQuery.isEmpty)
     }
 
-    @Test func focusedSearchEscapeExitsSearchThenDismissesOverlay() throws {
+    @Test func focusedSearchEscapeExitsSearchThenDismissesOverlay() async throws {
         let store = try makeStore()
         _ = try saveText("Alpha", at: 2, in: store)
         _ = try saveText("Beta", at: 1, in: store)
 
-        let overlay = OverlayStore(store: store)
-        overlay.markPresented()
+        let overlay = makeOverlay(store: store)
+        await overlay.presentForTesting()
         overlay.toggleSearch()
         overlay.setSearchFieldFocused(true)
-        overlay.searchQuery = "alpha"
+        await overlay.updateSearchForTesting("alpha")
         let controller = makeController(store: overlay)
 
         let escape = try keyEvent(keyCode: 53, characters: "\u{1B}")
         #expect(controller.handleLocalKeyDown(escape) == nil)
+        await overlay.waitForPendingSummaryLoad()
         #expect(!overlay.isSearchExpanded)
         #expect(overlay.searchQuery.isEmpty)
         #expect(overlay.isPresented)
@@ -164,13 +179,13 @@ struct OverlayControllerKeyRoutingTests {
         #expect(!overlay.isPresented)
     }
 
-    @Test func expandingSearchImmediatelyRoutesEditingKeysToField() throws {
+    @Test func expandingSearchImmediatelyRoutesEditingKeysToField() async throws {
         let store = try makeStore()
         _ = try saveText("Alpha", at: 2, in: store)
         _ = try saveText("Beta", at: 1, in: store)
 
-        let overlay = OverlayStore(store: store)
-        overlay.markPresented()
+        let overlay = makeOverlay(store: store)
+        await overlay.presentForTesting()
         overlay.toggleSearch()
         #expect(overlay.isSearchFieldFocused)
         let controller = makeController(store: overlay)
@@ -180,14 +195,14 @@ struct OverlayControllerKeyRoutingTests {
         #expect(overlay.registers.count == 2)
     }
 
-    @Test func focusedSearchKeepsShiftedDigitsForTheField() throws {
+    @Test func focusedSearchKeepsShiftedDigitsForTheField() async throws {
         let store = try makeStore()
         let alpha = try saveText("Alpha", at: 2, in: store)
         _ = try saveText("Beta", at: 1, in: store)
 
         var committedIDs: [UUID] = []
-        let overlay = OverlayStore(store: store) { committedIDs.append($0.id) }
-        overlay.markPresented()
+        let overlay = makeOverlay(store: store) { committedIDs.append($0.id) }
+        await overlay.presentForTesting()
         overlay.toggleSearch()
         let controller = makeController(
             store: overlay,
@@ -206,16 +221,18 @@ struct OverlayControllerKeyRoutingTests {
 
         overlay.collapseSearch()
         #expect(controller.handleLocalKeyDown(shiftedDigit) == nil)
+        await overlay.waitForPendingRegisterAction()
+        await controller.waitForPendingCommit()
         #expect(committedIDs == [alpha.id])
     }
 
-    @Test func registerShortcutsStillWorkWhenSearchFieldIsNotFocused() throws {
+    @Test func registerShortcutsStillWorkWhenSearchFieldIsNotFocused() async throws {
         let store = try makeStore()
         let alpha = try saveText("Alpha", at: 2, in: store)
         let beta = try saveText("Beta", at: 1, in: store)
 
-        let overlay = OverlayStore(store: store)
-        overlay.markPresented()
+        let overlay = makeOverlay(store: store)
+        await overlay.presentForTesting()
         overlay.setSearchFieldFocused(false)
         let controller = makeController(store: overlay)
 
@@ -225,6 +242,7 @@ struct OverlayControllerKeyRoutingTests {
 
         let backspace = try keyEvent(keyCode: 51, characters: "\u{7F}")
         #expect(controller.handleLocalKeyDown(backspace) == nil)
+        await overlay.loadVisibleRegistersForTesting()
         #expect(overlay.registers.map(\.id) == [alpha.id])
         #expect(overlay.selectedRegisterID == alpha.id)
     }

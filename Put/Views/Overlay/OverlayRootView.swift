@@ -72,7 +72,9 @@ private struct OverlaySurfaceModifier: ViewModifier {
 }
 
 #Preview {
-    OverlayRootView(store: OverlayStore(), accessController: nil, onShowMenu: {})
+    let store = OverlayStore(loader: LocalRegisterLoader.preview())
+    store.markPresented()
+    return OverlayRootView(store: store, accessController: nil, onShowMenu: {})
         .frame(width: 900, height: 380)
         .padding(32)
         .background(Color.black)

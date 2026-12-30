@@ -47,17 +47,7 @@ struct RegisterPreviewItemView: View {
                 isMissing: isMissing,
                 missingReferenceIndex: missingReferenceIndex,
                 onLocate: onLocate,
-                fontSize: fontSize,
-                iconFontSize: fontSize,
-                spacing: 8,
-                horizontalPadding: 8,
-                verticalPadding: 6,
-                cornerRadius: 8,
-                lineLimit: nil,
-                alignment: .firstTextBaseline,
-                foregroundOpacity: 0.82,
-                spacerMinLength: 8,
-                isSelectable: true
+                style: .preview(fontSize: fontSize)
             )
         }
     }
@@ -102,12 +92,10 @@ private struct RegisterPreviewImageView: View {
                 image = nil
                 return
             }
-            let decoded = await Task.detached(priority: .userInitiated) {
-                RegisterCardPresentationBuilder.decodeImage(
-                    data,
-                    maxPixelSize: RegisterPreviewLayout.maximumImagePixelSize
-                )
-            }.value
+            let decoded = await RegisterCardPresentationBuilder.decodeImageAsync(
+                data,
+                maxPixelSize: RegisterPreviewLayout.maximumImagePixelSize
+            )
             guard !Task.isCancelled else { return }
             image = decoded
         }

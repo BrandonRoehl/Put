@@ -84,10 +84,22 @@ struct SettingsPrivacySectionView: View {
                 }
                 .controlSize(.small)
             }
+            Toggle(
+                "Show Put during screen sharing",
+                isOn: Binding(
+                    get: { model.showPutDuringScreenSharing },
+                    set: { model.setShowPutDuringScreenSharing($0) }
+                )
+            )
+            .toggleStyle(.checkbox)
         } header: {
             Text("Privacy")
         } footer: {
-            Text("Explicit commits remain available while background capture is paused.")
+            Text(
+                "Explicit commits remain available while background capture is paused. "
+                    + "When off, Put's overlay and notices are removed from screen sharing "
+                    + "and recordings."
+            )
         }
     }
 }

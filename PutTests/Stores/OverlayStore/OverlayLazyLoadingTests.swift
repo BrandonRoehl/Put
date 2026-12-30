@@ -4,117 +4,6 @@ import Testing
 
 @testable import Put
 
-private actor RegisterLoadGate {
-    private var started = false
-    private var startWaiters: [CheckedContinuation<Void, Never>] = []
-    private var releaseWaiter: CheckedContinuation<Void, Never>?
-
-    func hold() async {
-        started = true
-        for waiter in startWaiters {
-            waiter.resume()
-        }
-        startWaiters.removeAll()
-        await withCheckedContinuation { continuation in
-            releaseWaiter = continuation
-        }
-    }
-
-    func waitUntilHeld() async {
-        guard !started else { return }
-        await withCheckedContinuation { continuation in
-            startWaiters.append(continuation)
-        }
-    }
-
-    func release() {
-        releaseWaiter?.resume()
-        releaseWaiter = nil
-    }
-}
-
-private actor FakeRegisterLoader: RegisterLoading {
-    private(set) var active: [RegisterSummary]
-    private(set) var searchResults: [String: [RegisterSummary]]
-    private(set) var loaded: [UUID: LoadedRegister]
-    private(set) var summaryRequests: [(putboardID: UUID, query: String)] = []
-    private(set) var batchRequests: [[UUID]] = []
-    private(set) var singleSnapshotRequests: [UUID] = []
-    private(set) var healthChecks: [UUID] = []
-    private(set) var presentationBuilds = 0
-    private var healthResults: [UUID: Bool]
-    private let loadGates: [UUID: RegisterLoadGate]
-    private let healthGates: [UUID: RegisterLoadGate]
-
-    init(
-        active: [RegisterSummary],
-        searchResults: [String: [RegisterSummary]] = [:],
-        loaded: [UUID: LoadedRegister] = [:],
-        healthResults: [UUID: Bool] = [:],
-        loadGates: [UUID: RegisterLoadGate] = [:],
-        healthGates: [UUID: RegisterLoadGate] = [:]
-    ) {
-        self.active = active
-        self.searchResults = searchResults
-        self.loaded = loaded
-        self.healthResults = healthResults
-        self.loadGates = loadGates
-        self.healthGates = healthGates
-    }
-
-    func summaries(
-        onPutboard putboardID: UUID,
-        matching query: String
-    ) async throws -> RegisterSummaryList {
-        summaryRequests.append((putboardID, query))
-        let visible = query.isEmpty ? active : (searchResults[query] ?? [])
-        return RegisterSummaryList(active: active, visible: visible)
-    }
-
-    func loadRegisters(ids: [UUID]) async throws -> [LoadedRegister] {
-        batchRequests.append(ids)
-        return ids.compactMap { id in
-            guard let source = loaded[id] else { return nil }
-            presentationBuilds += 1
-            return RegisterCardPresentationBuilder.make(
-                register: source.snapshot,
-                missingReferences: source.presentation.missingReferences
-            )
-        }
-    }
-
-    func loadSnapshot(id: UUID) async throws -> RegisterSnapshot? {
-        singleSnapshotRequests.append(id)
-        if let gate = loadGates[id] {
-            await gate.hold()
-        }
-        return loaded[id]?.snapshot
-    }
-
-    func canCommit(_ snapshot: RegisterSnapshot) async -> Bool {
-        healthChecks.append(snapshot.id)
-        if let gate = healthGates[snapshot.id] {
-            await gate.hold()
-        }
-        if let result = healthResults[snapshot.id] {
-            return result
-        }
-        return snapshot.localFileReferences.isEmpty
-    }
-
-    func replaceActive(_ active: [RegisterSummary]) {
-        self.active = active
-    }
-
-    func updateLoaded(_ register: LoadedRegister) {
-        loaded[register.snapshot.id] = register
-    }
-
-    func setHealth(_ healthy: Bool, for id: UUID) {
-        healthResults[id] = healthy
-    }
-}
-
 struct OverlayLazyLoadingTests {
     private func summary(_ id: UUID) -> RegisterSummary {
         RegisterSummary(id: id)
@@ -141,7 +30,7 @@ struct OverlayLazyLoadingTests {
         )
     }
 
-    @Test func presentsSummariesAndLoadsOnlyVisibleViewportRegisters() async throws {
+    @Test func preparesVisibleViewportRegistersWithBoundedOverscan() async throws {
         let ids = (0..<5).map { _ in UUID() }
         let summaries = ids.map(summary)
         let texts = ["A", "B", "C", "D", "E"]
@@ -162,30 +51,270 @@ struct OverlayLazyLoadingTests {
         #expect(overlay.loadedRegister(for: ids[0]) == nil)
 
         await overlay.setVisibleRange(0..<2)
+        #expect(overlay.visibleRegisterIndexRange == 0..<2)
+        #expect(overlay.preparedRegisterIndexRange == 0..<3)
         #expect(overlay.loadedRegister(for: ids[0])?.snapshot.text == "A")
         #expect(overlay.loadedRegister(for: ids[1])?.snapshot.text == "B")
+        #expect(overlay.loadedRegister(for: ids[2])?.snapshot.text == "C")
         #expect(overlay.loadedRegister(for: ids[0])?.presentation.metadata.kindLabel == "Text")
         #expect(overlay.loadedRegister(for: ids[1])?.presentation.metadata.footerText == "1 characters")
-        #expect(overlay.loadedRegister(for: ids[2]) == nil)
-        #expect(await loader.batchRequests.last == [ids[0], ids[1]])
-        #expect(await loader.presentationBuilds == 2)
+        #expect(overlay.loadedRegister(for: ids[3]) == nil)
+        #expect(await loader.batchRequests.last == [ids[0], ids[1], ids[2]])
+        #expect(await loader.presentationBuilds == 3)
 
         await overlay.setVisibleRange(2..<4)
+        #expect(overlay.visibleRegisterIndexRange == 2..<4)
+        #expect(overlay.preparedRegisterIndexRange == 1..<5)
         #expect(overlay.loadedRegister(for: ids[0]) == nil)
-        #expect(overlay.loadedRegister(for: ids[1]) == nil)
-        #expect(overlay.loadedRegister(for: ids[2])?.snapshot.text == "C")
-        #expect(overlay.loadedRegister(for: ids[3])?.snapshot.text == "D")
-        #expect(await loader.batchRequests.last == [ids[2], ids[3]])
-        #expect(await loader.presentationBuilds == 4)
-
-        await overlay.setVisibleRange(1..<3)
         #expect(overlay.loadedRegister(for: ids[1])?.snapshot.text == "B")
         #expect(overlay.loadedRegister(for: ids[2])?.snapshot.text == "C")
-        #expect(overlay.loadedRegister(for: ids[0]) == nil)
-        #expect(overlay.loadedRegister(for: ids[3]) == nil)
-        #expect(await loader.batchRequests.last == [ids[1]])
+        #expect(overlay.loadedRegister(for: ids[3])?.snapshot.text == "D")
+        #expect(overlay.loadedRegister(for: ids[4])?.snapshot.text == "E")
+        #expect(await loader.batchRequests.last == [ids[3], ids[4]])
         #expect(await loader.presentationBuilds == 5)
+
+        await overlay.setVisibleRange(1..<3)
+        #expect(overlay.visibleRegisterIndexRange == 1..<3)
+        #expect(overlay.preparedRegisterIndexRange == 0..<4)
+        #expect(overlay.loadedRegister(for: ids[1])?.snapshot.text == "B")
+        #expect(overlay.loadedRegister(for: ids[2])?.snapshot.text == "C")
+        #expect(overlay.loadedRegister(for: ids[0])?.snapshot.text == "A")
+        #expect(overlay.loadedRegister(for: ids[3])?.snapshot.text == "D")
+        #expect(overlay.loadedRegister(for: ids[4]) == nil)
+        #expect(await loader.batchRequests.last == [ids[0]])
+        #expect(await loader.presentationBuilds == 6)
         #expect(await loader.singleSnapshotRequests.isEmpty)
+    }
+
+    @Test func rapidViewportRangesCoalesceOverlappingInflightIDs() async throws {
+        let ids = (0..<5).map { _ in UUID() }
+        let (a, b, c) = (ids[0], ids[1], ids[2])
+        let gate = RegisterGenerationGate()
+        let loader = FakeRegisterLoader(
+            active: ids.map(summary),
+            loaded: Dictionary(uniqueKeysWithValues: ids.enumerated().map { index, id in
+                (id, loadedRegister(id: id, text: "R\(index)"))
+            }),
+            batchGate: gate
+        )
+        let overlay = OverlayStore(loader: loader)
+        overlay.markPresented()
+        await overlay.waitForPendingSummaryLoad()
+
+        let first = Task { await overlay.setVisibleRange(0..<1) }
+        await gate.waitUntilHeld(1)
+        let second = Task { await overlay.setVisibleRange(1..<2) }
+        await gate.waitUntilHeld(2)
+        let requests = await loader.batchRequests
+        await gate.release(1)
+        await gate.release(2)
+        await first.value
+        await second.value
+
+        #expect(requests == [[a, b], [c]])
+        #expect(overlay.loadedRegister(for: a)?.snapshot.text == "R0")
+        #expect(overlay.loadedRegister(for: b)?.snapshot.text == "R1")
+        #expect(overlay.loadedRegister(for: c)?.snapshot.text == "R2")
+        #expect(await loader.batchRequests == requests)
+    }
+
+    @Test func returningToAnInflightRangeCancelsObsoleteWorkWithoutDuplicateReads() async throws {
+        let ids = (0..<4).map { _ in UUID() }
+        let (a, b, c, d) = (ids[0], ids[1], ids[2], ids[3])
+        let gate = RegisterGenerationGate()
+        let loader = FakeRegisterLoader(
+            active: ids.map(summary),
+            loaded: Dictionary(uniqueKeysWithValues: ids.enumerated().map { index, id in
+                (id, loadedRegister(id: id, text: "R\(index)"))
+            }),
+            batchGate: gate
+        )
+        let overlay = OverlayStore(loader: loader)
+        overlay.markPresented()
+        await overlay.waitForPendingSummaryLoad()
+
+        let firstA = Task { await overlay.setVisibleRange(0..<1) }
+        await gate.waitUntilHeld(1)
+        let rangeB = Task { await overlay.setVisibleRange(3..<4) }
+        await gate.waitUntilHeld(2)
+        let latestA = Task { await overlay.setVisibleRange(0..<1) }
+        await gate.waitUntilCancelled(2)
+        await gate.release(1)
+        await gate.release(2)
+        await firstA.value
+        await rangeB.value
+        await latestA.value
+
+        #expect(await loader.batchRequests == [[a, b], [c, d]])
+        #expect(await loader.batchCancellationStates[1] == true)
+        #expect(await loader.batchCancellationStates[2] == true)
+        #expect(overlay.loadedRegister(for: a)?.snapshot.text == "R0")
+        #expect(overlay.loadedRegister(for: b)?.snapshot.text == "R1")
+        #expect(overlay.loadedRegister(for: c) == nil)
+        #expect(overlay.loadedRegister(for: d) == nil)
+    }
+
+    @Test func cancelledSharedReadRetriesAfterItFinishes() async throws {
+        let ids = (0..<4).map { _ in UUID() }
+        let (a, b, c, d) = (ids[0], ids[1], ids[2], ids[3])
+        let gate = RegisterGenerationGate(holding: [1, 2])
+        let loader = FakeRegisterLoader(
+            active: ids.map(summary),
+            loaded: Dictionary(uniqueKeysWithValues: ids.enumerated().map { index, id in
+                (id, loadedRegister(id: id, text: "R\(index)"))
+            }),
+            batchGate: gate,
+            throwsOnCancellation: true
+        )
+        let overlay = OverlayStore(loader: loader)
+        overlay.markPresented()
+        await overlay.waitForPendingSummaryLoad()
+
+        let firstA = Task { await overlay.setVisibleRange(0..<1) }
+        await gate.waitUntilHeld(1)
+        let rangeB = Task { await overlay.setVisibleRange(3..<4) }
+        await gate.waitUntilHeld(2)
+        let latestA = Task { await overlay.setVisibleRange(0..<1) }
+        await gate.waitUntilCancelled(2)
+        await gate.release(1)
+        await gate.release(2)
+        await firstA.value
+        await rangeB.value
+        await latestA.value
+
+        let thirdStart = try #require(await loader.batchStartEvents[3])
+        let firstFinish = try #require(await loader.batchFinishEvents[1])
+        #expect(await loader.batchRequests == [[a, b], [c, d], [a, b]])
+        #expect(thirdStart > firstFinish)
+        #expect(overlay.loadedRegister(for: a)?.snapshot.text == "R0")
+        #expect(overlay.loadedRegister(for: b)?.snapshot.text == "R1")
+        #expect(overlay.loadedRegister(for: c) == nil)
+        #expect(overlay.loadedRegister(for: d) == nil)
+    }
+
+    @Test func scrollingOneCardReusesOverscanAndEvictsDistantRegisters() async throws {
+        let ids = (0..<6).map { _ in UUID() }
+        let loader = FakeRegisterLoader(
+            active: ids.map(summary),
+            loaded: Dictionary(uniqueKeysWithValues: ids.enumerated().map { index, id in
+                (id, loadedRegister(id: id, text: "R\(index)"))
+            })
+        )
+        let overlay = OverlayStore(loader: loader)
+        overlay.markPresented()
+        await overlay.waitForPendingSummaryLoad()
+
+        await overlay.setVisibleRange(0..<2)
+        #expect(await loader.batchRequests == [[ids[0], ids[1], ids[2]]])
+        #expect(await loader.presentationBuilds == 3)
+
+        await overlay.setVisibleRange(1..<3)
+        #expect(overlay.preparedRegisterIndexRange == 0..<4)
+        #expect(await loader.batchRequests.last == [ids[3]])
+        #expect(await loader.batchRequests.count == 2)
+        #expect(await loader.presentationBuilds == 4)
+        for id in ids[0...3] {
+            #expect(overlay.loadedRegister(for: id) != nil)
+        }
+
+        await overlay.setVisibleRange(2..<4)
+        #expect(overlay.preparedRegisterIndexRange == 1..<5)
+        #expect(overlay.loadedRegister(for: ids[0]) == nil)
+        #expect(await loader.batchRequests.last == [ids[4]])
+        #expect(await loader.presentationBuilds == 5)
+        for id in ids[1...4] {
+            #expect(overlay.loadedRegister(for: id) != nil)
+        }
+
+        await overlay.setVisibleRange(3..<5)
+        #expect(overlay.preparedRegisterIndexRange == 2..<6)
+        #expect(overlay.loadedRegister(for: ids[1]) == nil)
+        #expect(await loader.batchRequests.last == [ids[5]])
+        #expect(await loader.presentationBuilds == 6)
+        #expect(await loader.batchRequests == [
+            [ids[0], ids[1], ids[2]],
+            [ids[3]],
+            [ids[4]],
+            [ids[5]],
+        ])
+    }
+
+    @Test func overscanClampsWithinSearchResultsAndPutboardBoundaries() async throws {
+        let (a, b, c, d) = (UUID(), UUID(), UUID(), UUID())
+        let otherBoardID = UUID()
+        let (x, y, z) = (UUID(), UUID(), UUID())
+        let loader = FakeRegisterLoader(
+            active: [summary(a), summary(b), summary(c), summary(d)],
+            summariesByPutboard: [otherBoardID: [summary(x), summary(y), summary(z)]],
+            searchResults: ["bc": [summary(b), summary(c)]],
+            loaded: Dictionary(uniqueKeysWithValues: [a, b, c, d, x, y, z].enumerated().map {
+                index, id in
+                (id, loadedRegister(id: id, text: "R\(index)"))
+            })
+        )
+        let overlay = OverlayStore(loader: loader)
+        overlay.markPresented()
+        await overlay.waitForPendingSummaryLoad()
+
+        overlay.searchQuery = "bc"
+        await overlay.waitForPendingSummaryLoad()
+        await overlay.setVisibleRange(0..<1)
+        #expect(overlay.preparedRegisterIndexRange == 0..<2)
+        #expect(await loader.batchRequests == [[b, c]])
+        #expect(overlay.loadedRegister(for: b) != nil)
+        #expect(overlay.loadedRegister(for: c) != nil)
+        #expect(overlay.loadedRegister(for: a) == nil)
+        #expect(overlay.loadedRegister(for: d) == nil)
+
+        overlay.setPutboards([
+            .clipboardHistory(),
+            PutboardSnapshot(id: otherBoardID, name: "Other"),
+        ])
+        overlay.selectPutboard(id: otherBoardID)
+        await overlay.waitForPendingSummaryLoad()
+        await overlay.setVisibleRange(1..<2)
+        #expect(overlay.visibleRegisterSummaries.map(\.id) == [x, y, z])
+        #expect(overlay.preparedRegisterIndexRange == 0..<3)
+        #expect(await loader.batchRequests.last == [x, y, z])
+        #expect(overlay.loadedRegister(for: b) == nil)
+        #expect(overlay.loadedRegister(for: c) == nil)
+    }
+
+    @Test func offscreenActionsOutsidePreparedWindowLoadSnapshotsOnDemand() async throws {
+        let ids = (0..<6).map { _ in UUID() }
+        let loader = FakeRegisterLoader(
+            active: ids.map(summary),
+            loaded: Dictionary(uniqueKeysWithValues: ids.enumerated().map { index, id in
+                (id, loadedRegister(id: id, text: "R\(index)"))
+            })
+        )
+        var committed: [UUID] = []
+        let overlay = OverlayStore(loader: loader)
+        overlay.onCommit = { committed.append($0.id) }
+        overlay.markPresented()
+        await overlay.waitForPendingSummaryLoad()
+        await overlay.setVisibleRange(0..<2)
+        #expect(overlay.preparedRegisterIndexRange == 0..<3)
+        #expect(await loader.presentationBuilds == 3)
+
+        for _ in 0..<3 {
+            overlay.selectNext()
+        }
+        let selected = await overlay.commitSelectedLazily()
+        let quickPasted = await overlay.quickPasteLazily(slot: 5)
+        let card = await overlay.commitLazily(registerID: ids[5])
+
+        #expect(selected?.id == ids[3])
+        #expect(quickPasted?.id == ids[4])
+        #expect(card?.id == ids[5])
+        #expect(committed == [ids[3], ids[4], ids[5]])
+        #expect(await loader.singleSnapshotRequests == [ids[3], ids[4], ids[5]])
+        #expect(await loader.healthChecks == [ids[3], ids[4], ids[5]])
+        #expect(await loader.batchRequests.count == 1)
+        #expect(await loader.presentationBuilds == 3)
+        #expect(overlay.loadedRegister(for: ids[3]) == nil)
+        #expect(overlay.loadedRegister(for: ids[4]) == nil)
+        #expect(overlay.loadedRegister(for: ids[5]) == nil)
     }
 
     @Test func commitAndQuickPasteFetchOffscreenRegistersOnDemandAndRespectMissingReferences() async throws {
@@ -517,7 +646,7 @@ struct OverlayLazyLoadingTests {
         #expect(!overlay.isPreviewPresented)
     }
 
-    @Test func searchReloadsVisibleSummariesWithoutChangingSelection() async throws {
+    @Test func searchSelectsFirstVisibleAndCollapseRestoresPriorSelection() async throws {
         let (a, b, c) = (UUID(), UUID(), UUID())
         let summaries = [summary(c), summary(b), summary(a)]
         let loader = FakeRegisterLoader(
@@ -529,10 +658,13 @@ struct OverlayLazyLoadingTests {
         await overlay.waitForPendingSummaryLoad()
         #expect(overlay.selectedRegisterID == c)
 
+        overlay.toggleSearch()
+        let startScrollToken = overlay.scrollToStartToken
         overlay.searchQuery = "beta"
         await overlay.waitForPendingSummaryLoad()
         #expect(overlay.visibleRegisterSummaries.map(\.id) == [b])
-        #expect(overlay.selectedRegisterID == c)
+        #expect(overlay.selectedRegisterID == b)
+        #expect(overlay.scrollToStartToken > startScrollToken)
         #expect(await loader.summaryRequests.last?.query == "beta")
 
         let selectionScrollToken = overlay.scrollToSelectionToken
@@ -592,6 +724,7 @@ struct OverlayLazyLoadingTests {
 
     @Test func missingReferencesFollowViewportEvictionAndReloadKeepsSelection() async throws {
         let (a, b, c) = (UUID(), UUID(), UUID())
+        let extraIDs = (0..<2).map { _ in UUID() }
         var loaded: [UUID: LoadedRegister] = [:]
         loaded[a] = loadedRegister(id: a, text: "A")
         loaded[b] = loadedRegister(
@@ -600,8 +733,11 @@ struct OverlayLazyLoadingTests {
             missingReferences: [MissingFileReference(index: 0, displayName: "lost.txt")]
         )
         loaded[c] = loadedRegister(id: c, text: "C")
+        for (index, id) in extraIDs.enumerated() {
+            loaded[id] = loadedRegister(id: id, text: "Extra \(index)")
+        }
         let loader = FakeRegisterLoader(
-            active: [summary(a), summary(b), summary(c)],
+            active: [summary(a), summary(b), summary(c)] + extraIDs.map(summary),
             loaded: loaded
         )
         let overlay = OverlayStore(loader: loader)
@@ -609,7 +745,8 @@ struct OverlayLazyLoadingTests {
         await overlay.waitForPendingSummaryLoad()
         #expect(overlay.missingReferences(for: b).isEmpty)
 
-        await overlay.setVisibleRange(1..<2)
+        await overlay.setVisibleRange(2..<3)
+        #expect(overlay.preparedRegisterIndexRange == 1..<4)
         #expect(overlay.missingReferences(for: b).map(\.displayName) == ["lost.txt"])
         #expect(overlay.loadedRegister(for: a) == nil)
 
@@ -773,9 +910,9 @@ struct OverlayLazyLoadingTests {
         #expect(overlay.loadedRegister(for: ids[6]) == nil)
         #expect(overlay.loadedRegister(for: ids[8]) == nil)
 
-        let full = try #require(CommitPlanner.plan(for: complex))
+        let full = try #require(await CommitPlanner.plan(for: complex))
         let plain = try #require(
-            CommitPlanner.plan(for: complex, plainTextOnly: true)
+            await CommitPlanner.plan(for: complex, plainTextOnly: true)
         )
         #expect(full.pasteboardSnapshot == complex.capturedSnapshot)
         #expect(full.pasteboardSnapshot.items.map(\.representations.count) == [2, 2])

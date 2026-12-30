@@ -113,6 +113,36 @@ private nonisolated struct GatedPreparation: RegisterCapturePreparing {
 }
 
 struct RegisterCapturePreparationTests {
+    @Test func cancelledPreparationReturnsStorageFailedWithoutAdmission() async throws {
+        let task = Task {
+            while !Task.isCancelled {
+                await Task.yield()
+            }
+            return await RegisterCapturePreparer().prepare(
+                RegisterCapturePreparationInput(snapshot: .plainText("Cancelled"))
+            )
+        }
+        task.cancel()
+        #expect(await task.value == .storageFailed)
+
+        let gate = PreparationGate()
+        let harness = try CaptureHarness(
+            preparation: GatedPreparation(
+                base: RegisterCapturePreparer(),
+                gate: gate
+            )
+        )
+        harness.pasteboard.provide(.plainText("Cancelled after preparation"))
+        let pollTask = Task { await harness.monitor.pollOnce() }
+        await gate.waitUntilHeld()
+        pollTask.cancel()
+        await gate.release()
+        let outcome = await pollTask.value
+
+        #expect(outcome == .skipped(.storageFailed))
+        #expect(try harness.store.registers().isEmpty)
+    }
+
     @Test func richPreparationRunsOffMainActorWithExactSnapshotFidelity() async throws {
         let attributed = NSAttributedString(
             string: "Styled capture",

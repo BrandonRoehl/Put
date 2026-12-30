@@ -26,6 +26,7 @@ final class OverlayController: NSObject {
     let menuController: AppMenuController
     let directPaste: DirectPasteCoordinator
     let accessController: PasteboardAccessController?
+    let screenSharingVisibility: ScreenSharingVisibilityController
     var quickPasteHotKeys: QuickPasteHotKeyManager?
     var plainTextModifier: PlainTextModifier {
         didSet {
@@ -52,6 +53,7 @@ final class OverlayController: NSObject {
     var observesAppActivation = false
     var previousApplication: NSRunningApplication?
     let previousAppTargetProvider: (NSRunningApplication?) -> PreviousAppTarget?
+    private(set) var pendingCommitTask: Task<Void, Never>?
 
     init(
         store: OverlayStore,
@@ -59,6 +61,8 @@ final class OverlayController: NSObject {
         commitExecutor: CommitExecutor,
         directPaste: DirectPasteCoordinator? = nil,
         accessController: PasteboardAccessController? = nil,
+        screenSharingVisibility: ScreenSharingVisibilityController =
+            ScreenSharingVisibilityController(),
         plainTextModifier: PlainTextModifier = .shift,
         quickPasteModifier: PlainTextModifier = .command,
         modifierFlagsProvider: @escaping () -> NSEvent.ModifierFlags = {
@@ -76,6 +80,7 @@ final class OverlayController: NSObject {
         self.directPaste =
             directPaste ?? DirectPasteCoordinator.clipboardOnly(executor: commitExecutor)
         self.accessController = accessController
+        self.screenSharingVisibility = screenSharingVisibility
         self.plainTextModifier = plainTextModifier
         self.quickPasteModifier = quickPasteModifier
         self.modifierFlagsProvider = modifierFlagsProvider
@@ -230,10 +235,10 @@ final class OverlayController: NSObject {
         store.updateModifierFlags(flags)
         let plainTextOnly = store.alwaysPastePlainText || plainTextModifier.isHeld(in: flags)
         let previousApp = previousAppTargetProvider(previousApplication)
-        return directPaste.commit(
+        let task = directPaste.commit(
             register,
             plainTextOnly: plainTextOnly,
-            fileReferences: store.fileReferences,
+            fileReferences: store.fileReferences?.commitFileResolver,
             previousApp: previousApp,
             beforeCompletion: { [weak self] in
                 self?.completeCommitDismissal()
@@ -241,10 +246,18 @@ final class OverlayController: NSObject {
             },
             backgroundCapturePaused: accessController?.isBackgroundCapturePaused ?? false
         )
+        pendingCommitTask = task
+        return task
+    }
+
+    /// Test seam: waits for the most recently started commit action.
+    func waitForPendingCommit() async {
+        await pendingCommitTask?.value
     }
 
     private func makePanel() -> OverlayPanel {
         let panel = OverlayPanel.makeOverlayPanel()
+        screenSharingVisibility.register(panel)
         panel.onEscape = { [weak self] in self?.handleEscape() }
         panel.contentView = NSHostingView(
             rootView: OverlayRootView(

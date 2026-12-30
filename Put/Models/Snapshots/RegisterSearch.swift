@@ -50,19 +50,17 @@ nonisolated extension RegisterSnapshot {
         return parts.joined(separator: "\n")
     }
 
-    /// Case- and diacritic-insensitive substring match; an empty query matches all.
+    /// Locale-aware case- and diacritic-insensitive substring match; an empty query matches all.
+    ///
+    /// The SwiftData loader delegates matching to the storage predicate over the
+    /// persisted `searchableText` projection; this in-memory comparison uses the
+    /// same localized standard search semantics for the local adapter and snapshots.
     func matchesSearch(_ query: String) -> Bool {
         Self.matches(searchableText: searchableText, query: query)
     }
 
     static func matches(searchableText: String, query: String) -> Bool {
         guard !query.isEmpty else { return true }
-        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
-        return searchableText.range(
-            of: query,
-            options: options,
-            range: nil,
-            locale: .current
-        ) != nil
+        return searchableText.localizedStandardContains(query)
     }
 }

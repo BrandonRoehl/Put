@@ -4,7 +4,7 @@ import Testing
 @testable import Put
 
 struct DirectPastePlanningTests {
-    @Test func plannerChoosesDirectPasteOnlyWhenAvailable() throws {
+    @Test func plannerChoosesDirectPasteOnlyWhenAvailable() async throws {
         let register = try DirectPasteFixture.register()
         let availabilityCases: [(DirectPasteAvailability, CommitAction)] = [
             (
@@ -36,7 +36,7 @@ struct DirectPastePlanningTests {
 
         for (availability, expectedAction) in availabilityCases {
             let plan = try #require(
-                CommitPlanner.plan(for: register, directPaste: availability)
+                await CommitPlanner.plan(for: register, directPaste: availability)
             )
             #expect(plan.action == expectedAction)
             #expect(CommitPlanner.action(for: availability) == expectedAction)
@@ -112,7 +112,7 @@ struct DirectPastePlanningTests {
         #expect(unsupported.accessibilityStatusText == nil)
     }
 
-    @Test func explicitCommitWritesPayloadWhileBackgroundCapturePaused() throws {
+    @Test func explicitCommitWritesPayloadWhileBackgroundCapturePaused() async throws {
         let snapshot = CaptureTestSupport.snapshot(
             text: "Paused capture",
             extraRepresentations: [
@@ -125,7 +125,7 @@ struct DirectPastePlanningTests {
         let register = try DirectPasteFixture.register(snapshot: snapshot, text: "Paused capture")
 
         let copyPlan = try #require(
-            CommitPlanner.plan(
+            await CommitPlanner.plan(
                 for: register,
                 directPaste: .unavailable,
                 backgroundCapturePaused: true
@@ -154,7 +154,7 @@ struct DirectPastePlanningTests {
             isAccessibilityGranted: true
         )
         let directPlan = try #require(
-            CommitPlanner.plan(
+            await CommitPlanner.plan(
                 for: register,
                 directPaste: directAvailability,
                 backgroundCapturePaused: true

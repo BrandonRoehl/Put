@@ -2,6 +2,7 @@ import Foundation
 
 enum PutboardSettingKeys {
     static let lastViewedPutboardID = "lastViewedPutboardID"
+    static let lockedPutboardIDs = "lockedPutboardIDs"
 }
 
 enum GeneralSettingKeys {
@@ -9,6 +10,8 @@ enum GeneralSettingKeys {
     static let alwaysPastePlainText = "alwaysPastePlainText"
     static let soundEffectsEnabled = "soundEffectsEnabled"
     static let showMenuBarIcon = "showMenuBarIcon"
+    static let showPutDuringScreenSharing = "showPutDuringScreenSharing"
+    static let pasteImagesAsFiles = "pasteImagesAsFiles"
 }
 
 enum GeneralSettingDefaults {
@@ -16,6 +19,8 @@ enum GeneralSettingDefaults {
     static let alwaysPastePlainText = false
     static let soundEffectsEnabled = false
     static let showMenuBarIcon = true
+    static let showPutDuringScreenSharing = true
+    static let pasteImagesAsFiles = false
 }
 
 enum RulesSettingKeys {

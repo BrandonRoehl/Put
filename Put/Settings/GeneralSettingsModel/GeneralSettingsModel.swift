@@ -7,8 +7,10 @@ final class GeneralSettingsModel {
     var launchAtLoginEnabled: Bool
     var alwaysPastePlainText: Bool
     var fileStorageMode: FileStorageMode
+    var pasteImagesAsFiles: Bool
     var soundEffectsEnabled: Bool
     var showMenuBarIcon: Bool
+    var showPutDuringScreenSharing: Bool
     var historyCapacity: Int
     var directPaste: DirectPasteSettings
 
@@ -18,6 +20,7 @@ final class GeneralSettingsModel {
     @ObservationIgnored let accessController: PasteboardAccessController?
     @ObservationIgnored let onAlwaysPastePlainTextChange: (Bool) -> Void
     @ObservationIgnored let onMenuBarVisibilityChange: (Bool) -> Void
+    @ObservationIgnored let onScreenSharingVisibilityChange: (Bool) -> Void
     @ObservationIgnored let onDataChange: () -> Void
 
     init(
@@ -27,6 +30,7 @@ final class GeneralSettingsModel {
         accessController: PasteboardAccessController? = nil,
         onAlwaysPastePlainTextChange: @escaping (Bool) -> Void = { _ in },
         onMenuBarVisibilityChange: @escaping (Bool) -> Void = { _ in },
+        onScreenSharingVisibilityChange: @escaping (Bool) -> Void = { _ in },
         onDataChange: @escaping () -> Void = {}
     ) {
         self.store = store
@@ -35,15 +39,21 @@ final class GeneralSettingsModel {
         self.accessController = accessController
         self.onAlwaysPastePlainTextChange = onAlwaysPastePlainTextChange
         self.onMenuBarVisibilityChange = onMenuBarVisibilityChange
+        self.onScreenSharingVisibilityChange = onScreenSharingVisibilityChange
         self.onDataChange = onDataChange
 
         self.alwaysPastePlainText =
             (try? store.alwaysPastePlainText()) ?? GeneralSettingDefaults.alwaysPastePlainText
         self.fileStorageMode = (try? store.fileStorageMode()) ?? .reference
+        self.pasteImagesAsFiles =
+            (try? store.pasteImagesAsFiles()) ?? GeneralSettingDefaults.pasteImagesAsFiles
         self.soundEffectsEnabled =
             (try? store.soundEffectsEnabled()) ?? GeneralSettingDefaults.soundEffectsEnabled
         self.showMenuBarIcon =
             (try? store.showMenuBarIcon()) ?? GeneralSettingDefaults.showMenuBarIcon
+        self.showPutDuringScreenSharing =
+            (try? store.showPutDuringScreenSharing())
+            ?? GeneralSettingDefaults.showPutDuringScreenSharing
 
         let loadedCapacity = (try? store.historyCapacity()) ?? HistoryCapacity.defaultCount
         self.historyCapacity =

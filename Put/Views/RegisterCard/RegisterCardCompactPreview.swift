@@ -46,13 +46,7 @@ struct RegisterCardCompactPreview: View {
                 isMissing: isMissing,
                 missingReferenceIndex: missingReferenceIndex,
                 onLocate: onLocate,
-                fontSize: 11,
-                iconFontSize: 10,
-                spacing: 5,
-                lineLimit: 2,
-                foregroundOpacity: 0.8,
-                showsMissingStyle: false,
-                includesSpacer: false
+                style: .compact
             )
         }
     }

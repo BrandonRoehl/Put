@@ -32,6 +32,9 @@ protocol PutStore: AnyObject {
 
     func saveRegister(_ register: RegisterSnapshot) throws
     func deleteRegister(id: UUID) throws
+    /// Deletes every existing Register for the given IDs in one save-or-rollback.
+    @discardableResult
+    func deleteRegisters(ids: [UUID], accessible: Set<UUID>) throws -> Set<UUID>
     func register(id: UUID) throws -> RegisterSnapshot?
     func registers() throws -> [RegisterSnapshot]
     func moveRegister(
@@ -42,8 +45,9 @@ protocol PutStore: AnyObject {
     func moveRegisters(
         ids: [UUID],
         toPutboard destinationID: UUID,
-        at date: Date
-    ) throws -> [RegisterSnapshot]
+        at date: Date,
+        accessible: Set<UUID>
+    ) throws -> [UUID]
     /// Refreshes a Register's entry time in its current Putboard so it enters at the front.
     func refreshEntryTime(
         id: UUID,
@@ -57,6 +61,9 @@ protocol PutStore: AnyObject {
 
     /// Only sync-eligible records and history capacity enter this snapshot.
     func projectionSnapshot() throws -> ProjectionSnapshot
+
+    /// MainActor materialization of immutable canonical values for off-MainActor projection.
+    func canonicalProjectionSource() throws -> CanonicalProjectionSource
 
     /// Idempotent remote application by stable ID, without capture rules or content dedupe.
     func applyRemotePutboard(_ board: PutboardSnapshot) throws
@@ -78,6 +85,12 @@ protocol PutStore: AnyObject {
     /// Registers on other devices stay untouched until sync merges remote state.
     @discardableResult
     func clearClipboardHistory() throws -> Int
+
+    /// Number of Registers owned by one Putboard.
+    func registerCount(onPutboard boardID: UUID) throws -> Int
+
+    /// Reads committed preview fields for accessible Putboards, without payloads.
+    func registerMatches(_ request: RegisterSearchRequest) async throws -> [RegisterSnapshot]
 }
 
 extension PutStore {
@@ -132,12 +145,4 @@ extension PutStore {
     ) throws -> RegisterSnapshot? {
         try moveRegister(id: id, toPutboard: destinationID, at: Date())
     }
-
-    func moveRegisters(
-        ids: [UUID],
-        toPutboard destinationID: UUID
-    ) throws -> [RegisterSnapshot] {
-        try moveRegisters(ids: ids, toPutboard: destinationID, at: Date())
-    }
-
 }

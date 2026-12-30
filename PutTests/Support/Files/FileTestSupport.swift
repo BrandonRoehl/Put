@@ -7,7 +7,7 @@ enum FakeBookmarkError: Error {
     case resolutionFailed
 }
 
-final class FakeBookmarkProvider: BookmarkProviding {
+nonisolated final class FakeBookmarkProvider: BookmarkProviding {
     struct Entry {
         var url: URL
         var isStale = false
@@ -15,17 +15,29 @@ final class FakeBookmarkProvider: BookmarkProviding {
 
     var entries: [Data: Entry] = [:]
     var failCreation = false
+    var failCreationOnIndex: Int?
     var failResolutionTokens: Set<Data> = []
     var startAccessResult = true
     private(set) var accessStarts: [URL] = []
     private(set) var accessStops: [URL] = []
+    private(set) var creationMainThreadFlags: [Bool] = []
+    private(set) var createdURLs: [URL] = []
+    private(set) var accessStartOnMainThreads: [Bool] = []
+    private(set) var accessStopOnMainThreads: [Bool] = []
     private var nextID = 0
+    private var creationCount = 0
 
     func createBookmark(for url: URL) throws -> Data {
-        if failCreation { throw FakeBookmarkError.creationFailed }
+        let index = creationCount
+        creationCount += 1
+        creationMainThreadFlags.append(Thread.isMainThread)
+        if failCreation || failCreationOnIndex == index {
+            throw FakeBookmarkError.creationFailed
+        }
         let data = Data("fake-bookmark-\(nextID)-\(url.lastPathComponent)".utf8)
         nextID += 1
         entries[data] = Entry(url: url)
+        createdURLs.append(url)
         return data
     }
 
@@ -41,11 +53,13 @@ final class FakeBookmarkProvider: BookmarkProviding {
 
     func startAccessing(_ url: URL) -> Bool {
         accessStarts.append(url)
+        accessStartOnMainThreads.append(testIsMainThread())
         return startAccessResult
     }
 
     func stopAccessing(_ url: URL) {
         accessStops.append(url)
+        accessStopOnMainThreads.append(testIsMainThread())
     }
 
     func url(forBookmark data: Data) -> URL? {

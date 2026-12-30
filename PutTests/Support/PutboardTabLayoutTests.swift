@@ -347,7 +347,7 @@ struct PutboardTabLayoutTests {
         let measure: (String, CGFloat) -> CGFloat = { name, _ in
             CGFloat(name.count) * 9
         }
-        let overlay = OverlayStore()
+        let overlay = OverlayStore(loader: LocalRegisterLoader())
         overlay.setPutboards(boards)
         overlay.setActivePutboardID(boards[0].id)
         let widths = overlay.putboards.map {
@@ -387,5 +387,66 @@ struct PutboardTabLayoutTests {
         )
         #expect(widths == widthsAfter)
         #expect(fitsBefore == fitsAfter)
+    }
+
+    @Test func lockedTabReservesLockIconWidthAndUpdatesFit() {
+        let board = PutboardSnapshot(
+            id: UUID(),
+            name: "Private",
+            colorName: PutboardPalette.red.rawValue,
+            orderIndex: 1
+        )
+        let measure: (String, CGFloat) -> CGFloat = { _, _ in 50 }
+        let unlocked = PutboardTabLayout.tabWidth(
+            name: board.name,
+            isEditing: false,
+            scale: 1,
+            measureText: measure
+        )
+        let locked = PutboardTabLayout.tabWidth(
+            name: board.name,
+            isEditing: false,
+            isLocked: true,
+            scale: 1,
+            measureText: measure
+        )
+        #expect(
+            locked
+                == unlocked + PutboardTabLayout.contentSpacing
+                + PutboardTabLayout.lockIconWidth
+        )
+
+        let boards = [PutboardSnapshot.clipboardHistory(), board]
+        let chrome =
+            28 + PutboardTabLayout.outerSpacing * 2 + PutboardTabLayout.plusWidth
+        let unlockedHistoryWidth = PutboardTabLayout.tabWidth(
+            name: "Clipboard History",
+            isEditing: false,
+            scale: 1,
+            measureText: measure
+        )
+        let available =
+            chrome + unlockedHistoryWidth + PutboardTabLayout.tabSpacing + unlocked + 2
+        #expect(
+            PutboardTabLayout.fits(
+                putboards: boards,
+                editingPutboardID: nil,
+                leadingWidth: 28,
+                availableWidth: available,
+                scale: 1,
+                measureText: measure
+            )
+        )
+        #expect(
+            !PutboardTabLayout.fits(
+                putboards: boards,
+                editingPutboardID: nil,
+                lockedPutboardIDs: [board.id],
+                leadingWidth: 28,
+                availableWidth: available,
+                scale: 1,
+                measureText: measure
+            )
+        )
     }
 }

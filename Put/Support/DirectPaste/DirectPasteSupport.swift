@@ -14,7 +14,7 @@ enum DirectPasteSupport {
 }
 
 /// Combined availability inputs used by commit planning and status display.
-struct DirectPasteAvailability: Equatable, Sendable {
+nonisolated struct DirectPasteAvailability: Equatable, Sendable {
     var isSupported: Bool
     var isEnabled: Bool
     var isAccessibilityGranted: Bool

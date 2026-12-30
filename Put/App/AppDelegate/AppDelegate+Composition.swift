@@ -4,13 +4,20 @@ import Foundation
 extension AppDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let launchReason = LaunchReason.current()
-        let store = Self.makeCanonicalStore()
+        let services = PutAppServices.shared
+        let store = services.store
+        let imageExporter =
+            services.imageExporter
+            ?? LocalImageFileExporter(rootURL: Self.imageExportsRoot())
         do {
-            if try store.putboard(id: PutboardIdentifiers.clipboardHistory) == nil {
-                try store.savePutboard(.clipboardHistory(updatedAt: Date()))
-            }
+            try services.prepare()
         } catch {
             NSLog("Put: failed to prepare Clipboard History: \(error)")
+        }
+        do {
+            imageExporter.sweepOrphanExports(keeping: try store.registerIDs())
+        } catch {
+            NSLog("Put: failed to sweep image exports: \(error)")
         }
 
         let menuController = AppMenuController { [weak self] in
@@ -57,7 +64,13 @@ extension AppDelegate {
         )
         self.clipboardMonitor = monitor
 
-        let toastController = ToastController()
+        let screenSharingVisibility = ScreenSharingVisibilityController(
+            isVisibleInCapture: (try? store.showPutDuringScreenSharing())
+                ?? GeneralSettingDefaults.showPutDuringScreenSharing
+        )
+        let toastController = ToastController(
+            screenSharingVisibility: screenSharingVisibility
+        )
         self.toastController = toastController
         monitor.onNotice = { [weak toastController] spec in
             toastController?.show(spec)
@@ -69,12 +82,14 @@ extension AppDelegate {
             recordOwnWrite: { [weak monitor] changeCount in
                 monitor?.recordOwnWrite(changeCount: changeCount)
             },
-            soundPlayer: GatedCommitSoundPlayer(store: store)
+            soundPlayer: GatedCommitSoundPlayer(store: store),
+            imageExportMaintenance: imageExporter
         )
 
         let directPaste = DirectPasteCoordinator(
             commitExecutor: commitExecutor,
             store: store,
+            imageExporter: imageExporter,
             isSupported: DirectPasteSupport.isSupported,
             accessibility: SystemAccessibilityTrustProvider(),
             pasteKeystroke: SystemPasteKeystrokePoster(),
@@ -84,12 +99,14 @@ extension AppDelegate {
 
         let registerLoader = SwiftDataRegisterLoader(
             container: store.container,
-            fileReferences: fileReferences
+            fileReferences: fileReferences,
+            search: store.search
         )
         let overlayStore = OverlayStore(
             store: store,
             fileReferences: fileReferences,
-            loader: registerLoader
+            loader: registerLoader,
+            imageExporter: imageExporter
         )
         overlayStore.onNotice = { [weak toastController] spec in
             toastController?.show(spec)
@@ -103,14 +120,14 @@ extension AppDelegate {
             self?.generalSettingsModel?.refreshFromStore()
         }
         self.syncSettingsModel = syncModel
-        overlayStore.onStoreMutated = { [weak self] in
-            self?.syncSettingsModel?.refreshNow()
+        overlayStore.onStoreMutated = {
+            services.refreshSyncProjection()
         }
-        monitor.onOutcome = { [weak self, weak overlayStore] outcome in
+        monitor.onOutcome = { [weak overlayStore] outcome in
             switch outcome {
             case .captured, .coalesced:
                 overlayStore?.reloadRegisters()
-                self?.syncSettingsModel?.refreshNow()
+                services.refreshSyncProjection()
             default:
                 break
             }
@@ -124,6 +141,7 @@ extension AppDelegate {
             commitExecutor: commitExecutor,
             directPaste: directPaste,
             accessController: accessController,
+            screenSharingVisibility: screenSharingVisibility,
             plainTextModifier: (try? store.plainTextModifier()) ?? .shift,
             quickPasteModifier: (try? store.quickPasteModifier()) ?? .command,
             quickPasteRegistrar: hotKeyCenter
@@ -157,9 +175,11 @@ extension AppDelegate {
             onMenuBarVisibilityChange: { [weak statusItemController] visible in
                 statusItemController?.setVisible(visible)
             },
-            onDataChange: { [weak self, weak overlayStore] in
-                overlayStore?.reloadRegisters()
-                self?.syncSettingsModel?.refreshNow()
+            onScreenSharingVisibilityChange: { visible in
+                screenSharingVisibility.isVisibleInCapture = visible
+            },
+            onDataChange: {
+                services.notifyStoreMutated()
             }
         )
         self.generalSettingsModel = settingsModel
@@ -184,11 +204,32 @@ extension AppDelegate {
             }
         )
         self.shortcutsSettingsModel = shortcutsModel
+        services.configureRefreshHooks(
+            reloadOverlay: { [weak overlayStore] in
+                overlayStore?.reloadRegisters()
+            },
+            refreshSync: { [weak syncModel] in
+                syncModel?.requestRefresh()
+            },
+            presentOverlay: { [weak overlayController] in
+                overlayController?.present()
+            }
+        )
+        let mcpModel = MCPSettingsModel(
+            store: store,
+            access: services.access,
+            now: services.now,
+            onStoreMutated: {
+                services.notifyStoreMutated()
+            }
+        )
+        self.mcpSettingsModel = mcpModel
         settingsSceneModel.content = SettingsSceneContent(
             generalModel: settingsModel,
             shortcutsModel: shortcutsModel,
             rulesModel: rulesModel,
-            syncModel: syncModel
+            syncModel: syncModel,
+            mcpModel: mcpModel
         )
 
         accessController.start()
@@ -199,6 +240,9 @@ extension AppDelegate {
         }
         Task { [weak syncModel] in
             await syncModel?.restoreIfNeeded()
+        }
+        Task { [weak mcpModel] in
+            await mcpModel?.restoreIfNeeded()
         }
     }
 }

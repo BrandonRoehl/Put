@@ -7,6 +7,7 @@ struct OverlayTopBar: View {
 
     @State private var pendingDeletion: PutboardSnapshot?
     @State private var searchQuery = ""
+    @State private var isFilterPopoverPresented = false
     @FocusState private var isSearchFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -50,6 +51,7 @@ struct OverlayTopBar: View {
                 focusSearchField()
             } else {
                 isSearchFocused = false
+                isFilterPopoverPresented = false
                 searchQuery = ""
             }
         }
@@ -60,7 +62,10 @@ struct OverlayTopBar: View {
             store.updateSearchQuery(query)
         }
         .onChange(of: isSearchFocused) { _, focused in
-            store.setSearchFieldFocused(focused)
+            store.setSearchFieldFocused(focused || isFilterPopoverPresented)
+        }
+        .onChange(of: isFilterPopoverPresented) { _, presented in
+            store.setSearchFieldFocused(isSearchFocused || presented)
         }
         .onAppear {
             if store.isSearchExpanded {
@@ -80,12 +85,62 @@ struct OverlayTopBar: View {
                             with: .scale(scale: 0.94, anchor: .leading)
                         )
                     )
+                filterButton
             }
         }
         .animation(
             reduceMotion ? nil : .easeOut(duration: 0.16),
             value: store.isSearchExpanded
         )
+    }
+
+    private var filterButton: some View {
+        Button {
+            isFilterPopoverPresented.toggle()
+        } label: {
+            ZStack(alignment: .topTrailing) {
+                Image(
+                    systemName: store.hasActiveSearchFilters
+                        ? "line.3.horizontal.decrease.circle.fill"
+                        : "line.3.horizontal.decrease.circle"
+                )
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.primary)
+                .frame(width: 28, height: 28)
+                .background(
+                    Color.primary.opacity(isFilterPopoverPresented ? 0.15 : 0),
+                    in: Circle()
+                )
+                if store.hasActiveSearchFilters {
+                    Text("\(store.activeSearchFilterCount)")
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(minWidth: 13, minHeight: 13)
+                        .background(Color.accentColor, in: Circle())
+                        .offset(x: 3, y: -2)
+                        .accessibilityHidden(true)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressFeedbackButtonStyle(reduceMotion: reduceMotion))
+        .accessibilityLabel(
+            store.hasActiveSearchFilters
+                ? "Search filters, active, \(store.activeSearchFilterCount) active"
+                : "Search filters"
+        )
+        .accessibilityValue(
+            store.hasActiveSearchFilters
+                ? store.searchFilterAccessibilitySummary
+                : "Active Putboard only"
+        )
+        .help("Search filters")
+        .popover(
+            isPresented: $isFilterPopoverPresented,
+            arrowEdge: .bottom
+        ) {
+            SearchFilterPopoverView(store: store)
+        }
     }
 
     private var searchButton: some View {
@@ -127,7 +182,7 @@ struct OverlayTopBar: View {
                 .help("Clear search")
             }
         }
-        .frame(width: 170)
+        .frame(width: 136)
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(Color.primary.opacity(0.12), in: Capsule())

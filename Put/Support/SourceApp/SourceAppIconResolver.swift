@@ -4,6 +4,9 @@ private struct SourceAppIconCacheEntry {
     let image: NSImage?
 }
 
+/// `@unchecked Sendable` invariant: the lock guards both the cache dictionary and
+/// resolution so each cached `NSImage` is resolved once and then treated as
+/// immutable by all readers.
 private nonisolated final class SourceAppIconCache: @unchecked Sendable {
     private let lock = NSLock()
     private var entries: [String: SourceAppIconCacheEntry] = [:]
@@ -21,8 +24,13 @@ private nonisolated final class SourceAppIconCache: @unchecked Sendable {
 }
 
 /// Resolves real app icons from installed bundles with a generic fallback.
+/// Cached and fallback icons are immutable-use and hashable by bundle identity;
+/// `SourceAppAppearanceResolver` serializes AppKit resolution for card builds.
 nonisolated enum SourceAppIconResolver {
     private static let cache = SourceAppIconCache()
+    private static let sharedFallbackIcon = SendableSourceAppIcon(
+        image: makeFallbackIcon()
+    )
 
     static func icon(forBundleID bundleID: String?) -> NSImage {
         iconIfInstalled(forBundleID: bundleID) ?? fallbackIcon()
@@ -43,6 +51,10 @@ nonisolated enum SourceAppIconResolver {
     }
 
     static func fallbackIcon() -> NSImage {
+        sharedFallbackIcon.image
+    }
+
+    private static func makeFallbackIcon() -> NSImage {
         if let named = NSImage(named: NSImage.applicationIconName) {
             return named
         }

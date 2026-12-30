@@ -9,6 +9,7 @@ final class FakePasteboard: PasteboardAdapter {
     var onRead: (() -> Void)?
     private(set) var readCount = 0
     private(set) var writtenSnapshots: [PasteboardSnapshot] = []
+    private(set) var writesOnMainThread: [Bool] = []
 
     func provide(_ snapshot: PasteboardSnapshot?) {
         self.snapshot = snapshot
@@ -27,6 +28,7 @@ final class FakePasteboard: PasteboardAdapter {
         if let writeError { throw writeError }
         guard !snapshot.isEmpty else { throw PasteboardWriteError.emptySnapshot }
         writtenSnapshots.append(snapshot)
+        writesOnMainThread.append(testIsMainThread())
         self.snapshot = snapshot
         changeCount += 1
         return changeCount

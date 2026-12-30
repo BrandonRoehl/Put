@@ -18,6 +18,7 @@ struct PutboardTabStrip<Leading: View>: View {
     @State private var renameDraft = PutboardRenameDraft()
     @State private var focusLossCommitToken = 0
     @State private var isPlusHovered = false
+    @State private var renameFocusTask: Task<Void, Never>?
     @FocusState private var isRenameFieldFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -39,6 +40,7 @@ struct PutboardTabStrip<Leading: View>: View {
             let fits = PutboardTabLayout.fits(
                 putboards: store.putboards,
                 editingPutboardID: store.editingPutboardID,
+                lockedPutboardIDs: store.lockedPutboardIDs,
                 leadingWidth: leadingWidth,
                 availableWidth: geometry.size.width
             )
@@ -78,14 +80,17 @@ struct PutboardTabStrip<Leading: View>: View {
             )
         }
         .onChange(of: isRenameFieldFocused) { _, focused in
+            renameFocusTask?.cancel()
+            renameFocusTask = nil
             focusLossCommitToken += 1
             guard !focused, let editingID = store.editingPutboardID else {
                 return
             }
             let token = focusLossCommitToken
-            Task { @MainActor in
+            renameFocusTask = Task { @MainActor in
                 await Task.yield()
-                guard token == focusLossCommitToken,
+                guard !Task.isCancelled,
+                    token == focusLossCommitToken,
                     !isRenameFieldFocused,
                     store.editingPutboardID == editingID
                 else {
@@ -93,6 +98,10 @@ struct PutboardTabStrip<Leading: View>: View {
                 }
                 store.commitRename(of: editingID, to: renameDraft.name)
             }
+        }
+        .onDisappear {
+            renameFocusTask?.cancel()
+            renameFocusTask = nil
         }
     }
 
@@ -132,10 +141,12 @@ struct PutboardTabStrip<Leading: View>: View {
 
     private func tabView(for board: PutboardSnapshot) -> some View {
         let isEditing = board.id == store.editingPutboardID
+        let isLocked = store.isPutboardLocked(board.id)
         return PutboardTabView(
             board: board,
             isActive: board.id == store.activePutboardID,
             isEditing: isEditing,
+            isLocked: isLocked,
             store: store,
             renameDraft: $renameDraft,
             isNameFocused: $isRenameFieldFocused,
@@ -144,7 +155,8 @@ struct PutboardTabStrip<Leading: View>: View {
         .frame(
             width: PutboardTabLayout.tabWidth(
                 name: board.name,
-                isEditing: isEditing
+                isEditing: isEditing,
+                isLocked: isLocked
             )
         )
         .id(board.id)

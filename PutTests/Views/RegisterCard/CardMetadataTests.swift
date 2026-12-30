@@ -92,6 +92,35 @@ struct CardMetadataTests {
         }
     }
 
+    @Test func cancellablePresentationBuildHonorsCancellation() async throws {
+        let register = try register(
+            kind: .text,
+            items: [
+                PasteboardItemSnapshot(representations: [
+                    rep(PasteboardTypeName.utf8PlainText, "Hello")
+                ])
+            ],
+            text: "Hello"
+        )
+        let task = Task {
+            while !Task.isCancelled {
+                await Task.yield()
+            }
+            return try RegisterCardPresentationBuilder.makeCancellable(
+                register: register,
+                missingReferences: []
+            )
+        }
+        task.cancel()
+        let result = await task.result
+        switch result {
+        case .success:
+            Issue.record("Expected cancellation to stop presentation building")
+        case .failure(let error):
+            #expect(error is CancellationError)
+        }
+    }
+
     @Test func previewItemsKeepEveryMixedKindInOrderWithDecodedRichText() throws {
         let richData = try #require(
             RichTextCodec.encode(
@@ -258,6 +287,34 @@ struct CardMetadataTests {
         #expect(metadata.items.count == 3)
         #expect(metadata.plainProjectionCharacterCount == "first\nthird".count)
         #expect(metadata.accessibilityLabel == "Text, 3 items, Safari")
+    }
+
+    @Test func putboardContextChipAddsPutboardNameToAccessibilityLabel() throws {
+        let textRegister = try register(
+            kind: .text,
+            items: [
+                PasteboardItemSnapshot(representations: [
+                    rep(PasteboardTypeName.utf8PlainText, "Hello")
+                ])
+            ],
+            text: "Hello"
+        )
+        let context = RegisterCardPutboardContext(
+            putboardID: UUID(),
+            name: "Work",
+            colorName: PutboardPalette.blue.rawValue
+        )
+        let withContext = RegisterCardMetadata.make(
+            for: textRegister,
+            putboardContext: context
+        )
+        #expect(withContext.putboardContext == context)
+        #expect(withContext.putboardContext?.palette == .blue)
+        #expect(withContext.accessibilityLabel == "Text, 5 characters, Safari, Work")
+
+        let withoutContext = RegisterCardMetadata.make(for: textRegister)
+        #expect(withoutContext.putboardContext == nil)
+        #expect(withoutContext.accessibilityLabel == "Text, 5 characters, Safari")
     }
 
     @Test func missingReferenceHookAndPlainTextGlyphAreExposedInMetadata() throws {

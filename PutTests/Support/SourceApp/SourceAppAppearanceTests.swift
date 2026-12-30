@@ -85,5 +85,61 @@ struct SourceAppAppearanceTests {
         #expect(SourceAppIconResolver.icon(forBundleID: nil).size.width > 0)
         #expect(SourceAppIconResolver.icon(forBundleID: "com.example.missing").size.width > 0)
         #expect(SourceAppIconResolver.fallbackIcon().size.width > 0)
+        #expect(
+            SourceAppIconResolver.fallbackIcon()
+                === SourceAppIconResolver.fallbackIcon()
+        )
+    }
+
+    @Test func concurrentSourceAppResolutionReusesImmutableCachedAppearance() async {
+        struct Observation: Sendable {
+            var bundleID: String?
+            var tint: SourceAppTint
+            var iconID: ObjectIdentifier
+            var iconSize: CGSize
+        }
+
+        let bundleIDs: [String?] =
+            Array(repeating: "com.apple.finder", count: 8)
+            + Array(repeating: "com.example.missing", count: 8)
+            + Array(repeating: nil, count: 8)
+        let observations = await withTaskGroup(of: Observation.self) { group in
+            for bundleID in bundleIDs {
+                group.addTask {
+                    let appearance = SourceAppAppearanceResolver.resolve(
+                        forBundleID: bundleID
+                    )
+                    return Observation(
+                        bundleID: bundleID,
+                        tint: appearance.tint,
+                        iconID: ObjectIdentifier(appearance.icon.image),
+                        iconSize: appearance.icon.image.size
+                    )
+                }
+            }
+            var results: [Observation] = []
+            for await result in group {
+                results.append(result)
+            }
+            return results
+        }
+
+        #expect(observations.count == bundleIDs.count)
+        #expect(observations.allSatisfy { $0.iconSize.width > 0 && $0.iconSize.height > 0 })
+        let installed = observations.filter { $0.bundleID == "com.apple.finder" }
+        #expect(installed.count == 8)
+        #expect(Set(installed.map(\.iconID)).count == 1)
+        #expect(Set(installed.map(\.iconSize.width)).count == 1)
+        #expect(installed.allSatisfy { $0.tint == installed.first?.tint })
+
+        let missing = observations.filter { $0.bundleID == "com.example.missing" }
+        let nilBundle = observations.filter { $0.bundleID == nil }
+        #expect(missing.count == 8)
+        #expect(nilBundle.count == 8)
+        #expect(missing.allSatisfy { $0.tint == .neutralGray })
+        #expect(nilBundle.allSatisfy { $0.tint == .neutralGray })
+        #expect(Set(missing.map(\.iconID)).count == 1)
+        #expect(Set(nilBundle.map(\.iconID)).count == 1)
+        #expect(missing.first?.iconID == nilBundle.first?.iconID)
     }
 }
