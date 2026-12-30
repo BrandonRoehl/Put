@@ -83,6 +83,27 @@ extension SwiftDataPutStore {
         return latest.addingTimeInterval(entryStep)
     }
 
+    /// Keeps `updatedAt` ahead of its previous value even when the device clock is behind,
+    /// so sync still sees the change.
+    func freshUpdatedAt(after previous: Date?, now: Date) -> Date {
+        guard let previous else { return now }
+        return max(now, previous.addingTimeInterval(entryStep))
+    }
+
+    /// Latest entry time among other Registers on a Putboard, without loading the whole board.
+    func latestOtherEntryTime(onPutboard boardID: UUID?, excluding excludedIDs: [UUID]) throws
+        -> Date?
+    {
+        var descriptor = FetchDescriptor<Register>(
+            predicate: #Predicate { register in
+                register.putboardID == boardID && !excludedIDs.contains(register.id)
+            },
+            sortBy: [SortDescriptor(\.entryTime, order: .reverse)]
+        )
+        descriptor.fetchLimit = 1
+        return try context.fetch(descriptor).first?.entryTime
+    }
+
     func boardModelOrder(_ lhs: Putboard, _ rhs: Putboard) -> Bool {
         if lhs.orderIndex != rhs.orderIndex { return lhs.orderIndex < rhs.orderIndex }
         return lhs.id.uuidString < rhs.id.uuidString
@@ -95,20 +116,28 @@ extension SwiftDataPutStore {
         } else {
             limit = max(0, try historyCapacity())
         }
-        let all = try context.fetch(FetchDescriptor<Register>())
-        let history =
-            all
-            .filter { $0.putboardID == PutboardIdentifiers.clipboardHistory }
-            .map { RegisterSnapshot(model: $0) }
-            .sorted { StorageSnapshotSorting.registers($0, $1) }
-        guard history.count > limit else { return [] }
-        let evicted = Array(history.dropFirst(limit))
-        let modelsByID = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
-        for snapshot in evicted {
-            if let model = modelsByID[snapshot.id] {
-                context.delete(model)
-            }
+        let historyID = PutboardIdentifiers.clipboardHistory
+        var countDescriptor = FetchDescriptor<Register>(
+            predicate: #Predicate { register in register.putboardID == historyID }
+        )
+        countDescriptor.includePendingChanges = true
+        let historyCount = try context.fetchCount(countDescriptor)
+        guard historyCount > limit else { return [] }
+
+        var descriptor = FetchDescriptor<Register>(
+            predicate: #Predicate { register in register.putboardID == historyID },
+            sortBy: [
+                SortDescriptor(\.entryTime, order: .forward),
+                SortDescriptor(\.id, order: .reverse),
+            ]
+        )
+        descriptor.includePendingChanges = true
+        descriptor.fetchLimit = historyCount - limit
+        let evicted = try fetchRegisters(descriptor)
+        let evictedIDs = evicted.map(\.id)
+        for model in evicted {
+            context.delete(model)
         }
-        return evicted.map(\.id)
+        return evictedIDs
     }
 }

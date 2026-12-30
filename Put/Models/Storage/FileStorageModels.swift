@@ -134,7 +134,7 @@ nonisolated extension RegisterSnapshot {
         return capturedSnapshot?.fileOccurrences.map { Self.displayName(for: $0.url) } ?? []
     }
 
-    private static func displayName(for url: URL) -> String {
+    static func displayName(for url: URL) -> String {
         let name = url.lastPathComponent
         return name.isEmpty || name == "/" ? (url.path.isEmpty ? "File" : url.path) : name
     }

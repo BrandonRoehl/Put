@@ -4,9 +4,10 @@
 
 1. Read the parent spec #1, the ticket, its comments, and every referenced feature/ADR document.
 2. Read `GLOSSARY.md` and every ADR in `docs/adr/` that touches the area you are changing.
-3. Confirm the native blocker count is zero with `gh api repos/BrandonRoehl/Put/issues/<n> --jq .issue_dependencies_summary.blocked_by`.
-4. Assign the ticket to yourself with `gh issue edit <n> --add-assignee @me` when the user has asked for implementation.
-5. Keep the ticket's acceptance criteria and issue dependencies current. Do not start downstream work on the basis of titles alone.
+3. For Register loading, capture, commit, Direct Paste, file preparation, Sync, polling, or lazy-layout work, read `docs/agents/concurrency-and-loading.md`. Every changed asynchronous operation needs explicit executor ownership, cancellation behavior, and deterministic stale-work tests.
+4. Confirm the native blocker count is zero with `gh api repos/BrandonRoehl/Put/issues/<n> --jq .issue_dependencies_summary.blocked_by`.
+5. Assign the ticket to yourself with `gh issue edit <n> --add-assignee @me` when the user has asked for implementation.
+6. Keep the ticket's acceptance criteria and issue dependencies current. Do not start downstream work on the basis of titles alone.
 
 ## Interim UI staging
 
@@ -30,7 +31,9 @@ xcodebuild -project Put.xcodeproj -scheme 'Put MAS' -configuration Debug -destin
 xcodebuild -project Put.xcodeproj -scheme Put -configuration Debug -destination 'platform=macOS' test
 ```
 
-Also perform the ticket's manual macOS checks that cannot be covered by unit tests, including overlay focus/dismissal, global-hotkey scope, Accessibility, login launch, pasteboard privacy, and real iCloud behavior as applicable. Use the Xcode MCP for builds/tests when available; open the workspace first for approval.
+For any work named in step 3, complete the applicable deterministic race, cancellation, executor, and bounded-work checks in `docs/agents/concurrency-and-loading.md`. Use large fixtures to prove bounded fetch shape and memory/work through observable counts; wall-clock timing alone does not satisfy verification.
+
+Also perform the ticket's manual macOS checks that cannot be covered by unit tests, including overlay focus/dismissal, global-hotkey scope, Accessibility, login launch, pasteboard privacy, and real iCloud behavior as applicable. For concurrency and loading changes, include the relevant fast-scroll, overlapping-commit, Direct Paste dismissal/reopening, large-capture, missing-file, and Sync-burst scenarios. Use the Xcode MCP for builds/tests when available; open the workspace first for approval.
 
 ## Completing a ticket
 

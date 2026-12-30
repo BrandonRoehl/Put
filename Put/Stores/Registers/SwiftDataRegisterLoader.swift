@@ -4,36 +4,133 @@ import SwiftData
 /// Background SwiftData reader for lightweight summaries, search, and viewport
 /// Register snapshots plus their derived card presentations.
 actor SwiftDataRegisterLoader: RegisterLoading {
+    static let defaultBackfillBatchSize = 100
+
     private let container: ModelContainer
     private let fileReferences: (any MissingReferenceChecking)?
-    private var didBackfillSearchText = false
+    private let backfillBatchSize: Int
+    private let backfillObserver: (@Sendable (SearchTextBackfillBatch) async throws -> Void)?
+    private let fetchObserver: (@Sendable (RegisterFetchObservation) -> Void)?
+    private var backfillTask: Task<Void, Never>?
+    private var backfillError: Error?
+    private var didCompleteSearchTextBackfill = false
 
     init(
         container: ModelContainer,
-        fileReferences: (any MissingReferenceChecking)? = nil
+        fileReferences: (any MissingReferenceChecking)? = nil,
+        searchTextBackfillBatchSize: Int = SwiftDataRegisterLoader.defaultBackfillBatchSize,
+        searchTextBackfillObserver: (@Sendable (SearchTextBackfillBatch) async throws -> Void)? =
+            nil,
+        fetchObserver: (@Sendable (RegisterFetchObservation) -> Void)? = nil
     ) {
         self.container = container
         self.fileReferences = fileReferences
+        self.backfillBatchSize = max(1, searchTextBackfillBatchSize)
+        self.backfillObserver = searchTextBackfillObserver
+        self.fetchObserver = fetchObserver
     }
 
     func summaries(
         onPutboard putboardID: UUID,
         matching query: String
     ) async throws -> RegisterSummaryList {
-        try ensureSearchTextBackfill()
+        try Task.checkCancellation()
+        if query.isEmpty {
+            startSearchTextBackfillIfNeeded()
+            return try fetchSummaries(onPutboard: putboardID, query: "")
+        }
+        try await ensureSearchTextBackfillCompleted()
+        try Task.checkCancellation()
+        return try fetchSummaries(onPutboard: putboardID, query: query)
+    }
+
+    func loadRegisters(ids: [UUID]) async throws -> [LoadedRegister] {
+        try Task.checkCancellation()
+        guard !ids.isEmpty else { return [] }
+        let uniqueIDs = Array(Set(ids))
+        let context = ModelContext(container)
+        let descriptor = FetchDescriptor<Register>(
+            predicate: #Predicate { register in uniqueIDs.contains(register.id) }
+        )
+        let models = try context.fetch(descriptor)
+        fetchObserver?(
+            RegisterFetchObservation(
+                purpose: .loadRegisters,
+                properties: nil,
+                fetchLimit: descriptor.fetchLimit,
+                resultCount: models.count
+            )
+        )
+        return models.map(loadedRegister(from:))
+    }
+
+    func loadSnapshot(id: UUID) async throws -> RegisterSnapshot? {
+        try Task.checkCancellation()
+        let context = ModelContext(container)
+        let descriptor = FetchDescriptor<Register>(
+            predicate: #Predicate { register in register.id == id }
+        )
+        let models = try context.fetch(descriptor)
+        fetchObserver?(
+            RegisterFetchObservation(
+                purpose: .loadSnapshot,
+                properties: nil,
+                fetchLimit: descriptor.fetchLimit,
+                resultCount: models.count
+            )
+        )
+        try Task.checkCancellation()
+        guard let model = models.first else { return nil }
+        return RegisterSnapshot(model: model)
+    }
+
+    func canCommit(_ snapshot: RegisterSnapshot) async -> Bool {
+        guard let fileReferences else {
+            return snapshot.localFileReferences.isEmpty
+        }
+        return fileReferences.missingReferences(for: snapshot).isEmpty
+    }
+
+    private func loadedRegister(from model: Register) -> LoadedRegister {
+        let snapshot = RegisterSnapshot(model: model)
+        let missing = fileReferences?.missingReferences(for: snapshot) ?? []
+        return RegisterCardPresentationBuilder.make(
+            register: snapshot,
+            missingReferences: missing
+        )
+    }
+
+    // MARK: - Summaries
+
+    private func fetchSummaries(
+        onPutboard putboardID: UUID,
+        query: String
+    ) throws -> RegisterSummaryList {
         let context = ModelContext(container)
         var descriptor = FetchDescriptor<Register>(
             predicate: #Predicate { register in register.putboardID == putboardID }
         )
+        let properties: [String]
         if query.isEmpty {
             descriptor.propertiesToFetch = [\.id, \.entryTime]
+            properties = ["id", "entryTime"]
         } else {
             descriptor.propertiesToFetch = [\.id, \.entryTime, \.searchableText]
+            properties = ["id", "entryTime", "searchableText"]
         }
         let models = try context.fetch(descriptor)
-        let rows: [(id: UUID, entryTime: Date?, searchText: String)] = models.map {
-            ($0.id, $0.entryTime, query.isEmpty ? "" : ($0.searchableText ?? ""))
-        }
+        fetchObserver?(
+            RegisterFetchObservation(
+                purpose: .summaries(query: query),
+                properties: properties,
+                fetchLimit: descriptor.fetchLimit,
+                resultCount: models.count
+            )
+        )
+        let rows: [(id: UUID, entryTime: Date?, searchText: String)] =
+            query.isEmpty
+            ? models.map { ($0.id, $0.entryTime, "") }
+            : models.map { ($0.id, $0.entryTime, $0.searchableText ?? "") }
         let sorted = rows.sorted { lhs, rhs in
             let lhsEntry = lhs.entryTime ?? .distantPast
             let rhsEntry = rhs.entryTime ?? .distantPast
@@ -52,70 +149,181 @@ actor SwiftDataRegisterLoader: RegisterLoading {
         return RegisterSummaryList(active: active, visible: visible)
     }
 
-    func loadRegisters(ids: [UUID]) async throws -> [LoadedRegister] {
-        guard !ids.isEmpty else { return [] }
-        let uniqueIDs = Array(Set(ids))
-        let context = ModelContext(container)
-        let descriptor = FetchDescriptor<Register>(
-            predicate: #Predicate { register in uniqueIDs.contains(register.id) }
-        )
-        let models = try context.fetch(descriptor)
-        return models.map(loadedRegister(from:))
-    }
+    // MARK: - Legacy derived-text backfill
 
-    func loadRegister(id: UUID) async throws -> LoadedRegister? {
-        let context = ModelContext(container)
-        let descriptor = FetchDescriptor<Register>(
-            predicate: #Predicate { register in register.id == id }
-        )
-        guard let model = try context.fetch(descriptor).first else { return nil }
-        return loadedRegister(from: model)
-    }
-
-    func canCommit(_ loaded: LoadedRegister) async -> Bool {
-        guard let fileReferences else {
-            return loaded.snapshot.localFileReferences.isEmpty
+    private func startSearchTextBackfillIfNeeded() {
+        guard backfillTask == nil, !didCompleteSearchTextBackfill else { return }
+        backfillError = nil
+        let task = Task(priority: .utility) { [weak self] in
+            guard let self else { return }
+            await self.runSearchTextBackfill()
         }
-        return fileReferences.missingReferences(for: loaded.snapshot).isEmpty
+        backfillTask = task
     }
 
-    private func loadedRegister(from model: Register) -> LoadedRegister {
-        let snapshot = RegisterSnapshot(model: model)
-        let missing = fileReferences?.missingReferences(for: snapshot) ?? []
-        return RegisterCardPresentationBuilder.make(
-            register: snapshot,
-            missingReferences: missing
-        )
+    private func ensureSearchTextBackfillCompleted() async throws {
+        while true {
+            try Task.checkCancellation()
+            if didCompleteSearchTextBackfill { return }
+            startSearchTextBackfillIfNeeded()
+            guard let task = backfillTask else {
+                if didCompleteSearchTextBackfill { return }
+                if let backfillError { throw backfillError }
+                continue
+            }
+            await withTaskCancellationHandler {
+                await task.value
+            } onCancel: {
+                task.cancel()
+            }
+            try Task.checkCancellation()
+            if didCompleteSearchTextBackfill { return }
+            if let backfillError { throw backfillError }
+            // A different cancelled waiter may have stopped the shared task;
+            // a live caller retries from the remaining legacy rows.
+        }
     }
 
-    /// One-time background backfill for canonical rows saved before derived
-    /// searchable text was persisted.
-    private func ensureSearchTextBackfill() throws {
-        guard !didBackfillSearchText else { return }
-        let probeDescriptor = searchTextBackfillDescriptor(fetchLimit: 1)
-        guard try ModelContext(container).fetch(probeDescriptor).isEmpty == false else {
-            didBackfillSearchText = true
+    private func runSearchTextBackfill() async {
+        do {
+            try await performSearchTextBackfill()
+            backfillError = nil
+        } catch is CancellationError {
+            backfillError = nil
+        } catch {
+            backfillError = error
+        }
+        backfillTask = nil
+    }
+
+    private func performSearchTextBackfill() async throws {
+        try Task.checkCancellation()
+        if try hasCompletionMarker() {
+            didCompleteSearchTextBackfill = true
             return
         }
 
-        let context = ModelContext(container)
-        let legacy = try context.fetch(searchTextBackfillDescriptor())
-        for model in legacy {
-            model.searchableText = RegisterSnapshot(model: model).searchableText
+        var batchIndex = 0
+        var needsVerification = false
+        while true {
+            try Task.checkCancellation()
+            let batchIDs = try migrateNextBackfillBatch()
+            if batchIDs.isEmpty {
+                needsVerification = true
+                break
+            }
+            batchIndex += 1
+            if let backfillObserver {
+                try await backfillObserver(
+                    SearchTextBackfillBatch(index: batchIndex, registerIDs: batchIDs)
+                )
+            }
+            try Task.checkCancellation()
         }
-        if context.hasChanges {
-            try context.save()
+
+        guard needsVerification else { return }
+        while true {
+            try Task.checkCancellation()
+            let remaining = try countLegacyRegisters()
+            if remaining == 0 { break }
+            let batchIDs = try migrateNextBackfillBatch()
+            guard !batchIDs.isEmpty else {
+                throw SearchTextBackfillError.rowsRemainAfterEmptyBatch(remaining)
+            }
+            batchIndex += 1
+            if let backfillObserver {
+                try await backfillObserver(
+                    SearchTextBackfillBatch(index: batchIndex, registerIDs: batchIDs)
+                )
+            }
+            try Task.checkCancellation()
         }
-        didBackfillSearchText = true
+
+        try Task.checkCancellation()
+        try writeCompletionMarker()
+        didCompleteSearchTextBackfill = true
     }
 
-    private func searchTextBackfillDescriptor(fetchLimit: Int? = nil) -> FetchDescriptor<Register> {
+    /// Migrates one bounded batch in a fresh context and saves only that batch.
+    private func migrateNextBackfillBatch() throws -> [UUID] {
+        let context = ModelContext(container)
         var descriptor = FetchDescriptor<Register>(
             predicate: #Predicate { register in register.searchableText == nil }
         )
-        if let fetchLimit {
-            descriptor.fetchLimit = fetchLimit
+        descriptor.fetchLimit = backfillBatchSize
+        descriptor.propertiesToFetch = [
+            \.id, \.text, \.sourceAppName, \.snapshotPayload, \.localMetadataPayload,
+        ]
+        let models = try context.fetch(descriptor)
+        fetchObserver?(
+            RegisterFetchObservation(
+                purpose: .backfillBatch,
+                properties: [
+                    "id", "text", "sourceAppName", "snapshotPayload", "localMetadataPayload",
+                ],
+                fetchLimit: backfillBatchSize,
+                resultCount: models.count
+            )
+        )
+        guard !models.isEmpty else { return [] }
+
+        var migratedIDs: [UUID] = []
+        migratedIDs.reserveCapacity(models.count)
+        for model in models {
+            let snapshot = RegisterSnapshot(
+                id: model.id,
+                putboardID: nil,
+                kind: .text,
+                text: model.text,
+                sourceAppName: model.sourceAppName,
+                snapshotPayload: model.snapshotPayload,
+                localMetadataPayload: model.localMetadataPayload
+            )
+            let capturedSnapshot = snapshot.capturedSnapshot
+            let localMetadata = snapshot.localMetadata
+            model.searchableText = snapshot.searchableText(
+                capturedSnapshot: capturedSnapshot,
+                localMetadata: localMetadata
+            )
+            migratedIDs.append(model.id)
         }
-        return descriptor
+        try context.save()
+        return migratedIDs
     }
+
+    private func countLegacyRegisters() throws -> Int {
+        let context = ModelContext(container)
+        let descriptor = FetchDescriptor<Register>(
+            predicate: #Predicate { register in register.searchableText == nil }
+        )
+        return try context.fetchCount(descriptor)
+    }
+
+    private func hasCompletionMarker() throws -> Bool {
+        let context = ModelContext(container)
+        let key = SearchTextBackfillSettingKeys.completed
+        let descriptor = FetchDescriptor<AppSetting>(
+            predicate: #Predicate { setting in setting.key == key }
+        )
+        return try !context.fetch(descriptor).isEmpty
+    }
+
+    private func writeCompletionMarker() throws {
+        let context = ModelContext(container)
+        let key = SearchTextBackfillSettingKeys.completed
+        let descriptor = FetchDescriptor<AppSetting>(
+            predicate: #Predicate { setting in setting.key == key }
+        )
+        if let existing = try context.fetch(descriptor).first {
+            existing.value = "1"
+            existing.updatedAt = Date()
+        } else {
+            context.insert(AppSetting(key: key, value: "1", updatedAt: Date()))
+        }
+        try context.save()
+    }
+}
+
+private enum SearchTextBackfillError: Error, Equatable {
+    case rowsRemainAfterEmptyBatch(Int)
 }

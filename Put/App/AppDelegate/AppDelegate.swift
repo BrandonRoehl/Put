@@ -29,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidBecomeActive(_ notification: Notification) {
         syncSettingsModel?.refreshNow()
+        captureRulesModel?.refreshIcons()
     }
 
     func applicationShouldHandleReopen(

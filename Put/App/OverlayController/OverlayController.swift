@@ -51,6 +51,7 @@ final class OverlayController: NSObject {
     var pendingOutsideDismissal: OverlayMouseDown?
     var observesAppActivation = false
     var previousApplication: NSRunningApplication?
+    let previousAppTargetProvider: (NSRunningApplication?) -> PreviousAppTarget?
 
     init(
         store: OverlayStore,
@@ -65,7 +66,10 @@ final class OverlayController: NSObject {
         },
         quickPasteRegistrar: (any HotKeyRegistering)? = nil,
         now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
-        modifierPoller: ModifierFlagsPoller? = nil
+        modifierPoller: ModifierFlagsPoller? = nil,
+        previousAppTargetProvider: @escaping (NSRunningApplication?) -> PreviousAppTarget? = {
+            $0.map { PreviousAppTarget(RunningApplicationPreviousApp($0)) }
+        }
     ) {
         self.store = store
         self.menuController = menuController
@@ -77,6 +81,7 @@ final class OverlayController: NSObject {
         self.modifierFlagsProvider = modifierFlagsProvider
         self.modifierPoller = modifierPoller ?? ModifierFlagsPoller()
         self.now = now
+        self.previousAppTargetProvider = previousAppTargetProvider
         super.init()
         store.plainTextModifier = plainTextModifier
         store.quickPasteModifier = quickPasteModifier
@@ -129,6 +134,7 @@ final class OverlayController: NSObject {
     }
 
     func present(preferClipboardHistory: Bool = false) {
+        directPaste.cancelPendingCommit()
         clearOutsideInteraction()
         if let frontmost = NSWorkspace.shared.frontmostApplication,
             frontmost.processIdentifier != ProcessInfo.processInfo.processIdentifier
@@ -172,11 +178,21 @@ final class OverlayController: NSObject {
     }
 
     func hidePanel() {
+        directPaste.cancelPendingCommit()
+        hidePanelContent()
+    }
+
+    private func hidePanelContent() {
         stopModifierPolling()
         quickPasteHotKeys?.overlayDidClose()
         removeDismissMonitors()
         panel?.orderOut(nil)
         store.markDismissed()
+    }
+
+    private func completeCommitDismissal() {
+        clearOutsideInteraction()
+        hidePanelContent()
     }
 
     func handleEscape() {
@@ -202,23 +218,26 @@ final class OverlayController: NSObject {
         store.quickPaste(slot: slot)
     }
 
-    func commit(_ register: RegisterSnapshot, canCommitValidated: Bool = false) {
+    @discardableResult
+    func commit(
+        _ register: RegisterSnapshot,
+        canCommitValidated: Bool = false
+    ) -> Task<Void, Never>? {
         if !canCommitValidated {
-            guard store.canCommit(register) else { return }
+            guard store.canCommit(register) else { return nil }
         }
         let flags = modifierFlagsProvider()
         store.updateModifierFlags(flags)
         let plainTextOnly = store.alwaysPastePlainText || plainTextModifier.isHeld(in: flags)
-        let previousApp = previousApplication.map { application in
-            PreviousAppTarget(RunningApplicationPreviousApp(application))
-        }
-        directPaste.commit(
+        let previousApp = previousAppTargetProvider(previousApplication)
+        return directPaste.commit(
             register,
             plainTextOnly: plainTextOnly,
             fileReferences: store.fileReferences,
             previousApp: previousApp,
             beforeCompletion: { [weak self] in
-                self?.dismiss()
+                self?.completeCommitDismissal()
+                self?.store.recordCommit(registerID: register.id)
             },
             backgroundCapturePaused: accessController?.isBackgroundCapturePaused ?? false
         )

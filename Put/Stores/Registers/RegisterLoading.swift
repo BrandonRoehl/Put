@@ -15,20 +15,41 @@ nonisolated struct RegisterSummaryList: Equatable, Sendable {
     var visible: [RegisterSummary]
 }
 
-/// Background reads the overlay uses to load only summaries and viewport Registers.
+/// One bounded legacy derived-text backfill batch that has been saved.
+nonisolated struct SearchTextBackfillBatch: Equatable, Sendable {
+    let index: Int
+    let registerIDs: [UUID]
+}
+
+/// Observable shape of a Register fetch used to verify bounded request behavior.
+nonisolated enum RegisterFetchPurpose: Equatable, Sendable {
+    case summaries(query: String)
+    case backfillBatch
+    case loadRegisters
+    case loadSnapshot
+}
+
+nonisolated struct RegisterFetchObservation: Equatable, Sendable {
+    let purpose: RegisterFetchPurpose
+    let properties: [String]?
+    let fetchLimit: Int?
+    let resultCount: Int
+}
+
+/// Background reads the overlay uses to load summaries, viewport Registers with
+/// card presentation, and snapshot-only reads for actions.
 nonisolated protocol RegisterLoading: Sendable {
     func summaries(
         onPutboard putboardID: UUID,
         matching query: String
     ) async throws -> RegisterSummaryList
     func loadRegisters(ids: [UUID]) async throws -> [LoadedRegister]
-    func loadRegister(id: UUID) async throws -> LoadedRegister?
-    func canCommit(_ loaded: LoadedRegister) async -> Bool
+    func loadSnapshot(id: UUID) async throws -> RegisterSnapshot?
+    func canCommit(_ snapshot: RegisterSnapshot) async -> Bool
 }
 
 extension RegisterLoading {
-    func canCommit(_ loaded: LoadedRegister) async -> Bool {
-        loaded.presentation.missingReferences.isEmpty
-            && loaded.snapshot.localFileReferences.isEmpty
+    func canCommit(_ snapshot: RegisterSnapshot) async -> Bool {
+        snapshot.localFileReferences.isEmpty
     }
 }

@@ -2,7 +2,23 @@ import Foundation
 
 nonisolated extension RegisterSnapshot {
     /// Searchable text for the active Putboard filter; never includes image bytes.
+    ///
+    /// Decodes the snapshot and file metadata at most once for the computation.
     var searchableText: String {
+        searchableText(
+            capturedSnapshot: capturedSnapshot,
+            localMetadata: localMetadata
+        )
+    }
+
+    /// Searchable text derived from already decoded payloads.
+    ///
+    /// Migration and backfill decode each legacy payload once and pass the
+    /// values here, returning Sendable text for actor-owned persistence.
+    func searchableText(
+        capturedSnapshot: PasteboardSnapshot?,
+        localMetadata: LocalRegisterMetadata?
+    ) -> String {
         var parts: [String] = []
         func append(_ value: String?) {
             guard let value, !value.isEmpty, !parts.contains(value) else { return }
@@ -10,12 +26,22 @@ nonisolated extension RegisterSnapshot {
         }
 
         append(text)
-        for name in fileDisplayNames {
+        let fileNames: [String]
+        if let localMetadata, !localMetadata.files.isEmpty {
+            fileNames = localMetadata.fileDisplayNames
+        } else if let capturedSnapshot {
+            fileNames = capturedSnapshot.fileOccurrences.map {
+                Self.displayName(for: $0.url)
+            }
+        } else {
+            fileNames = []
+        }
+        for name in fileNames {
             append(name)
         }
         append(sourceAppName)
-        if let snapshot = capturedSnapshot {
-            for item in snapshot.items {
+        if let capturedSnapshot {
+            for item in capturedSnapshot.items {
                 append(item.firstNonFileURL?.absoluteString)
                 append(item.plainTextFallback)
                 append(item.richText?.plainText)

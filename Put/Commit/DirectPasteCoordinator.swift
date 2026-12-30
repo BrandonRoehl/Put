@@ -8,10 +8,12 @@ final class DirectPasteCoordinator {
     private let store: (any PutStore)?
     private let accessibility: any AccessibilityTrustProviding
     private let pasteKeystroke: any PasteKeystrokePosting
-    private let activationWaiter: DirectPasteActivationWaiter
+    private let activationWaiter: any DirectPasteActivationWaiting
     private let openSettingsHandler: () -> Void
     private var fallbackEnabled = DirectPasteSettings.defaultEnabled
     private var didRequestAccessibilityPrompt = false
+    private var actionGeneration = 0
+    private var activationTask: Task<Void, Never>?
 
     init(
         commitExecutor: CommitExecutor,
@@ -19,6 +21,7 @@ final class DirectPasteCoordinator {
         isSupported: Bool? = nil,
         accessibility: (any AccessibilityTrustProviding)? = nil,
         pasteKeystroke: (any PasteKeystrokePosting)? = nil,
+        activationWaiter: (any DirectPasteActivationWaiting)? = nil,
         clock: (any ClipboardClock)? = nil,
         openSystemSettings: (() -> Void)? = nil
     ) {
@@ -27,9 +30,11 @@ final class DirectPasteCoordinator {
         self.isSupported = isSupported ?? DirectPasteSupport.isSupported
         self.accessibility = accessibility ?? SystemAccessibilityTrustProvider()
         self.pasteKeystroke = pasteKeystroke ?? SystemPasteKeystrokePoster()
-        self.activationWaiter = DirectPasteActivationWaiter(
-            clock: clock ?? SystemClipboardClock()
-        )
+        self.activationWaiter =
+            activationWaiter
+            ?? DirectPasteActivationWaiter(
+                clock: clock ?? SystemClipboardClock()
+            )
         self.openSettingsHandler =
             openSystemSettings ?? {
                 NSWorkspace.shared.open(DirectPasteSettings.accessibilitySettingsURL)
@@ -83,6 +88,12 @@ final class DirectPasteCoordinator {
         openSettingsHandler()
     }
 
+    func cancelPendingCommit() {
+        actionGeneration &+= 1
+        activationTask?.cancel()
+        activationTask = nil
+    }
+
     /// Plans and executes a commit. Returns a task awaiting the activation wait for Direct Paste.
     @discardableResult
     func commit(
@@ -93,6 +104,10 @@ final class DirectPasteCoordinator {
         beforeCompletion: @escaping () -> Void,
         backgroundCapturePaused: Bool = false
     ) -> Task<Void, Never>? {
+        actionGeneration &+= 1
+        let generation = actionGeneration
+        activationTask?.cancel()
+        activationTask = nil
         guard
             var plan = CommitPlanner.plan(
                 for: register,
@@ -114,7 +129,8 @@ final class DirectPasteCoordinator {
             return executeDirectPaste(
                 plan,
                 previousApp: previousApp,
-                beforeCompletion: beforeCompletion
+                beforeCompletion: beforeCompletion,
+                generation: generation
             )
         }
     }
@@ -137,7 +153,8 @@ final class DirectPasteCoordinator {
     private func executeDirectPaste(
         _ plan: CommitPlan,
         previousApp: PreviousAppTarget?,
-        beforeCompletion: @escaping () -> Void
+        beforeCompletion: @escaping () -> Void,
+        generation: Int
     ) -> Task<Void, Never>? {
         var activationSucceeded = false
         do {
@@ -149,19 +166,40 @@ final class DirectPasteCoordinator {
             return nil
         }
         guard activationSucceeded, let previousApp else {
+            guard isCurrent(generation) else { return nil }
             commitExecutor.show(.copyOnly)
             return nil
         }
-        return Task {
-            let becameFrontmost = await activationWaiter.wait(for: previousApp.frontmost)
-            guard becameFrontmost, !Task.isCancelled else {
-                commitExecutor.show(.copyOnly)
+        let task = Task { [weak self] in
+            guard let self else { return }
+            defer {
+                if self.isCurrent(generation) {
+                    self.activationTask = nil
+                }
+            }
+            guard !Task.isCancelled, self.isCurrent(generation) else { return }
+            let becameFrontmost = await self.activationWaiter.wait(for: previousApp.frontmost)
+            guard !Task.isCancelled, self.isCurrent(generation) else { return }
+            guard becameFrontmost else {
+                self.commitExecutor.show(.copyOnly)
                 return
             }
-            if !pasteKeystroke.postCommandV() {
-                commitExecutor.show(.copyOnly)
+            guard !Task.isCancelled, self.isCurrent(generation) else { return }
+            if !self.pasteKeystroke.postCommandV() {
+                guard !Task.isCancelled, self.isCurrent(generation) else { return }
+                self.commitExecutor.show(.copyOnly)
             }
         }
+        if isCurrent(generation) {
+            activationTask = task
+        } else {
+            task.cancel()
+        }
+        return task
+    }
+
+    private func isCurrent(_ generation: Int) -> Bool {
+        generation == actionGeneration
     }
 
     private func currentAvailability(allowingPrompt: Bool) -> DirectPasteAvailability {

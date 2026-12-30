@@ -23,6 +23,7 @@ final class CaptureRulesModel {
     private(set) var excludedApps: [ExcludedApp]
     private(set) var selectedBundleID: String?
     private(set) var lastUpdatedAt: Date?
+    private(set) var iconCacheGeneration = 0
 
     @ObservationIgnored private let store: any PutStore
     @ObservationIgnored private let appChooser: any AppChoosing
@@ -72,7 +73,18 @@ final class CaptureRulesModel {
     }
 
     func icon(for app: ExcludedApp) -> NSImage {
-        iconProvider.icon(for: app)
+        _ = iconCacheGeneration
+        return iconProvider.icon(for: app)
+    }
+
+    /// Clears cached app icons so previously missing or changed apps are re-evaluated.
+    func refreshIcons() {
+        iconProvider.invalidateCache()
+        iconCacheGeneration &+= 1
+    }
+
+    func refresh() {
+        refreshIcons()
     }
 
     func setIgnoreConfidentialData(_ enabled: Bool) {

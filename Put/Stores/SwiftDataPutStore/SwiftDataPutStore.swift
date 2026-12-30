@@ -7,6 +7,8 @@ final class SwiftDataPutStore: PutStore {
     let context: ModelContext
     /// Deterministic test seam: the next saveOrRollback fails and rolls back.
     var injectedSaveFailure: Error?
+    /// Deterministic test seam for observing Register fetch breadth through public operations.
+    var registerFetchObserver: ((FetchDescriptor<Register>, Int) -> Void)?
 
     init(container: ModelContainer) {
         self.container = container
@@ -19,6 +21,12 @@ final class SwiftDataPutStore: PutStore {
             configurations: [configuration]
         )
         self.init(container: container)
+    }
+
+    func fetchRegisters(_ descriptor: FetchDescriptor<Register>) throws -> [Register] {
+        let models = try context.fetch(descriptor)
+        registerFetchObserver?(descriptor, models.count)
+        return models
     }
 
     // MARK: - Putboards
@@ -64,6 +72,19 @@ final class SwiftDataPutStore: PutStore {
         try context.fetch(FetchDescriptor<Register>())
             .map { RegisterSnapshot(model: $0) }
             .sorted { StorageSnapshotSorting.registers($0, $1) }
+    }
+
+    func newestClipboardHistoryRegister() throws -> RegisterSnapshot? {
+        let historyID = PutboardIdentifiers.clipboardHistory
+        var descriptor = FetchDescriptor<Register>(
+            predicate: #Predicate { register in register.putboardID == historyID },
+            sortBy: [
+                SortDescriptor(\.entryTime, order: .reverse),
+                SortDescriptor(\.id, order: .forward),
+            ]
+        )
+        descriptor.fetchLimit = 1
+        return try context.fetch(descriptor).first.map { RegisterSnapshot(model: $0) }
     }
 
     // MARK: - Settings

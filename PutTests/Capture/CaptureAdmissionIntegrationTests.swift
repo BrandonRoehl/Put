@@ -9,9 +9,21 @@ private enum TrimDependencyError: Error {
 
 private final class TrimThrowingPutStore: PutStore {
     let base: any PutStore
+    private(set) var newestReadCount = 0
+    private(set) var fullHistoryReadCount = 0
 
     init(base: any PutStore) {
         self.base = base
+    }
+
+    func newestClipboardHistoryRegister() throws -> RegisterSnapshot? {
+        newestReadCount += 1
+        return try base.newestClipboardHistoryRegister()
+    }
+
+    func clipboardHistoryRegisters() throws -> [RegisterSnapshot] {
+        fullHistoryReadCount += 1
+        return try base.clipboardHistoryRegisters()
     }
 
     func savePutboard(_ board: PutboardSnapshot) throws { try base.savePutboard(board) }
@@ -60,6 +72,9 @@ private final class TrimThrowingPutStore: PutStore {
         at date: Date
     ) throws -> [RegisterSnapshot] {
         try base.moveRegisters(ids: ids, toPutboard: destinationID, at: date)
+    }
+    func refreshEntryTime(id: UUID, at date: Date) throws -> RegisterSnapshot? {
+        try base.refreshEntryTime(id: id, at: date)
     }
     func setSetting(_ value: String, forKey key: String) throws {
         try base.setSetting(value, forKey: key)
@@ -111,6 +126,24 @@ struct CaptureAdmissionIntegrationTests {
         #expect(refreshed.updatedAt == base.addingTimeInterval(30))
         #expect(refreshed.sourceAppBundleID == "com.apple.Notes")
         #expect(try StorageFixtures.persistedRegisters(of: canonical).count == 1)
+    }
+
+    @Test func captureCoalescingReadsOnlyTheNewestHistoryRegister() async throws {
+        let canonical = try StorageFixtures.makeStore()
+        try canonical.savePutboard(.clipboardHistory(updatedAt: base))
+        let store = TrimThrowingPutStore(base: canonical)
+        let harness = try FileCaptureHarness(storageMode: .reference, store: store)
+
+        let first = await harness.copySnapshot(.plainText("A"), at: base)
+        let registerID = try #require(first?.registerID)
+        let second = await harness.copySnapshot(
+            .plainText("A"),
+            at: base.addingTimeInterval(30)
+        )
+
+        #expect(second == .coalesced(registerID))
+        #expect(store.newestReadCount == 2)
+        #expect(store.fullHistoryReadCount == 0)
     }
 
     @Test func coalescingCaptureAppliesCapacityInSameAdmission() async throws {

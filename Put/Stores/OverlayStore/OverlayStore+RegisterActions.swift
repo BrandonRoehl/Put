@@ -35,6 +35,13 @@ extension OverlayStore {
         )
     }
 
+    /// Moves a committed Register to the front of its current Putboard.
+    func recordCommit(registerID: UUID, at date: Date = Date()) {
+        guard let store else { return }
+        _ = try? store.refreshEntryTime(id: registerID, at: date)
+        storeDidMutate()
+    }
+
     func deleteRegister(id: UUID, at date: Date = Date()) throws {
         guard let store else { return }
         let previousIndex = activeRegisterSummaries.firstIndex { $0.id == id }

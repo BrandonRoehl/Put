@@ -55,6 +55,9 @@ struct SettingsRulesView: View {
             }
         }
         .formStyle(.grouped)
+        .onAppear {
+            model.refreshIcons()
+        }
     }
 
     private var excludedAppsList: some View {

@@ -124,10 +124,15 @@ final class DirectPasteHarness {
     let ownWrites: OwnWriteRecorder
     let openSettingsCalls: ActionRecorder
     let previousApp: FakePreviousApp
+    let commitExecutor: CommitExecutor
     let coordinator: DirectPasteCoordinator
     var dismissed = false
 
-    init(isSupported: Bool = true, store: SwiftDataPutStore? = nil) throws {
+    init(
+        isSupported: Bool = true,
+        store: SwiftDataPutStore? = nil,
+        activationWaiter: (any DirectPasteActivationWaiting)? = nil
+    ) throws {
         let store = try store ?? StorageFixtures.makeStore()
         let pasteboard = FakePasteboard()
         let presenter = FakeToastPresenter()
@@ -150,12 +155,14 @@ final class DirectPasteHarness {
             toastPresenter: presenter,
             recordOwnWrite: { ownWrites.record($0) }
         )
+        self.commitExecutor = executor
         self.coordinator = DirectPasteCoordinator(
             commitExecutor: executor,
             store: store,
             isSupported: isSupported,
             accessibility: accessibility,
             pasteKeystroke: poster,
+            activationWaiter: activationWaiter,
             clock: clock,
             openSystemSettings: { openSettingsCalls.record() }
         )
@@ -165,13 +172,15 @@ final class DirectPasteHarness {
     func commit(
         _ register: RegisterSnapshot,
         plainTextOnly: Bool = false,
-        backgroundCapturePaused: Bool = false
+        backgroundCapturePaused: Bool = false,
+        previousApp: FakePreviousApp? = nil
     ) -> Task<Void, Never>? {
-        coordinator.commit(
+        let target = previousApp ?? self.previousApp
+        return coordinator.commit(
             register,
             plainTextOnly: plainTextOnly,
             fileReferences: nil,
-            previousApp: PreviousAppTarget(previousApp),
+            previousApp: PreviousAppTarget(target),
             beforeCompletion: { [weak self] in self?.dismissed = true },
             backgroundCapturePaused: backgroundCapturePaused
         )
