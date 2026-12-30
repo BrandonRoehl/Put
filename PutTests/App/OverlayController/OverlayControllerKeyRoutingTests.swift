@@ -118,6 +118,10 @@ struct OverlayControllerKeyRoutingTests {
         #expect(controller.handleLocalKeyDown(returnKey) === returnKey)
         #expect(committedIDs.isEmpty)
 
+        let copy = try keyEvent(keyCode: UInt16(kVK_ANSI_C), characters: "c", modifiers: .command)
+        #expect(controller.handleLocalKeyDown(copy) === copy)
+        #expect(committedIDs.isEmpty)
+
         let characterKey = try keyEvent(keyCode: 0, characters: "a")
         #expect(controller.handleLocalKeyDown(characterKey) === characterKey)
     }
@@ -224,6 +228,22 @@ struct OverlayControllerKeyRoutingTests {
         await overlay.waitForPendingRegisterAction()
         await controller.waitForPendingCommit()
         #expect(committedIDs == [alpha.id])
+    }
+
+    @Test func commandCCommitsFocusedRegister() async throws {
+        let store = try makeStore()
+        _ = try saveText("Alpha", at: 2, in: store)
+        let beta = try saveText("Beta", at: 1, in: store)
+        var committedIDs: [UUID] = []
+        let overlay = makeOverlay(store: store) { committedIDs.append($0.id) }
+        await overlay.presentForTesting()
+        overlay.selectNext()
+        let controller = makeController(store: overlay)
+
+        let copy = try keyEvent(keyCode: UInt16(kVK_ANSI_C), characters: "c", modifiers: .command)
+        #expect(controller.handleLocalKeyDown(copy) == nil)
+        await overlay.waitForPendingRegisterAction()
+        #expect(committedIDs == [beta.id])
     }
 
     @Test func registerShortcutsStillWorkWhenSearchFieldIsNotFocused() async throws {

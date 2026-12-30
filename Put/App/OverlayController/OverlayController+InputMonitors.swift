@@ -83,6 +83,12 @@ extension OverlayController {
             return event
         }
         let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        if event.keyCode == UInt16(kVK_ANSI_C), flags == .command {
+            if store.isPreviewPopoverWindow(event.window) { return event }
+            store.dismissPreview()
+            store.commitSelected()
+            return nil
+        }
         if event.keyCode == 49 && flags.isEmpty {
             if !event.isARepeat {
                 store.togglePreview()
