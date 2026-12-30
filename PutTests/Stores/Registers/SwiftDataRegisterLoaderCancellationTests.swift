@@ -151,6 +151,73 @@ struct SwiftDataRegisterLoaderCancellationTests {
         #expect(recorder.callCount == 0)
     }
 
+    @Test func cancelledBetweenSummaryIdentityAndSearchFetchesSkipsSecondFetch() async throws {
+        let store = try makeStore()
+        _ = try saveText("Needle One", time: 3, in: store)
+        _ = try saveText("Needle Two", time: 2, in: store)
+        let fetches = RegisterFetchRecorder()
+        let loader = SwiftDataRegisterLoader(
+            container: store.container,
+            fetchObserver: { observation in
+                fetches.record(observation)
+                if case .summaries(let query) = observation.purpose, query == "needle" {
+                    withUnsafeCurrentTask { $0?.cancel() }
+                }
+            }
+        )
+
+        await #expect(throws: CancellationError.self) {
+            _ = try await Task {
+                try await loader.summaries(onPutboard: historyID, matching: "needle")
+            }.value
+        }
+        let searches = fetches.observations.filter {
+            if case .summaries(let query) = $0.purpose { return query == "needle" }
+            return false
+        }
+        #expect(searches.count == 1)
+        #expect(searches.first?.properties == ["id", "entryTime"])
+    }
+
+    @Test func cancelledBeforeActorEntrySkipsNonemptySearchAndMigration() async throws {
+        let store = try makeStore()
+        let legacyID = UUID()
+        let snapshot = PasteboardSnapshot.plainText("Legacy Pending Search")
+        store.context.insert(
+            Register(
+                id: legacyID,
+                putboardID: historyID,
+                kindRawValue: RegisterKind.text.rawValue,
+                text: "Legacy Pending Search",
+                snapshotPayload: try JSONEncoder().encode(snapshot),
+                searchableText: nil,
+                isSyncEligible: true,
+                captureTime: base,
+                entryTime: base,
+                updatedAt: base
+            )
+        )
+        try store.context.save()
+        let fetches = RegisterFetchRecorder()
+        let loader = SwiftDataRegisterLoader(
+            container: store.container,
+            fetchObserver: { fetches.record($0) }
+        )
+        let gate = RegisterLoadGate()
+        let searchTask = Task {
+            await gate.hold()
+            return try await loader.summaries(onPutboard: historyID, matching: "pending")
+        }
+        await gate.waitUntilHeld()
+        searchTask.cancel()
+        await gate.release()
+        await #expect(throws: CancellationError.self) {
+            _ = try await searchTask.value
+        }
+        #expect(fetches.observations.isEmpty)
+        #expect(try store.fetchRegister(id: legacyID)?.searchableText == nil)
+    }
+
     @Test func cancelledDuringFileCheckThrowsBeforeBuildingPresentation() async throws {
         let store = try makeStore()
         let first = try saveText("First", time: 2, in: store)

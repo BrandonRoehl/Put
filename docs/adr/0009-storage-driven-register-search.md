@@ -1,0 +1,43 @@
+# Storage-driven Register Search
+
+Active-Putboard Search matches the persisted derived `Register.searchableText`
+projection inside SwiftData/CoreData storage with a `localizedStandardContains`
+predicate. Summary queries fetch only lightweight `id` and `entryTime`
+properties for the full ordered active identity list and for the matching
+visible identity list; they never materialize `searchableText`, snapshot
+payloads, or local payloads in Swift.
+
+## Normalization and locale
+
+Search keeps the existing case-insensitive, diacritic-insensitive substring
+semantics. The stored derived text and the query are compared by the storage
+predicate using Foundation's locale-aware localized string search, which
+handles composed/decomposed Unicode equivalence, accented text, and literal
+punctuation without wildcard interpretation. Matching uses the active locale,
+matching the previous in-memory `String.range(of:options:locale:.current)`
+behavior.
+
+No additional persisted normalized search column is introduced. A second
+locale-folded projection would duplicate the derived data from #63, require a
+second backfill or marker migration, and could become stale when the user's
+locale changes. Reusing the single `searchableText` projection keeps migration
+bounded and schema changes out of the canonical/projection model.
+
+## Ordering and cancellation
+
+Lightweight `(id, entryTime)` rows are sorted with the same Putboard order as
+unsearched summaries: newest `entryTime` first, then `id.uuidString` ascending
+as the stable tie-breaker. Cancellation is checked before each storage fetch,
+after each fetch, and between lightweight row collection and sorting so an
+obsolete query stops before the next phase.
+
+## Consequences
+
+- Search requests remain storage-driven without fetching every document's full
+  searchable text.
+- Query replacement cancels obsolete loader work, and generation checks in the
+  overlay reject late completions before they can replace results or selection.
+- Legacy rows continue to migrate through the #63 bounded batched backfill and
+  completion marker before any searched summary is returned.
+- `ProjectionSchema` and local-only eligibility are unchanged; derived search
+  text remains canonical-local only.

@@ -133,65 +133,66 @@ actor SwiftDataRegisterLoader: RegisterLoading {
         onPutboard putboardID: UUID,
         query: String
     ) throws -> RegisterSummaryList {
-        let context = ModelContext(container)
-        var descriptor = FetchDescriptor<Register>(
-            predicate: #Predicate { register in register.putboardID == putboardID }
+        let active = try fetchOrderedSummaries(
+            purpose: .summaries(query: query),
+            predicate: #Predicate { register in
+                register.putboardID == putboardID
+            }
         )
-        let properties: [String]
-        if query.isEmpty {
-            descriptor.propertiesToFetch = [\.id, \.entryTime]
-            properties = ["id", "entryTime"]
-        } else {
-            descriptor.propertiesToFetch = [\.id, \.entryTime, \.searchableText]
-            properties = ["id", "entryTime", "searchableText"]
+        guard !query.isEmpty else {
+            return RegisterSummaryList(active: active, visible: active)
         }
+        try Task.checkCancellation()
+        // Matching runs as a storage predicate over the single derived
+        // searchable-text projection; only lightweight identities return.
+        let visible = try fetchOrderedSummaries(
+            purpose: .summaries(query: query),
+            predicate: #Predicate { register in
+                register.putboardID == putboardID
+                    && register.searchableText?.localizedStandardContains(query) == true
+            }
+        )
+        try Task.checkCancellation()
+        return RegisterSummaryList(active: active, visible: visible)
+    }
+
+    private func fetchOrderedSummaries(
+        purpose: RegisterFetchPurpose,
+        predicate: Predicate<Register>
+    ) throws -> [RegisterSummary] {
+        try Task.checkCancellation()
+        // A fresh context prevents a partial summary fetch from sharing
+        // registered model state with the storage predicate fetch.
+        let context = ModelContext(container)
+        var descriptor = FetchDescriptor<Register>(predicate: predicate)
+        descriptor.propertiesToFetch = [\.id, \.entryTime]
         let models = try context.fetch(descriptor)
         fetchObserver?(
             RegisterFetchObservation(
-                purpose: .summaries(query: query),
-                properties: properties,
+                purpose: purpose,
+                properties: ["id", "entryTime"],
                 fetchLimit: descriptor.fetchLimit,
                 resultCount: models.count
             )
         )
         try Task.checkCancellation()
-        var rows: [(id: UUID, entryTime: Date?, searchText: String)] = []
+        var rows: [(id: UUID, entryTime: Date?)] = []
         rows.reserveCapacity(models.count)
         for (index, model) in models.enumerated() {
             if index % 64 == 0 {
                 try Task.checkCancellation()
             }
-            rows.append(
-                (model.id, model.entryTime, query.isEmpty ? "" : (model.searchableText ?? ""))
-            )
+            rows.append((model.id, model.entryTime))
         }
         try Task.checkCancellation()
-        let sorted = rows.sorted { lhs, rhs in
+        rows.sort { lhs, rhs in
             let lhsEntry = lhs.entryTime ?? .distantPast
             let rhsEntry = rhs.entryTime ?? .distantPast
             if lhsEntry != rhsEntry { return lhsEntry > rhsEntry }
             return lhs.id.uuidString < rhs.id.uuidString
         }
         try Task.checkCancellation()
-        let active = sorted.map { RegisterSummary(id: $0.id) }
-        let visible: [RegisterSummary]
-        if query.isEmpty {
-            visible = active
-        } else {
-            var matches: [RegisterSummary] = []
-            matches.reserveCapacity(sorted.count)
-            for (index, row) in sorted.enumerated() {
-                if index % 64 == 0 {
-                    try Task.checkCancellation()
-                }
-                if RegisterSnapshot.matches(searchableText: row.searchText, query: query) {
-                    matches.append(RegisterSummary(id: row.id))
-                }
-            }
-            visible = matches
-        }
-        try Task.checkCancellation()
-        return RegisterSummaryList(active: active, visible: visible)
+        return rows.map { RegisterSummary(id: $0.id) }
     }
 
     // MARK: - Legacy derived-text backfill
