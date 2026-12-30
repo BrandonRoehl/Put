@@ -196,6 +196,10 @@ final class OverlayController: NSObject {
     }
 
     func handleEscape() {
+        if store.isPreviewPresented {
+            store.dismissPreview()
+            return
+        }
         if store.isEditingPutboardName {
             store.cancelRename()
             return

@@ -40,21 +40,20 @@ struct RegisterCardCompactPreview: View {
                     .foregroundStyle(Color.secondary.opacity(0.65))
             }
         case .file(let name, let isZip, let isMissing, let missingReferenceIndex):
-            HStack(spacing: 5) {
-                Image(
-                    systemName: isMissing
-                        ? "exclamationmark.triangle.fill"
-                        : (isZip ? "zipper.page" : "text.rectangle.page")
-                )
-                .font(.system(size: 10, weight: .medium))
-                Text(name)
-                    .font(.system(size: 11, weight: .medium))
-                    .lineLimit(2)
-                if isMissing, let missingReferenceIndex, let onLocate {
-                    LocateButton { onLocate(missingReferenceIndex) }
-                }
-            }
-            .foregroundStyle(isMissing ? Color.orange : Color.primary.opacity(0.8))
+            RegisterFileRow(
+                name: name,
+                isZip: isZip,
+                isMissing: isMissing,
+                missingReferenceIndex: missingReferenceIndex,
+                onLocate: onLocate,
+                fontSize: 11,
+                iconFontSize: 10,
+                spacing: 5,
+                lineLimit: 2,
+                foregroundOpacity: 0.8,
+                showsMissingStyle: false,
+                includesSpacer: false
+            )
         }
     }
 }
