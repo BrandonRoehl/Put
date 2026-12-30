@@ -217,6 +217,7 @@ extension AppDelegate {
         let mcpModel = MCPSettingsModel(
             store: store,
             access: services.access,
+            now: services.now,
             onStoreMutated: {
                 services.notifyStoreMutated()
             }

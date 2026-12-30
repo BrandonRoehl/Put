@@ -207,7 +207,7 @@ final class PutMCPToolService: MCPToolServicing {
             throw MCPToolServiceError.invalidParams("name must be a string")
         }
         guard let normalized = PutboardRules.normalizedName(name) else {
-            throw MCPToolServiceError.toolError("Putboard name cannot be blank")
+            throw MCPToolServiceError.toolError("Name cannot be blank")
         }
         let color = try paletteArgument(in: arguments)
         let board = try store.createPutboard(
@@ -215,9 +215,8 @@ final class PutMCPToolService: MCPToolServicing {
             color: color,
             at: now()
         )
-        let count = try store.registerCount(onPutboard: board.id)
-        let summary = Self.putboardSummary(board, registerCount: count)
-        onStoreMutated()
+        let summary = Self.putboardSummary(board, registerCount: 0)
+        noteStoreMutated()
         return summary
     }
 
@@ -230,31 +229,66 @@ final class PutMCPToolService: MCPToolServicing {
         )
         let registerID = try requiredUUIDArgument("register_id", in: arguments)
         let destinationID = try requiredUUIDArgument("putboard_id", in: arguments)
-        let boards = try accessibleBoards()
-        guard let destination = boards.first(where: { $0.id == destinationID }) else {
+
+        guard let register = try store.register(id: registerID),
+            let sourceBoardID = register.putboardID,
+            try access.isPutboardAccessible(sourceBoardID, in: store)
+        else {
+            throw MCPToolServiceError.toolError("Register not found")
+        }
+        guard let destination = try store.putboard(id: destinationID),
+            try access.isPutboardAccessible(destinationID, in: store)
+        else {
             throw MCPToolServiceError.toolError("Putboard not found")
         }
-        guard let register = try store.register(id: registerID),
-            let ownerID = register.putboardID,
-            boards.contains(where: { $0.id == ownerID })
-        else {
-            throw MCPToolServiceError.toolError("Register not found")
+
+        // Compute the post-move destination count before mutating so no read
+        // after a committed move can turn success into an error.
+        let destinationCountBefore = try store.registerCount(onPutboard: destinationID)
+        let destinationCountAfter: Int
+        if sourceBoardID == destinationID {
+            destinationCountAfter = destinationCountBefore
+        } else if destinationID == PutboardIdentifiers.clipboardHistory {
+            let capacity = max(0, try store.historyCapacity())
+            destinationCountAfter = min(destinationCountBefore + 1, capacity)
+        } else {
+            destinationCountAfter = destinationCountBefore + 1
         }
-        guard
-            let moved = try store.moveRegister(
-                id: registerID,
-                toPutboard: destinationID,
-                at: now()
-            )
-        else {
-            throw MCPToolServiceError.toolError("Register not found")
+
+        let moveDate = now()
+        let moved: RegisterSnapshot
+        do {
+            guard
+                let snapshot = try store.moveRegister(
+                    id: registerID,
+                    toPutboard: destinationID,
+                    at: moveDate
+                )
+            else {
+                throw MCPToolServiceError.toolError("Register not found")
+            }
+            moved = snapshot
+        } catch let error as PutStoreError {
+            throw mapStoreError(error)
         }
-        onStoreMutated()
-        let count = try store.registerCount(onPutboard: destinationID)
-        return Self.registerSummary(
-            moved,
-            putboard: Self.putboardSummary(destination, registerCount: count)
+        let boardSummary = Self.putboardSummary(
+            destination,
+            registerCount: destinationCountAfter
         )
+        let summary = Self.registerSummary(moved, putboard: boardSummary)
+        noteStoreMutated()
+        return summary
+    }
+
+    private func mapStoreError(_ error: PutStoreError) -> MCPToolServiceError {
+        switch error {
+        case .registerNotFound:
+            return .toolError("Register not found")
+        case .putboardNotFound:
+            return .toolError("Putboard not found")
+        case .invalidHistoryCapacity:
+            return .toolError("Storage failure")
+        }
     }
 
     private func accessibleBoards() throws -> [PutboardSnapshot] {

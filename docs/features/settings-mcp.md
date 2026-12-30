@@ -119,13 +119,15 @@ never returned. Missing and inaccessible/locked Register ids both return
 ### `create_putboard`
 
 Inputs (`additionalProperties: false`):
-- `name`: required string; trimmed and must be nonblank (blank returns a tool error)
-- `color`: optional palette enum (`red|orange|yellow|green|blue|purple|pink|gray`), default `gray`
+- `name`: required string; trimmed and must be nonblank (`Name cannot be blank` tool error; missing/non-string returns invalid params)
+- `color`: optional palette enum (`red|orange|yellow|green|blue|purple|pink|gray`), default `gray`; unknown/non-string returns invalid params
 
-Creates the Putboard through the canonical store with the same trimmed-name and
-timestamp behavior as UI creation, returns its Putboard summary, and runs the
-shared overlay reload and iCloud Sync refresh callbacks on success. Validation or
-storage failures mutate nothing and trigger no refresh.
+Creates the Putboard through the canonical store with the same trimmed-name,
+ordering, and timestamp behavior as UI creation, returns its Putboard summary
+directly, and runs the shared overlay reload and iCloud Sync refresh callbacks
+exactly once on success. Validation or storage failures mutate nothing and
+trigger no refresh. New Putboards are unlocked regardless of existing locked
+Putboards.
 
 ### `move_register`
 
@@ -133,13 +135,16 @@ Inputs (required, `additionalProperties: false`):
 - `register_id`: UUID string of an accessible Register
 - `putboard_id`: UUID string of an accessible destination Putboard
 
-Validates both through the shared accessible-Putboard seam: a Register owned by a
-locked/inaccessible Putboard returns `Register not found`, and a locked or missing
-destination returns `Putboard not found`. Uses the canonical move operation
-(destination-front entry time refresh, capture time preserved, Clipboard History
-capacity eviction, idempotent when already in the destination), returns the
-updated Register summary, and triggers the shared overlay/sync refresh callbacks
-only on success.
+Missing, non-string, or malformed ids return invalid params. Both source and
+destination validate through the shared accessible-Putboard seam: a Register
+owned by a locked/inaccessible Putboard returns `Register not found`, and a
+locked or missing destination returns `Putboard not found` (same wording for
+missing and locked ids). Uses the canonical move operation (destination-front
+entry time refresh, capture time preserved, Clipboard History capacity eviction
+with the post-move count returned, idempotent when already in the destination),
+returns the updated Register summary directly, and triggers the shared
+overlay/sync refresh callbacks exactly once on success. Storage failure returns
+`Storage failure`, rolls back, and triggers no refresh.
 
 ## Sample client configuration
 
@@ -167,7 +172,7 @@ only on success.
 
 ## Verification and manual real-client check
 
-Automated tests cover JSON-RPC framing, auth, settings persistence, port validation/rollback, fake-listener lifecycle and stale-start cancellation, real in-memory canonical store tools, shared accessible-only filtering (fake and real lock state across every tool, including restore when unlocked and production wiring), schema shape, entitlements, and a real ephemeral-port loopback request/response smoke test.
+Automated tests cover JSON-RPC framing, auth, settings persistence, port validation/rollback, fake-listener lifecycle and stale-start cancellation, real in-memory canonical store tools, shared accessible-only filtering (fake and real lock state across every tool, including restore when unlocked and production wiring), create/move validation, idempotence, capacity eviction, storage-failure rollback, refresh callback counts, schema shape, entitlements, and a real ephemeral-port loopback request/response smoke test.
 
 Manual check with a real MCP client (for example MCP Inspector, Claude, or Codex):
 

@@ -61,6 +61,6 @@ nonisolated enum MCPPresentation {
         + "Locked Putboards are hidden, and image or file bytes are never returned."
     static let toolsCaption =
         "Tools: list_putboards, search_registers, get_register, list_recent_registers, "
-        + "create_putboard, and move_register. Locked Putboards are hidden. "
-        + "Reads return text and metadata only; image and file bytes are never returned."
+        + "create_putboard, and move_register. Writes use the same canonical rules as the app; "
+        + "locked Putboards are hidden, and image and file bytes are never returned."
 }

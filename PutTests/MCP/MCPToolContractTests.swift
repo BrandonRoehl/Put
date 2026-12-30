@@ -357,7 +357,7 @@ struct MCPToolContractTests {
         #expect(refreshCount == 2)
 
         let boardsBefore = try store.putboards().count
-        #expect(throws: MCPToolServiceError.toolError("Putboard name cannot be blank")) {
+        #expect(throws: MCPToolServiceError.toolError("Name cannot be blank")) {
             try service.callTool(
                 name: "create_putboard",
                 arguments: ["name": .string("   ")]
