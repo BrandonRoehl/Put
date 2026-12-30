@@ -1,6 +1,6 @@
 import Foundation
 
-/// Injectable clock for the clipboard polling loop and capture timestamps.
+/// Injectable clock for polling loops and timestamps.
 protocol ClipboardClock: AnyObject {
     func now() -> Date
     func sleep(for duration: Duration) async throws

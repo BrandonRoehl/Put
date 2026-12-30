@@ -7,7 +7,8 @@ import Testing
 struct OverlayModifierHintsTests {
     private func makeController(
         store: OverlayStore,
-        flags: @escaping () -> NSEvent.ModifierFlags
+        flags: @escaping () -> NSEvent.ModifierFlags,
+        clock: YieldingClipboardClock
     ) -> OverlayController {
         let executor = CommitExecutor(
             pasteboard: FakePasteboard(),
@@ -19,14 +20,21 @@ struct OverlayModifierHintsTests {
             menuController: AppMenuController(),
             commitExecutor: executor,
             modifierFlagsProvider: flags,
-            modifierPollClock: YieldingClipboardClock()
+            modifierPoller: ModifierFlagsPoller(clock: clock)
         )
+    }
+
+    private func waitFor(_ condition: @escaping () -> Bool) async {
+        for _ in 0..<200 where !condition() {
+            await Task.yield()
+        }
     }
 
     @Test func heldModifierHintsFollowFlagsWhileOverlayIsOpenAndStopOnClose() async {
         var flags: NSEvent.ModifierFlags = []
         let overlay = OverlayStore()
-        let controller = makeController(store: overlay, flags: { flags })
+        let clock = YieldingClipboardClock()
+        let controller = makeController(store: overlay, flags: { flags }, clock: clock)
         defer {
             if controller.isOpen {
                 controller.dismiss()
@@ -39,27 +47,26 @@ struct OverlayModifierHintsTests {
         #expect(overlay.activePlainTextGlyph == nil)
 
         flags = [.command]
-        for _ in 0..<200 where !overlay.isQuickPasteModifierHeld {
-            await Task.yield()
-        }
+        await waitFor { overlay.isQuickPasteModifierHeld }
         #expect(overlay.isQuickPasteModifierHeld)
         #expect(overlay.activePlainTextGlyph == nil)
 
         flags = [.command, .shift]
-        for _ in 0..<200 where !overlay.isPlainTextModifierHeld {
-            await Task.yield()
-        }
+        await waitFor { overlay.isPlainTextModifierHeld }
         #expect(overlay.isQuickPasteModifierHeld)
         #expect(overlay.activePlainTextGlyph == "⇧")
+        #expect(clock.sleeps.allSatisfy { $0 == .milliseconds(16) })
 
         controller.dismiss()
         #expect(!overlay.isQuickPasteModifierHeld)
         #expect(overlay.activePlainTextGlyph == nil)
 
+        let sleepsBeforeWaiting = clock.sleeps.count
         flags = [.command]
         for _ in 0..<20 {
             await Task.yield()
         }
+        #expect(clock.sleeps.count == sleepsBeforeWaiting)
         #expect(!overlay.isQuickPasteModifierHeld)
 
         controller.toggle()
