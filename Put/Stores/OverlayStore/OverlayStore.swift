@@ -259,7 +259,8 @@ final class OverlayStore {
     var searchResultsSpanMultipleRegisterBins: Bool {
         var registerBinIDs = Set<UUID>()
         for summary in visibleRegisterSummaries {
-            if let id = summary.registerBinID ?? loadedRegisters[summary.id]?.snapshot.registerBinID {
+            if let id = summary.registerBinID ?? loadedRegisters[summary.id]?.snapshot.registerBinID
+            {
                 registerBinIDs.insert(id)
             }
         }
@@ -357,10 +358,10 @@ final class OverlayStore {
     /// Opens the Register preview for a right-clicked card without collapsing
     /// an existing multi-selection.
     func openPreview(for registerID: UUID) {
+        _ = prepareContextMenu(for: registerID)
         guard visibleRegisterSummaries.contains(where: { $0.id == registerID }),
             loadedRegisters[registerID] != nil
         else { return }
-        selection.focusPreservingSelection(registerID)
         previewRegisterID = registerID
     }
 
@@ -650,12 +651,12 @@ final class OverlayStore {
 
     func moveSelection(by delta: Int) {
         dismissPreview()
-        let previousFocus = selection.focusedID
-        selection.moveFocus(
-            by: delta,
-            visibleIDs: visibleRegisterSummaries.map(\.id)
-        )
-        bumpSelectionFocusScroll(previousFocus: previousFocus)
+        updateSelection { selection in
+            selection.moveFocus(
+                by: delta,
+                visibleIDs: visibleRegisterSummaries.map(\.id)
+            )
+        }
     }
 
     func collapseSelectionToFocus() {
@@ -672,21 +673,23 @@ final class OverlayStore {
 
     func extendSelection(by delta: Int) {
         dismissPreview()
-        let previousFocus = selection.focusedID
-        selection.extendRange(
-            by: delta,
-            visibleIDs: visibleRegisterSummaries.map(\.id)
-        )
-        bumpSelectionFocusScroll(previousFocus: previousFocus)
+        updateSelection { selection in
+            selection.extendRange(
+                by: delta,
+                visibleIDs: visibleRegisterSummaries.map(\.id)
+            )
+        }
     }
 
     func extendSelection(to registerID: UUID) {
         guard visibleRegisterSummaries.contains(where: { $0.id == registerID }) else { return }
         dismissPreview()
-        selection.extendRange(
-            to: registerID,
-            visibleIDs: visibleRegisterSummaries.map(\.id)
-        )
+        updateSelection(scrollOnFocusChange: false) { selection in
+            selection.extendRange(
+                to: registerID,
+                visibleIDs: visibleRegisterSummaries.map(\.id)
+            )
+        }
     }
 
     /// Plain click selects and focuses only the clicked card without scrolling
@@ -694,22 +697,32 @@ final class OverlayStore {
     func selectByClick(registerID: UUID) {
         guard visibleRegisterSummaries.contains(where: { $0.id == registerID }) else { return }
         dismissPreview()
-        selection.selectOnly(registerID)
+        updateSelection(scrollOnFocusChange: false) { selection in
+            selection.selectOnly(registerID)
+        }
     }
 
     func toggleSelection(registerID: UUID) {
         guard visibleRegisterSummaries.contains(where: { $0.id == registerID }) else { return }
         dismissPreview()
-        selection.toggle(
-            registerID,
-            visibleIDs: visibleRegisterSummaries.map(\.id)
-        )
+        updateSelection(scrollOnFocusChange: false) { selection in
+            selection.toggle(
+                registerID,
+                visibleIDs: visibleRegisterSummaries.map(\.id)
+            )
+        }
     }
 
-    private func bumpSelectionFocusScroll(previousFocus: UUID?) {
-        if previousFocus != selection.focusedID {
-            selectionFocusScrollToken += 1
-        }
+    /// Mutates selection and scrolls when focus changes unless the caller is a
+    /// pointer gesture that should leave the strip in place.
+    private func updateSelection(
+        scrollOnFocusChange: Bool = true,
+        _ mutate: (inout RegisterSelection) -> Void
+    ) {
+        let previousFocus = selection.focusedID
+        mutate(&selection)
+        guard scrollOnFocusChange, previousFocus != selection.focusedID else { return }
+        selectionFocusScrollToken += 1
     }
 
     /// Applies context-menu targeting rules for the right-clicked card.
@@ -1057,9 +1070,9 @@ final class OverlayStore {
         if previewRegisterID != id {
             dismissPreview()
         }
-        let previousFocus = selection.focusedID
-        selection.selectOnly(id)
-        bumpSelectionFocusScroll(previousFocus: previousFocus)
+        updateSelection { selection in
+            selection.selectOnly(id)
+        }
     }
 
     func resetBoardPresentationAndLoadRegisters() {
@@ -1247,12 +1260,13 @@ final class OverlayStore {
         activeIDs: [UUID]
     ) {
         let previousFocus = selectedRegisterID
-        selection.reconcile(
-            selectedIDs: selectedIDs,
-            focusedID: focusedID,
-            orderedIDs: activeIDs
-        )
-        bumpSelectionFocusScroll(previousFocus: previousFocus)
+        updateSelection { selection in
+            selection.reconcile(
+                selectedIDs: selectedIDs,
+                focusedID: focusedID,
+                orderedIDs: activeIDs
+            )
+        }
         if previousFocus != selection.focusedID,
             previewRegisterID != selection.focusedID
         {

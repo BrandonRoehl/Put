@@ -53,30 +53,25 @@ nonisolated struct RegisterCardMetadata: Equatable, Sendable {
             ?? snapshotItems.first?.firstFileURL?.lastPathComponent
         let isZip = firstFileName?.lowercased().hasSuffix(".zip") == true
 
-        let baseLabel: String
         let baseSymbol: String
         switch kind {
         case .text:
-            baseLabel = "Text"
             baseSymbol = "text.page"
         case .richText:
-            baseLabel = "Rich Text"
             baseSymbol = "richtext.page"
         case .link:
-            baseLabel = "Link"
             baseSymbol = "link"
         case .image:
-            baseLabel = "Image"
             baseSymbol = "photo"
         case .files:
             let multipleFiles = fileCount > 1
-            baseLabel = multipleFiles ? "Files" : "File"
             if multipleFiles {
                 baseSymbol = "book.pages"
             } else {
                 baseSymbol = isZip ? "zipper.page" : "text.rectangle.page"
             }
         }
+        let baseLabel = RegisterContentNaming.kindLabel(kind: kind, fileCount: fileCount)
 
         let hasMissing = !missingFileNames.isEmpty || !missingReferences.isEmpty
         let kindLabel = hasMissing ? "Missing File" : baseLabel
@@ -116,9 +111,10 @@ nonisolated struct RegisterCardMetadata: Equatable, Sendable {
         )
         let appName = register.sourceAppName ?? "Unknown app"
         let baseAccessibilityLabel = "\(kindLabel), \(footerText), \(appName)"
-        let accessibilityLabel = registerBinContext.map {
-            "\(baseAccessibilityLabel), \($0.name)"
-        } ?? baseAccessibilityLabel
+        let accessibilityLabel =
+            registerBinContext.map {
+                "\(baseAccessibilityLabel), \($0.name)"
+            } ?? baseAccessibilityLabel
         return RegisterCardMetadata(
             kind: kind,
             template: template,
@@ -151,24 +147,21 @@ nonisolated struct RegisterCardMetadata: Equatable, Sendable {
         let allFiles = snapshot?.allItemsAreFiles == true
         let allImages = snapshot?.allItemsAreImages == true
         if allFiles {
-            let count = max(fileCount, 1)
-            return count == 1 ? "1 file" : "\(count) files"
+            return RegisterContentNaming.fileCountText(fileCount)
         }
         if allImages {
-            let count = max(imageCount, 1)
-            return count == 1 ? "1 image" : "\(count) images"
+            return RegisterContentNaming.imageCountText(imageCount)
         }
         if itemCount == 1 {
             switch kind {
             case .files:
-                let count = max(fileCount, 1)
-                return count == 1 ? "1 file" : "\(count) files"
+                return RegisterContentNaming.fileCountText(fileCount)
             case .image:
-                return "1 image"
+                return RegisterContentNaming.imageCountText(imageCount)
             case .text, .richText, .link:
                 return "\(characterCount) characters"
             }
         }
-        return "\(itemCount) items"
+        return RegisterContentNaming.itemCountText(itemCount)
     }
 }

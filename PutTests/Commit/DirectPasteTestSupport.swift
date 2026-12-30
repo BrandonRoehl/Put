@@ -201,3 +201,23 @@ final class DirectPasteHarness {
         )
     }
 }
+
+extension ToastSpec {
+    /// Test fixture for a plain Text Register copy-only toast.
+    static let copyOnly = ToastSpec(
+        message: "Text put on system clipboard",
+        keycap: "⌘V",
+        fadeIn: defaultFadeIn,
+        hold: defaultHold,
+        fadeOut: defaultFadeOut
+    )
+
+    /// Test fixture for a plain Text Register Direct Paste toast.
+    static let directPaste = ToastSpec(
+        message: "Text put directly",
+        keycap: nil,
+        fadeIn: defaultFadeIn,
+        hold: defaultHold,
+        fadeOut: defaultFadeOut
+    )
+}

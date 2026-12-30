@@ -195,15 +195,14 @@ struct ClipboardHistoryStrip: View {
         for registerID: UUID,
         source: RegisterSnapshot
     ) -> some View {
-        let hasMissingReference = !store.missingReferences(for: registerID).isEmpty
+        let canCopy = store.canCommit(source)
         Button("Copy") {
             _ = store.prepareContextMenu(for: registerID)
             store.commit(registerID: registerID)
         }
         .keyboardShortcut("c", modifiers: .command)
-        .disabled(hasMissingReference)
+        .disabled(!canCopy)
         Button("Open Preview") {
-            _ = store.prepareContextMenu(for: registerID)
             store.openPreview(for: registerID)
         }
         Divider()

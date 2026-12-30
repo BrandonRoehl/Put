@@ -10,9 +10,8 @@ struct ToastView: View {
 
     var body: some View {
         content
-            .padding(.horizontal, 20)
-            .padding(.vertical, 14)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.horizontal, ToastLayout.horizontalPadding)
+            .padding(.vertical, ToastLayout.verticalPadding)
             .clipShape(shape)
             .background {
                 shape
@@ -24,7 +23,7 @@ struct ToastView: View {
     }
 
     private var content: some View {
-        VStack(spacing: 7) {
+        VStack(spacing: ToastLayout.contentSpacing) {
             Text(spec.message)
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(.primary)
@@ -33,8 +32,8 @@ struct ToastView: View {
                 Text(keycap)
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .foregroundStyle(.primary)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 3)
+                    .padding(.horizontal, ToastLayout.keycapHorizontalPadding)
+                    .padding(.vertical, ToastLayout.keycapVerticalPadding)
                     .background(
                         Color.primary.opacity(0.15),
                         in: RoundedRectangle(cornerRadius: 6, style: .continuous)

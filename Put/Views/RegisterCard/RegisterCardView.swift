@@ -57,15 +57,10 @@ struct RegisterCardView: View {
         .scaleEffect((previewHovered ?? isHovered) && !reduceMotion ? 1.025 : 1)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovered)
         .onHover { isHovered = $0 }
-        .onTapGesture(count: 2) {
-            let flags = NSApp.currentEvent?.modifierFlags ?? NSEvent.modifierFlags
-            guard RegisterCardTapAction.doubleClickCommits(for: flags) else { return }
-            onTap(.commit)
-        }
-        .onTapGesture {
-            let flags = NSApp.currentEvent?.modifierFlags ?? NSEvent.modifierFlags
-            onTap(RegisterCardTapAction.action(for: flags))
-        }
+        .gesture(
+            TapGesture(count: 2).onEnded { handleDoubleTap() }
+                .exclusively(before: TapGesture(count: 1).onEnded { handleSingleTap() })
+        )
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityLabel(Text(accessibilityLabel))
@@ -73,7 +68,7 @@ struct RegisterCardView: View {
         .accessibilityHint(
             Text(
                 metadata.hasMissingReference
-                    ? "Locate missing files before putting on the clipboard"
+                    ? "Locate missing files before pasting"
                     : "Click to select. Double-click or press Return to put on the system clipboard"
             )
         )
@@ -83,6 +78,23 @@ struct RegisterCardView: View {
         .accessibilityAction(named: Text("Copy")) {
             onTap(.commit)
         }
+    }
+
+    private func handleSingleTap() {
+        let flags = NSApp.currentEvent?.modifierFlags ?? NSEvent.modifierFlags
+        guard let action = RegisterCardTapAction.action(for: flags) else { return }
+        onTap(action)
+    }
+
+    private func handleDoubleTap() {
+        let flags = NSApp.currentEvent?.modifierFlags ?? NSEvent.modifierFlags
+        if RegisterCardTapAction.doubleClickCommits(for: flags) {
+            onTap(.select)
+            onTap(.commit)
+            return
+        }
+        guard let action = RegisterCardTapAction.action(for: flags) else { return }
+        onTap(action)
     }
 
     private var accessibilityStateText: String {
@@ -199,24 +211,24 @@ struct RegisterCardView: View {
         missingReferences: []
     ).presentation
     return HStack(spacing: 32) {
-        RegisterCardView(
-            presentation: presentation,
-            isSelected: true,
-            isFocused: true,
-            onTap: { _ in },
-            previewHovered: false
-        )
-        .frame(width: OverlayLayout.registerCardWidth, height: 340)
-        RegisterCardView(
-            presentation: presentation,
-            isSelected: true,
-            isFocused: true,
-            onTap: { _ in },
-            previewHovered: true
-        )
-        .frame(width: OverlayLayout.registerCardWidth, height: 340)
-    }
-    .padding(60)
+            RegisterCardView(
+                presentation: presentation,
+                isSelected: true,
+                isFocused: true,
+                onTap: { _ in },
+                previewHovered: false
+            )
+            .frame(width: OverlayLayout.registerCardWidth, height: 340)
+            RegisterCardView(
+                presentation: presentation,
+                isSelected: true,
+                isFocused: true,
+                onTap: { _ in },
+                previewHovered: true
+            )
+            .frame(width: OverlayLayout.registerCardWidth, height: 340)
+        }
+        .padding(60)
     .background(Color.black.opacity(0.8))
     .preferredColorScheme(.dark)
 }

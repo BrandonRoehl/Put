@@ -157,12 +157,12 @@ final class DirectPasteCoordinator {
         beforeCompletion: @escaping () -> Void,
         generation: Int
     ) async {
-        guard !Task.isCancelled, isCurrent(generation) else { return }
+        guard isActive(generation) else { return }
         guard let preparedPlan = await commitPlanner.prepare(request) else { return }
-        guard !Task.isCancelled, isCurrent(generation) else { return }
+        guard isActive(generation) else { return }
 
         let availability = currentAvailability(allowingPrompt: true)
-        guard !Task.isCancelled, isCurrent(generation) else { return }
+        guard isActive(generation) else { return }
         var plan = preparedPlan
         plan.action = CommitPlanner.action(for: availability, register: request.register)
 
@@ -191,7 +191,7 @@ final class DirectPasteCoordinator {
         beforeCompletion: @escaping () -> Void,
         generation: Int
     ) {
-        guard !Task.isCancelled, isCurrent(generation) else { return }
+        guard isActive(generation) else { return }
         do {
             try commitExecutor.execute(plan) {
                 beforeCompletion()
@@ -209,7 +209,9 @@ final class DirectPasteCoordinator {
         beforeCompletion: @escaping () -> Void,
         generation: Int
     ) async {
-        guard !Task.isCancelled, isCurrent(generation) else { return }
+        guard isActive(generation) else { return }
+        let copyOnlyToast = ToastSpec.copyOnly(for: register)
+        let directPasteToast = ToastSpec.directPaste(for: register)
         var activationSucceeded = false
         do {
             try commitExecutor.write(plan) {
@@ -219,26 +221,30 @@ final class DirectPasteCoordinator {
         } catch {
             return
         }
-        guard !Task.isCancelled, isCurrent(generation) else { return }
+        guard isActive(generation) else { return }
         guard activationSucceeded, let previousApp else {
-            guard !Task.isCancelled, isCurrent(generation) else { return }
-            commitExecutor.show(.copyOnly(for: register))
+            guard isActive(generation) else { return }
+            commitExecutor.show(copyOnlyToast)
             return
         }
         let becameFrontmost = await activationWaiter.wait(for: previousApp.frontmost)
-        guard !Task.isCancelled, isCurrent(generation) else { return }
+        guard isActive(generation) else { return }
         guard becameFrontmost else {
-            commitExecutor.show(.copyOnly(for: register))
+            commitExecutor.show(copyOnlyToast)
             return
         }
-        guard !Task.isCancelled, isCurrent(generation) else { return }
+        guard isActive(generation) else { return }
         if !pasteKeystroke.postCommandV() {
-            guard !Task.isCancelled, isCurrent(generation) else { return }
-            commitExecutor.show(.copyOnly(for: register))
+            guard isActive(generation) else { return }
+            commitExecutor.show(copyOnlyToast)
             return
         }
-        guard !Task.isCancelled, isCurrent(generation) else { return }
-        commitExecutor.show(.directPaste(for: register))
+        guard isActive(generation) else { return }
+        commitExecutor.show(directPasteToast)
+    }
+
+    private func isActive(_ generation: Int) -> Bool {
+        !Task.isCancelled && isCurrent(generation)
     }
 
     private func isCurrent(_ generation: Int) -> Bool {

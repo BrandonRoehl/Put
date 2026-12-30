@@ -12,24 +12,6 @@ nonisolated struct ToastSpec: Equatable, Sendable {
     static let defaultHold = 2.0
     static let defaultFadeOut = 0.3
 
-    /// Text Register copy-only toast; use `copyOnly(for:)` for other kinds.
-    static let copyOnly = ToastSpec(
-        message: "Text put on system clipboard",
-        keycap: "⌘V",
-        fadeIn: defaultFadeIn,
-        hold: defaultHold,
-        fadeOut: defaultFadeOut
-    )
-
-    /// Text Register Direct Paste success toast; use `directPaste(for:)` for other kinds.
-    static let directPaste = ToastSpec(
-        message: "Text put directly",
-        keycap: nil,
-        fadeIn: defaultFadeIn,
-        hold: defaultHold,
-        fadeOut: defaultFadeOut
-    )
-
     static func copyOnly(for register: RegisterSnapshot) -> ToastSpec {
         ToastSpec(
             message: "\(copyNoun(for: register)) put on system clipboard",
@@ -61,29 +43,16 @@ nonisolated struct ToastSpec: Equatable, Sendable {
         let allImages =
             snapshot?.allItemsAreImages == true
             || (snapshot == nil && kind == .image)
-        if allFiles {
-            let count = max(snapshot?.fileCount ?? register.localMetadata?.files.count ?? 0, 1)
-            return count > 1 ? "\(count) files" : "File"
-        }
-        if allImages {
-            let count = max(snapshot?.imageCount ?? 0, 1)
-            return count > 1 ? "\(count) images" : "Image"
-        }
-        if itemCount > 1 {
-            return "\(itemCount) items"
-        }
-        switch kind {
-        case .text:
-            return "Text"
-        case .richText:
-            return "Rich text"
-        case .link:
-            return "Link"
-        case .image:
-            return "Image"
-        case .files:
-            return "File"
-        }
+        let fileCount = snapshot?.fileCount ?? register.localMetadata?.files.count ?? 0
+        let imageCount = snapshot?.imageCount ?? 0
+        return RegisterContentNaming.toastNoun(
+            kind: kind,
+            itemCount: itemCount,
+            allFiles: allFiles,
+            allImages: allImages,
+            fileCount: fileCount,
+            imageCount: imageCount
+        )
     }
 
     static func notice(message: String) -> ToastSpec {

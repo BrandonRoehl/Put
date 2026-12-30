@@ -7,19 +7,22 @@ enum RegisterCardTapAction: Equatable {
     case toggleSelection
     case extendSelection
 
-    static func action(for modifierFlags: NSEvent.ModifierFlags) -> RegisterCardTapAction {
+    static func action(for modifierFlags: NSEvent.ModifierFlags) -> RegisterCardTapAction? {
         if modifierFlags.contains(.command) {
             return .toggleSelection
         }
         if modifierFlags.contains(.shift) {
             return .extendSelection
         }
-        return .select
+        if modifierFlags.intersection([.option, .control]).isEmpty {
+            return .select
+        }
+        return nil
     }
 
     /// Only a plain, unmodified double click commits the clicked Register.
     static func doubleClickCommits(for modifierFlags: NSEvent.ModifierFlags) -> Bool {
-        !modifierFlags.contains(.command) && !modifierFlags.contains(.shift)
+        modifierFlags.intersection([.command, .shift, .option, .control]).isEmpty
     }
 }
 

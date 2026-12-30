@@ -270,8 +270,7 @@ struct CommitFileResolutionTests {
         let latestRegister = try trackedRegister(
             originalURL: URL(fileURLWithPath: "/tmp/latest.txt")
         )
-        let firstResolved = mixedResolvedSnapshot(
-            url: URL(fileURLWithPath: "/tmp/first-resolved.txt"))
+        let firstResolved = mixedResolvedSnapshot(url: URL(fileURLWithPath: "/tmp/first-resolved.txt"))
         let latestResolved = mixedResolvedSnapshot(
             url: URL(fileURLWithPath: "/tmp/latest-resolved.txt")
         )
@@ -331,8 +330,7 @@ struct CommitFileResolutionTests {
         #expect(!harness.dismissed)
     }
 
-    @Test func referenceResolutionPreservesMixedSnapshotAndBalancesAccessOffMainActor() async throws
-    {
+    @Test func referenceResolutionPreservesMixedSnapshotAndBalancesAccessOffMainActor() async throws {
         let root = try FileTestFixtures.makeTempDirectory()
         let fileA = try FileTestFixtures.writeFile("a.txt", in: root, bytes: Data("A".utf8))
         let fileB = try FileTestFixtures.writeFile("legacy-one.txt", in: root)
@@ -394,9 +392,7 @@ struct CommitFileResolutionTests {
         #expect(harness.bookmarks.accessStopOnMainThreads == [false, false, false])
     }
 
-    @Test func deletedAndStaleReferenceBookmarksBlockOrResolveWithBalancedOffMainAccess()
-        async throws
-    {
+    @Test func deletedAndStaleReferenceBookmarksBlockOrResolveWithBalancedOffMainAccess() async throws {
         let root = try FileTestFixtures.makeTempDirectory()
         let file = try FileTestFixtures.writeFile("doc.txt", in: root)
         let snapshot = FileTestFixtures.snapshot(files: [file])
@@ -499,10 +495,9 @@ struct CommitFileResolutionTests {
         )
         #expect(legacyPaths.count == 2)
         #expect(legacyPaths.allSatisfy { $0.hasPrefix(harness.managedStore.rootURL.path) })
-        #expect(
-            legacyPaths.map { URL(fileURLWithPath: $0).lastPathComponent } == [
-                "legacy-one.txt", "legacy-two.txt",
-            ])
+        #expect(legacyPaths.map { URL(fileURLWithPath: $0).lastPathComponent } == [
+            "legacy-one.txt", "legacy-two.txt",
+        ])
         #expect(FileManager.default.fileExists(atPath: resolvedA.path))
     }
 

@@ -304,6 +304,8 @@ struct OverlayControllerKeyRoutingTests {
             modifiers: [.command, .shift]
         )
         #expect(controller.handleLocalKeyDown(shiftedCopy) === shiftedCopy)
+        overlay.setSelectedRegisterID(nil)
+        #expect(controller.handleLocalKeyDown(copy) === copy)
         #expect(committedIDs.isEmpty)
     }
 }

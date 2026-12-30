@@ -12,17 +12,6 @@ enum ToastLayout {
     static let keycapHorizontalPadding: CGFloat = 9
     static let keycapVerticalPadding: CGFloat = 3
 
-    private static let messageFont = NSFont.systemFont(ofSize: 14, weight: .semibold)
-    private static let keycapFont: NSFont = {
-        let base = NSFont.systemFont(ofSize: 12, weight: .semibold)
-        guard let descriptor = base.fontDescriptor.withDesign(.rounded),
-            let rounded = NSFont(descriptor: descriptor, size: 12)
-        else {
-            return base
-        }
-        return rounded
-    }()
-
     static func frame(
         forScreenFrame screenFrame: CGRect,
         visibleFrame: CGRect,
@@ -34,44 +23,13 @@ enum ToastLayout {
         return CGRect(x: x, y: clampedY, width: size.width, height: size.height)
     }
 
-    /// Hugs the message and optional keycap, wrapping long messages at `maxWidth`.
+    /// Measures the actual SwiftUI toast view so the panel hugs content and wraps at `maxWidth`.
     static func size(for spec: ToastSpec) -> CGSize {
-        let maxTextWidth = maxWidth - 2 * horizontalPadding
-        let messageSize = measuredTextSize(
-            spec.message,
-            font: messageFont,
-            constrainedToWidth: maxTextWidth
+        let hostingController = NSHostingController(rootView: ToastView(spec: spec))
+        let size = hostingController.sizeThatFits(
+            in: CGSize(width: maxWidth, height: .greatestFiniteMagnitude)
         )
-        var contentWidth = min(messageSize.width, maxTextWidth)
-        var contentHeight = messageSize.height
-        if let keycap = spec.keycap {
-            let keycapText = measuredTextSize(
-                keycap,
-                font: keycapFont,
-                constrainedToWidth: maxTextWidth
-            )
-            let boxWidth = keycapText.width + 2 * keycapHorizontalPadding
-            let boxHeight = keycapText.height + 2 * keycapVerticalPadding
-            contentWidth = max(contentWidth, boxWidth)
-            contentHeight += contentSpacing + boxHeight
-        }
-        return CGSize(
-            width: ceil(min(maxWidth, contentWidth + 2 * horizontalPadding)),
-            height: ceil(contentHeight + 2 * verticalPadding)
-        )
-    }
-
-    private static func measuredTextSize(
-        _ text: String,
-        font: NSFont,
-        constrainedToWidth width: CGFloat
-    ) -> CGSize {
-        let rect = (text as NSString).boundingRect(
-            with: CGSize(width: width, height: .greatestFiniteMagnitude),
-            options: [.usesLineFragmentOrigin, .usesFontLeading],
-            attributes: [.font: font]
-        )
-        return CGSize(width: ceil(rect.width), height: ceil(rect.height))
+        return CGSize(width: max(1, ceil(size.width)), height: max(1, ceil(size.height)))
     }
 }
 

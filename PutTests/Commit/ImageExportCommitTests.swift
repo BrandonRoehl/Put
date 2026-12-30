@@ -257,10 +257,9 @@ struct ImageExportCommitTests {
         await harness.commit(register).value
         let exportedSnapshot = try #require(harness.pasteboard.writtenSnapshots.last)
         let exportedURL = try #require(exportedSnapshot.items.first?.firstFileURL)
-        #expect(
-            exportedSnapshot.items.first?.representations.map(\.type) == [
-                PasteboardTypeName.png, PasteboardTypeName.fileURL,
-            ])
+        #expect(exportedSnapshot.items.first?.representations.map(\.type) == [
+            PasteboardTypeName.png, PasteboardTypeName.fileURL,
+        ])
         #expect(try Data(contentsOf: exportedURL) == ImageExportFixtures.pngBytes)
 
         model.setPasteImagesAsFiles(false)
@@ -334,8 +333,7 @@ struct ImageExportCleanupTests {
         let store = try StorageFixtures.makeStore(imageExportMaintenance: exporter)
         try store.saveRegisterBin(.clipboardHistory(updatedAt: ImageExportFixtures.base))
 
-        let first = try ImageExportFixtures.register(
-            snapshot: .init(items: [ImageExportFixtures.pngItem()]))
+        let first = try ImageExportFixtures.register(snapshot: .init(items: [ImageExportFixtures.pngItem()]))
         let second = try ImageExportFixtures.register(
             snapshot: .init(items: [ImageExportFixtures.pngItem(ImageExportFixtures.tiffBytes)])
         )
@@ -385,8 +383,7 @@ struct ImageExportCleanupTests {
         try store.saveRegisterBin(.clipboardHistory(updatedAt: ImageExportFixtures.base))
         try store.setSetting("1", forKey: HistoryCapacity.settingKey)
 
-        let first = try ImageExportFixtures.register(
-            snapshot: .init(items: [ImageExportFixtures.pngItem()]))
+        let first = try ImageExportFixtures.register(snapshot: .init(items: [ImageExportFixtures.pngItem()]))
         try store.saveRegister(first)
         let firstPlan = try #require(
             await CommitPlanner.plan(
@@ -467,10 +464,8 @@ struct ImageExportCleanupTests {
     @Test func launchSweepRemovesOrphanExportsAndKeepsExistingRegisters() async throws {
         let (root, exporter) = try ImageExportFixtures.makeExporter()
         defer { try? FileManager.default.removeItem(at: root) }
-        let kept = try ImageExportFixtures.register(
-            snapshot: .init(items: [ImageExportFixtures.pngItem()]))
-        let orphan = try ImageExportFixtures.register(
-            snapshot: .init(items: [ImageExportFixtures.pngItem()]))
+        let kept = try ImageExportFixtures.register(snapshot: .init(items: [ImageExportFixtures.pngItem()]))
+        let orphan = try ImageExportFixtures.register(snapshot: .init(items: [ImageExportFixtures.pngItem()]))
 
         let keptFiles = try await exporter.exportImageFiles(for: kept)
         let orphanFiles = try await exporter.exportImageFiles(for: orphan)

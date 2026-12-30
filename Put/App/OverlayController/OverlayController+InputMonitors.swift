@@ -79,7 +79,9 @@ extension OverlayController {
             return event
         }
         if isCopyShortcut(event) {
-            guard !store.isPreviewPresented else { return event }
+            guard !store.isPreviewPresented, store.selectedRegisterID != nil else {
+                return event
+            }
             store.commitSelected()
             return nil
         }
@@ -167,13 +169,15 @@ extension OverlayController {
     }
 
     private func isSearchShortcut(_ event: NSEvent) -> Bool {
-        guard event.keyCode == UInt16(kVK_ANSI_F) else { return false }
-        let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
-        return flags == .command
+        isCommandShortcut(event, keyCode: kVK_ANSI_F)
     }
 
     private func isCopyShortcut(_ event: NSEvent) -> Bool {
-        guard event.keyCode == UInt16(kVK_ANSI_C) else { return false }
+        isCommandShortcut(event, keyCode: kVK_ANSI_C)
+    }
+
+    private func isCommandShortcut(_ event: NSEvent, keyCode: Int) -> Bool {
+        guard event.keyCode == UInt16(keyCode) else { return false }
         let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
         return flags == .command
     }
