@@ -39,6 +39,23 @@ final class OverlayStore {
     var selectedRegisterIDsInVisibleOrder: [UUID] {
         selection.orderedSelectedIDs(in: visibleRegisterSummaries.map(\.id))
     }
+    /// Every selected ID in deterministic order: visible order first, then any
+    /// selected Registers hidden by Search or no longer in the visible summary.
+    var orderedSelectedRegisterIDs: [UUID] {
+        let visibleIDs = visibleRegisterSummaries.map(\.id)
+        var ordered = selection.orderedSelectedIDs(in: visibleIDs)
+        var seen = Set(ordered)
+        for summary in activeRegisterSummaries
+        where selectedRegisterIDs.contains(summary.id) && !seen.contains(summary.id) {
+            ordered.append(summary.id)
+            seen.insert(summary.id)
+        }
+        let remaining = selectedRegisterIDs
+            .subtracting(seen)
+            .sorted { $0.uuidString < $1.uuidString }
+        ordered.append(contentsOf: remaining)
+        return ordered
+    }
     private(set) var previewRegisterID: UUID?
     var plainTextModifier: PlainTextModifier = .shift
     var quickPasteModifier: PlainTextModifier = .command
@@ -95,6 +112,9 @@ final class OverlayStore {
 
     @ObservationIgnored
     private let searchCalendar: Calendar
+
+    @ObservationIgnored
+    let dragProvider: RegisterDragProvider
 
     @ObservationIgnored
     private var searchSelectionBeforeSearch: UUID?
@@ -175,6 +195,7 @@ final class OverlayStore {
         loader: any RegisterLoading,
         unlockProvider: (any PutboardUnlockProviding)? = nil,
         putboardAccess: (any PutboardAccessProviding)? = nil,
+        imageExporter: (any ImageFileExporting)? = nil,
         onCommit: ((RegisterSnapshot) -> Void)? = nil,
         now: @escaping @Sendable () -> Date = Date.init,
         calendar: Calendar = .current
@@ -184,6 +205,7 @@ final class OverlayStore {
         self.loader = loader
         self.unlockProvider = unlockProvider ?? SystemPutboardUnlockProvider()
         self.putboardAccess = putboardAccess ?? UnrestrictedPutboardAccess()
+        self.dragProvider = RegisterDragProvider(imageExporter: imageExporter)
         self.onCommit = onCommit
         self.searchNowProvider = now
         self.searchCalendar = calendar
@@ -269,7 +291,7 @@ final class OverlayStore {
         guard
             let putboardID = summary.putboardID
                 ?? loadedRegisters[summary.id]?.snapshot.putboardID,
-            let board = putboards.first(where: { $0.id == putboardID })
+            let board = accessiblePutboards.first(where: { $0.id == putboardID })
         else {
             return nil
         }
@@ -316,6 +338,19 @@ final class OverlayStore {
 
     func isPreviewPresented(for registerID: UUID) -> Bool {
         previewRegisterID == registerID && selectedRegisterID == registerID
+    }
+
+    /// Card drag payload carrying the internal Put payload and lazy image-file export.
+    /// Selected cards drag the whole visible selection; unselected cards drag only themselves.
+    func dragPayload(for register: RegisterSnapshot) -> RegisterDragPayload {
+        RegisterDragPayload(
+            register: register,
+            internalPayload: PutDragPayload.registerDrag(
+                registerID: register.id,
+                selectedRegisterIDs: selectedRegisterIDsInVisibleOrder
+            ),
+            provider: dragProvider
+        )
     }
 
     func isRegisterSelected(_ registerID: UUID) -> Bool {
@@ -522,17 +557,19 @@ final class OverlayStore {
     }
 
     func setSearchPutboardSelected(_ id: UUID, _ selected: Bool) {
-        guard accessiblePutboards.contains(where: { $0.id == id }) else { return }
+        let accessible = accessiblePutboards
+        guard accessible.contains(where: { $0.id == id }) else { return }
         var updated = searchFilters
-        updated.putboardIDs.formIntersection(Set(accessiblePutboards.map(\.id)))
+        updated.putboardIDs.formIntersection(Set(accessible.map(\.id)))
         updated.setPutboard(id, selected: selected)
         updateSearchFilters(updated)
     }
 
     func toggleSearchPutboard(id: UUID) {
-        guard accessiblePutboards.contains(where: { $0.id == id }) else { return }
+        let accessible = accessiblePutboards
+        guard accessible.contains(where: { $0.id == id }) else { return }
         var updated = searchFilters
-        updated.putboardIDs.formIntersection(Set(accessiblePutboards.map(\.id)))
+        updated.putboardIDs.formIntersection(Set(accessible.map(\.id)))
         updated.togglePutboard(id)
         updateSearchFilters(updated)
     }
@@ -672,6 +709,29 @@ final class OverlayStore {
         dismissPreview()
         selection.toggle(
             registerID,
+            visibleIDs: visibleRegisterSummaries.map(\.id)
+        )
+    }
+
+    /// Applies context-menu targeting rules for the right-clicked card.
+    @discardableResult
+    func prepareContextMenu(for registerID: UUID) -> RegisterCardContextMenuTarget {
+        let target = RegisterCardContextMenuTarget.resolve(
+            registerID: registerID,
+            selection: selection,
+            visibleIDs: visibleRegisterSummaries.map(\.id)
+        )
+        if target.selection != selection {
+            dismissPreview()
+            selection = target.selection
+        }
+        return target
+    }
+
+    func contextMenuTarget(for registerID: UUID) -> RegisterCardContextMenuTarget {
+        RegisterCardContextMenuTarget.resolve(
+            registerID: registerID,
+            selection: selection,
             visibleIDs: visibleRegisterSummaries.map(\.id)
         )
     }
@@ -1151,7 +1211,7 @@ final class OverlayStore {
         normalizeSearchFiltersAfterPutboardChange(reloadWhenScopeUnchanged: true)
     }
 
-    private func normalizeSearchFiltersAfterPutboardChange(
+    func normalizeSearchFiltersAfterPutboardChange(
         reloadWhenScopeUnchanged: Bool = false
     ) {
         let accessible = accessiblePutboards

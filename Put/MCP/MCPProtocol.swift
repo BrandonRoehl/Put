@@ -1,0 +1,63 @@
+import Foundation
+
+nonisolated enum MCPProtocolVersion {
+    static let supported = [
+        "2025-11-25",
+        "2025-06-18",
+        "2025-03-26",
+        "2024-11-05",
+    ]
+    static let latest = supported[0]
+
+    static func negotiated(requested: String?) -> String {
+        guard let requested, supported.contains(requested) else { return latest }
+        return requested
+    }
+}
+
+nonisolated enum MCPJSONRPCErrorCode: Int, Sendable {
+    case parseError = -32700
+    case invalidRequest = -32600
+    case methodNotFound = -32601
+    case invalidParams = -32602
+    case internalError = -32603
+}
+
+nonisolated enum MCPAppInfo {
+    static var version: String {
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
+            ?? "1.0"
+    }
+}
+
+nonisolated enum MCPToolNames {
+    static let listPutboards = "list_putboards"
+    static let searchRegisters = "search_registers"
+    static let getRegister = "get_register"
+    static let listRecentRegisters = "list_recent_registers"
+}
+
+nonisolated enum MCPPreviewRules {
+    static let maxCharacters = 500
+}
+
+nonisolated enum MCPPresentation {
+    static let sectionTitle = "MCP Server"
+    static let enableTitle = "Enable MCP server"
+    static let statusTitle = "Status"
+    static let portTitle = "Port"
+    static let endpointTitle = "Endpoint"
+    static let tokenTitle = "Bearer token"
+    static let regenerateTokenTitle = "Regenerate Token"
+    static let sampleSectionTitle = "Sample client configuration"
+    static let copyTitle = "Copy"
+    static let copyConfigurationTitle = "Copy Configuration"
+    static let tokenPlaceholder = "Generated when enabled"
+    static let serverCaption =
+        "The MCP server listens only on 127.0.0.1 while Put is running. "
+        + "Clients must send the bearer token on every request. "
+        + "Locked Putboards are hidden, and image or file bytes are never returned."
+    static let toolsCaption =
+        "Tools: list_putboards, search_registers, get_register, and list_recent_registers. "
+        + "Reads return text and metadata only; image and file bytes are never returned."
+}

@@ -18,6 +18,12 @@ Put includes App Intents and App Shortcuts for Shortcuts.app and Siri:
 - **Get Latest Register** — returns the newest accessible Register, optionally
   filtered by kind (Any, Text, Rich Text, Link, Image, Files) or Putboard.
   Example phrase: “Get latest register from Put”.
+- **Search Registers** — searches accessible Registers by query, optionally
+  filtered by Putboard, kind, and a bounded limit.
+- **Create Text Register** — creates a plain-text Register in a chosen Putboard
+  or Clipboard History by default.
+- **Create Link Register** — creates a link Register from an absolute URL in a
+  chosen Putboard or Clipboard History by default.
 - **Move Register to Putboard** — moves an accessible Register to an accessible
   Putboard, refreshing its entry time while preserving its capture time.
   Example Shortcut step: chain **Get Latest Register** into **Move Register to

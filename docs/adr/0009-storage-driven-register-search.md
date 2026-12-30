@@ -8,6 +8,11 @@ query. Summary queries fetch only lightweight `id` and `entryTime` properties
 for the full ordered active identity list and for the matching visible
 identity list (plus `putboardID` for a multi-Putboard scope); they never
 materialize `searchableText`, snapshot payloads, or local payloads in Swift.
+When Register kind, Source app, or capture-date filters are active, the visible
+matching query also fetches only the lightweight filter fields
+(`kindRawValue`, `sourceAppBundleID`, `sourceAppName`, `captureTime`) and
+applies the pure filter rules in Swift; no additional per-Register or
+per-keystroke fetch is issued.
 
 ## Normalization and locale
 
@@ -32,13 +37,15 @@ unsearched summaries: newest `entryTime` first, then `id.uuidString` ascending
 as the stable tie-breaker. Multi-Putboard results sort by `entryTime`
 descending, then the selected Putboards' order, then stable `id.uuidString`
 ascending. An empty query always shows the active Putboard's normal list and
-ignores Putboard filters.
+ignores every filter group. Filter groups do not alter ordering.
 
 Cancellation is checked before each storage fetch, after each fetch, and
-between lightweight row collection and sorting so an obsolete query or scope
-change stops before the next phase. A Putboard filter change runs one query
-over the selected Putboards rather than one fetch per Putboard or per
-keystroke of another query.
+between lightweight row collection and sorting so an obsolete query, filter,
+or scope change stops before the next phase. A Putboard filter change runs one
+query over the selected Putboards rather than one fetch per Putboard or per
+keystroke of another query. Distinct Source app filter choices are loaded from
+the selected accessible Putboard scope with lightweight Source app fields once
+per scope load; ordinary query keystrokes reuse those choices.
 
 ## Consequences
 
@@ -46,7 +53,14 @@ keystroke of another query.
   searchable text.
 - Putboard scope changes, including filter selections, are consumed from the
   shared accessible-Putboard seam so inaccessible/locked Putboards never enter
-  the predicate or filter choices.
+  the predicate, Source app choices, or other filter choices. Search never
+  reads lock storage directly; overlay session unlocking exposes a locked
+  Putboard to search until overlay dismissal re-locks it and refreshes the
+  scope and filter choices.
+- Kind, Source app, and capture-date filters combine with the query and
+  Putboard scope under one pure Sendable `SearchFilters` model; missing Source
+  app or capture time excludes a Register only while that filter group is
+  active, and date presets use local calendar day boundaries.
 - Query or filter replacement cancels obsolete loader work, and generation plus
   scope checks in the overlay reject late completions before they can replace
   results, selection, or scroll state.

@@ -32,6 +32,9 @@ protocol PutStore: AnyObject {
 
     func saveRegister(_ register: RegisterSnapshot) throws
     func deleteRegister(id: UUID) throws
+    /// Deletes every existing Register for the given IDs in one save-or-rollback.
+    @discardableResult
+    func deleteRegisters(ids: [UUID]) throws -> Int
     func register(id: UUID) throws -> RegisterSnapshot?
     func registers() throws -> [RegisterSnapshot]
     func moveRegister(
@@ -81,6 +84,19 @@ protocol PutStore: AnyObject {
     /// Registers on other devices stay untouched until sync merges remote state.
     @discardableResult
     func clearClipboardHistory() throws -> Int
+
+    /// Number of Registers owned by one Putboard.
+    func registerCount(onPutboard boardID: UUID) throws -> Int
+
+    /// Lightweight ordered Register rows across accessible Putboards using
+    /// Put's searchable-text rules. Newest-entered first with deterministic
+    /// UUID tie-break; `limit` is applied after ordering and filtering.
+    func registerSearchSnapshots(
+        inPutboardIDs boardIDs: Set<UUID>,
+        matching query: String,
+        kind: RegisterKind?,
+        limit: Int
+    ) throws -> [RegisterSnapshot]
 }
 
 extension PutStore {

@@ -104,7 +104,8 @@ extension AppDelegate {
         let overlayStore = OverlayStore(
             store: store,
             fileReferences: fileReferences,
-            loader: registerLoader
+            loader: registerLoader,
+            imageExporter: imageExporter
         )
         overlayStore.onNotice = { [weak toastController] spec in
             toastController?.show(spec)
@@ -213,11 +214,20 @@ extension AppDelegate {
                 overlayController?.present()
             }
         )
+        let mcpModel = MCPSettingsModel(
+            store: store,
+            access: services.access,
+            onStoreMutated: {
+                services.notifyStoreMutated()
+            }
+        )
+        self.mcpSettingsModel = mcpModel
         settingsSceneModel.content = SettingsSceneContent(
             generalModel: settingsModel,
             shortcutsModel: shortcutsModel,
             rulesModel: rulesModel,
-            syncModel: syncModel
+            syncModel: syncModel,
+            mcpModel: mcpModel
         )
 
         accessController.start()
@@ -228,6 +238,9 @@ extension AppDelegate {
         }
         Task { [weak syncModel] in
             await syncModel?.restoreIfNeeded()
+        }
+        Task { [weak mcpModel] in
+            await mcpModel?.restoreIfNeeded()
         }
     }
 }

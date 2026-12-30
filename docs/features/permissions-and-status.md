@@ -10,6 +10,7 @@
 | Password/auto-generated/secure-input rules | None |
 | Menu bar agent / launch at login | None (`LSUIElement`, `SMAppService.mainApp`) |
 | iCloud sync (later ticket) | CloudKit entitlements + container |
+| Local MCP server (opt-in, off by default) | Loopback listener; `com.apple.security.network.server` in the sandboxed build; no TCC prompt |
 | Input Monitoring, Screen Recording, Full Disk Access, Automation | Never requested/needed |
 
 ## Pasteboard access (privacy) flow

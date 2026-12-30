@@ -6,17 +6,23 @@ import Foundation
 /// or background contexts are introduced.
 @MainActor
 final class PutIntentService {
+    nonisolated static let defaultSearchLimit = 10
+    nonisolated static let maximumSearchLimit = 50
+
     let store: any PutStore
     let access: any PutboardAccessProviding
+    let now: () -> Date
     /// Called after a successful intent mutation so shared app refresh hooks run.
     var onStoreMutated: (() -> Void)?
 
     init(
         store: any PutStore,
-        access: any PutboardAccessProviding = UnrestrictedPutboardAccess()
+        access: any PutboardAccessProviding = UnrestrictedPutboardAccess(),
+        now: @escaping () -> Date = { Date() }
     ) {
         self.store = store
         self.access = access
+        self.now = now
     }
 
     /// Runs shared refresh hooks after a successful intent mutation.
@@ -147,6 +153,152 @@ final class PutIntentService {
             putboardID: nil,
             matching: query
         )
+    }
+
+    /// Searches accessible Registers with the existing searchable-text rules.
+    ///
+    /// Results keep the deterministic newest-entered order: entry time descending,
+    /// then Putboard order, then stable ID ascending. A requested Putboard is
+    /// validated first so missing or locked Putboards surface a clear error instead
+    /// of silently falling back. The limit defaults to 10 and is bounded to 0...50.
+    func searchRegisters(
+        query: String,
+        kind: RegisterKind? = nil,
+        putboardID: UUID? = nil,
+        limit: Int = PutIntentService.defaultSearchLimit
+    ) throws -> [RegisterSnapshot] {
+        let boards: [PutboardSnapshot]
+        if let putboardID {
+            boards = [try accessiblePutboard(id: putboardID)]
+        } else {
+            boards = try accessiblePutboards()
+        }
+        let boundedLimit = min(max(limit, 0), Self.maximumSearchLimit)
+        guard !boards.isEmpty, boundedLimit > 0 else { return [] }
+        let matches = try accessibleMatches(
+            boards: boards,
+            kind: kind,
+            putboardID: putboardID,
+            matching: query
+        )
+        return Array(matches.prefix(boundedLimit))
+    }
+
+    /// Creates a sync-eligible Text Register through canonical admission.
+    ///
+    /// Blank or whitespace-only text is rejected. The target Putboard defaults to
+    /// Clipboard History; Clipboard History capacity eviction applies on save.
+    func createTextRegister(
+        text: String,
+        putboardID: UUID? = nil
+    ) throws -> RegisterSnapshot {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw PutIntentError.blankText
+        }
+        let target = try createTargetPutboard(id: putboardID)
+        let snapshot = PasteboardSnapshot.plainText(text)
+        return try createRegister(
+            kind: .text,
+            text: text,
+            snapshot: snapshot,
+            putboard: target
+        )
+    }
+
+    /// Creates a sync-eligible Link Register from an absolute URL with a scheme.
+    func createLinkRegister(
+        url: URL,
+        putboardID: UUID? = nil
+    ) throws -> RegisterSnapshot {
+        try createLinkRegister(urlString: url.absoluteString, putboardID: putboardID)
+    }
+
+    /// Creates a sync-eligible Link Register from URL text after strict validation.
+    ///
+    /// Blank, relative, file, and malformed/unsupported URLs are rejected. The
+    /// target Putboard defaults to Clipboard History.
+    func createLinkRegister(
+        urlString: String,
+        putboardID: UUID? = nil
+    ) throws -> RegisterSnapshot {
+        let validatedURLString = try Self.validatedLinkURLString(urlString)
+        let target = try createTargetPutboard(id: putboardID)
+        let snapshot = PasteboardSnapshot(
+            items: [
+                PasteboardItemSnapshot(
+                    representations: [
+                        PasteboardRepresentationSnapshot(
+                            type: PasteboardTypeName.url,
+                            data: Data(validatedURLString.utf8)
+                        )
+                    ]
+                )
+            ]
+        )
+        return try createRegister(
+            kind: .link,
+            text: validatedURLString,
+            snapshot: snapshot,
+            putboard: target
+        )
+    }
+
+    private func createTargetPutboard(id: UUID?) throws -> PutboardSnapshot {
+        try accessiblePutboard(id: id ?? PutboardIdentifiers.clipboardHistory)
+    }
+
+    private func createRegister(
+        kind: RegisterKind,
+        text: String,
+        snapshot: PasteboardSnapshot,
+        putboard: PutboardSnapshot
+    ) throws -> RegisterSnapshot {
+        let snapshotPayload: Data
+        do {
+            snapshotPayload = try JSONEncoder().encode(snapshot)
+        } catch {
+            throw PutIntentError.storageFailure
+        }
+        let timestamp = now()
+        let register = RegisterSnapshot(
+            id: UUID(),
+            putboardID: putboard.id,
+            kind: kind,
+            text: text,
+            snapshotPayload: snapshotPayload,
+            isSyncEligible: kind.supportsSync,
+            captureTime: timestamp,
+            entryTime: timestamp,
+            updatedAt: timestamp
+        )
+        do {
+            try store.saveRegister(register)
+        } catch let error as PutIntentError {
+            throw error
+        } catch {
+            throw PutIntentError.storageFailure
+        }
+        notifyStoreMutated()
+        return register
+    }
+
+    private static func validatedLinkURLString(_ raw: String) throws -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw PutIntentError.blankURL }
+        guard let url = URL(string: trimmed), let scheme = url.scheme, !scheme.isEmpty else {
+            let decoded = trimmed.removingPercentEncoding ?? trimmed
+            if decoded.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                throw PutIntentError.blankURL
+            }
+            throw PutIntentError.relativeURL
+        }
+        guard !url.isFileURL, scheme.lowercased() != "file" else {
+            throw PutIntentError.fileURLNotAllowed
+        }
+        guard RegisterKindClassifier.isSingleAbsoluteURL(trimmed) else {
+            throw PutIntentError.invalidURL
+        }
+        return url.absoluteString
     }
 
     private func accessibleMatches(

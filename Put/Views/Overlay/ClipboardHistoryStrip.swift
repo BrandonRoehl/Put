@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 private struct StripScrollMetrics: Equatable {
@@ -148,6 +149,11 @@ struct ClipboardHistoryStrip: View {
             width: OverlayLayout.registerCardWidth,
             height: height
         )
+        .background(
+            RegisterCardContextClickMonitor {
+                store.prepareContextMenu(for: registerID)
+            }
+        )
         .popover(
             isPresented: Binding(
                 get: { store.isPreviewPresented(for: registerID) },
@@ -171,19 +177,89 @@ struct ClipboardHistoryStrip: View {
                 }
             )
         }
-        .draggable(PutDragPayload.register(registerID))
+        .draggable(store.dragPayload(for: loaded.snapshot))
         .contextMenu {
-            Menu("Move to Putboard") {
-                ForEach(store.otherPutboards(for: loaded.snapshot), id: \.id) { board in
-                    Button(board.name) {
+            cardContextMenu(for: registerID, source: loaded.snapshot)
+        }
+    }
+
+    @ViewBuilder
+    private func cardContextMenu(
+        for registerID: UUID,
+        source: RegisterSnapshot
+    ) -> some View {
+        Menu("Move to Putboard") {
+            ForEach(store.otherPutboards(for: source), id: \.id) { board in
+                Button(board.name) {
+                    let target = store.prepareContextMenu(for: registerID)
+                    if target.isBulk {
+                        try? store.moveSelectedRegisters(to: board.id)
+                    } else {
                         try? store.moveRegister(id: registerID, to: board.id)
                     }
                 }
             }
-            Divider()
-            Button("Delete", role: .destructive) {
+        }
+        Divider()
+        Button("Delete", role: .destructive) {
+            let target = store.prepareContextMenu(for: registerID)
+            if target.isBulk {
+                try? store.deleteSelectedRegisters()
+            } else {
                 try? store.deleteRegister(id: registerID)
             }
+        }
+    }
+}
+
+/// Reports right-clicks inside one Register card before SwiftUI opens its context menu
+/// so selection targeting is settled before menu content is built.
+private struct RegisterCardContextClickMonitor: NSViewRepresentable {
+    let onRightClick: () -> Void
+
+    func makeNSView(context: Context) -> MonitorView {
+        let view = MonitorView()
+        view.onRightClick = onRightClick
+        return view
+    }
+
+    func updateNSView(_ nsView: MonitorView, context: Context) {
+        nsView.onRightClick = onRightClick
+    }
+
+    final class MonitorView: NSView {
+        var onRightClick: (() -> Void)?
+        private var eventMonitor: Any?
+
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            nil
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            removeEventMonitor()
+            guard window != nil else { return }
+            eventMonitor = NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown]) {
+                [weak self] event in
+                guard let self, let window = self.window, event.window === window else {
+                    return event
+                }
+                let point = self.convert(event.locationInWindow, from: nil)
+                if self.bounds.contains(point) {
+                    self.onRightClick?()
+                }
+                return event
+            }
+        }
+
+        deinit {
+            removeEventMonitor()
+        }
+
+        private func removeEventMonitor() {
+            guard let eventMonitor else { return }
+            NSEvent.removeMonitor(eventMonitor)
+            self.eventMonitor = nil
         }
     }
 }

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Content of the native SwiftUI Settings scene with the four settings tabs.
+/// Content of the native SwiftUI Settings scene with the five settings tabs.
 struct SettingsSceneView: View {
     let model: SettingsSceneModel
 
@@ -19,6 +19,9 @@ struct SettingsSceneView: View {
                 }
                 tab(.sync) {
                     SettingsSyncView(model: content.syncModel)
+                }
+                tab(.mcp) {
+                    SettingsMCPView(model: content.mcpModel)
                 }
             }
             .frame(
