@@ -15,10 +15,6 @@ struct PutboardTabView: View {
         board.isCustom
     }
 
-    private var isAccessible: Bool {
-        store.isPutboardAccessible(board.id)
-    }
-
     private var tint: Color {
         board.isClipboardHistory
             ? PutboardPalette.clipboardHistoryColor
@@ -34,11 +30,7 @@ struct PutboardTabView: View {
             if isCustom {
                 tabBody
                     .contextMenu {
-                        if isAccessible {
-                            accessibleMenu
-                        } else {
-                            inaccessibleMenu
-                        }
+                        tabMenu
                     }
                     .draggable(PutDragPayload.putboardTab(board.id))
             } else {
@@ -46,46 +38,54 @@ struct PutboardTabView: View {
             }
         }
         .dropDestination(for: PutDragPayload.self) { items, _ in
-            return handleDrop(items)
+            store.handleDrop(items, onto: board.id)
         }
     }
 
     @ViewBuilder
-    private var accessibleMenu: some View {
-        Button("Rename") {
-            store.beginRenamingPutboard(id: board.id)
+    private var tabMenu: some View {
+        let config = store.tabMenuConfiguration(for: board)
+        if config.offersRename {
+            Button("Rename") {
+                store.beginRenamingPutboard(id: board.id)
+            }
         }
-        Menu("Change Color") {
-            colorOptions { color in
-                if board.color == color {
-                    Label(color.displayName, systemImage: "checkmark")
-                } else {
-                    Text(color.displayName)
+        if config.offersChangeColor {
+            Menu("Change Color") {
+                colorOptions { color in
+                    if board.color == color {
+                        Label(color.displayName, systemImage: "checkmark")
+                    } else {
+                        Text(color.displayName)
+                    }
                 }
             }
         }
-        Divider()
-        Button("Lock Putboard") {
-            _ = store.lockPutboard(id: board.id)
+        if config.offersLock {
+            Divider()
+            Button("Lock Putboard") {
+                _ = store.lockPutboard(id: board.id)
+            }
+            .disabled(!config.isLockEnabled)
         }
-        .disabled(!store.canLockPutboard(id: board.id))
-        if let reason = store.putboardUnlockUnavailableReason {
+        if config.offersUnlock {
+            Button("Unlock Putboard…") {
+                store.unlockPutboard(id: board.id)
+            }
+            .disabled(!config.isUnlockEnabled)
+        }
+        if config.offersLock || config.offersUnlock,
+            let reason = config.unavailableReason
+        {
             Text(reason)
         }
-        Divider()
-        Button("Delete", role: .destructive) {
-            onRequestDelete(board)
+        if config.offersLock {
+            Divider()
         }
-    }
-
-    @ViewBuilder
-    private var inaccessibleMenu: some View {
-        Button("Unlock Putboard…") {
-            store.unlockPutboard(id: board.id)
-        }
-        .disabled(!store.isPutboardAuthenticationAvailable)
-        if let reason = store.putboardUnlockUnavailableReason {
-            Text(reason)
+        if config.offersDelete {
+            Button("Delete", role: .destructive) {
+                onRequestDelete(board)
+            }
         }
     }
 
@@ -219,29 +219,5 @@ struct PutboardTabView: View {
     private func commitName() {
         guard isEditing, store.editingPutboardID == board.id else { return }
         store.commitRename(of: board.id, to: renameDraft.name)
-    }
-
-    private func handleDrop(_ items: [PutDragPayload]) -> Bool {
-        guard let payload = items.first else { return false }
-        switch payload.kind {
-        case .register(let registerID):
-            guard store.isPutboardAccessible(board.id) else {
-                store.showNotice("Unlock “\(board.name)” to move Registers.")
-                return false
-            }
-            try? store.moveRegister(id: registerID, to: board.id)
-            return true
-        case .registers(let registerIDs):
-            guard store.isPutboardAccessible(board.id) else {
-                store.showNotice("Unlock “\(board.name)” to move Registers.")
-                return false
-            }
-            try? store.moveRegisters(ids: registerIDs, to: board.id)
-            return true
-        case .putboardTab(let draggedID):
-            guard isCustom else { return false }
-            store.movePutboardTab(id: draggedID, to: board.id)
-            return true
-        }
     }
 }

@@ -1,5 +1,17 @@
 import Foundation
 
+/// Reason a Putboard-scoped operation was refused by the overlay access layer.
+enum PutboardAccessError: Error, Equatable {
+    case inaccessiblePutboard(UUID)
+
+    var message: String {
+        switch self {
+        case .inaccessiblePutboard:
+            return "Unlock the Putboard first."
+        }
+    }
+}
+
 /// Shared accessible-Putboard seam consumed by App Intents, entities, and future
 /// cross-Putboard surfaces.
 ///

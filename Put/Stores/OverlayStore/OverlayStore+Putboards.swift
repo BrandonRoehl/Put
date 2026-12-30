@@ -66,10 +66,11 @@ extension OverlayStore {
 
     func commitRename(of id: UUID, to name: String, at date: Date = Date()) {
         setEditingPutboardID(nil)
-        guard let store, isPutboardAccessible(id) else { return }
-        _ = try? store.renamePutboard(id: id, to: name, at: date)
-        loadPutboards()
-        storeDidMutate()
+        do {
+            try renamePutboard(id: id, to: name, at: date)
+        } catch {
+            // Inaccessible or missing Putboard: rejected without mutation.
+        }
     }
 
     func cancelRename() {
@@ -77,24 +78,34 @@ extension OverlayStore {
     }
 
     func renamePutboard(id: UUID, to name: String, at date: Date = Date()) throws {
-        guard let store, isPutboardAccessible(id) else { return }
+        guard let store else { return }
+        guard isPutboardAccessible(id) else {
+            throw PutboardAccessError.inaccessiblePutboard(id)
+        }
         _ = try store.renamePutboard(id: id, to: name, at: date)
         loadPutboards()
         storeDidMutate()
     }
 
     func recolorPutboard(id: UUID, color: PutboardPalette, at date: Date = Date()) throws {
-        guard let store, isPutboardAccessible(id) else { return }
+        guard let store else { return }
+        guard isPutboardAccessible(id) else {
+            throw PutboardAccessError.inaccessiblePutboard(id)
+        }
         _ = try store.recolorPutboard(id: id, color: color, at: date)
         loadPutboards()
         storeDidMutate()
     }
 
     func deletePutboard(id: UUID, at date: Date = Date()) throws {
-        guard let store, isPutboardAccessible(id) else { return }
+        guard let store else { return }
+        guard isPutboardAccessible(id) else {
+            throw PutboardAccessError.inaccessiblePutboard(id)
+        }
         invalidatePendingUnlockAction()
         let wasActive = activePutboardID == id
         try store.deleteCustomPutboard(id: id, at: date)
+        removeSessionUnlockedPutboardID(id)
         if editingPutboardID == id {
             setEditingPutboardID(nil)
         }
