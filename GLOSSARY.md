@@ -46,6 +46,10 @@ _Avoid_: App visibility, show/hide window
 A mouse-down outside the **Putboard overlay**'s panel while it is open. Any outside interaction dismisses the overlay; keyboard input, hovering, and scrolling do not. A drag initiated outside begins with an outside interaction; a drag initiated inside the overlay does not.
 _Avoid_: Click-outside, background click
 
+**Modifier hint**:
+A transient footer indication on a **Register** card shown while its modifier is held and the **Putboard overlay** is open: the Quick Paste badge on the first nine cards and the Plain Text Mode modifier glyph on every card.
+_Avoid_: Shortcut hint, key badge
+
 **Source app**:
 The frontmost application when a **Register** was captured.
 _Avoid_: Origin app, source
