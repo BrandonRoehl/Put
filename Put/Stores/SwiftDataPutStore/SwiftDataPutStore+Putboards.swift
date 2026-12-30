@@ -111,6 +111,13 @@ extension SwiftDataPutStore {
         for (index, model) in remainingBoards.enumerated() where model.orderIndex != index + 1 {
             model.orderIndex = index + 1
         }
+        if let lockSetting = try fetchSetting(key: PutboardSettingKeys.lockedPutboardIDs) {
+            var locked = PutboardLockStateCoding.decode(lockSetting.value)
+            if locked.remove(id) != nil {
+                lockSetting.value = PutboardLockStateCoding.encode(locked)
+                lockSetting.updatedAt = date
+            }
+        }
         context.delete(board)
         try saveOrRollback()
         cleanupImageExports(for: evictedIDs)

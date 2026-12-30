@@ -1,11 +1,19 @@
 import Foundation
 
 /// Lightweight ordered identity of a Register, without payload blobs.
+///
+/// `putboardID` and `entryTime` are optional so focused test fixtures and
+/// legacy single-Putboard call sites can construct an identity with only `id`.
+/// Production summaries populate both for cross-Putboard ordering and context.
 nonisolated struct RegisterSummary: Equatable, Hashable, Identifiable, Sendable {
     let id: UUID
+    let putboardID: UUID?
+    let entryTime: Date?
 
-    init(id: UUID) {
+    init(id: UUID, putboardID: UUID? = nil, entryTime: Date? = nil) {
         self.id = id
+        self.putboardID = putboardID
+        self.entryTime = entryTime
     }
 }
 
@@ -43,6 +51,12 @@ nonisolated protocol RegisterLoading: Sendable {
         onPutboard putboardID: UUID,
         matching query: String
     ) async throws -> RegisterSummaryList
+    /// Searches the ordered Putboard scope in one storage query, never one query
+    /// per Putboard. A single-element scope preserves that Putboard's order.
+    func summaries(
+        onPutboards putboardIDs: [UUID],
+        matching query: String
+    ) async throws -> RegisterSummaryList
     func loadRegisters(ids: [UUID]) async throws -> [LoadedRegister]
     func loadSnapshot(id: UUID) async throws -> RegisterSnapshot?
     func canCommit(_ snapshot: RegisterSnapshot) async -> Bool
@@ -51,5 +65,67 @@ nonisolated protocol RegisterLoading: Sendable {
 extension RegisterLoading {
     func canCommit(_ snapshot: RegisterSnapshot) async -> Bool {
         snapshot.localFileReferences.isEmpty
+    }
+
+    /// Compatibility fallback for lightweight test adapters that only implement
+    /// active-Putboard summaries. Production loaders override this with one
+    /// storage predicate over the full selected scope.
+    func summaries(
+        onPutboards putboardIDs: [UUID],
+        matching query: String
+    ) async throws -> RegisterSummaryList {
+        let boards = deduplicatedPutboardIDs(putboardIDs)
+        guard !boards.isEmpty else {
+            return RegisterSummaryList(active: [], visible: [])
+        }
+        if boards.count == 1 {
+            return try await summaries(onPutboard: boards[0], matching: query)
+        }
+        var active: [RegisterSummary] = []
+        var visible: [RegisterSummary] = []
+        for boardID in boards {
+            try Task.checkCancellation()
+            let list = try await summaries(onPutboard: boardID, matching: query)
+            active.append(
+                contentsOf: list.active.map {
+                    RegisterSummary(
+                        id: $0.id,
+                        putboardID: $0.putboardID ?? boardID,
+                        entryTime: $0.entryTime
+                    )
+                }
+            )
+            visible.append(
+                contentsOf: list.visible.map {
+                    RegisterSummary(
+                        id: $0.id,
+                        putboardID: $0.putboardID ?? boardID,
+                        entryTime: $0.entryTime
+                    )
+                }
+            )
+        }
+        let boardOrder = Dictionary(
+            uniqueKeysWithValues: boards.enumerated().map { ($1, $0) }
+        )
+        let sort: (RegisterSummary, RegisterSummary) -> Bool = { lhs, rhs in
+            StorageSnapshotSorting.multiPutboardRegisterOrder(
+                lhsEntry: lhs.entryTime,
+                lhsPutboardIndex: boardOrder[lhs.putboardID ?? boards[0]] ?? Int.max,
+                lhsID: lhs.id,
+                rhsEntry: rhs.entryTime,
+                rhsPutboardIndex: boardOrder[rhs.putboardID ?? boards[0]] ?? Int.max,
+                rhsID: rhs.id
+            )
+        }
+        return RegisterSummaryList(
+            active: active.sorted(by: sort),
+            visible: visible.sorted(by: sort)
+        )
+    }
+
+    private func deduplicatedPutboardIDs(_ ids: [UUID]) -> [UUID] {
+        var seen = Set<UUID>()
+        return ids.filter { seen.insert($0).inserted }
     }
 }

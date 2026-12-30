@@ -5,6 +5,7 @@ import Foundation
 /// What an in-app mouse-down hit while the overlay is open.
 enum OverlayMouseDownTarget: Equatable {
     case previewPopover
+    case filterPopover
     case panel
     case outside
 }
@@ -122,6 +123,9 @@ extension OverlayController {
         if store.isPreviewPopoverWindowNumber(windowNumber) {
             return .previewPopover
         }
+        if store.isFilterPopoverWindowNumber(windowNumber) {
+            return .filterPopover
+        }
         if let panel, windowNumber == panel.windowNumber {
             return .panel
         }
@@ -135,7 +139,7 @@ extension OverlayController {
     ) {
         store.updateModifierFlags(modifierFlags)
         switch mouseDownTarget(forWindowNumber: windowNumber) {
-        case .previewPopover:
+        case .previewPopover, .filterPopover:
             break
         case .panel:
             store.dismissPreview()
@@ -202,10 +206,13 @@ extension OverlayController {
         else {
             return
         }
-        if application.processIdentifier != ProcessInfo.processInfo.processIdentifier {
-            guard isOpen else { return }
-            hidePanel()
-            clearOutsideInteraction()
-        }
+        handleApplicationActivation(processIdentifier: application.processIdentifier)
+    }
+
+    func handleApplicationActivation(processIdentifier: pid_t) {
+        guard processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
+        guard isOpen else { return }
+        hidePanel()
+        clearOutsideInteraction()
     }
 }

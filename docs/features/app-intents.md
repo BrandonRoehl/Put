@@ -1,9 +1,10 @@
 # App Intents and Shortcuts actions
 
 Put exposes App Intents and App Entities so Shortcuts automations and Siri can read
-Putboards and Registers and open the Putboard overlay. All intents use the single
-canonical local store through shared app services, so intent work never creates a
-second SwiftData container and sees the same data as the overlay.
+Putboards and Registers, create Text and Link Registers, organize Registers, and
+open the Putboard overlay. All intents use the single canonical local store
+through shared app services, so intent work never creates a second SwiftData
+container and sees the same data as the overlay.
 
 ## Available actions
 
@@ -37,23 +38,49 @@ second SwiftData container and sees the same data as the overlay.
     are rejected with clear errors and nothing is saved.
   - **Putboard** (optional): destination accessible Putboard. When omitted, the
     new Register enters Clipboard History.
+- **Move Register to Putboard** — moves an existing accessible Register to an
+  accessible Putboard and returns the updated `Register` entity. Parameter
+  summary: “Move Register to Putboard” using “Move [Register] to [Putboard]”.
+  A Register produced by Get Latest Register or Search Registers chains directly
+  into the Register parameter.
 
-These intents appear in Shortcuts.app with titles, descriptions, parameter
-summaries, and result display names. They work in Direct, Copy-Only, and Mac App
-Store builds because they never use Accessibility or Direct Paste.
+All six intents appear in Shortcuts.app with readable titles, descriptions,
+parameter summaries, and result display names. They work in Direct, Copy-Only,
+and Mac App Store builds because they never use Accessibility or Direct Paste.
 
 ## App Shortcuts and example phrases
 
-Open Put and Get Latest Register are registered as App Shortcuts, so they appear
-in Shortcuts.app and Siri without user setup:
+Open Put and Get Latest Register are registered as App Shortcuts with example
+phrases, so they appear in Shortcuts.app and Siri without user setup:
 
-- “Open Put” / “Show Put” / “Open Put overlay”
-- “Get latest register from Put”
-- “Get latest Put register”
-- “Get latest clipboard item from Put”
+- Open Put: “Open Put”, “Show Put”, “Open Put overlay”
+- Get Latest Register: “Get latest register from Put”, “Get latest Put
+  register”, “Get latest clipboard item from Put”
 
-Additional phrases are not required for setup; users can also add the actions to
-their own shortcuts and provide Putboard, kind, or input values.
+Search Registers, Create Text Register, Create Link Register, and Move Register
+to Putboard appear in Shortcuts.app as regular actions with parameter summaries
+and do not require zero-configuration Siri phrases. Example Shortcut: “Get Latest
+Register” or “Search Registers” → “Move Register to Putboard” to a Putboard such
+as “Work”. Users can also add any action to their own shortcuts and provide
+Putboard, kind, limit, or input values.
+
+## Move semantics and refresh
+
+Move Register to Putboard uses the same canonical move operation as drag-and-drop
+and context-menu moves:
+
+- Both the source Register and destination Putboard must exist and be
+  accessible. A missing Register or Putboard returns a clear intent error.
+- Moving inserts the Register at the front of the destination Putboard with a
+  refreshed entry time. The original capture time is preserved.
+- Moving into Clipboard History applies history-capacity eviction to the
+  oldest-entered Register.
+- Moving a Register to the Putboard it already belongs to is idempotent success.
+- The result is the updated Register entity, reflecting the destination Putboard
+  name and refreshed entry time.
+- Success triggers the shared overlay reload and iCloud Sync projection refresh
+  hooks. Validation failures and failed saves return intent errors and do not
+  trigger a success refresh.
 
 ## Ordering, filters, and errors
 
@@ -69,6 +96,9 @@ their own shortcuts and provide Putboard, kind, or input values.
   first, ties broken by Putboard order (Clipboard History first, then custom
   Putboard order), then stable Register ID ascending. The limit is applied after
   ordering, defaults to 10, and is capped at 50.
+- Move rejects a missing Register or Putboard, a locked destination Putboard,
+  and a Register owned by an inaccessible Putboard with user-facing intent
+  errors; failed validation or save leaves data unchanged and runs no refresh.
 - Invalid input, missing records, inaccessible Putboards, and storage failures
   surface as user-facing intent errors.
 
@@ -114,12 +144,14 @@ string, classifies as Link, and projects plain text as the URL string.
 
 ## Accessible-Putboard seam
 
-Entity queries, Get Latest Register, and future intents consume a single shared
-accessible-Putboard seam (`PutboardAccessProviding`). Lock storage and session
-unlock policy are never read directly by intents. Shortcuts and Siri have no
-overlay unlock session, so locked Putboards and their Registers are excluded from
-queries and rejected as requested Putboards. Put never offers unlocking from
-Shortcuts or Siri; unlocking remains overlay-only.
+Entity queries, Get Latest Register, Search Registers, Create Text Register,
+Create Link Register, Move Register to Putboard, and future intents consume a
+single shared accessible-Putboard seam (`PutboardAccessProviding`). Lock storage
+and session unlock policy are never read directly by intents. Shortcuts and Siri
+have no overlay unlock session, so locked Putboards and their Registers are
+excluded from queries and Putboard pickers and rejected as requested or
+create/move targets. Locked Putboards cannot be chosen or unlocked from Shortcuts
+or Siri; unlocking remains available only in Put's overlay.
 
 ## Background launch and refresh
 
@@ -133,13 +165,15 @@ enabled.
 ## Manual verification in Shortcuts.app and Siri
 
 Automated tests cover the intent service, entity query logic, accessible-Putboard
-exclusion, refresh hooks, and background preparation. Verify the system surfaces
-manually on macOS:
+exclusion, search matching/filters/limits/order, Text/Link creation snapshots and
+validation, Move semantics and capacity, refresh hooks, entity output, and
+background preparation. Verify the system surfaces manually on macOS:
 
 1. Build and launch the `Put` scheme, then open **Shortcuts.app** and confirm
    **Open Put**, **Get Latest Register**, **Search Registers**,
-   **Create Text Register**, and **Create Link Register** appear under Put with
-   clear titles, parameters, and result names.
+   **Create Text Register**, **Create Link Register**, and **Move Register to
+   Putboard** appear under Put with clear titles, parameter summaries, parameters,
+   and result names.
 2. Run **Open Put** with Put not frontmost; confirm the Putboard overlay opens.
    Run it again while open; confirm it presents/focuses through the normal overlay
    path.
@@ -149,11 +183,19 @@ manually on macOS:
      when none matches);
    - with a specific Putboard, confirm only that Putboard’s Registers are returned;
    - confirm the result summary shows kind, snippet, and Putboard name.
-4. Quit Put and run a shortcut containing **Get Latest Register** and **Open Put**;
-   confirm Put launches in the background, prepares Clipboard History, and completes
-   the action without opening a second store or losing existing Registers.
-5. In Shortcuts.app, use the action’s Putboard picker to confirm accessible
-   Putboards appear in Putboard order with names and color/glyph context.
+4. Add **Move Register to Putboard** after **Get Latest Register** so the latest
+   result chains into the Move action’s Register parameter, choose an accessible
+   Putboard, and run it:
+   - confirm the returned entity shows the destination Putboard and refreshed
+     entry time while preserving capture time;
+   - confirm the Register moved out of its source Putboard and appears first in
+     the destination;
+   - when the overlay is open, confirm it reloads to show the move; with iCloud
+     Sync enabled, confirm the projection refreshes;
+   - move the same Register to the same Putboard again and confirm idempotent
+     success.
+5. Move a Register into Clipboard History when history is at capacity and confirm
+   the oldest-entered History Register is evicted.
 6. Add **Search Registers** to a shortcut and run manual checks:
    - search by text with different casing and accents (for example `resume` and
      `RÉSUMÉ`) and confirm matching Registers are returned newest-entered first;
@@ -170,8 +212,8 @@ manually on macOS:
    - choose a custom Putboard and confirm the new Text Register lands there;
    - pass blank or whitespace-only text and confirm the action fails with the
      clear blank-text error and nothing is added to Put;
-   - with a custom Putboard locked, choose it and confirm the action fails with
-     the locked-Putboard error and saves nothing.
+   - with a custom Putboard locked, choose an existing shortcut reference to it
+     and confirm the action fails with the locked-Putboard error and saves nothing.
 8. Add **Create Link Register** to a shortcut and run manual checks:
    - pass an absolute URL such as `https://example.com` with Putboard unset;
      confirm a new Link Register with kind Link appears in Clipboard History,
@@ -180,15 +222,24 @@ manually on macOS:
    - choose a custom Putboard and confirm the Link Register lands there;
    - pass a relative value, a `file://` URL, or blank text and confirm the action
      fails with a clear URL error and saves no Register.
-9. Confirm Clipboard History capacity admission: set a small capacity, create a
-   Text or Link Register when History is full, and confirm the oldest-entered
-   History Register is evicted while custom Putboards remain untouched.
-10. Confirm successful create actions trigger the same Sync projection refresh as
-    UI mutations when iCloud Sync is enabled, and failed validation or save
-    attempts do not refresh or save partial data.
-11. Once locked Putboards are available, lock a custom Putboard and confirm it is
-    absent from Putboard choices, excluded from latest/search results, and rejected
-    with a clear error for create targets or shortcuts that still reference it.
-12. Invoke the App Shortcut phrases via Siri (“Open Put”, “Get latest register from
-    Put”) and confirm Siri runs them without additional setup.
-13. Build and test the `Put`, `Put Copy-Only`, and `Put MAS` schemes.
+9. Confirm Clipboard History capacity admission for creation: set a small
+   capacity, create a Text or Link Register when History is full, and confirm the
+   oldest-entered History Register is evicted while custom Putboards remain
+   untouched.
+10. Use stale or removed Register/Putboard references in a saved shortcut and
+    confirm a clear intent error appears with no overlay/Sync success refresh.
+11. Quit Put and run a shortcut containing **Get Latest Register**, **Search
+    Registers**, and **Open Put** (optionally with **Move Register to Putboard**);
+    confirm Put launches in the background, prepares Clipboard History, and
+    completes without opening a second store or losing existing Registers.
+12. In Shortcuts.app, use the Putboard pickers to confirm accessible Putboards
+    appear in Putboard order with names and color/glyph context. Lock a custom
+    Putboard in Put and confirm it is absent from Putboard choices, absent from
+    latest/search results, rejected with a clear error if an existing shortcut
+    references it, and cannot be unlocked from Shortcuts or Siri.
+13. Confirm successful creations and moves trigger the same Sync projection
+    refresh as UI mutations when iCloud Sync is enabled, and failed validation or
+    save attempts do not refresh or save partial data.
+14. Invoke the App Shortcut phrases via Siri (“Open Put”, “Get latest register
+    from Put”) and confirm Siri runs them without additional setup.
+15. Build and test the `Put`, `Put Copy-Only`, and `Put MAS` schemes.

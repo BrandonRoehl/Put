@@ -54,21 +54,42 @@ actor LocalRegisterLoader: RegisterLoading {
         onPutboard putboardID: UUID,
         matching query: String
     ) async throws -> RegisterSummaryList {
+        try await summaries(onPutboards: [putboardID], matching: query)
+    }
+
+    func summaries(
+        onPutboards putboardIDs: [UUID],
+        matching query: String
+    ) async throws -> RegisterSummaryList {
         try Task.checkCancellation()
+        let boards = deduplicated(putboardIDs)
+        guard !boards.isEmpty else {
+            return RegisterSummaryList(active: [], visible: [])
+        }
         summaryCount += 1
         try await onRequest?(
-            .summaries(index: summaryCount, putboardID: putboardID, query: query)
+            .summaries(index: summaryCount, putboardID: boards[0], query: query)
         )
         try Task.checkCancellation()
-        let ordered = orderedSnapshots(onPutboard: putboardID)
-        let active = ordered.map { RegisterSummary(id: $0.id) }
+        let ordered = orderedSnapshots(onPutboards: boards)
+        let active = ordered.map { snapshot in
+            RegisterSummary(
+                id: snapshot.id,
+                putboardID: snapshot.putboardID,
+                entryTime: snapshot.entryTime
+            )
+        }
         guard !query.isEmpty else {
             return RegisterSummaryList(active: active, visible: active)
         }
         try Task.checkCancellation()
-        let visible = ordered.compactMap { snapshot -> RegisterSummary? in
-            guard snapshot.matchesSearch(query) else { return nil }
-            return RegisterSummary(id: snapshot.id)
+        let visible = active.compactMap { summary -> RegisterSummary? in
+            guard let snapshot = snapshots[summary.id],
+                snapshot.matchesSearch(query)
+            else {
+                return nil
+            }
+            return summary
         }
         try Task.checkCancellation()
         return RegisterSummaryList(active: active, visible: visible)
@@ -136,10 +157,31 @@ actor LocalRegisterLoader: RegisterLoading {
         healthResults[id] = healthy
     }
 
-    private func orderedSnapshots(onPutboard putboardID: UUID) -> [RegisterSnapshot] {
-        snapshots.values
-            .filter { $0.putboardID == putboardID }
-            .sorted { StorageSnapshotSorting.registers($0, $1) }
+    private func orderedSnapshots(onPutboards putboardIDs: [UUID]) -> [RegisterSnapshot] {
+        if putboardIDs.count == 1 {
+            let putboardID = putboardIDs[0]
+            return snapshots.values
+                .filter { $0.putboardID == putboardID }
+                .sorted { StorageSnapshotSorting.registers($0, $1) }
+        }
+        let putboardOrder = Dictionary(
+            uniqueKeysWithValues: putboardIDs.enumerated().map { ($1, $0) }
+        )
+        let selected = Set(putboardIDs)
+        return snapshots.values
+            .filter { snapshot in
+                snapshot.putboardID.map(selected.contains) ?? false
+            }
+            .sorted { lhs, rhs in
+                StorageSnapshotSorting.multiPutboardRegisterOrder(
+                    lhsEntry: lhs.entryTime,
+                    lhsPutboardIndex: lhs.putboardID.flatMap { putboardOrder[$0] } ?? Int.max,
+                    lhsID: lhs.id,
+                    rhsEntry: rhs.entryTime,
+                    rhsPutboardIndex: rhs.putboardID.flatMap { putboardOrder[$0] } ?? Int.max,
+                    rhsID: rhs.id
+                )
+            }
     }
 
     private func deduplicated(_ ids: [UUID]) -> [UUID] {

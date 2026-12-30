@@ -100,6 +100,48 @@ final class PutIntentService {
         return matches.first
     }
 
+    /// Moves an accessible Register to an accessible Putboard using the canonical
+    /// store move operation: entry time refreshes, capture time is preserved,
+    /// Clipboard History capacity is enforced, and moving to the same Putboard is
+    /// idempotent success. Refresh hooks run only after a successful move.
+    @discardableResult
+    func moveRegister(
+        id: UUID,
+        toPutboard destinationID: UUID,
+        at date: Date
+    ) throws -> RegisterSnapshot {
+        guard let register = try accessibleRegister(id: id) else {
+            throw PutIntentError.registerNotFound(id)
+        }
+        _ = try accessiblePutboard(id: destinationID)
+        let moved: RegisterSnapshot?
+        do {
+            moved = try store.moveRegister(
+                id: register.id,
+                toPutboard: destinationID,
+                at: date
+            )
+        } catch let error as PutIntentError {
+            throw error
+        } catch let error as PutStoreError {
+            switch error {
+            case .registerNotFound(let missingID):
+                throw PutIntentError.registerNotFound(missingID)
+            case .putboardNotFound(let missingID):
+                throw PutIntentError.putboardNotFound(missingID)
+            case .invalidHistoryCapacity:
+                throw PutIntentError.storageFailure
+            }
+        } catch {
+            throw PutIntentError.storageFailure
+        }
+        guard let moved else {
+            throw PutIntentError.registerNotFound(id)
+        }
+        notifyStoreMutated()
+        return moved
+    }
+
     /// Accessible Registers matching the existing case- and diacritic-insensitive
     /// search semantics, in the same deterministic newest-first order as `latestRegister`.
     func matchingRegisters(matching query: String) throws -> [RegisterSnapshot] {

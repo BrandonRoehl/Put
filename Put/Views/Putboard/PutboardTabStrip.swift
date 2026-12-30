@@ -38,6 +38,7 @@ struct PutboardTabStrip<Leading: View>: View {
             let fits = PutboardTabLayout.fits(
                 putboards: store.putboards,
                 editingPutboardID: store.editingPutboardID,
+                lockedPutboardIDs: store.lockedPutboardIDs,
                 leadingWidth: leadingWidth,
                 availableWidth: geometry.size.width
             )
@@ -134,10 +135,12 @@ struct PutboardTabStrip<Leading: View>: View {
 
     private func tabView(for board: PutboardSnapshot) -> some View {
         let isEditing = board.id == store.editingPutboardID
+        let isLocked = store.isPutboardLocked(board.id)
         return PutboardTabView(
             board: board,
             isActive: board.id == store.activePutboardID,
             isEditing: isEditing,
+            isLocked: isLocked,
             store: store,
             renameDraft: $renameDraft,
             isNameFocused: $isRenameFieldFocused,
@@ -146,7 +149,8 @@ struct PutboardTabStrip<Leading: View>: View {
         .frame(
             width: PutboardTabLayout.tabWidth(
                 name: board.name,
-                isEditing: isEditing
+                isEditing: isEditing,
+                isLocked: isLocked
             )
         )
         .id(board.id)

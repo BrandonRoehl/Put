@@ -282,6 +282,33 @@ struct OverlayPreviewTests {
         #expect(controller.isOpen)
     }
 
+    @Test func clickInsideFilterPopoverKeepsOverlayOpen() async throws {
+        let store = try makeStore()
+        let (overlay, _) = try await makeOverlay(store)
+        let controller = makeController(store: overlay)
+        controller.present()
+        await overlay.loadVisibleRegistersForTesting()
+        defer { controller.dismiss() }
+        overlay.toggleSearch()
+
+        let popoverNumber = 424243
+        overlay.setFilterPopoverWindowNumber(popoverNumber)
+        #expect(
+            controller.mouseDownTarget(forWindowNumber: popoverNumber)
+                == .filterPopover
+        )
+        controller.handleLocalMouseDown(
+            windowNumber: popoverNumber,
+            modifierFlags: [],
+            mouseDown: mouseDown()
+        )
+        #expect(controller.isOpen)
+        #expect(overlay.isSearchExpanded)
+
+        controller.dismiss()
+        overlay.setFilterPopoverWindowNumber(nil)
+    }
+
     @Test func clickInPanelClosesPreviewAndExternalClickClosesOverlay() async throws {
         let store = try makeStore()
         let (overlay, _) = try await makeOverlay(store)
