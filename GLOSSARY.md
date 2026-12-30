@@ -34,6 +34,10 @@ _Avoid_: Global deduplication, cross-device deduplication
 The borderless panel opened by Activate Put that shows the Putboard tab bar and the active **Putboard**'s **Registers**.
 _Avoid_: Paste window, clipboard window, popup
 
+**Search**:
+The live filter over the active **Putboard**'s **Registers**. Search changes only which Registers are shown; selection, scroll, and stored Registers remain unchanged, and exiting restores the unsearched view.
+_Avoid_: Filter mode, query state
+
 **Overlay toggle**:
 The action that opens the **Putboard overlay** when closed and closes it when open. Activate Put, the menu-bar icon, and manually reopening the running app all perform the overlay toggle.
 _Avoid_: App visibility, show/hide window

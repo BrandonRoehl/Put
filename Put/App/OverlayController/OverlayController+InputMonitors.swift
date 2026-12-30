@@ -33,42 +33,7 @@ extension OverlayController {
                 self.store.updateModifierFlags(event.modifierFlags)
                 return event
             case .keyDown:
-                break
-            default:
-                return event
-            }
-            self.store.updateModifierFlags(event.modifierFlags)
-            if self.store.isEditingPutboardName {
-                if event.keyCode == 53 {
-                    self.store.cancelRename()
-                    return nil
-                }
-                return event
-            }
-            if self.isSearchShortcut(event) {
-                self.store.toggleSearch()
-                return nil
-            }
-            if let slot = self.quickPasteSlot(for: event) {
-                self.handleQuickPaste(slot: slot)
-                return nil
-            }
-            switch event.keyCode {
-            case 53:
-                self.handleEscape()
-                return nil
-            case 51, 117:
-                try? self.store.deleteSelectedRegister()
-                return nil
-            case 123:
-                self.store.selectPrevious()
-                return nil
-            case 124:
-                self.store.selectNext()
-                return nil
-            case 36, 76:
-                self.store.commitSelected()
-                return nil
+                return self.handleLocalKeyDown(event)
             default:
                 return event
             }
@@ -80,6 +45,51 @@ extension OverlayController {
             object: nil
         )
         observesAppActivation = true
+    }
+
+    func handleLocalKeyDown(_ event: NSEvent) -> NSEvent? {
+        store.updateModifierFlags(event.modifierFlags)
+        if store.isEditingPutboardName {
+            if event.keyCode == 53 {
+                store.cancelRename()
+                return nil
+            }
+            return event
+        }
+        if isSearchShortcut(event) {
+            store.toggleSearch()
+            return nil
+        }
+        if let slot = quickPasteSlot(for: event) {
+            handleQuickPaste(slot: slot)
+            return nil
+        }
+        if store.isSearchFieldFocused {
+            if event.keyCode == 53 {
+                handleEscape()
+                return nil
+            }
+            return event
+        }
+        switch event.keyCode {
+        case 53:
+            handleEscape()
+            return nil
+        case 51, 117:
+            try? store.deleteSelectedRegister()
+            return nil
+        case 123:
+            store.selectPrevious()
+            return nil
+        case 124:
+            store.selectNext()
+            return nil
+        case 36, 76:
+            store.commitSelected()
+            return nil
+        default:
+            return event
+        }
     }
 
     private func isSearchShortcut(_ event: NSEvent) -> Bool {

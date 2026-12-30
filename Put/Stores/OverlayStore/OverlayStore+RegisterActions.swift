@@ -7,7 +7,7 @@ extension OverlayStore {
         at date: Date = Date()
     ) throws {
         guard let store else { return }
-        let previousIndex = visibleRegisters.firstIndex { $0.id == id }
+        let previousIndex = registers.firstIndex { $0.id == id }
         let wasSelected = selectedRegisterID == id
         _ = try store.moveRegister(id: id, toPutboard: destinationID, at: date)
         loadRegisters()
@@ -15,7 +15,7 @@ extension OverlayStore {
         if wasSelected {
             selectNeighbor(around: previousIndex)
         } else if let selectedRegisterID,
-            visibleRegisters.contains(where: { $0.id == selectedRegisterID })
+            registers.contains(where: { $0.id == selectedRegisterID })
         {
             return
         } else {
@@ -30,7 +30,7 @@ extension OverlayStore {
     ) throws {
         guard let store else { return }
         let previousIndex = ids.compactMap { id in
-            visibleRegisters.firstIndex { $0.id == id }
+            registers.firstIndex { $0.id == id }
         }.min()
         let selectionMoved = selectedRegisterID.map(ids.contains) ?? false
         _ = try store.moveRegisters(ids: ids, toPutboard: destinationID, at: date)
@@ -39,7 +39,7 @@ extension OverlayStore {
         if selectionMoved {
             selectNeighbor(around: previousIndex)
         } else if let selectedRegisterID,
-            visibleRegisters.contains(where: { $0.id == selectedRegisterID })
+            registers.contains(where: { $0.id == selectedRegisterID })
         {
             return
         } else {
@@ -49,7 +49,7 @@ extension OverlayStore {
 
     func deleteRegister(id: UUID, at date: Date = Date()) throws {
         guard let store else { return }
-        let previousIndex = visibleRegisters.firstIndex { $0.id == id }
+        let previousIndex = registers.firstIndex { $0.id == id }
         let wasSelected = selectedRegisterID == id
         try store.deleteRegister(id: id)
         loadRegisters()
@@ -57,7 +57,7 @@ extension OverlayStore {
         if wasSelected {
             selectNeighbor(around: previousIndex)
         } else if let selectedRegisterID,
-            visibleRegisters.contains(where: { $0.id == selectedRegisterID })
+            registers.contains(where: { $0.id == selectedRegisterID })
         {
             return
         } else {

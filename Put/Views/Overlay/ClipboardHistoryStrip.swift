@@ -26,6 +26,9 @@ struct ClipboardHistoryStrip: View {
                 .onChange(of: store.scrollToStartToken) { _, _ in
                     scrollToStart(proxy)
                 }
+                .onChange(of: store.searchResetToken) { _, _ in
+                    scrollToSelection(proxy)
+                }
                 .onChange(of: store.selectedRegisterID) { _, newID in
                     guard let newID else { return }
                     let anchor: UnitPoint =
@@ -41,6 +44,18 @@ struct ClipboardHistoryStrip: View {
     private func scrollToStart(_ proxy: ScrollViewProxy) {
         if let firstID = store.visibleRegisters.first?.id {
             proxy.scrollTo(firstID, anchor: .leading)
+        }
+    }
+
+    private func scrollToSelection(_ proxy: ScrollViewProxy) {
+        guard let selectedID = store.selectedRegisterID else {
+            scrollToStart(proxy)
+            return
+        }
+        let anchor: UnitPoint =
+            selectedID == store.visibleRegisters.first?.id ? .leading : .center
+        withAnimation(.easeOut(duration: 0.18)) {
+            proxy.scrollTo(selectedID, anchor: anchor)
         }
     }
 

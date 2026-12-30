@@ -16,6 +16,7 @@ final class OverlayStore {
     private(set) var isPlainTextModifierHeld = false
     private(set) var isQuickPasteModifierHeld = false
     private(set) var isSearchExpanded = false
+    private(set) var isSearchFieldFocused = false
     private(set) var missingReferencesByRegisterID: [UUID: [MissingFileReference]] = [:]
     private(set) var editingPutboardID: UUID?
     private(set) var searchResetToken = 0
@@ -93,6 +94,7 @@ final class OverlayStore {
             restoreLastViewedPutboard()
         }
         loadRegisters()
+        isSearchFieldFocused = false
         resetBoardPresentation()
     }
 
@@ -102,6 +104,7 @@ final class OverlayStore {
         isPlainTextModifierHeld = false
         isQuickPasteModifierHeld = false
         isSearchExpanded = false
+        isSearchFieldFocused = false
         searchQueryStorage = ""
         editingPutboardID = nil
         searchResetToken += 1
@@ -127,24 +130,18 @@ final class OverlayStore {
 
     func collapseSearch() {
         isSearchExpanded = false
-        if !searchQueryStorage.isEmpty {
-            searchQueryStorage = ""
-            refreshSelectionForSearchChange()
-        }
+        isSearchFieldFocused = false
+        searchQueryStorage = ""
         searchResetToken += 1
     }
 
     func updateSearchQuery(_ newValue: String) {
         guard newValue != searchQueryStorage else { return }
         searchQueryStorage = newValue
-        refreshSelectionForSearchChange()
     }
 
-    @discardableResult
-    func clearSearchQueryForEscape() -> Bool {
-        guard !searchQueryStorage.isEmpty else { return false }
-        updateSearchQuery("")
-        return true
+    func setSearchFieldFocused(_ focused: Bool) {
+        isSearchFieldFocused = focused
     }
 
     /// Quick Paste badge for a 1-based visible slot, only while its modifier is held.
@@ -159,21 +156,15 @@ final class OverlayStore {
         return "\(quickPasteModifier.displayGlyph)\(slot)"
     }
 
-    private func refreshSelectionForSearchChange() {
-        scrollToStartToken += 1
-        selectedRegisterID = visibleRegisters.first?.id
-    }
-
     /// Reloads the active Putboard while keeping selection when it still exists.
     func reloadRegisters() {
         loadRegisters()
-        let visible = visibleRegisters
         if let selectedRegisterID,
-            visible.contains(where: { $0.id == selectedRegisterID })
+            registers.contains(where: { $0.id == selectedRegisterID })
         {
             return
         }
-        selectedRegisterID = visible.first?.id
+        selectedRegisterID = visibleRegisters.first?.id
     }
 
     func selectPrevious() {
@@ -232,13 +223,12 @@ final class OverlayStore {
     }
 
     func selectNeighbor(around index: Int?) {
-        let visible = visibleRegisters
-        guard !visible.isEmpty else {
+        guard !registers.isEmpty else {
             selectedRegisterID = nil
             return
         }
-        let target = min(max(index ?? 0, 0), visible.count - 1)
-        selectedRegisterID = visible[target].id
+        let target = min(max(index ?? 0, 0), registers.count - 1)
+        selectedRegisterID = registers[target].id
     }
 
     func loadRegisters() {

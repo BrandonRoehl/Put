@@ -44,9 +44,10 @@ The **Putboard overlay** is the borderless panel opened by Activate Put, the men
 
 - Scope: current Putboard only; live, case- and diacritic-insensitive substring match.
 - Searched fields: Register plain/rich-text content, link URLs, referenced and copied file display names, Source app name. No OCR for images.
-- Filtered cards keep order and Quick Paste slots renumber 1–9 over the filtered list. Every query change scrolls to the start and selects the first filtered Register (or clears selection when there are no results).
-- Switching Putboard clears the query. Esc with a non-empty query clears it first; next Esc closes the overlay. Closing clears search.
-- Clicking the search icon again closes/clears search.
+- Search only filters the visible cards; it never changes selection, scroll, or stored Registers. Filtered cards keep order and Quick Paste slots renumber 1–9 over the filtered list.
+- While the search field is focused, text editing keys (characters, backspace/delete, arrows, Return, and standard edit shortcuts) go to the field; card navigation, deletion, and commit shortcuts are inactive. ⌘F and Quick Paste shortcuts remain active.
+- Exiting search (clicking the search icon again or pressing Esc) clears the query and restores the unsearched view with its prior selection and scroll. Esc exits search first; next Esc closes the overlay. Closing clears search.
+- Switching Putboard clears the query and resets to the first Register of the new Putboard.
 
 ## Empty states
 

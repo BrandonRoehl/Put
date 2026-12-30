@@ -179,7 +179,8 @@ final class OverlayController: NSObject {
             store.cancelRename()
             return
         }
-        if store.clearSearchQueryForEscape() {
+        if store.isSearchExpanded || !store.searchQuery.isEmpty {
+            store.collapseSearch()
             return
         }
         dismiss()
