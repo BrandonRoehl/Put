@@ -11,6 +11,7 @@ struct RegisterCardView: View {
     var registerBinContext: RegisterCardRegisterBinContext? = nil
     var onLocate: ((Int) -> Void)? = nil
     let onTap: (RegisterCardTapAction) -> Void
+    var previewHovered: Bool? = nil
 
     @State private var isHovered = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -46,14 +47,14 @@ struct RegisterCardView: View {
         }
         .clipShape(cardShape)
         .contentShape(cardShape)
-        .glassEffect(.regular.tint(CardPalette.surface).interactive(), in: cardShape)
+        .glassEffect(.regular.tint(CardPalette.surface), in: cardShape)
         .background {
             if isSelected || isFocused {
                 cardShape.inset(by: -3)
 					.strokeBorder(Color.accentColor, lineWidth: 3)
             }
         }
-        .scaleEffect(isHovered && !reduceMotion ? 1.025 : 1)
+        .scaleEffect((previewHovered ?? isHovered) && !reduceMotion ? 1.025 : 1)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovered)
         .onHover { isHovered = $0 }
         .onTapGesture {
@@ -180,4 +181,39 @@ struct RegisterCardView: View {
         .frame(height: 28)
         .foregroundStyle(.secondary)
     }
+}
+
+#Preview("Register card hover") {
+    let register = RegisterSnapshot(
+        id: UUID(),
+        registerBinID: nil,
+        kind: .text,
+        text: "6542B8",
+        sourceAppName: "Icon Composer"
+    )
+    let presentation = RegisterCardPresentationBuilder.make(
+        register: register,
+        missingReferences: []
+    ).presentation
+    return HStack(spacing: 32) {
+            RegisterCardView(
+                presentation: presentation,
+                isSelected: true,
+                isFocused: true,
+                onTap: { _ in },
+                previewHovered: false
+            )
+            .frame(width: OverlayLayout.registerCardWidth, height: 340)
+            RegisterCardView(
+                presentation: presentation,
+                isSelected: true,
+                isFocused: true,
+                onTap: { _ in },
+                previewHovered: true
+            )
+            .frame(width: OverlayLayout.registerCardWidth, height: 340)
+        }
+        .padding(60)
+    .background(Color.black.opacity(0.8))
+    .preferredColorScheme(.dark)
 }
