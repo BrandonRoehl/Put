@@ -5,7 +5,7 @@ Put is a macOS-only app with two distribution modes and an independent Direct Pa
 ## Build matrix
 
 - **Direct** (`Put` scheme, e.g. Debug and Release-Direct): App Sandbox **off**, Hardened Runtime **on**, Developer ID signing, notarized for release.
-- **Mac App Store** (`Put MAS` scheme): App Sandbox **on**, Hardened Runtime **on**. Direct Paste support is forced off.
+- **Mac App Store** (`Put MAS` scheme): App Sandbox **on**, Hardened Runtime **on**. Direct Paste support is forced off. The shared entitlements include `com.apple.security.network.server` for the opt-in loopback MCP listener (alongside `network.client` for CloudKit); the MCP server remains off by default.
 - **Copy-Only** (`Put Copy-Only` scheme): the Direct build with Direct Paste support compiled out, so the app can be evaluated without Accessibility.
 - Debug defaults to Direct + Direct Paste support on.
 

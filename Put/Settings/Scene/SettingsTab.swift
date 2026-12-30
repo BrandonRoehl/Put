@@ -1,11 +1,12 @@
 import Foundation
 
-/// The four Settings tabs; titles and symbols label the native Settings tabs.
+/// The five Settings tabs; titles and symbols label the native Settings tabs.
 enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
     case general
     case shortcuts
     case rules
     case sync
+    case mcp
 
     var id: String { rawValue }
 
@@ -15,6 +16,7 @@ enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
         case .shortcuts: "Shortcuts"
         case .rules: "Rules"
         case .sync: "Sync"
+        case .mcp: "MCP"
         }
     }
 
@@ -24,6 +26,7 @@ enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
         case .shortcuts: "keyboard"
         case .rules: "checklist"
         case .sync: "icloud"
+        case .mcp: "network"
         }
     }
 }
