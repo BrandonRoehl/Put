@@ -19,42 +19,10 @@ extension OverlayStore {
             showNotice("Unlock the Putboard to move Registers.")
             throw PutboardAccessError.inaccessiblePutboard(destinationID)
         }
-        var movingIDs = Set<UUID>()
-        var hasMissingID = false
-        var seen = Set<UUID>()
-        for id in ids where seen.insert(id).inserted {
-            guard let source = try store.register(id: id) else {
-                hasMissingID = true
-                continue
-            }
-            if let sourceBoardID = source.putboardID {
-                guard isPutboardAccessible(sourceBoardID) else {
-                    throw PutboardAccessError.inaccessiblePutboard(sourceBoardID)
-                }
-                if sourceBoardID != destinationID {
-                    movingIDs.insert(id)
-                }
-            } else {
-                movingIDs.insert(id)
-            }
-        }
-        if movingIDs.isEmpty, !hasMissingID {
-            return
-        }
-        let previousIndex = movingIDs.compactMap { id in
-            activeRegisterSummaries.firstIndex { $0.id == id }
-        }.min()
-        let selectionMoved = selectedRegisterID.map(movingIDs.contains) ?? false
-        _ = try store.moveRegisters(
-            ids: ids,
-            toPutboard: destinationID,
-            at: date
+        let moved = try store.moveRegisters(
+            ids: ids, toPutboard: destinationID, at: date, accessible: accessiblePutboardIDs
         )
-        storeDidMutate()
-        reloadAfterRegisterMutation(
-            previousIndex: previousIndex,
-            selectionRemoved: selectionMoved
-        )
+        finishMutation(Set(moved))
     }
 
     /// Moves every selected Register together in visible/selection order.
@@ -81,23 +49,15 @@ extension OverlayStore {
     /// Deletes every existing Register for `ids` in one atomic store operation.
     func deleteRegisters(ids: [UUID], at date: Date = Date()) throws {
         guard let store, !ids.isEmpty else { return }
-        for id in ids {
-            if let sourceBoardID = try store.register(id: id)?.putboardID,
-                !isPutboardAccessible(sourceBoardID)
-            {
-                throw PutboardAccessError.inaccessiblePutboard(sourceBoardID)
-            }
-        }
-        let previousIndex = ids.compactMap { id in
-            activeRegisterSummaries.firstIndex { $0.id == id }
-        }.min()
-        let selectionRemoved = selectedRegisterID.map(ids.contains) ?? false
-        _ = try store.deleteRegisters(ids: ids)
+        finishMutation(try store.deleteRegisters(ids: ids, accessible: accessiblePutboardIDs))
+    }
+
+    private func finishMutation(_ changed: Set<UUID>) {
+        guard !changed.isEmpty else { return }
+        let previousIndex = activeRegisterSummaries.firstIndex { changed.contains($0.id) }
+        let selectionRemoved = selectedRegisterID.map(changed.contains) ?? false
         storeDidMutate()
-        reloadAfterRegisterMutation(
-            previousIndex: previousIndex,
-            selectionRemoved: selectionRemoved
-        )
+        reloadAfterRegisterMutation(previousIndex: previousIndex, selectionRemoved: selectionRemoved)
     }
 
     /// Deletes every selected Register in one atomic store operation.

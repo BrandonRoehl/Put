@@ -70,11 +70,11 @@ struct BulkDeleteTests {
         let untouched = try saveText("Custom", on: custom.id, offset: 3, in: store)
         let missingID = UUID()
 
-        let deletedCount = try store.deleteRegisters(
-            ids: [first.id, missingID, third.id, first.id]
+        let deletedIDs = try store.deleteRegisters(
+            ids: [first.id, missingID, third.id, first.id], accessible: [historyID]
         )
 
-        #expect(deletedCount == 2)
+        #expect(deletedIDs == [first.id, third.id])
         #expect(try store.register(id: first.id) == nil)
         #expect(try store.register(id: second.id) == second)
         #expect(try store.register(id: third.id) == nil)
@@ -89,7 +89,7 @@ struct BulkDeleteTests {
         #expect(spy.removed.count == 1)
         #expect(Set(spy.removed[0]) == Set([first.id, third.id]))
 
-        #expect(try store.deleteRegisters(ids: [missingID]) == 0)
+        #expect(try store.deleteRegisters(ids: [missingID], accessible: [historyID]).isEmpty)
         #expect(spy.removed.count == 1)
     }
 
@@ -104,7 +104,7 @@ struct BulkDeleteTests {
         store.injectedSaveFailure = BulkDeleteSaveError.failed
 
         #expect(throws: BulkDeleteSaveError.failed) {
-            try store.deleteRegisters(ids: [first.id, second.id, third.id])
+            try store.deleteRegisters(ids: [first.id, second.id, third.id], accessible: [historyID])
         }
 
         #expect(store.injectedSaveFailure == nil)
@@ -121,7 +121,7 @@ struct BulkDeleteTests {
         let first = try saveText("First", on: historyID, offset: 0, in: store)
         let second = try saveText("Second", on: historyID, offset: 1, in: store)
 
-        try store.deleteRegisters(ids: [first.id, second.id])
+        try store.deleteRegisters(ids: [first.id, second.id], accessible: [historyID])
 
         #expect(try store.registers().isEmpty)
         #expect(try StorageFixtures.persistedRegisters(of: store).isEmpty)

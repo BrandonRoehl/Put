@@ -78,25 +78,41 @@ final class SwiftDataPutStore: PutStore {
     // MARK: - Registers
 
     func deleteRegister(id: UUID) throws {
-        _ = try deleteRegisters(ids: [id])
+        _ = try removeRegisters(try mutationModels(ids: [id], accessible: nil))
+    }
+
+    /// Resolve ownership once, before touching any model. Single-Register
+    /// storage operations have already applied their caller's access policy.
+    func mutationModels(ids: [UUID], accessible: Set<UUID>?) throws -> [Register] {
+        guard !ids.isEmpty else { return [] }
+        let descriptor = FetchDescriptor<Register>(
+            predicate: #Predicate { register in ids.contains(register.id) }
+        )
+        let models = try fetchRegisters(descriptor)
+        if let accessible {
+            for model in models {
+                if let owner = model.putboardID, !accessible.contains(owner) {
+                    throw PutboardAccessError.inaccessiblePutboard(owner)
+                }
+            }
+        }
+        return models
     }
 
     @discardableResult
-    func deleteRegisters(ids: [UUID]) throws -> Int {
-        let candidateIDs = ids
-        guard !candidateIDs.isEmpty else { return 0 }
-        let descriptor = FetchDescriptor<Register>(
-            predicate: #Predicate { register in candidateIDs.contains(register.id) }
-        )
-        let models = try context.fetch(descriptor)
-        guard !models.isEmpty else { return 0 }
+    func deleteRegisters(ids: [UUID], accessible: Set<UUID>) throws -> Set<UUID> {
+        try removeRegisters(try mutationModels(ids: ids, accessible: accessible))
+    }
+
+    private func removeRegisters(_ models: [Register]) throws -> Set<UUID> {
+        guard !models.isEmpty else { return [] }
         let registerIDs = models.map(\.id)
         for model in models {
             context.delete(model)
         }
         try saveOrRollback()
         cleanupImageExports(for: registerIDs)
-        return registerIDs.count
+        return Set(registerIDs)
     }
 
     func register(id: UUID) throws -> RegisterSnapshot? {

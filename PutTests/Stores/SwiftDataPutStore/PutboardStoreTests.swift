@@ -225,7 +225,7 @@ struct PutboardStoreTests {
         try store.moveRegisters(
             ids: [b.id, d.id, a.id],
             toPutboard: custom.id,
-            at: moveTime
+            at: moveTime, accessible: [historyID, custom.id]
         )
         let destination = try store.registers(onPutboard: custom.id)
         #expect(destination.map(\.id) == [b.id, d.id, a.id, existing.id])
@@ -262,10 +262,10 @@ struct PutboardStoreTests {
         let moved = try store.moveRegisters(
             ids: [existing.id, second.id, first.id],
             toPutboard: custom.id,
-            at: moveTime
+            at: moveTime, accessible: [historyID, custom.id]
         )
 
-        #expect(moved.map(\.id) == [second.id, first.id])
+        #expect(moved == [second.id, first.id])
         let destination = try store.registers(onPutboard: custom.id)
         #expect(destination.map(\.id) == [second.id, first.id, existing.id])
         #expect(destination[2] == existing)
@@ -303,10 +303,10 @@ struct PutboardStoreTests {
         let moved = try store.moveRegisters(
             ids: [first.id, second.id, third.id],
             toPutboard: historyID,
-            at: moveTime
+            at: moveTime, accessible: [historyID, custom.id]
         )
 
-        #expect(moved.map(\.id) == [first.id, second.id, third.id])
+        #expect(moved == [first.id, second.id, third.id])
         #expect(try store.clipboardHistoryRegisters().map(\.id) == [first.id, second.id])
         #expect(try store.register(id: oldHistory.id) == nil)
         #expect(try store.register(id: newerHistory.id) == nil)
@@ -341,7 +341,7 @@ struct PutboardStoreTests {
             try store.moveRegisters(
                 ids: [valid.id, missingID],
                 toPutboard: custom.id,
-                at: base.addingTimeInterval(30)
+                at: base.addingTimeInterval(30), accessible: [historyID, custom.id]
             )
         }
         #expect(try store.register(id: valid.id) == before)

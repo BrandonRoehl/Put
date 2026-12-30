@@ -34,7 +34,7 @@ protocol PutStore: AnyObject {
     func deleteRegister(id: UUID) throws
     /// Deletes every existing Register for the given IDs in one save-or-rollback.
     @discardableResult
-    func deleteRegisters(ids: [UUID]) throws -> Int
+    func deleteRegisters(ids: [UUID], accessible: Set<UUID>) throws -> Set<UUID>
     func register(id: UUID) throws -> RegisterSnapshot?
     func registers() throws -> [RegisterSnapshot]
     func moveRegister(
@@ -45,8 +45,9 @@ protocol PutStore: AnyObject {
     func moveRegisters(
         ids: [UUID],
         toPutboard destinationID: UUID,
-        at date: Date
-    ) throws -> [RegisterSnapshot]
+        at date: Date,
+        accessible: Set<UUID>
+    ) throws -> [UUID]
     /// Refreshes a Register's entry time in its current Putboard so it enters at the front.
     func refreshEntryTime(
         id: UUID,
@@ -159,12 +160,4 @@ extension PutStore {
     ) throws -> RegisterSnapshot? {
         try moveRegister(id: id, toPutboard: destinationID, at: Date())
     }
-
-    func moveRegisters(
-        ids: [UUID],
-        toPutboard destinationID: UUID
-    ) throws -> [RegisterSnapshot] {
-        try moveRegisters(ids: ids, toPutboard: destinationID, at: Date())
-    }
-
 }

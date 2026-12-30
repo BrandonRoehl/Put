@@ -58,8 +58,8 @@ private final class TrimThrowingPutStore: PutStore {
     }
     func deleteRegister(id: UUID) throws { try base.deleteRegister(id: id) }
     @discardableResult
-    func deleteRegisters(ids: [UUID]) throws -> Int {
-        try base.deleteRegisters(ids: ids)
+    func deleteRegisters(ids: [UUID], accessible: Set<UUID>) throws -> Set<UUID> {
+        try base.deleteRegisters(ids: ids, accessible: accessible)
     }
     func register(id: UUID) throws -> RegisterSnapshot? { try base.register(id: id) }
     func registers() throws -> [RegisterSnapshot] { try base.registers() }
@@ -73,9 +73,10 @@ private final class TrimThrowingPutStore: PutStore {
     func moveRegisters(
         ids: [UUID],
         toPutboard destinationID: UUID,
-        at date: Date
-    ) throws -> [RegisterSnapshot] {
-        try base.moveRegisters(ids: ids, toPutboard: destinationID, at: date)
+        at date: Date,
+        accessible: Set<UUID>
+    ) throws -> [UUID] {
+        try base.moveRegisters(ids: ids, toPutboard: destinationID, at: date, accessible: accessible)
     }
     func refreshEntryTime(id: UUID, at date: Date) throws -> RegisterSnapshot? {
         try base.refreshEntryTime(id: id, at: date)

@@ -678,7 +678,11 @@ struct OverlayMultiSelectTests {
         #expect(overlay.selectedRegisterIDsInVisibleOrder == [ids[0], ids[2], ids[4]])
         let moveTime = base.addingTimeInterval(100)
 
+        var reads: [Int] = []
+        store.registerFetchObserver = { _, count in reads.append(count) }
         try overlay.moveSelectedRegisters(to: custom.id, at: moveTime)
+        store.registerFetchObserver = nil
+        #expect(reads == [3])
         await overlay.loadVisibleRegistersForTesting()
 
         let destination = try store.registers(onPutboard: custom.id)
@@ -757,7 +761,11 @@ struct OverlayMultiSelectTests {
         #expect(overlay.selectedRegisterIDsInVisibleOrder == [ids[0], ids[1], ids[2]])
         #expect(overlay.selectedRegisterID == ids[2])
 
+        var reads: [Int] = []
+        store.registerFetchObserver = { _, count in reads.append(count) }
         try overlay.deleteSelectedRegisters()
+        store.registerFetchObserver = nil
+        #expect(reads == [3])
         await overlay.loadVisibleRegistersForTesting()
 
         #expect(try store.clipboardHistoryRegisters().map(\.id) == [ids[3], ids[4]])

@@ -6,21 +6,28 @@ extension SwiftDataPutStore {
     func moveRegisters(
         ids: [UUID],
         toPutboard destinationID: UUID,
-        at date: Date
-    ) throws -> [RegisterSnapshot] {
+        at date: Date,
+        accessible: Set<UUID>
+    ) throws -> [UUID] {
+        guard accessible.contains(destinationID) else {
+            throw PutboardAccessError.inaccessiblePutboard(destinationID)
+        }
         try requirePutboardExists(destinationID)
+        let rows = try mutationModels(ids: ids, accessible: accessible)
+        var byID = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
         var seen = Set<UUID>()
-        var models: [Register] = []
+        var moving: [Register] = []
         for id in ids where seen.insert(id).inserted {
-            guard let model = try fetchRegister(id: id) else {
+            guard let model = byID.removeValue(forKey: id) else {
                 throw PutStoreError.registerNotFound(id)
             }
-            models.append(model)
+            if model.putboardID != destinationID { moving.append(model) }
         }
-        let moving = models.filter { $0.putboardID != destinationID }
-        guard !moving.isEmpty else {
-            return models.map { RegisterSnapshot(model: $0) }
-        }
+        guard !moving.isEmpty else { return [] }
+        return try applyMove(moving, to: destinationID, at: date)
+    }
+
+    private func applyMove(_ moving: [Register], to destinationID: UUID, at date: Date) throws -> [UUID] {
         let movingIDs = moving.map(\.id)
         let destinationLatest = try latestOtherEntryTime(
             onPutboard: destinationID,
@@ -39,10 +46,9 @@ extension SwiftDataPutStore {
         } else {
             evictedIDs = []
         }
-        let snapshots = moving.map { RegisterSnapshot(model: $0) }
         try saveOrRollback()
         cleanupImageExports(for: evictedIDs)
-        return snapshots
+        return movingIDs
     }
 
     func moveRegister(
@@ -50,7 +56,12 @@ extension SwiftDataPutStore {
         toPutboard destinationID: UUID,
         at date: Date
     ) throws -> RegisterSnapshot? {
-        try moveRegisters(ids: [id], toPutboard: destinationID, at: date).first
+        try requirePutboardExists(destinationID)
+        guard let model = try fetchRegister(id: id) else { throw PutStoreError.registerNotFound(id) }
+        if model.putboardID != destinationID {
+            _ = try applyMove([model], to: destinationID, at: date)
+        }
+        return RegisterSnapshot(model: model)
     }
 
     @discardableResult
