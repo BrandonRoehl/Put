@@ -130,7 +130,8 @@ final class CaptureHarness {
         rules: CaptureRules = .standard,
         byteCap: Int = RegisterByteAccounting.maxPersistedBytes,
         storageMode: FileStorageMode = .reference,
-        accessProvider: (any PasteboardAccessProviding)? = nil
+        accessProvider: (any PasteboardAccessProviding)? = nil,
+        preparation: any RegisterCapturePreparing = RegisterCapturePreparer()
     ) throws {
         store = try StorageFixtures.makeStore()
         try store.savePutboard(.clipboardHistory(updatedAt: CaptureTestSupport.baseTime))
@@ -151,7 +152,8 @@ final class CaptureHarness {
             secureInput: secureInput,
             byteCap: byteCap,
             fileReferences: fileReferences,
-            storageModeProvider: { [modeBox] in modeBox.mode }
+            storageModeProvider: { [modeBox] in modeBox.mode },
+            preparation: preparation
         )
         monitor = ClipboardMonitor(
             pasteboard: pasteboard,

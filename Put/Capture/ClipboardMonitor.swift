@@ -106,7 +106,7 @@ final class ClipboardMonitor {
         let sourceApp = sourceAppProvider.frontmostApp()
         let outcome: CaptureOutcome
         do {
-            outcome = try processor.process(
+            outcome = try await processor.process(
                 snapshot: snapshot,
                 sourceApp: sourceApp,
                 at: clock.now()

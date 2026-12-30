@@ -8,6 +8,7 @@ final class RegisterCaptureProcessor {
     let byteCap: Int
     let fileReferences: (any FileReferenceServicing)?
     let storageModeProvider: () -> FileStorageMode
+    let preparation: any RegisterCapturePreparing
 
     init(
         store: any PutStore,
@@ -15,7 +16,8 @@ final class RegisterCaptureProcessor {
         secureInput: any SecureInputProviding,
         byteCap: Int = RegisterByteAccounting.maxPersistedBytes,
         fileReferences: (any FileReferenceServicing)? = nil,
-        storageModeProvider: @escaping () -> FileStorageMode = { .reference }
+        storageModeProvider: @escaping () -> FileStorageMode = { .reference },
+        preparation: any RegisterCapturePreparing = RegisterCapturePreparer()
     ) {
         self.store = store
         self.rules = rules
@@ -23,13 +25,14 @@ final class RegisterCaptureProcessor {
         self.byteCap = byteCap
         self.fileReferences = fileReferences
         self.storageModeProvider = storageModeProvider
+        self.preparation = preparation
     }
 
     func process(
         snapshot rawSnapshot: PasteboardSnapshot,
         sourceApp: SourceApp?,
         at now: Date
-    ) throws -> CaptureOutcome {
+    ) async throws -> CaptureOutcome {
         guard !rawSnapshot.isEmpty else { return .skipped(.empty) }
 
         if rawSnapshot.containsType(PasteboardTypeName.transientMarker) {
@@ -52,15 +55,22 @@ final class RegisterCaptureProcessor {
             return .skipped(.excludedApp(bundleID))
         }
 
-        let snapshot = rawSnapshot.enrichingRichText()
-        guard let kind = snapshot.registerKind else {
+        let preparationOutcome = await preparation.prepare(
+            RegisterCapturePreparationInput(snapshot: rawSnapshot)
+        )
+        let preparedCapture: PreparedRegisterCapture
+        switch preparationOutcome {
+        case .prepared(let value):
+            preparedCapture = value
+        case .unsupported:
             return .skipped(.unsupported)
-        }
-
-        let plainText = snapshot.plainTextProjection
-        guard let snapshotPayload = try? JSONEncoder().encode(snapshot) else {
+        case .storageFailed:
             return .skipped(.storageFailed)
         }
+        let snapshot = preparedCapture.snapshot
+        let kind = preparedCapture.kind
+        let plainText = preparedCapture.plainText
+        let snapshotPayload = preparedCapture.snapshotPayload
 
         let newest = try store.newestClipboardHistoryRegister()
         if let newest, newest.capturedSnapshot == snapshot {
