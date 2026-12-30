@@ -675,6 +675,12 @@ final class OverlayStore {
         )
     }
 
+    func selectRegister(registerID: UUID) {
+        guard visibleRegisterSummaries.contains(where: { $0.id == registerID }) else { return }
+        dismissPreview()
+        selection.selectOnly(registerID)
+    }
+
     func toggleSelection(registerID: UUID) {
         guard visibleRegisterSummaries.contains(where: { $0.id == registerID }) else { return }
         dismissPreview()

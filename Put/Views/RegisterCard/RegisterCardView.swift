@@ -60,12 +60,16 @@ struct RegisterCardView: View {
         .onHover { isHovered = $0 }
         .onTapGesture {
             let flags = NSApp.currentEvent?.modifierFlags ?? NSEvent.modifierFlags
-            let action = RegisterCardTapAction.action(for: flags)
-            if action == .commit && metadata.hasMissingReference {
-                return
-            }
-            onTap(action)
+            onTap(RegisterCardTapAction.action(for: flags))
         }
+        .simultaneousGesture(
+            TapGesture(count: 2).onEnded {
+                let flags = NSApp.currentEvent?.modifierFlags ?? NSEvent.modifierFlags
+                guard !flags.contains(.command), !flags.contains(.shift),
+                      !metadata.hasMissingReference else { return }
+                onTap(.commit)
+            }
+        )
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityLabel(Text(accessibilityLabel))
@@ -74,7 +78,7 @@ struct RegisterCardView: View {
             Text(
                 metadata.hasMissingReference
                     ? "Locate missing files before pasting"
-                    : "Click to put on the system clipboard"
+                    : "Click to select; double-click to put on the system clipboard"
             )
         )
         .accessibilityAction {

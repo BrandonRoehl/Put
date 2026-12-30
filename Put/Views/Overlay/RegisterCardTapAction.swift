@@ -3,6 +3,7 @@ import AppKit
 /// What an unmodified or modifier-click on a Register card should do.
 enum RegisterCardTapAction: Equatable {
     case commit
+    case select
     case toggleSelection
     case extendSelection
 
@@ -13,7 +14,7 @@ enum RegisterCardTapAction: Equatable {
         if modifierFlags.contains(.shift) {
             return .extendSelection
         }
-        return .commit
+        return .select
     }
 }
 

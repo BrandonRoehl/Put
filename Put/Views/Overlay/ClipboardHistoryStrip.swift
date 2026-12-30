@@ -144,6 +144,8 @@ struct ClipboardHistoryStrip: View {
                 switch action {
                 case .commit:
                     store.commit(registerID: registerID)
+                case .select:
+                    store.selectRegister(registerID: registerID)
                 case .toggleSelection:
                     store.toggleSelection(registerID: registerID)
                 case .extendSelection:

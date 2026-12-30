@@ -377,7 +377,7 @@ struct OverlayMultiSelectTests {
         await overlay.waitForPendingRegisterAction()
         #expect(committed == [ids[2], ids[0], ids[1]])
 
-        #expect(RegisterCardTapAction.action(for: []) == .commit)
+        #expect(RegisterCardTapAction.action(for: []) == .select)
         #expect(RegisterCardTapAction.action(for: [.command]) == .toggleSelection)
         #expect(RegisterCardTapAction.action(for: [.shift]) == .extendSelection)
         #expect(
