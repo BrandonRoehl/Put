@@ -8,6 +8,25 @@ extension AppDelegate {
         do {
             try services.prepare()
             try services.store.createRegisterBin(name: "UI Test Bin", color: .red, at: Date())
+            if ProcessInfo.processInfo.arguments.contains("--ui-testing-drag") {
+                for (index, name) in ["Drag Alpha", "Drag Beta"].enumerated() {
+                    let date = Date(timeIntervalSince1970: TimeInterval(100 + index))
+                    let text = "UI test content \(name)"
+                    try services.store.saveRegister(
+                        RegisterSnapshot(
+                            id: UUID(),
+                            registerBinID: RegisterBinIdentifiers.clipboardHistory,
+                            kind: .text,
+                            text: text,
+                            sourceAppName: name,
+                            snapshotPayload: try JSONEncoder().encode(PasteboardSnapshot.plainText(text)),
+                            captureTime: date,
+                            entryTime: date,
+                            updatedAt: date
+                        )
+                    )
+                }
+            }
         } catch {
             fatalError("Could not prepare UI test store: \(error)")
         }
