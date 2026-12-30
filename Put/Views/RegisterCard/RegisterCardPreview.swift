@@ -19,6 +19,29 @@ enum PreviewTextMetrics {
     }
 }
 
+/// Positions the rules just below the baselines of the monospaced preview text.
+struct RuledPaperMetrics {
+    let lineHeight: CGFloat
+    let firstRuleY: CGFloat
+
+    init(fontSize: CGFloat) {
+        let font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        lineHeight = NSLayoutManager().defaultLineHeight(for: font)
+        let leading = (lineHeight - (font.ascender - font.descender)) / 2
+        firstRuleY = PreviewTextMetrics.verticalPadding + font.ascender + leading + 1.5
+    }
+
+    func linePositions(height: CGFloat) -> [CGFloat] {
+        var positions: [CGFloat] = []
+        var y = firstRuleY
+        while y < height {
+            positions.append(y)
+            y += lineHeight
+        }
+        return positions
+    }
+}
+
 /// Body templates for the five Register kinds and mixed previews.
 struct RegisterCardPreview: View {
     let presentation: RegisterCardPresentation
@@ -35,11 +58,7 @@ struct RegisterCardPreview: View {
     @ViewBuilder var body: some View {
         switch metadata.template {
         case .plainText:
-            cleanBody { maxLines in
-                Text(presentation.plainPreviewText)
-                    .font(.system(size: previewFontSize, design: .monospaced))
-                    .lineLimit(maxLines)
-            }
+            ruledPaperPreview
         case .richText:
             richTextPreview
         case .link:
@@ -50,6 +69,32 @@ struct RegisterCardPreview: View {
             filesPreview
         case .mixed:
             mixedPreview
+        }
+    }
+
+    private var ruledPaperPreview: some View {
+        GeometryReader { geometry in
+            let metrics = RuledPaperMetrics(fontSize: previewFontSize)
+            let maxLines = PreviewTextMetrics.maxLineCount(
+                height: geometry.size.height,
+                lineHeight: metrics.lineHeight
+            )
+            ZStack(alignment: .topLeading) {
+                Path { path in
+                    for y in metrics.linePositions(height: geometry.size.height) {
+                        path.move(to: CGPoint(x: 0, y: y))
+                        path.addLine(to: CGPoint(x: geometry.size.width, y: y))
+                    }
+                }
+                .stroke(Color.blue.opacity(0.13), lineWidth: 1)
+                Text(presentation.plainPreviewText)
+                    .font(.system(size: previewFontSize, design: .monospaced))
+                    .lineLimit(maxLines)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, PreviewTextMetrics.verticalPadding)
+            }
         }
     }
 
