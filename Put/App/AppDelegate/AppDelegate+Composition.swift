@@ -4,11 +4,10 @@ import Foundation
 extension AppDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let launchReason = LaunchReason.current()
-        let store = Self.makeCanonicalStore()
+        let services = PutAppServices.shared
+        let store = services.store
         do {
-            if try store.putboard(id: PutboardIdentifiers.clipboardHistory) == nil {
-                try store.savePutboard(.clipboardHistory(updatedAt: Date()))
-            }
+            try services.prepare()
         } catch {
             NSLog("Put: failed to prepare Clipboard History: \(error)")
         }
@@ -109,14 +108,14 @@ extension AppDelegate {
             self?.generalSettingsModel?.refreshFromStore()
         }
         self.syncSettingsModel = syncModel
-        overlayStore.onStoreMutated = { [weak self] in
-            self?.syncSettingsModel?.requestRefresh()
+        overlayStore.onStoreMutated = {
+            services.refreshSyncProjection()
         }
-        monitor.onOutcome = { [weak self, weak overlayStore] outcome in
+        monitor.onOutcome = { [weak overlayStore] outcome in
             switch outcome {
             case .captured, .coalesced:
                 overlayStore?.reloadRegisters()
-                self?.syncSettingsModel?.requestRefresh()
+                services.refreshSyncProjection()
             default:
                 break
             }
@@ -167,9 +166,8 @@ extension AppDelegate {
             onScreenSharingVisibilityChange: { visible in
                 screenSharingVisibility.isVisibleInCapture = visible
             },
-            onDataChange: { [weak self, weak overlayStore] in
-                overlayStore?.reloadRegisters()
-                self?.syncSettingsModel?.requestRefresh()
+            onDataChange: {
+                services.notifyStoreMutated()
             }
         )
         self.generalSettingsModel = settingsModel
@@ -194,6 +192,17 @@ extension AppDelegate {
             }
         )
         self.shortcutsSettingsModel = shortcutsModel
+        services.configureRefreshHooks(
+            reloadOverlay: { [weak overlayStore] in
+                overlayStore?.reloadRegisters()
+            },
+            refreshSync: { [weak syncModel] in
+                syncModel?.requestRefresh()
+            },
+            presentOverlay: { [weak overlayController] in
+                overlayController?.present()
+            }
+        )
         settingsSceneModel.content = SettingsSceneContent(
             generalModel: settingsModel,
             shortcutsModel: shortcutsModel,

@@ -1,5 +1,8 @@
 # Pasting and shortcuts
 
+Shortcuts.app and Siri actions live in [app-intents.md](app-intents.md). The
+shortcuts below are Put’s global keyboard shortcuts.
+
 ## Commit matrix
 
 - Default commit is rich/full snapshot: all stored representations, preserving clipboard formatting and multi-item state.
