@@ -194,6 +194,57 @@ struct RegisterDragPayloadTests {
         #expect(selectionProvider.registeredTypeIdentifiers.contains(UTType.putDragPayload.identifier))
     }
 
+    @Test func richTextDragOffersOriginalFormattingAndPlainText() async throws {
+        let rtf = Data("{\\\\rtf1 formatted}".utf8)
+        let item = ImageExportFixtures.item([
+            (PasteboardTypeName.rtf, rtf),
+            (PasteboardTypeName.utf8PlainText, Data("formatted".utf8)),
+        ])
+        let register = try ImageExportFixtures.register(
+            kind: .richText,
+            snapshot: PasteboardSnapshot(items: [item]),
+            text: "formatted"
+        )
+        let provider = NSItemProvider()
+        provider.register(RegisterDragPayload(register: register))
+        #expect(provider.registeredTypeIdentifiers.contains(UTType.rtf.identifier))
+        #expect(provider.registeredTypeIdentifiers.contains(UTType.utf8PlainText.identifier))
+        let exported: Data = try await withCheckedThrowingContinuation { continuation in
+            provider.loadDataRepresentation(forTypeIdentifier: UTType.rtf.identifier) { data, error in
+                if let data {
+                    continuation.resume(returning: data)
+                } else {
+                    continuation.resume(throwing: error ?? LoadFailure())
+                }
+            }
+        }
+        #expect(exported == rtf)
+        #expect(try await loadInternalPayload(from: provider) == .register(register.id))
+    }
+
+    @Test func singleFileDragExportsFileAndRejectsMissingFile() async throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString)
+        let contents = Data("file contents".utf8)
+        try contents.write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let item = ImageExportFixtures.item([
+            (PasteboardTypeName.fileURL, Data(url.absoluteString.utf8))
+        ])
+        let register = try ImageExportFixtures.register(
+            kind: .files,
+            snapshot: PasteboardSnapshot(items: [item])
+        )
+        let provider = NSItemProvider()
+        provider.register(RegisterDragPayload(register: register))
+        #expect(provider.registeredTypeIdentifiers.contains(UTType.fileURL.identifier))
+        #expect(try await loadFileURLFile(from: provider).data == contents)
+        try FileManager.default.removeItem(at: url)
+        await #expect(throws: (any Error).self) {
+            _ = try await loadFileURLFile(from: provider)
+        }
+    }
+
     @Test func exportFailureDegradesWithoutCrashingAndKeepsInternalPayload() async throws {
         let snapshot = PasteboardSnapshot(items: [ImageExportFixtures.pngItem()])
         let register = try ImageExportFixtures.register(snapshot: snapshot)

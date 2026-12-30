@@ -185,7 +185,10 @@ final class OverlayStore {
         self.loader = loader
         self.unlockProvider = unlockProvider ?? SystemRegisterBinUnlockProvider()
         self.registerBinAccess = registerBinAccess ?? UnrestrictedRegisterBinAccess()
-        self.dragProvider = RegisterDragProvider(imageExporter: imageExporter)
+        self.dragProvider = RegisterDragProvider(
+            imageExporter: imageExporter,
+            fileResolver: fileReferences?.commitFileResolver
+        )
         self.onCommit = onCommit
         self.search = OverlaySearch(loader: loader, now: now, calendar: calendar)
     }

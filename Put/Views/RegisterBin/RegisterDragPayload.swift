@@ -12,9 +12,11 @@ nonisolated enum RegisterDragExportError: Error, Equatable, Sendable {
 /// Off-MainActor seam that resolves external drag files through the shared image exporter.
 nonisolated struct RegisterDragProvider: Sendable {
     let imageExporter: (any ImageFileExporting)?
+    let fileResolver: (any CommitFileResolving)?
 
-    init(imageExporter: (any ImageFileExporting)? = nil) {
+    init(imageExporter: (any ImageFileExporting)? = nil, fileResolver: (any CommitFileResolving)? = nil) {
         self.imageExporter = imageExporter
+        self.fileResolver = fileResolver
     }
 
     /// Deterministic exported file URLs for an image Register, sorted by item index.
@@ -79,9 +81,27 @@ nonisolated struct RegisterDragPayload: Transferable, Sendable {
         self.provider = provider
     }
 
+    var isSingleRegister: Bool {
+        if case .registers(let ids) = internalPayload.kind { return ids.count == 1 }
+        if case .register = internalPayload.kind { return true }
+        return false
+    }
+
+    var singleItem: PasteboardItemSnapshot? {
+        guard isSingleRegister, let snapshot = register.capturedSnapshot, snapshot.items.count == 1 else {
+            return nil
+        }
+        return snapshot.items[0]
+    }
+
+    func richTextData(for types: [String]) -> Data? {
+        guard register.kind == .richText, register.localMetadata?.files.isEmpty != false else { return nil }
+        return singleItem?.data(forTypes: types)
+    }
+
     var externalTextData: Data? {
-        guard register.kind == .text else { return nil }
-        if case .registers(let ids) = internalPayload.kind, ids.count != 1 { return nil }
+        guard isSingleRegister, register.kind == .text || register.kind == .richText,
+            register.localMetadata?.files.isEmpty != false else { return nil }
         if let snapshot = register.capturedSnapshot {
             guard snapshot.items.count == 1 else { return nil }
             guard let text = snapshot.items[0].plainTextRepresentationString else { return nil }
@@ -92,7 +112,34 @@ nonisolated struct RegisterDragPayload: Transferable, Sendable {
     }
 
     var supportsExternalFile: Bool {
-        register.kind == .image && provider.imageExporter != nil
+        if register.kind == .image { return provider.imageExporter != nil }
+        guard register.kind == .files, let item = singleItem else { return false }
+        return item.fileURLs.count == 1
+            && (register.localMetadata?.files.isEmpty != false || provider.fileResolver != nil)
+    }
+
+    @concurrent
+    func exportedFileURL() async throws -> URL {
+        if register.kind == .image {
+            guard let url = try await exportedImageFileURLs().first else {
+                throw RegisterDragExportError.noExportedImageFile
+            }
+            return url
+        }
+        try Task.checkCancellation()
+        let snapshot: PasteboardSnapshot?
+        if register.localMetadata?.files.isEmpty == false {
+            snapshot = await provider.fileResolver?.resolvedCommitSnapshot(for: register)
+        } else {
+            snapshot = register.capturedSnapshot
+        }
+        try Task.checkCancellation()
+        guard let snapshot, snapshot.items.count == 1,
+            snapshot.items[0].fileURLs.count == 1,
+            let url = snapshot.items[0].fileURLs.first else {
+            throw RegisterDragExportError.fileMissing
+        }
+        return url
     }
 
     /// Exposes all deterministic exported image file URLs for this drag's Register.
@@ -105,6 +152,27 @@ nonisolated struct RegisterDragPayload: Transferable, Sendable {
         ProxyRepresentation { payload in
             payload.internalPayload
         }
+        DataRepresentation(exportedContentType: .flatRTFD) { payload in
+            guard let data = payload.richTextData(for: PasteboardTypeName.rtfdTypes) else {
+                throw RegisterDragExportError.exportFailed
+            }
+            return data
+        }
+        .exportingCondition { $0.richTextData(for: PasteboardTypeName.rtfdTypes) != nil }
+        DataRepresentation(exportedContentType: .rtf) { payload in
+            guard let data = payload.richTextData(for: PasteboardTypeName.rtfTypes) else {
+                throw RegisterDragExportError.exportFailed
+            }
+            return data
+        }
+        .exportingCondition { $0.richTextData(for: PasteboardTypeName.rtfTypes) != nil }
+        DataRepresentation(exportedContentType: .html) { payload in
+            guard let data = payload.richTextData(for: PasteboardTypeName.htmlTypes) else {
+                throw RegisterDragExportError.exportFailed
+            }
+            return data
+        }
+        .exportingCondition { $0.richTextData(for: PasteboardTypeName.htmlTypes) != nil }
         DataRepresentation(exportedContentType: .utf8PlainText) { payload in
             guard let data = payload.externalTextData else {
                 throw RegisterDragExportError.textUnavailable
@@ -113,18 +181,15 @@ nonisolated struct RegisterDragPayload: Transferable, Sendable {
         }
         .exportingCondition { $0.externalTextData != nil }
         FileRepresentation(exportedContentType: .fileURL) { payload in
-            let urls: [URL]
+            let url: URL
             do {
-                urls = try await payload.exportedImageFileURLs()
+                url = try await payload.exportedFileURL()
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
                 throw RegisterDragExportError.exportFailed
             }
             try Task.checkCancellation()
-            guard let url = urls.first else {
-                throw RegisterDragExportError.noExportedImageFile
-            }
             guard FileManager.default.fileExists(atPath: url.path) else {
                 throw RegisterDragExportError.fileMissing
             }
