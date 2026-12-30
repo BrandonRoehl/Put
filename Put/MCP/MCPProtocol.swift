@@ -33,6 +33,8 @@ nonisolated enum MCPAppInfo {
 nonisolated enum MCPToolNames {
     static let listPutboards = "list_putboards"
     static let searchRegisters = "search_registers"
+    static let getRegister = "get_register"
+    static let listRecentRegisters = "list_recent_registers"
 }
 
 nonisolated enum MCPPreviewRules {
@@ -56,6 +58,6 @@ nonisolated enum MCPPresentation {
         + "Clients must send the bearer token on every request. "
         + "Locked Putboards are hidden, and image or file bytes are never returned."
     static let toolsCaption =
-        "Tools: list_putboards and search_registers. Reads return text and metadata only; "
-        + "image and file bytes are never returned."
+        "Tools: list_putboards, search_registers, get_register, and list_recent_registers. "
+        + "Reads return text and metadata only; image and file bytes are never returned."
 }
