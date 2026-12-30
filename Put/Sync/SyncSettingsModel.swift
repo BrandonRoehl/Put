@@ -86,6 +86,10 @@ final class SyncSettingsModel {
             isEnabled = true
             status = .on
             onRemoteChange()
+            if refreshNeedsTrailing {
+                startRefreshLoopIfNeeded()
+                await waitForRefresh()
+            }
         } catch is CancellationError {
             return
         } catch {
@@ -102,11 +106,14 @@ final class SyncSettingsModel {
     }
 
     /// Requests a refresh without blocking; bursts coalesce into one trailing pass.
+    /// Requests during enable reconciliation queue a trailing pass after enable.
     func requestRefresh() {
-        guard isEnabled else { return }
+        guard isEnabled || isBusy else { return }
         refreshRequestVersion += 1
         refreshNeedsTrailing = true
-        startRefreshLoopIfNeeded()
+        if isEnabled {
+            startRefreshLoopIfNeeded()
+        }
     }
 
     /// Awaits completion of the active and any trailing refresh pass.

@@ -36,6 +36,41 @@ struct SyncRefreshConcurrencyTests {
         #expect(transport.uploads.count == uploads + 1)
     }
 
+    @Test func mutationDuringEnableQueuesTrailingRefreshWithoutLostData() async throws {
+        let store = try StorageFixtures.makeStore()
+        try StorageFixtures.seed(store)
+        let converter = GatedProjectionConverter()
+        let factory = SyncTestTransportFactory()
+        let (model, _) = SyncTestFixtures.makeModel(
+            store: store,
+            factory: factory,
+            converter: converter
+        )
+        let gate = RefreshGate()
+        await converter.gateNextConversion(gate)
+
+        let enabling = Task { await model.setEnabled(true) }
+        await gate.waitUntilHeld()
+        let newID = UUID()
+        try store.saveRegister(
+            SyncTestFixtures.textRegister(
+                id: newID,
+                text: "captured during enable",
+                at: StorageFixtures.timestamp.addingTimeInterval(100)
+            )
+        )
+        model.requestRefresh()
+        await gate.release()
+        await enabling.value
+
+        let transport = try #require(factory.transports.first)
+        #expect(transport.uploads.count == 2)
+        #expect(transport.uploads.last?.registers.contains { $0.id == newID } == true)
+        #expect(model.isEnabled)
+        #expect(model.status == .on)
+        #expect(!model.isBusy)
+    }
+
     @Test func burstCoalescesIntoActivePlusOneTrailingPassWithoutLostMutations() async throws {
         let store = try StorageFixtures.makeStore()
         try StorageFixtures.seed(store)

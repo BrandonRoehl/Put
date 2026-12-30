@@ -1,5 +1,72 @@
 import SwiftUI
 
+/// Visual variants for the shared filename row.
+struct RegisterFileRowStyle: Sendable {
+    let fontSize: CGFloat
+    let iconFontSize: CGFloat
+    let spacing: CGFloat
+    let horizontalPadding: CGFloat
+    let verticalPadding: CGFloat
+    let cornerRadius: CGFloat
+    let lineLimit: Int?
+    let alignment: VerticalAlignment
+    let foregroundOpacity: Double
+    let showsMissingStyle: Bool
+    let includesSpacer: Bool
+    let spacerMinLength: CGFloat
+    let isSelectable: Bool
+
+    static let card = RegisterFileRowStyle(
+        fontSize: 11,
+        iconFontSize: 12,
+        spacing: 6,
+        horizontalPadding: 6,
+        verticalPadding: 4,
+        cornerRadius: 6,
+        lineLimit: 1,
+        alignment: .center,
+        foregroundOpacity: 0.78,
+        showsMissingStyle: true,
+        includesSpacer: true,
+        spacerMinLength: 0,
+        isSelectable: false
+    )
+
+    static let compact = RegisterFileRowStyle(
+        fontSize: 11,
+        iconFontSize: 10,
+        spacing: 5,
+        horizontalPadding: 6,
+        verticalPadding: 4,
+        cornerRadius: 6,
+        lineLimit: 2,
+        alignment: .center,
+        foregroundOpacity: 0.8,
+        showsMissingStyle: false,
+        includesSpacer: false,
+        spacerMinLength: 0,
+        isSelectable: false
+    )
+
+    static func preview(fontSize: CGFloat) -> RegisterFileRowStyle {
+        RegisterFileRowStyle(
+            fontSize: fontSize,
+            iconFontSize: fontSize,
+            spacing: 8,
+            horizontalPadding: 8,
+            verticalPadding: 6,
+            cornerRadius: 8,
+            lineLimit: nil,
+            alignment: .firstTextBaseline,
+            foregroundOpacity: 0.82,
+            showsMissingStyle: true,
+            includesSpacer: true,
+            spacerMinLength: 8,
+            isSelectable: true
+        )
+    }
+}
+
 /// Shared filename row used by file cards, mixed compact previews, and the Register preview.
 struct RegisterFileRow: View {
     let name: String
@@ -7,23 +74,11 @@ struct RegisterFileRow: View {
     let isMissing: Bool
     var missingReferenceIndex: Int? = nil
     var onLocate: ((Int) -> Void)? = nil
-    var fontSize: CGFloat = 11
-    var iconFontSize: CGFloat = 12
-    var spacing: CGFloat = 6
-    var horizontalPadding: CGFloat = 6
-    var verticalPadding: CGFloat = 4
-    var cornerRadius: CGFloat = 6
-    var lineLimit: Int? = 1
-    var alignment: VerticalAlignment = .center
-    var foregroundOpacity: Double = 0.78
-    var showsMissingStyle: Bool = true
-    var includesSpacer: Bool = true
-    var spacerMinLength: CGFloat = 0
-    var isSelectable: Bool = false
+    var style: RegisterFileRowStyle = .card
 
     var body: some View {
         Group {
-            if isSelectable {
+            if style.isSelectable {
                 row.textSelection(.enabled)
             } else {
                 row
@@ -39,37 +94,37 @@ struct RegisterFileRow: View {
     }
 
     private var row: some View {
-        HStack(alignment: alignment, spacing: spacing) {
+        HStack(alignment: style.alignment, spacing: style.spacing) {
             Image(systemName: iconName)
-                .font(.system(size: iconFontSize, weight: .medium))
+                .font(.system(size: style.iconFontSize, weight: .medium))
             nameText
-            if includesSpacer {
-                Spacer(minLength: spacerMinLength)
+            if style.includesSpacer {
+                Spacer(minLength: style.spacerMinLength)
             }
             if isMissing, let missingReferenceIndex, let onLocate {
                 LocateButton { onLocate(missingReferenceIndex) }
             }
         }
         .foregroundStyle(
-            isMissing ? Color.orange : Color.primary.opacity(foregroundOpacity)
+            isMissing ? Color.orange : Color.primary.opacity(style.foregroundOpacity)
         )
-        .padding(.horizontal, isMissing && showsMissingStyle ? horizontalPadding : 0)
-        .padding(.vertical, isMissing && showsMissingStyle ? verticalPadding : 0)
+        .padding(.horizontal, isMissing && style.showsMissingStyle ? style.horizontalPadding : 0)
+        .padding(.vertical, isMissing && style.showsMissingStyle ? style.verticalPadding : 0)
         .background(
-            isMissing && showsMissingStyle
+            isMissing && style.showsMissingStyle
                 ? Color.orange.opacity(0.12) : Color.clear,
-            in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            in: RoundedRectangle(cornerRadius: style.cornerRadius, style: .continuous)
         )
     }
 
     @ViewBuilder private var nameText: some View {
-        if let lineLimit {
+        if let lineLimit = style.lineLimit {
             Text(name)
-                .font(.system(size: fontSize, weight: .medium))
+                .font(.system(size: style.fontSize, weight: .medium))
                 .lineLimit(lineLimit)
         } else {
             Text(name)
-                .font(.system(size: fontSize, weight: .medium))
+                .font(.system(size: style.fontSize, weight: .medium))
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

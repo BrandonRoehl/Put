@@ -61,6 +61,7 @@ final class RegisterCaptureProcessor {
         let preparationOutcome = await preparation.prepare(
             RegisterCapturePreparationInput(snapshot: rawSnapshot)
         )
+        guard !Task.isCancelled else { return .skipped(.storageFailed) }
         let preparedCapture: PreparedRegisterCapture
         switch preparationOutcome {
         case .prepared(let value):
@@ -76,6 +77,7 @@ final class RegisterCaptureProcessor {
         let snapshotPayload = preparedCapture.snapshotPayload
 
         let newest = try store.newestClipboardHistoryRegister()
+        guard !Task.isCancelled else { return .skipped(.storageFailed) }
         if let newest, newest.capturedSnapshot == snapshot {
             var refreshed = newest
             refreshed.captureTime = now
@@ -160,6 +162,12 @@ final class RegisterCaptureProcessor {
                 }
                 return .skipped(.storageFailed)
             }
+        }
+        guard !Task.isCancelled else {
+            if let finalizedFiles {
+                await filePreparation?.discardFinalized(finalizedFiles)
+            }
+            return .skipped(.storageFailed)
         }
         do {
             try store.saveRegister(register)

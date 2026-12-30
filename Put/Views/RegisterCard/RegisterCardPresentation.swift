@@ -79,20 +79,54 @@ nonisolated enum RegisterCardPresentationBuilder {
         missingReferences: [MissingFileReference],
         now: Date = Date()
     ) -> LoadedRegister {
+        buildPresentation(
+            register: register,
+            missingReferences: missingReferences,
+            now: now,
+            checkCancellation: {}
+        )
+    }
+
+    static func makeCancellable(
+        register: RegisterSnapshot,
+        missingReferences: [MissingFileReference],
+        now: Date = Date()
+    ) throws -> LoadedRegister {
+        try buildPresentation(
+            register: register,
+            missingReferences: missingReferences,
+            now: now,
+            checkCancellation: { try Task.checkCancellation() }
+        )
+    }
+
+    private static func buildPresentation(
+        register: RegisterSnapshot,
+        missingReferences: [MissingFileReference],
+        now: Date,
+        checkCancellation: () throws -> Void
+    ) rethrows -> LoadedRegister {
+        try checkCancellation()
         let metadata = RegisterCardMetadata.make(
             for: register,
             missingReferences: missingReferences
         )
+        try checkCancellation()
         let richText = decodedRichText(register: register, metadata: metadata)
+        try checkCancellation()
         let image = decodedImage(metadata: metadata)
+        try checkCancellation()
         let mixedItems = decodedMixedItems(metadata: metadata)
+        try checkCancellation()
         let previewItems = decodedPreviewItems(
             metadata: metadata,
             singleRichText: richText
         )
+        try checkCancellation()
         let sourceAppAppearance = SourceAppAppearanceResolver.resolve(
             forBundleID: register.sourceAppBundleID
         )
+        try checkCancellation()
         return LoadedRegister(
             snapshot: register,
             presentation: RegisterCardPresentation(
@@ -236,5 +270,17 @@ nonisolated enum RegisterCardPresentationBuilder {
             return DecodedRegisterImage(cgImage: image)
         }
         return nil
+    }
+
+    /// Structured off-MainActor image decode for view-owned tasks. The caller
+    /// remains responsible for cancelling its SwiftUI `.task(id:)` lifecycle.
+    @concurrent
+    static func decodeImageAsync(
+        _ data: Data?,
+        maxPixelSize: Int = imageThumbnailMaxPixelSize
+    ) async -> DecodedRegisterImage? {
+        guard !Task.isCancelled else { return nil }
+        let decoded = decodeImage(data, maxPixelSize: maxPixelSize)
+        return Task.isCancelled ? nil : decoded
     }
 }

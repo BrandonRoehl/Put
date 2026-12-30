@@ -28,13 +28,22 @@ nonisolated protocol ProjectionConverting: Sendable {
 nonisolated enum ProjectionSnapshotConversion {
     static func convertSynchronously(
         _ source: CanonicalProjectionSource
-    ) -> ProjectionSnapshot {
+    ) throws -> ProjectionSnapshot {
+        try convert(source)
+    }
+
+    static func convert(
+        _ source: CanonicalProjectionSource,
+        beforeEachPhase: () throws -> Void = {}
+    ) rethrows -> ProjectionSnapshot {
         var registers: [ProjectedRegisterSnapshot] = []
         registers.reserveCapacity(source.registers.count)
         for register in source.registers where register.isProjectionEligible {
+            try beforeEachPhase()
             registers.append(ProjectedRegisterSnapshot(canonical: register))
         }
         registers.sort { StorageSnapshotSorting.projectedRegisters($0, $1) }
+        try beforeEachPhase()
         return ProjectionSnapshot(
             putboards: source.putboards,
             registers: registers,
@@ -57,19 +66,8 @@ nonisolated struct ProjectionConverter: ProjectionConverting {
     func convert(_ source: CanonicalProjectionSource) async throws -> ProjectionSnapshot {
         try Task.checkCancellation()
         conversionObserver?()
-        var registers: [ProjectedRegisterSnapshot] = []
-        registers.reserveCapacity(source.registers.count)
-        for register in source.registers where register.isProjectionEligible {
+        return try ProjectionSnapshotConversion.convert(source) {
             try Task.checkCancellation()
-            registers.append(ProjectedRegisterSnapshot(canonical: register))
         }
-        registers.sort { StorageSnapshotSorting.projectedRegisters($0, $1) }
-        try Task.checkCancellation()
-        return ProjectionSnapshot(
-            putboards: source.putboards,
-            registers: registers,
-            historyCapacity: source.historyCapacity,
-            historyCapacityUpdatedAt: source.historyCapacityUpdatedAt
-        )
     }
 }

@@ -92,6 +92,35 @@ struct CardMetadataTests {
         }
     }
 
+    @Test func cancellablePresentationBuildHonorsCancellation() async throws {
+        let register = try register(
+            kind: .text,
+            items: [
+                PasteboardItemSnapshot(representations: [
+                    rep(PasteboardTypeName.utf8PlainText, "Hello")
+                ])
+            ],
+            text: "Hello"
+        )
+        let task = Task {
+            while !Task.isCancelled {
+                await Task.yield()
+            }
+            return try RegisterCardPresentationBuilder.makeCancellable(
+                register: register,
+                missingReferences: []
+            )
+        }
+        task.cancel()
+        let result = await task.result
+        switch result {
+        case .success:
+            Issue.record("Expected cancellation to stop presentation building")
+        case .failure(let error):
+            #expect(error is CancellationError)
+        }
+    }
+
     @Test func previewItemsKeepEveryMixedKindInOrderWithDecodedRichText() throws {
         let richData = try #require(
             RichTextCodec.encode(

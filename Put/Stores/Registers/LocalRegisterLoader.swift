@@ -10,14 +10,14 @@ nonisolated enum LocalRegisterLoadRequest: Equatable, Sendable {
 }
 
 /// In-memory `RegisterLoading` adapter for SwiftUI previews and deterministic
-/// overlay tests. It preserves production summary ordering, case/diacritic
-/// Search matching, viewport presentation building, snapshot-only reads, and
+/// overlay tests. It preserves production summary ordering, localized Search
+/// matching, viewport presentation building, snapshot-only reads, and
 /// fresh file-health checks without requiring a SwiftData container.
 actor LocalRegisterLoader: RegisterLoading {
     typealias PresentationBuilder = @Sendable (
         RegisterSnapshot,
         [MissingFileReference]
-    ) -> LoadedRegister
+    ) throws -> LoadedRegister
 
     private var snapshots: [UUID: RegisterSnapshot]
     private var missingReferences: [UUID: [MissingFileReference]]
@@ -33,7 +33,7 @@ actor LocalRegisterLoader: RegisterLoading {
         healthResults: [UUID: Bool] = [:],
         onRequest: (@Sendable (LocalRegisterLoadRequest) async throws -> Void)? = nil,
         makePresentation: @escaping PresentationBuilder = {
-            RegisterCardPresentationBuilder.make(
+            try RegisterCardPresentationBuilder.makeCancellable(
                 register: $0,
                 missingReferences: $1
             )
@@ -89,7 +89,7 @@ actor LocalRegisterLoader: RegisterLoading {
             guard let snapshot = snapshots[id] else { continue }
             try Task.checkCancellation()
             loaded.append(
-                makePresentation(snapshot, missingReferences[id] ?? [])
+                try makePresentation(snapshot, missingReferences[id] ?? [])
             )
         }
         try Task.checkCancellation()
@@ -139,12 +139,7 @@ actor LocalRegisterLoader: RegisterLoading {
     private func orderedSnapshots(onPutboard putboardID: UUID) -> [RegisterSnapshot] {
         snapshots.values
             .filter { $0.putboardID == putboardID }
-            .sorted { lhs, rhs in
-                let lhsEntry = lhs.entryTime ?? .distantPast
-                let rhsEntry = rhs.entryTime ?? .distantPast
-                if lhsEntry != rhsEntry { return lhsEntry > rhsEntry }
-                return lhs.id.uuidString < rhs.id.uuidString
-            }
+            .sorted { StorageSnapshotSorting.registers($0, $1) }
     }
 
     private func deduplicated(_ ids: [UUID]) -> [UUID] {

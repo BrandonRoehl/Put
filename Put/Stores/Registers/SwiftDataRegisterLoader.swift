@@ -10,7 +10,7 @@ actor SwiftDataRegisterLoader: RegisterLoading {
     typealias PresentationBuilder = @Sendable (
         RegisterSnapshot,
         [MissingFileReference]
-    ) -> LoadedRegister
+    ) throws -> LoadedRegister
 
     private let container: ModelContainer
     private let fileReferences: (any MissingReferenceChecking)?
@@ -30,7 +30,7 @@ actor SwiftDataRegisterLoader: RegisterLoading {
             nil,
         fetchObserver: (@Sendable (RegisterFetchObservation) -> Void)? = nil,
         makePresentation: @escaping PresentationBuilder = {
-            RegisterCardPresentationBuilder.make(
+            try RegisterCardPresentationBuilder.makeCancellable(
                 register: $0,
                 missingReferences: $1
             )
@@ -253,10 +253,12 @@ actor SwiftDataRegisterLoader: RegisterLoading {
         }
         try Task.checkCancellation()
         rows.sort { lhs, rhs in
-            let lhsEntry = lhs.entryTime ?? .distantPast
-            let rhsEntry = rhs.entryTime ?? .distantPast
-            if lhsEntry != rhsEntry { return lhsEntry > rhsEntry }
-            return lhs.id.uuidString < rhs.id.uuidString
+            StorageSnapshotSorting.registerEntryOrder(
+                lhsEntry: lhs.entryTime,
+                lhsID: lhs.id,
+                rhsEntry: rhs.entryTime,
+                rhsID: rhs.id
+            )
         }
         try Task.checkCancellation()
         return rows.map { RegisterSummary(id: $0.id) }
@@ -484,11 +486,11 @@ private nonisolated enum PresentationBuildWorker {
         using makePresentation: @escaping @Sendable (
             RegisterSnapshot,
             [MissingFileReference]
-        ) -> LoadedRegister,
+        ) throws -> LoadedRegister,
         cancellation: PresentationCancellationFlag
     ) async throws -> PresentationResult {
         try checkCancellation(cancellation)
-        let loaded = makePresentation(request.snapshot, request.missingReferences)
+        let loaded = try makePresentation(request.snapshot, request.missingReferences)
         try checkCancellation(cancellation)
         return PresentationResult(index: request.index, loaded: loaded)
     }

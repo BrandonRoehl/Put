@@ -77,32 +77,41 @@ struct SyncProjectionReconciler {
 
 private extension SyncProjectionReconciler {
     func apply(_ plan: ProjectionReconciliationPlan) throws {
+        try Task.checkCancellation()
+        guard !plan.putboardsToApply.isEmpty else {
+            return try applyRemainingPlanPhases(plan)
+        }
         for board in plan.putboardsToApply {
             try store.applyRemotePutboard(board)
         }
+        try Task.checkCancellation()
+        try applyRemainingPlanPhases(plan)
+    }
+
+    private func applyRemainingPlanPhases(_ plan: ProjectionReconciliationPlan) throws {
+        try Task.checkCancellation()
         for id in plan.putboardIDsToDelete {
             try store.deleteCustomPutboard(id: id, at: Date())
         }
+        try Task.checkCancellation()
         for register in plan.registersToApply {
             try store.applyRemoteRegister(register)
         }
+        try Task.checkCancellation()
         for id in plan.registerIDsToDelete {
             try store.deleteRegister(id: id)
         }
+        try Task.checkCancellation()
         if let capacity = plan.historyCapacityUpdate {
             try store.applyRemoteHistoryCapacity(capacity.count, updatedAt: capacity.updatedAt)
         }
+        try Task.checkCancellation()
         _ = try store.trimClipboardHistory()
     }
 }
 
 /// Pure identity-indexed merge computation that runs off MainActor.
 nonisolated enum ProjectionReconciliationPlanner {
-    private enum BaselineIdentityKind {
-        case putboard
-        case register
-    }
-
     @concurrent
     static func plan(
         local: ProjectionSnapshot,
@@ -110,17 +119,35 @@ nonisolated enum ProjectionReconciliationPlanner {
         baseline: ProjectionSyncBaseline
     ) async throws -> ProjectionReconciliationPlan {
         try Task.checkCancellation()
-        let localRegistersByID = try indexedRegisters(local.registers)
-        let remoteRegistersByID = try indexedRegisters(remote.registers)
-        let localBoardsByID = try indexedBoards(local.putboards)
-        let remoteBoardsByID = try indexedBoards(remote.putboards)
-        let baselineRegistersByID = try indexedBaselineEntries(
-            baseline.registers,
-            kind: .register
+        let localRegistersByID = try indexed(
+            local.registers,
+            by: \.id,
+            duplicateError: ProjectionSyncError.duplicateRegisterIdentity
         )
-        let baselineBoardsByID = try indexedBaselineEntries(
+        let remoteRegistersByID = try indexed(
+            remote.registers,
+            by: \.id,
+            duplicateError: ProjectionSyncError.duplicateRegisterIdentity
+        )
+        let localBoardsByID = try indexed(
+            local.putboards,
+            by: \.id,
+            duplicateError: ProjectionSyncError.duplicatePutboardIdentity
+        )
+        let remoteBoardsByID = try indexed(
+            remote.putboards,
+            by: \.id,
+            duplicateError: ProjectionSyncError.duplicatePutboardIdentity
+        )
+        let baselineRegistersByID = try indexed(
+            baseline.registers,
+            by: \.id,
+            duplicateError: ProjectionSyncError.duplicateRegisterIdentity
+        )
+        let baselineBoardsByID = try indexed(
             baseline.putboards,
-            kind: .putboard
+            by: \.id,
+            duplicateError: ProjectionSyncError.duplicatePutboardIdentity
         )
         let hasRemoteBoards = !remote.putboards.isEmpty
         try Task.checkCancellation()
@@ -151,50 +178,19 @@ nonisolated enum ProjectionReconciliationPlanner {
         return plan
     }
 
-    private static func indexedRegisters(
-        _ registers: [ProjectedRegisterSnapshot]
-    ) throws -> [UUID: ProjectedRegisterSnapshot] {
-        var indexed: [UUID: ProjectedRegisterSnapshot] = [:]
-        indexed.reserveCapacity(registers.count)
-        for register in registers {
-            guard indexed[register.id] == nil else {
-                throw ProjectionSyncError.duplicateRegisterIdentity(register.id)
+    private static func indexed<Value>(
+        _ values: [Value],
+        by identity: KeyPath<Value, UUID>,
+        duplicateError: (UUID) -> ProjectionSyncError
+    ) throws -> [UUID: Value] {
+        var indexed: [UUID: Value] = [:]
+        indexed.reserveCapacity(values.count)
+        for value in values {
+            let id = value[keyPath: identity]
+            guard indexed[id] == nil else {
+                throw duplicateError(id)
             }
-            indexed[register.id] = register
-        }
-        return indexed
-    }
-
-    private static func indexedBoards(
-        _ boards: [PutboardSnapshot]
-    ) throws -> [UUID: PutboardSnapshot] {
-        var indexed: [UUID: PutboardSnapshot] = [:]
-        indexed.reserveCapacity(boards.count)
-        for board in boards {
-            guard indexed[board.id] == nil else {
-                throw ProjectionSyncError.duplicatePutboardIdentity(board.id)
-            }
-            indexed[board.id] = board
-        }
-        return indexed
-    }
-
-    private static func indexedBaselineEntries(
-        _ entries: [ProjectionSyncBaseline.Entry],
-        kind: BaselineIdentityKind
-    ) throws -> [UUID: ProjectionSyncBaseline.Entry] {
-        var indexed: [UUID: ProjectionSyncBaseline.Entry] = [:]
-        indexed.reserveCapacity(entries.count)
-        for entry in entries {
-            guard indexed[entry.id] == nil else {
-                switch kind {
-                case .putboard:
-                    throw ProjectionSyncError.duplicatePutboardIdentity(entry.id)
-                case .register:
-                    throw ProjectionSyncError.duplicateRegisterIdentity(entry.id)
-                }
-            }
-            indexed[entry.id] = entry
+            indexed[id] = value
         }
         return indexed
     }

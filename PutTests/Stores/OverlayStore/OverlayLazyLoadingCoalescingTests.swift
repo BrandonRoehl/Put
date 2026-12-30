@@ -67,7 +67,7 @@ struct OverlayLazyLoadingCoalescingTests {
         #expect(overlay.loadedRegister(for: b)?.snapshot.text == "B")
     }
 
-    @Test func summaryCompletionRacingViewportRequestReusesInflightBatch() async throws {
+    @Test func summaryCompletionRacingViewportRequestCancelsStaleBatchAndReloadsFresh() async throws {
         let (a, b) = (UUID(), UUID())
         let summaryGate = RegisterGenerationGate(holding: [2])
         let batchGate = RegisterGenerationGate(holding: [1])
@@ -90,13 +90,12 @@ struct OverlayLazyLoadingCoalescingTests {
         await summaryGate.waitUntilHeld(2)
         await summaryGate.release(2)
         await waitUntil { !overlay.isLoadingSummaries }
-
-        #expect(await loader.batchRequests == [[a, b]])
         await batchGate.release(1)
         await rangeTask.value
         await overlay.waitForPendingSummaryLoad()
 
-        #expect(await loader.batchRequests == [[a, b]])
+        #expect(await loader.batchRequests == [[a, b], [a, b]])
+        #expect(await loader.batchCancellationStates[1] == true)
         #expect(overlay.loadedRegister(for: a)?.snapshot.text == "A")
         #expect(overlay.loadedRegister(for: b)?.snapshot.text == "B")
     }

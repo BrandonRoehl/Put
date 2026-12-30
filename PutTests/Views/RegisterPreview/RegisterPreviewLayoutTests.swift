@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import Testing
 
 @testable import Put
@@ -22,6 +23,20 @@ struct RegisterPreviewLayoutTests {
         #expect(
             height == RegisterPreviewLayout.maxContentHeight(screenHeight: screenHeight)
         )
+    }
+
+    @Test func cancelledPreviewImageDecodeReturnsNil() async {
+        let task = Task {
+            while !Task.isCancelled {
+                await Task.yield()
+            }
+            return await RegisterCardPresentationBuilder.decodeImageAsync(
+                Data([1, 2, 3]),
+                maxPixelSize: 128
+            )
+        }
+        task.cancel()
+        #expect(await task.value == nil)
     }
 
     @Test func widthIsFixedAt640Points() {

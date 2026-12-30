@@ -17,6 +17,7 @@ struct PutboardTabStrip<Leading: View>: View {
     @State private var leadingWidth: CGFloat = 0
     @State private var renameDraft = PutboardRenameDraft()
     @State private var focusLossCommitToken = 0
+    @State private var renameFocusTask: Task<Void, Never>?
     @FocusState private var isRenameFieldFocused: Bool
 
     private let spacing = PutboardTabLayout.outerSpacing
@@ -76,14 +77,17 @@ struct PutboardTabStrip<Leading: View>: View {
             )
         }
         .onChange(of: isRenameFieldFocused) { _, focused in
+            renameFocusTask?.cancel()
+            renameFocusTask = nil
             focusLossCommitToken += 1
             guard !focused, let editingID = store.editingPutboardID else {
                 return
             }
             let token = focusLossCommitToken
-            Task { @MainActor in
+            renameFocusTask = Task { @MainActor in
                 await Task.yield()
-                guard token == focusLossCommitToken,
+                guard !Task.isCancelled,
+                    token == focusLossCommitToken,
                     !isRenameFieldFocused,
                     store.editingPutboardID == editingID
                 else {
@@ -91,6 +95,10 @@ struct PutboardTabStrip<Leading: View>: View {
                 }
                 store.commitRename(of: editingID, to: renameDraft.name)
             }
+        }
+        .onDisappear {
+            renameFocusTask?.cancel()
+            renameFocusTask = nil
         }
     }
 

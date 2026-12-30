@@ -491,6 +491,8 @@ final class OverlayStore {
         for request in viewportRequests.values {
             request.task.cancel()
         }
+        viewportRequests.removeAll()
+        inFlightViewportRequests.removeAll()
     }
 
     private func finishViewportRequest(id: Int) {
@@ -525,6 +527,7 @@ final class OverlayStore {
         query: String,
         completion: SelectionAfterSummaryLoad
     ) {
+        let loader = self.loader
         pendingSummaryTask?.cancel()
         summaryLoadGeneration += 1
         let generation = summaryLoadGeneration
@@ -566,8 +569,10 @@ final class OverlayStore {
         let list = result ?? RegisterSummaryList(active: [], visible: [])
         activeRegisterSummaries = list.active
         visibleRegisterSummaries = list.visible
-        loadedRegisters = [:]
+        registerDataGeneration += 1
         viewportLoadGeneration += 1
+        cancelAllViewportRequests()
+        loadedRegisters = [:]
 
         switch completion {
         case .selectFirstVisible:

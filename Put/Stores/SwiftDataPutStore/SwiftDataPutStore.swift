@@ -137,7 +137,7 @@ final class SwiftDataPutStore: PutStore {
     }
 
     func projectionSnapshot() throws -> ProjectionSnapshot {
-        ProjectionSnapshotConversion.convertSynchronously(
+        try ProjectionSnapshotConversion.convertSynchronously(
             try canonicalProjectionSource()
         )
     }
