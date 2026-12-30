@@ -10,6 +10,7 @@ enum GeneralSettingKeys {
     static let soundEffectsEnabled = "soundEffectsEnabled"
     static let showMenuBarIcon = "showMenuBarIcon"
     static let showPutDuringScreenSharing = "showPutDuringScreenSharing"
+    static let pasteImagesAsFiles = "pasteImagesAsFiles"
 }
 
 enum GeneralSettingDefaults {
@@ -18,6 +19,7 @@ enum GeneralSettingDefaults {
     static let soundEffectsEnabled = false
     static let showMenuBarIcon = true
     static let showPutDuringScreenSharing = true
+    static let pasteImagesAsFiles = false
 }
 
 enum RulesSettingKeys {

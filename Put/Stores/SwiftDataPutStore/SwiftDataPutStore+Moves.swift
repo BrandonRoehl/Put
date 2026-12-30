@@ -33,11 +33,15 @@ extension SwiftDataPutStore {
             model.updatedAt = freshUpdatedAt(after: model.updatedAt, now: date)
             model.searchableText = RegisterSnapshot(model: model).searchableText
         }
+        let evictedIDs: [UUID]
         if destinationID == PutboardIdentifiers.clipboardHistory {
-            _ = try evictOverflowingHistory(at: date)
+            evictedIDs = try evictOverflowingHistory(at: date)
+        } else {
+            evictedIDs = []
         }
         let snapshots = moving.map { RegisterSnapshot(model: $0) }
         try saveOrRollback()
+        cleanupImageExports(for: evictedIDs)
         return snapshots
     }
 
@@ -74,6 +78,7 @@ extension SwiftDataPutStore {
         let evicted = try evictOverflowingHistory(at: date)
         guard !evicted.isEmpty else { return [] }
         try saveOrRollback()
+        cleanupImageExports(for: evicted)
         return evicted
     }
 
@@ -83,10 +88,12 @@ extension SwiftDataPutStore {
         let all = try context.fetch(FetchDescriptor<Register>())
         let history = all.filter { $0.putboardID == PutboardIdentifiers.clipboardHistory }
         guard !history.isEmpty else { return 0 }
+        let registerIDs = history.map(\.id)
         for model in history {
             context.delete(model)
         }
         try saveOrRollback()
+        cleanupImageExports(for: registerIDs)
         return history.count
     }
 }

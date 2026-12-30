@@ -7,6 +7,7 @@ final class GeneralSettingsModel {
     var launchAtLoginEnabled: Bool
     var alwaysPastePlainText: Bool
     var fileStorageMode: FileStorageMode
+    var pasteImagesAsFiles: Bool
     var soundEffectsEnabled: Bool
     var showMenuBarIcon: Bool
     var showPutDuringScreenSharing: Bool
@@ -44,6 +45,8 @@ final class GeneralSettingsModel {
         self.alwaysPastePlainText =
             (try? store.alwaysPastePlainText()) ?? GeneralSettingDefaults.alwaysPastePlainText
         self.fileStorageMode = (try? store.fileStorageMode()) ?? .reference
+        self.pasteImagesAsFiles =
+            (try? store.pasteImagesAsFiles()) ?? GeneralSettingDefaults.pasteImagesAsFiles
         self.soundEffectsEnabled =
             (try? store.soundEffectsEnabled()) ?? GeneralSettingDefaults.soundEffectsEnabled
         self.showMenuBarIcon =

@@ -30,17 +30,23 @@ nonisolated struct CommitPlanRequest: Sendable {
     var plainTextOnly: Bool
     var backgroundCapturePaused: Bool
     var fileResolver: (any CommitFileResolving)?
+    var pasteImagesAsFiles: Bool
+    var imageExporter: (any ImageFileExporting)?
 
     init(
         register: RegisterSnapshot,
         plainTextOnly: Bool = false,
         backgroundCapturePaused: Bool = false,
-        fileResolver: (any CommitFileResolving)? = nil
+        fileResolver: (any CommitFileResolving)? = nil,
+        pasteImagesAsFiles: Bool = false,
+        imageExporter: (any ImageFileExporting)? = nil
     ) {
         self.register = register
         self.plainTextOnly = plainTextOnly
         self.backgroundCapturePaused = backgroundCapturePaused
         self.fileResolver = fileResolver
+        self.pasteImagesAsFiles = pasteImagesAsFiles
+        self.imageExporter = imageExporter
     }
 }
 
@@ -94,6 +100,25 @@ nonisolated struct CommitPlanner: CommitPlanning {
                 appliedPlainText = true
             }
         }
+        if register.kind == .image,
+            request.pasteImagesAsFiles,
+            !appliedPlainText,
+            let exporter = request.imageExporter
+        {
+            if Task.isCancelled { return nil }
+            do {
+                let exported = try await exporter.exportImageFiles(for: register)
+                if Task.isCancelled { return nil }
+                if !exported.isEmpty {
+                    snapshot = Self.appendingImageExportFileURLs(exported, to: snapshot)
+                }
+            } catch is CancellationError {
+                return nil
+            } catch {
+                if Task.isCancelled { return nil }
+                // Export failure falls back to the unmodified snapshot.
+            }
+        }
         return CommitPlan(
             registerID: register.id,
             pasteboardSnapshot: snapshot,
@@ -101,6 +126,31 @@ nonisolated struct CommitPlanner: CommitPlanning {
             action: .copyOnly(.copyOnly),
             backgroundCapturePaused: request.backgroundCapturePaused
         )
+    }
+
+    /// Appends one `public.file-url` representation per exported image item,
+    /// preserving item order and all original representations.
+    static func appendingImageExportFileURLs(
+        _ exported: [Int: URL],
+        to snapshot: PasteboardSnapshot
+    ) -> PasteboardSnapshot {
+        guard !exported.isEmpty else { return snapshot }
+        var updated = snapshot
+        for (itemIndex, url) in exported.sorted(by: { $0.key < $1.key }) {
+            guard updated.items.indices.contains(itemIndex),
+                url.isFileURL,
+                updated.items[itemIndex].containsImageRepresentation
+            else {
+                continue
+            }
+            updated.items[itemIndex].representations.append(
+                PasteboardRepresentationSnapshot(
+                    type: PasteboardTypeName.fileURL,
+                    data: Data(url.absoluteString.utf8)
+                )
+            )
+        }
+        return updated
     }
 
     static func action(for availability: DirectPasteAvailability) -> CommitAction {
@@ -112,13 +162,17 @@ nonisolated struct CommitPlanner: CommitPlanning {
         for register: RegisterSnapshot,
         plainTextOnly: Bool = false,
         fileReferences: (any CommitFileResolving)? = nil,
-        backgroundCapturePaused: Bool = false
+        backgroundCapturePaused: Bool = false,
+        pasteImagesAsFiles: Bool = false,
+        imageExporter: (any ImageFileExporting)? = nil
     ) -> CommitPlanRequest {
         CommitPlanRequest(
             register: register,
             plainTextOnly: plainTextOnly,
             backgroundCapturePaused: backgroundCapturePaused,
-            fileResolver: fileReferences
+            fileResolver: fileReferences,
+            pasteImagesAsFiles: pasteImagesAsFiles,
+            imageExporter: imageExporter
         )
     }
 
@@ -130,13 +184,17 @@ nonisolated struct CommitPlanner: CommitPlanning {
         plainTextOnly: Bool = false,
         fileReferences: (any CommitFileResolving)? = nil,
         directPaste: DirectPasteAvailability = .unavailable,
-        backgroundCapturePaused: Bool = false
+        backgroundCapturePaused: Bool = false,
+        pasteImagesAsFiles: Bool = false,
+        imageExporter: (any ImageFileExporting)? = nil
     ) async -> CommitPlan? {
         let request = request(
             for: register,
             plainTextOnly: plainTextOnly,
             fileReferences: fileReferences,
-            backgroundCapturePaused: backgroundCapturePaused
+            backgroundCapturePaused: backgroundCapturePaused,
+            pasteImagesAsFiles: pasteImagesAsFiles,
+            imageExporter: imageExporter
         )
         guard var plan = await CommitPlanner().prepare(request) else { return nil }
         plan.action = action(for: directPaste)

@@ -9,15 +9,20 @@ import Foundation
 /// background before the app delegate has finished composition.
 @MainActor
 final class PutAppServices {
-    static let shared = PutAppServices(
-        store: makeCanonicalStore(),
-        access: UnrestrictedPutboardAccess()
-    )
+    static let shared: PutAppServices = {
+        let exporter = LocalImageFileExporter(rootURL: makeImageExportsRoot())
+        return PutAppServices(
+            store: makeCanonicalStore(imageExportMaintenance: exporter),
+            access: UnrestrictedPutboardAccess(),
+            imageExporter: exporter
+        )
+    }()
 
     let store: SwiftDataPutStore
     let access: any PutboardAccessProviding
     let intentService: PutIntentService
     let now: () -> Date
+    let imageExporter: LocalImageFileExporter?
 
     private(set) var isPrepared = false
     private(set) var hasPendingOpenPut = false
@@ -29,11 +34,13 @@ final class PutAppServices {
     init(
         store: SwiftDataPutStore,
         access: any PutboardAccessProviding = UnrestrictedPutboardAccess(),
-        now: @escaping () -> Date = Date.init
+        now: @escaping () -> Date = Date.init,
+        imageExporter: LocalImageFileExporter? = nil
     ) {
         self.store = store
         self.access = access
         self.now = now
+        self.imageExporter = imageExporter
         self.intentService = PutIntentService(store: store, access: access)
         self.intentService.onStoreMutated = { [weak self] in
             self?.notifyStoreMutated()
@@ -100,7 +107,20 @@ final class PutAppServices {
         presentOverlayHook()
     }
 
-    static func makeCanonicalStore() -> SwiftDataPutStore {
+    static func makeImageExportsRoot() -> URL {
+        let base =
+            (try? FileManager.default.url(
+                for: .applicationSupportDirectory,
+                in: .userDomainMask,
+                appropriateFor: nil,
+                create: true
+            )) ?? FileManager.default.temporaryDirectory
+        return base.appendingPathComponent("Put/ImageExports", isDirectory: true)
+    }
+
+    static func makeCanonicalStore(
+        imageExportMaintenance: (any ImageExportMaintaining)? = nil
+    ) -> SwiftDataPutStore {
         do {
             let fileManager = FileManager.default
             let baseURL = try fileManager.url(
@@ -113,13 +133,15 @@ final class PutAppServices {
             try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
             let storeURL = directory.appendingPathComponent("PutLocal.store")
             return try SwiftDataPutStore(
-                configuration: PutStoreConfiguration.canonical(url: storeURL)
+                configuration: PutStoreConfiguration.canonical(url: storeURL),
+                imageExportMaintenance: imageExportMaintenance
             )
         } catch {
             NSLog("Put: failed to open persistent store, using in-memory store: \(error)")
             do {
                 return try SwiftDataPutStore(
-                    configuration: PutStoreConfiguration.canonical(inMemory: true)
+                    configuration: PutStoreConfiguration.canonical(inMemory: true),
+                    imageExportMaintenance: imageExportMaintenance
                 )
             } catch {
                 fatalError("Put could not create an in-memory canonical store: \(error)")

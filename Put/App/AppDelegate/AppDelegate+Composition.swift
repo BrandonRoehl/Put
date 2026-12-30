@@ -6,10 +6,18 @@ extension AppDelegate {
         let launchReason = LaunchReason.current()
         let services = PutAppServices.shared
         let store = services.store
+        let imageExporter =
+            services.imageExporter
+            ?? LocalImageFileExporter(rootURL: Self.imageExportsRoot())
         do {
             try services.prepare()
         } catch {
             NSLog("Put: failed to prepare Clipboard History: \(error)")
+        }
+        do {
+            imageExporter.sweepOrphanExports(keeping: try store.registerIDs())
+        } catch {
+            NSLog("Put: failed to sweep image exports: \(error)")
         }
 
         let menuController = AppMenuController { [weak self] in
@@ -74,12 +82,14 @@ extension AppDelegate {
             recordOwnWrite: { [weak monitor] changeCount in
                 monitor?.recordOwnWrite(changeCount: changeCount)
             },
-            soundPlayer: GatedCommitSoundPlayer(store: store)
+            soundPlayer: GatedCommitSoundPlayer(store: store),
+            imageExportMaintenance: imageExporter
         )
 
         let directPaste = DirectPasteCoordinator(
             commitExecutor: commitExecutor,
             store: store,
+            imageExporter: imageExporter,
             isSupported: DirectPasteSupport.isSupported,
             accessibility: SystemAccessibilityTrustProvider(),
             pasteKeystroke: SystemPasteKeystrokePoster(),

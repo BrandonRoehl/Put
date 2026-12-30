@@ -11,17 +11,20 @@ final class CommitExecutor {
     private let toastPresenter: any ToastPresenting
     private let recordOwnWrite: (Int) -> Void
     private let soundPlayer: (any SoundPlaying)?
+    private let imageExportMaintenance: (any ImageExportMaintaining)?
 
     init(
         pasteboard: any PasteboardAdapter,
         toastPresenter: any ToastPresenting,
         recordOwnWrite: @escaping (Int) -> Void,
-        soundPlayer: (any SoundPlaying)? = nil
+        soundPlayer: (any SoundPlaying)? = nil,
+        imageExportMaintenance: (any ImageExportMaintaining)? = nil
     ) {
         self.pasteboard = pasteboard
         self.toastPresenter = toastPresenter
         self.recordOwnWrite = recordOwnWrite
         self.soundPlayer = soundPlayer
+        self.imageExportMaintenance = imageExportMaintenance
     }
 
     /// Writes the planned payload and records its exact change count without presenting a toast.
@@ -32,6 +35,7 @@ final class CommitExecutor {
     ) throws -> CommitOutcome {
         let changeCount = try pasteboard.write(plan.pasteboardSnapshot)
         recordOwnWrite(changeCount)
+        imageExportMaintenance?.recordPasteboardSnapshot(plan.pasteboardSnapshot)
         soundPlayer?.playCommitSound()
         beforeCompletion?()
         return CommitOutcome(plan: plan, changeCount: changeCount)

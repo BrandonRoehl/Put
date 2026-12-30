@@ -12,7 +12,15 @@ extension AppDelegate {
         return base.appendingPathComponent("Put/ManagedFiles", isDirectory: true)
     }
 
-    static func makeCanonicalStore() -> SwiftDataPutStore {
-        PutAppServices.makeCanonicalStore()
+    static func imageExportsRoot() -> URL {
+        PutAppServices.makeImageExportsRoot()
+    }
+
+    static func makeCanonicalStore(
+        imageExportMaintenance: (any ImageExportMaintaining)? = nil
+    ) -> SwiftDataPutStore {
+        PutAppServices.makeCanonicalStore(
+            imageExportMaintenance: imageExportMaintenance
+        )
     }
 }

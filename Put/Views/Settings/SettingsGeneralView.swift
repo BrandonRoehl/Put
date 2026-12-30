@@ -52,10 +52,20 @@ struct SettingsGeneralView: View {
                     .pickerStyle(.menu)
                     .frame(width: 140)
                 }
+                Toggle(
+                    "Paste images as files",
+                    isOn: Binding(
+                        get: { model.pasteImagesAsFiles },
+                        set: { model.setPasteImagesAsFiles($0) }
+                    )
+                )
+                .toggleStyle(.checkbox)
             } header: {
                 Text("Files & Images")
             } footer: {
-                Text("Applies to future captures only.")
+                Text(
+                    "File and image storage applies to future captures only. Paste images as files includes an exported image file alongside the image data when pasting image Registers."
+                )
             }
             Section("Other") {
                 Toggle(

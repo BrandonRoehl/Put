@@ -5,7 +5,7 @@ shortcuts below are Put’s global keyboard shortcuts.
 
 ## Commit matrix
 
-- Default commit is rich/full snapshot: all stored representations, preserving clipboard formatting and multi-item state.
+- Default commit is rich/full snapshot: all stored representations, preserving clipboard formatting and multi-item state. When **Paste images as files** is on, image commits also append one exported `public.file-url` representation per image item (see `content-types-and-files.md`); export failure falls back to the normal snapshot.
 - Plain click, Enter, Quick Paste, and Plain Text Mode modifier behavior still act on only their single intended/focused Register even when several cards are selected; multi-selection never turns a commit into a bulk commit.
 - Holding the Plain Text Mode modifier (default ⇧, configurable in Shortcuts) while clicking, pressing Enter, or quick-pasting commits the plain-text projection only (see `content-types-and-files.md`).
 - "Always paste as Plain Text" in General makes every commit plain regardless of modifier.

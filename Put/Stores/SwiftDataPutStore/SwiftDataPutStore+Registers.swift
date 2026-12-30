@@ -6,6 +6,7 @@ extension SwiftDataPutStore {
         var normalized = register
         let ownerID = try validatedOwnerID(register.putboardID)
         normalized.putboardID = ownerID
+        let evictedIDs: [UUID]
         do {
             let target: Register
             if let model = try fetchRegister(id: normalized.id) {
@@ -15,12 +16,13 @@ extension SwiftDataPutStore {
                 context.insert(target)
             }
             apply(normalized, to: target)
-            _ = try evictOverflowingHistory(at: Date())
+            evictedIDs = try evictOverflowingHistory(at: Date())
         } catch {
             context.rollback()
             throw error
         }
         try saveOrRollback()
+        cleanupImageExports(for: evictedIDs)
     }
 
     /// Normalizes a nil owner to Clipboard History only when that Putboard exists.
