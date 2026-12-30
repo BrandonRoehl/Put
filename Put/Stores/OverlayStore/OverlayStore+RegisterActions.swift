@@ -56,6 +56,7 @@ extension OverlayStore {
         previousIndex: Int?,
         selectionRemoved: Bool
     ) {
+        dismissPreview()
         if usesLazyLoading {
             scheduleLazyReload(
                 completion: .restoreSelection(

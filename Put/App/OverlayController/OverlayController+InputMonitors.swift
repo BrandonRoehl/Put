@@ -25,7 +25,11 @@ extension OverlayController {
                 return event
             case .leftMouseDown, .rightMouseDown, .otherMouseDown:
                 self.store.updateModifierFlags(event.modifierFlags)
-                if event.window !== self.panel {
+                if self.isInsideOverlayWindow(event.window) {
+                    if event.window === self.panel {
+                        self.store.dismissPreview()
+                    }
+                } else {
                     self.handleOutsideMouseDown(OverlayMouseDown(event))
                 }
                 return event
@@ -57,35 +61,50 @@ extension OverlayController {
             return event
         }
         if isSearchShortcut(event) {
+            store.dismissPreview()
             store.toggleSearch()
             return nil
         }
         if let slot = quickPasteSlot(for: event) {
+            store.dismissPreview()
             handleQuickPaste(slot: slot)
             return nil
         }
         if store.isSearchFieldFocused && event.keyCode != 53 {
             return event
         }
+        let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        if event.keyCode == 49 && flags.isEmpty {
+            store.togglePreview()
+            return nil
+        }
         switch event.keyCode {
         case 53:
             handleEscape()
             return nil
         case 51, 117:
+            store.dismissPreview()
             try? store.deleteSelectedRegister()
             return nil
         case 123:
+            store.dismissPreview()
             store.selectPrevious()
             return nil
         case 124:
+            store.dismissPreview()
             store.selectNext()
             return nil
         case 36, 76:
+            store.dismissPreview()
             store.commitSelected()
             return nil
         default:
             return event
         }
+    }
+
+    private func isInsideOverlayWindow(_ window: NSWindow?) -> Bool {
+        window === panel || store.isPreviewPopoverWindow(window)
     }
 
     /// Polls the current modifier state while open; Put stays inactive behind the

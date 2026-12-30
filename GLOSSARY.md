@@ -38,6 +38,10 @@ _Avoid_: Paste window, clipboard window, popup
 The live filter over the active **Putboard**'s **Registers**. Search changes only which Registers are shown; selection, scroll, and stored Registers remain unchanged, and exiting restores the unsearched view.
 _Avoid_: Filter mode, query state
 
+**Register preview**:
+The full-detail popover anchored above the selected **Register** card, opened and closed with Space. It shows the complete content for every **Register kind** without editing.
+_Avoid_: Quick Look window, detail view, expanded card
+
 **Overlay toggle**:
 The action that opens the **Putboard overlay** when closed and closes it when open. Activate Put, the menu-bar icon, and manually reopening the running app all perform the overlay toggle.
 _Avoid_: App visibility, show/hide window

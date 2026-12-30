@@ -158,13 +158,16 @@ nonisolated enum RegisterCardPresentationBuilder {
         return Array((missing + metadata.items.filter { !missing.contains($0) }).prefix(2))
     }
 
-    static func decodeImage(_ data: Data?) -> DecodedRegisterImage? {
+    static func decodeImage(
+        _ data: Data?,
+        maxPixelSize: Int = imageThumbnailMaxPixelSize
+    ) -> DecodedRegisterImage? {
         guard let data, let source = CGImageSourceCreateWithData(data as CFData, nil) else {
             return nil
         }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceThumbnailMaxPixelSize: imageThumbnailMaxPixelSize,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
             kCGImageSourceCreateThumbnailWithTransform: true,
         ]
         if let image = CGImageSourceCreateThumbnailAtIndex(

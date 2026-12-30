@@ -41,6 +41,16 @@ The **Putboard overlay** is the borderless panel opened by Activate Put, the men
 - Selection: first card selected on open; left/right arrows move selection and scroll into view; hover shows only click affordance and does not move selection; Enter commits selection; single click commits the clicked card.
 - Quick Paste: ⌘1…⌘9 (or configured modifier) commits the matching card immediately while the overlay is open, even if search is focused; combines with the Plain Text Mode modifier.
 
+## Register preview
+
+- Space opens a full-detail preview popover anchored above the selected Register card, with the arrow pointing down at the card. Space again closes it.
+- Fixed shortcut; no Settings row. Bare Space only; Space with modifiers does nothing new. Search and Putboard rename fields still receive Space as typed text.
+- Overlay stays open underneath. Esc closes preview only; the next Esc runs the normal overlay dismissal.
+- Arrows, Return, and Delete close the preview first, then perform their normal overlay action (move selection, commit, delete).
+- Preview counts as inside Put for clicks. Clicking inside keeps it open; clicking another card closes preview and commits that card; clicking outside the overlay and preview dismisses both. Dismissing or changing selection closes preview.
+- Popover width 640pt, height up to about 70% of screen, scrollable when content overflows. Header shows Register kind, Source app, and capture time.
+- Content: full text and rich text (wrapping, selectable), full link URL, whole image scaled to fit without cropping, all file names with missing-file Locate actions, and all mixed items in order. ⌘C on selected text copies normally and can enter Clipboard History as a new Register. No network fetch for link previews.
+
 ## Search
 
 - Scope: current Putboard only; live, case- and diacritic-insensitive substring match.
