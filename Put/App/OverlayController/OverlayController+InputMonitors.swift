@@ -82,6 +82,33 @@ extension OverlayController {
         observesAppActivation = true
     }
 
+    /// Polls the current modifier state while open; Put stays inactive behind the
+    /// non-activating panel, so `.flagsChanged` events are not reliably routed here.
+    func startModifierPolling() {
+        guard modifierPollTask == nil else { return }
+        modifierPollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                do {
+                    try await self.modifierPollClock.sleep(for: self.modifierPollInterval)
+                } catch {
+                    return
+                }
+                guard !Task.isCancelled else { return }
+                self.syncModifierFlags()
+            }
+        }
+    }
+
+    func stopModifierPolling() {
+        modifierPollTask?.cancel()
+        modifierPollTask = nil
+    }
+
+    func syncModifierFlags() {
+        store.updateModifierFlags(modifierFlagsProvider())
+    }
+
     private func isSearchShortcut(_ event: NSEvent) -> Bool {
         guard event.keyCode == UInt16(kVK_ANSI_F) else { return false }
         let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])

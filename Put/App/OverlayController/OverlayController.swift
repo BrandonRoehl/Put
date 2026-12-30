@@ -41,8 +41,11 @@ final class OverlayController: NSObject {
         }
     }
     var modifierFlagsProvider: () -> NSEvent.ModifierFlags
+    let modifierPollClock: any ClipboardClock
+    let modifierPollInterval: Duration
     let now: () -> TimeInterval
     var panel: OverlayPanel?
+    var modifierPollTask: Task<Void, Never>?
     var globalMouseMonitor: Any?
     var localKeyMonitor: Any?
     var outsideGestureGlobalMonitor: Any?
@@ -63,7 +66,9 @@ final class OverlayController: NSObject {
             NSEvent.modifierFlags
         },
         quickPasteRegistrar: (any HotKeyRegistering)? = nil,
-        now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+        now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+        modifierPollClock: (any ClipboardClock)? = nil,
+        modifierPollInterval: Duration = .milliseconds(16)
     ) {
         self.store = store
         self.menuController = menuController
@@ -73,6 +78,8 @@ final class OverlayController: NSObject {
         self.plainTextModifier = plainTextModifier
         self.quickPasteModifier = quickPasteModifier
         self.modifierFlagsProvider = modifierFlagsProvider
+        self.modifierPollClock = modifierPollClock ?? SystemClipboardClock()
+        self.modifierPollInterval = modifierPollInterval
         self.now = now
         super.init()
         store.plainTextModifier = plainTextModifier
@@ -160,6 +167,7 @@ final class OverlayController: NSObject {
             }
         }
         installDismissMonitors()
+        startModifierPolling()
     }
 
     func dismiss() {
@@ -168,6 +176,7 @@ final class OverlayController: NSObject {
     }
 
     func hidePanel() {
+        stopModifierPolling()
         quickPasteHotKeys?.overlayDidClose()
         removeDismissMonitors()
         panel?.orderOut(nil)

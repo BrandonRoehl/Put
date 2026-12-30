@@ -109,8 +109,14 @@ final class OverlayStore {
     }
 
     func updateModifierFlags(_ flags: NSEvent.ModifierFlags) {
-        isPlainTextModifierHeld = plainTextModifier.isHeld(in: flags)
-        isQuickPasteModifierHeld = quickPasteModifier.isHeld(in: flags)
+        let plainTextHeld = plainTextModifier.isHeld(in: flags)
+        let quickPasteHeld = quickPasteModifier.isHeld(in: flags)
+        if plainTextHeld != isPlainTextModifierHeld {
+            isPlainTextModifierHeld = plainTextHeld
+        }
+        if quickPasteHeld != isQuickPasteModifierHeld {
+            isQuickPasteModifierHeld = quickPasteHeld
+        }
     }
 
     func toggleSearch() {
