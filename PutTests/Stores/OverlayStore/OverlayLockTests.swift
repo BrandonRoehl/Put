@@ -320,36 +320,52 @@ struct OverlayLockTests {
         let colorBefore = seeded.board.color
         overlay.beginRenamingPutboard(id: seeded.board.id)
         #expect(overlay.editingPutboardID == nil)
-        try overlay.renamePutboard(id: seeded.board.id, to: "Renamed")
-        try overlay.recolorPutboard(id: seeded.board.id, color: .green)
-        try overlay.deletePutboard(id: seeded.board.id)
+        #expect(throws: PutboardAccessError.inaccessiblePutboard(seeded.board.id)) {
+            try overlay.renamePutboard(id: seeded.board.id, to: "Renamed")
+        }
+        #expect(throws: PutboardAccessError.inaccessiblePutboard(seeded.board.id)) {
+            try overlay.recolorPutboard(id: seeded.board.id, color: .green)
+        }
+        #expect(throws: PutboardAccessError.inaccessiblePutboard(seeded.board.id)) {
+            try overlay.deletePutboard(id: seeded.board.id)
+        }
         #expect(try seeded.store.putboard(id: seeded.board.id)?.name == nameBefore)
         #expect(try seeded.store.putboard(id: seeded.board.id)?.color == colorBefore)
         #expect(try seeded.store.lockedPutboardIDs() == [seeded.board.id])
 
         // Register moves into, out of, or targeting a locked Putboard are rejected.
-        try overlay.moveRegister(id: seeded.historyRegister.id, to: seeded.board.id)
+        #expect(throws: PutboardAccessError.inaccessiblePutboard(seeded.board.id)) {
+            try overlay.moveRegister(id: seeded.historyRegister.id, to: seeded.board.id)
+        }
         #expect(
             try seeded.store.register(id: seeded.historyRegister.id)?.putboardID == historyID
         )
-        try overlay.moveRegister(id: seeded.boardRegister.id, to: seeded.otherBoard.id)
+        #expect(throws: PutboardAccessError.inaccessiblePutboard(seeded.board.id)) {
+            try overlay.moveRegister(id: seeded.boardRegister.id, to: seeded.otherBoard.id)
+        }
         #expect(
             try seeded.store.register(id: seeded.boardRegister.id)?.putboardID
                 == seeded.board.id
         )
-        try overlay.moveSelectedRegisters(to: seeded.board.id)
+        #expect(throws: PutboardAccessError.inaccessiblePutboard(seeded.board.id)) {
+            try overlay.moveSelectedRegisters(to: seeded.board.id)
+        }
         #expect(
             try seeded.store.register(id: seeded.historyRegister.id)?.putboardID == historyID
         )
-        try overlay.moveRegisters(
-            ids: [seeded.boardRegister.id],
-            to: seeded.otherBoard.id
-        )
+        #expect(throws: PutboardAccessError.inaccessiblePutboard(seeded.board.id)) {
+            try overlay.moveRegisters(
+                ids: [seeded.boardRegister.id],
+                to: seeded.otherBoard.id
+            )
+        }
         #expect(
             try seeded.store.register(id: seeded.boardRegister.id)?.putboardID
                 == seeded.board.id
         )
-        try overlay.deleteRegisters(ids: [seeded.boardRegister.id])
+        #expect(throws: PutboardAccessError.inaccessiblePutboard(seeded.board.id)) {
+            try overlay.deleteRegisters(ids: [seeded.boardRegister.id])
+        }
         #expect(try seeded.store.register(id: seeded.boardRegister.id) != nil)
         #expect(
             overlay.otherPutboards(for: seeded.historyRegister).map(\.id)

@@ -620,12 +620,34 @@ struct OverlayMultiSelectTests {
         )
         #expect(unselectedPayload == .register(ids[1]))
 
+        let draggedSelected = try #require(
+            overlay.visibleRegisters.first(where: { $0.id == ids[2] })
+        )
+        #expect(
+            overlay.dragPayload(for: draggedSelected).internalPayload
+                == .registers([ids[0], ids[2], ids[4]])
+        )
+        let draggedUnselected = try #require(
+            overlay.visibleRegisters.first(where: { $0.id == ids[1] })
+        )
+        #expect(
+            overlay.dragPayload(for: draggedUnselected).internalPayload
+                == .register(ids[1])
+        )
+
         overlay.setSelectedRegisterID(ids[3])
         #expect(
             PutDragPayload.registerDrag(
                 registerID: ids[3],
                 selectedRegisterIDs: overlay.selectedRegisterIDsInVisibleOrder
             ) == .registers([ids[3]])
+        )
+        let singleSelected = try #require(
+            overlay.visibleRegisters.first(where: { $0.id == ids[3] })
+        )
+        #expect(
+            overlay.dragPayload(for: singleSelected).internalPayload
+                == .registers([ids[3]])
         )
     }
 
@@ -675,10 +697,14 @@ struct OverlayMultiSelectTests {
         #expect(overlay.selectedRegisterID == ids[1])
 
         let missingDestination = UUID()
-        try overlay.moveSelectedRegisters(
-            to: missingDestination,
-            at: base.addingTimeInterval(200)
-        )
+        #expect(
+            throws: PutboardAccessError.inaccessiblePutboard(missingDestination)
+        ) {
+            try overlay.moveSelectedRegisters(
+                to: missingDestination,
+                at: base.addingTimeInterval(200)
+            )
+        }
         #expect(try store.clipboardHistoryRegisters().map(\.id) == [ids[1], ids[3]])
         #expect(overlay.selectedRegisterID == ids[1])
         #expect(overlay.selectedRegisterIDs == [ids[1]])

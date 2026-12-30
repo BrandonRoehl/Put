@@ -104,7 +104,8 @@ extension AppDelegate {
         let overlayStore = OverlayStore(
             store: store,
             fileReferences: fileReferences,
-            loader: registerLoader
+            loader: registerLoader,
+            imageExporter: imageExporter
         )
         overlayStore.onNotice = { [weak toastController] spec in
             toastController?.show(spec)

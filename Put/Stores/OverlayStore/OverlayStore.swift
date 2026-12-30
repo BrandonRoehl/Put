@@ -95,6 +95,9 @@ final class OverlayStore {
     let putboardAccess: any PutboardAccessProviding
 
     @ObservationIgnored
+    let dragProvider: RegisterDragProvider
+
+    @ObservationIgnored
     private var searchSelectionBeforeSearch: UUID?
 
     @ObservationIgnored
@@ -164,6 +167,7 @@ final class OverlayStore {
         loader: any RegisterLoading,
         unlockProvider: (any PutboardUnlockProviding)? = nil,
         putboardAccess: (any PutboardAccessProviding)? = nil,
+        imageExporter: (any ImageFileExporting)? = nil,
         onCommit: ((RegisterSnapshot) -> Void)? = nil
     ) {
         self.store = store
@@ -171,6 +175,7 @@ final class OverlayStore {
         self.loader = loader
         self.unlockProvider = unlockProvider ?? SystemPutboardUnlockProvider()
         self.putboardAccess = putboardAccess ?? UnrestrictedPutboardAccess()
+        self.dragProvider = RegisterDragProvider(imageExporter: imageExporter)
         self.onCommit = onCommit
     }
 
@@ -268,6 +273,19 @@ final class OverlayStore {
 
     func isPreviewPresented(for registerID: UUID) -> Bool {
         previewRegisterID == registerID && selectedRegisterID == registerID
+    }
+
+    /// Card drag payload carrying the internal Put payload and lazy image-file export.
+    /// Selected cards drag the whole visible selection; unselected cards drag only themselves.
+    func dragPayload(for register: RegisterSnapshot) -> RegisterDragPayload {
+        RegisterDragPayload(
+            register: register,
+            internalPayload: PutDragPayload.registerDrag(
+                registerID: register.id,
+                selectedRegisterIDs: selectedRegisterIDsInVisibleOrder
+            ),
+            provider: dragProvider
+        )
     }
 
     func isRegisterSelected(_ registerID: UUID) -> Bool {

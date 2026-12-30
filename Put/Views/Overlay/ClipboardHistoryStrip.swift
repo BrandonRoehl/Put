@@ -121,10 +121,6 @@ struct ClipboardHistoryStrip: View {
         height: CGFloat
     ) -> some View {
         let registerID = loaded.snapshot.id
-        let dragPayload = PutDragPayload.registerDrag(
-            registerID: registerID,
-            selectedRegisterIDs: store.selectedRegisterIDsInVisibleOrder
-        )
         return RegisterCardView(
             presentation: loaded.presentation,
             isSelected: store.isRegisterSelected(registerID),
@@ -181,7 +177,7 @@ struct ClipboardHistoryStrip: View {
                 }
             )
         }
-        .draggable(dragPayload)
+        .draggable(store.dragPayload(for: loaded.snapshot))
         .contextMenu {
             cardContextMenu(for: registerID, source: loaded.snapshot)
         }
