@@ -14,8 +14,31 @@ second SwiftData container and sees the same data as the overlay.
   - **Kind** (optional, default Any): Any, Text, Rich Text, Link, Image, or Files.
   - **Putboard** (optional): choose an accessible Putboard. When omitted, all
     accessible Putboards are searched.
+- **Search Registers** — searches accessible Registers and returns matching
+  `Register` entities in deterministic newest-entered order.
+  - **Query**: text matched with Put's case- and diacritic-insensitive
+    searchable-text rules, including Register text, links, file names, and Source
+    app name. An empty query matches all accessible Registers.
+  - **Putboard** (optional): restrict results to one accessible Putboard. A
+    missing or locked Putboard is rejected instead of falling back to all
+    Putboards.
+  - **Kind** (optional, default Any): Any, Text, Rich Text, Link, Image, or Files.
+  - **Limit** (optional, default 10, bounded 1–50): maximum results returned.
+- **Create Text Register** — creates a sync-eligible Text Register from a
+  UTF-8 plain-text snapshot containing the complete input text.
+  - **Text**: required; blank or whitespace-only text is rejected with a clear
+    error and nothing is saved.
+  - **Putboard** (optional): destination accessible Putboard. When omitted, the
+    new Register enters Clipboard History.
+- **Create Link Register** — creates a sync-eligible Link Register with a
+  `public.url` snapshot representation containing the absolute URL string.
+  - **URL**: required absolute URL with a scheme, such as
+    `https://example.com/article`. Blank, relative, `file:`, and malformed URLs
+    are rejected with clear errors and nothing is saved.
+  - **Putboard** (optional): destination accessible Putboard. When omitted, the
+    new Register enters Clipboard History.
 
-Both intents appear in Shortcuts.app with titles, descriptions, parameter
+These intents appear in Shortcuts.app with titles, descriptions, parameter
 summaries, and result display names. They work in Direct, Copy-Only, and Mac App
 Store builds because they never use Accessibility or Direct Paste.
 
@@ -40,9 +63,42 @@ their own shortcuts and provide Putboard, kind, or input values.
 - A requested Putboard is validated before reading Registers. A missing Putboard
   produces “The requested Putboard no longer exists.” A locked Putboard produces a
   clear locked-Putboard error instead of silently falling back to another Putboard.
-- No matching Register is a successful no-result, not an error.
+- No matching Register is a successful no-result, not an error (Search Registers
+  returns an empty list).
+- Search results preserve deterministic newest-entered order: highest `entryTime`
+  first, ties broken by Putboard order (Clipboard History first, then custom
+  Putboard order), then stable Register ID ascending. The limit is applied after
+  ordering, defaults to 10, and is capped at 50.
 - Invalid input, missing records, inaccessible Putboards, and storage failures
   surface as user-facing intent errors.
+
+## Create text and link semantics
+
+Both create intents use the same canonical admission path as UI and capture
+mutations:
+
+- Timestamps: capture, entry, and update timestamps all use the current time.
+- Ownership: the target Putboard defaults to Clipboard History, or uses the
+  chosen accessible Putboard. Missing or locked target Putboards are rejected
+  with clear errors; locked Putboards cannot be created into or unlocked from
+  Shortcuts/Siri.
+- Sync eligibility: Text and Link Registers are sync-eligible with no local-only
+  payload, and their snapshot payloads are eligible for the CloudKit projection.
+- Admission: canonical `saveRegister` admission validates the Putboard and
+  applies Clipboard History capacity eviction in the same save. Custom Putboards
+  remain unlimited and untouched by history eviction.
+- Created results: both intents return the created Register entity, including its
+  kind, text/URL summary, Putboard name, and timestamps.
+- Refresh: successful creation triggers the same overlay reload and sync
+  projection refresh hooks as UI mutations. Validation or storage failures
+  surface as intent errors and trigger no refresh; failed saves roll back without
+  saving a partial Register.
+
+The text snapshot contains one item with a `public.utf8-plain-text`
+representation whose data is the UTF-8 encoding of the input text, and the
+Register kind is Text even when the text looks like a URL. The link snapshot
+contains one item with a `public.url` representation holding the absolute URL
+string, classifies as Link, and projects plain text as the URL string.
 
 ## Entities
 
@@ -81,8 +137,9 @@ exclusion, refresh hooks, and background preparation. Verify the system surfaces
 manually on macOS:
 
 1. Build and launch the `Put` scheme, then open **Shortcuts.app** and confirm
-   **Open Put** and **Get Latest Register** appear under Put with clear titles,
-   parameters, and result names.
+   **Open Put**, **Get Latest Register**, **Search Registers**,
+   **Create Text Register**, and **Create Link Register** appear under Put with
+   clear titles, parameters, and result names.
 2. Run **Open Put** with Put not frontmost; confirm the Putboard overlay opens.
    Run it again while open; confirm it presents/focuses through the normal overlay
    path.
@@ -97,12 +154,41 @@ manually on macOS:
    the action without opening a second store or losing existing Registers.
 5. In Shortcuts.app, use the action’s Putboard picker to confirm accessible
    Putboards appear in Putboard order with names and color/glyph context.
-6. Once locked Putboards are available, lock a custom Putboard and confirm it is
-   absent from Putboard choices, excluded from latest results, and rejected with a
-   clear error if an existing shortcut still references it.
-7. Invoke the App Shortcut phrases via Siri (“Open Put”, “Get latest register from
-   Put”) and confirm Siri runs them without additional setup.
-8. Verify overlays and data refresh: run an intent that changes data (in later
-   intent tickets) or use existing capture/UI actions and confirm the overlay and
-   Sync projection update without restarting Put.
-9. Build and test the `Put`, `Put Copy-Only`, and `Put MAS` schemes.
+6. Add **Search Registers** to a shortcut and run manual checks:
+   - search by text with different casing and accents (for example `resume` and
+     `RÉSUMÉ`) and confirm matching Registers are returned newest-entered first;
+   - search with the Kind filter and with a specific Putboard, confirming only
+     matching accessible results appear;
+   - set Limit to 1 and confirm one result; leave Limit unset and confirm the
+     default is 10; try a large limit and confirm results are capped at 50;
+   - pass a locked Putboard entity from an existing shortcut and confirm the
+     action fails with the locked-Putboard error and returns no locked content.
+7. Add **Create Text Register** to a shortcut and run manual checks:
+   - pass text and leave Putboard unset; confirm a new Text Register appears at
+     the front of Clipboard History, returns as a Register entity with kind Text
+     and its summary, and the overlay reloads without restarting Put;
+   - choose a custom Putboard and confirm the new Text Register lands there;
+   - pass blank or whitespace-only text and confirm the action fails with the
+     clear blank-text error and nothing is added to Put;
+   - with a custom Putboard locked, choose it and confirm the action fails with
+     the locked-Putboard error and saves nothing.
+8. Add **Create Link Register** to a shortcut and run manual checks:
+   - pass an absolute URL such as `https://example.com` with Putboard unset;
+     confirm a new Link Register with kind Link appears in Clipboard History,
+     returns the created Register entity, searches by its URL text, and reloads
+     the overlay;
+   - choose a custom Putboard and confirm the Link Register lands there;
+   - pass a relative value, a `file://` URL, or blank text and confirm the action
+     fails with a clear URL error and saves no Register.
+9. Confirm Clipboard History capacity admission: set a small capacity, create a
+   Text or Link Register when History is full, and confirm the oldest-entered
+   History Register is evicted while custom Putboards remain untouched.
+10. Confirm successful create actions trigger the same Sync projection refresh as
+    UI mutations when iCloud Sync is enabled, and failed validation or save
+    attempts do not refresh or save partial data.
+11. Once locked Putboards are available, lock a custom Putboard and confirm it is
+    absent from Putboard choices, excluded from latest/search results, and rejected
+    with a clear error for create targets or shortcuts that still reference it.
+12. Invoke the App Shortcut phrases via Siri (“Open Put”, “Get latest register from
+    Put”) and confirm Siri runs them without additional setup.
+13. Build and test the `Put`, `Put Copy-Only`, and `Put MAS` schemes.
