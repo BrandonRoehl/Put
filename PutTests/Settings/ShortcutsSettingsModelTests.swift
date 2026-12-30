@@ -100,6 +100,72 @@ struct ShortcutsSettingsModelTests {
         #expect(registrar.activeBindings[GlobalHotKeyID.activatePut] == .activatePutDefault)
     }
 
+    @Test func restoreDefaultsRebindsClearedAndChangedShortcuts() throws {
+        let store = try ShortcutFixtures.makeStore()
+        let registrar = FakeShortcutRegistrar()
+        let model = ShortcutsSettingsModel(
+            store: store,
+            registrar: registrar,
+            onHotKeyAction: { _ in }
+        )
+
+        #expect(!model.canRestoreDefaultBindings)
+
+        model.beginRecording(for: .activatePut)
+        model.handleRecordedKey(
+            keyCode: UInt16(kVK_ANSI_N),
+            modifierFlags: [.command, .option]
+        )
+        model.clearBinding(for: .showNextPutboard)
+        #expect(model.canRestoreDefaultBindings)
+
+        model.restoreDefaultBindings()
+
+        #expect(!model.canRestoreDefaultBindings)
+        #expect(model.hotKeyMessage == nil)
+        for action in HotKeyAction.allCases {
+            #expect(model.bindings[action] == action.defaultBinding)
+            #expect(try store.hotKeyBinding(for: action) == action.defaultBinding)
+            #expect(registrar.activeBindings[action.globalHotKeyID] == action.defaultBinding)
+        }
+    }
+
+    @Test func restoreDefaultBindingRestoresOnlySelectedRow() throws {
+        let store = try ShortcutFixtures.makeStore()
+        let registrar = FakeShortcutRegistrar()
+        let model = ShortcutsSettingsModel(
+            store: store,
+            registrar: registrar,
+            onHotKeyAction: { _ in }
+        )
+        let originalNext = HotKeyBinding.showNextPutboardDefault
+
+        model.beginRecording(for: .activatePut)
+        model.handleRecordedKey(
+            keyCode: UInt16(kVK_ANSI_N),
+            modifierFlags: [.command, .option]
+        )
+        model.clearBinding(for: .showNextPutboard)
+        #expect(model.rows.first { $0.action == .activatePut }?.canRestoreDefault == true)
+        #expect(model.rows.first { $0.action == .showNextPutboard }?.canRestoreDefault == true)
+        #expect(model.rows.first { $0.action == .showPreviousPutboard }?.canRestoreDefault == false)
+
+        model.restoreDefaultBinding(for: .showNextPutboard)
+
+        #expect(model.bindings[.showNextPutboard] == originalNext)
+        #expect(registrar.activeBindings[GlobalHotKeyID.showNextPutboard] == originalNext)
+        #expect(try store.hotKeyBinding(for: .showNextPutboard) == originalNext)
+        #expect(model.rows.first { $0.action == .showNextPutboard }?.canRestoreDefault == false)
+        #expect(model.rows.first { $0.action == .activatePut }?.canRestoreDefault == true)
+        #expect(model.bindings[.activatePut] != .activatePutDefault)
+
+        model.restoreDefaultBinding(for: .activatePut)
+        #expect(model.bindings[.activatePut] == .activatePutDefault)
+        #expect(registrar.activeBindings[GlobalHotKeyID.activatePut] == .activatePutDefault)
+        #expect(try store.hotKeyBinding(for: .activatePut) == .activatePutDefault)
+        #expect(!model.canRestoreDefaultBindings)
+    }
+
     @Test func systemRejectedBindingKeepsPreviousActiveAndPersisted() throws {
         let store = try ShortcutFixtures.makeStore()
         let registrar = FakeShortcutRegistrar()

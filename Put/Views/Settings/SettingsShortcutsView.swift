@@ -14,6 +14,10 @@ struct SettingsShortcutsView: View {
                 ForEach(model.rows, id: \.action) { row in
                     hotKeyRow(row)
                 }
+                Button(ShortcutsPresentation.restoreDefaultsButtonTitle) {
+                    model.restoreDefaultBindings()
+                }
+                .disabled(!model.canRestoreDefaultBindings)
                 if let message = model.hotKeyMessage {
                     inlineMessage(message)
                 }
@@ -61,11 +65,11 @@ struct SettingsShortcutsView: View {
         }
         .formStyle(.grouped)
         .background(WindowNumberReader { hostWindowNumber = $0 })
-        .onChange(of: model.recordingAction) { _, _ in
-            reconcileRecordingState()
+        .onChange(of: model.recordingAction) { _, action in
+            reconcileRecordingAction(action)
         }
-        .onChange(of: recordingFocus) { _, _ in
-            reconcileRecordingState()
+        .onChange(of: recordingFocus) { _, focused in
+            reconcileRecordingFocus(focused)
         }
         .onReceive(
             NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)
@@ -123,6 +127,14 @@ struct SettingsShortcutsView: View {
             .focused($recordingFocus, equals: row.action)
             .accessibilityLabel("\(row.title) shortcut")
             .accessibilityValue(row.value)
+            Button(ShortcutsPresentation.restoreDefaultButtonTitle) {
+                model.restoreDefaultBinding(for: row.action)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .frame(width: 22, height: 22)
+            .disabled(!row.canRestoreDefault)
+            .accessibilityLabel("Restore default \(row.title)")
             Button(ShortcutsPresentation.clearButtonTitle) {
                 model.clearBinding(for: row.action)
             }
@@ -160,14 +172,25 @@ struct SettingsShortcutsView: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// Recording stays active only while the row matching `recordingAction` holds focus.
-    private func reconcileRecordingState() {
-        guard let action = model.recordingAction else {
+    /// Focus is requested synchronously when recording begins, but SwiftUI applies
+    /// `@FocusState` on a later update. Do not treat that initial mismatch as focus loss.
+    private func reconcileRecordingAction(_ action: HotKeyAction?) {
+        guard let action else {
             recordingFocus = nil
             updateKeyMonitor(isRecording: false)
             return
         }
-        guard recordingFocus == action else {
+        guard recordingFocus == action else { return }
+        updateKeyMonitor(isRecording: true)
+    }
+
+    /// Recording stays active only while the row matching `recordingAction` holds focus.
+    private func reconcileRecordingFocus(_ focused: HotKeyAction?) {
+        guard let action = model.recordingAction else {
+            updateKeyMonitor(isRecording: false)
+            return
+        }
+        guard focused == action else {
             model.cancelRecording()
             return
         }

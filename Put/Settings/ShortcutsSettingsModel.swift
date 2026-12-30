@@ -60,7 +60,8 @@ final class ShortcutsSettingsModel {
                     ? ShortcutsPresentation.recordingPrompt
                     : displayValue(for: action),
                 isRecording: isRecording,
-                isBound: bindings[action] != nil
+                isBound: bindings[action] != nil,
+                canRestoreDefault: bindings[action] != action.defaultBinding
             )
         }
     }
@@ -112,6 +113,37 @@ final class ShortcutsSettingsModel {
         } else {
             hotKeyMessage = ShortcutRejection.saveFailed.message
         }
+    }
+
+    var canRestoreDefaultBindings: Bool {
+        HotKeyAction.allCases.contains { bindings[$0] != $0.defaultBinding }
+    }
+
+    func restoreDefaultBinding(for action: HotKeyAction) {
+        recordingState.cancel()
+        let defaultBinding = action.defaultBinding
+        guard bindings[action] != defaultBinding else { return }
+        if shortcuts.apply(defaultBinding, for: action) {
+            bindings[action] = defaultBinding
+            hotKeyMessage = nil
+        } else {
+            hotKeyMessage = ShortcutRejection.unavailable.message
+        }
+    }
+
+    func restoreDefaultBindings() {
+        recordingState.cancel()
+        var didFail = false
+        for action in HotKeyAction.allCases {
+            let defaultBinding = action.defaultBinding
+            guard bindings[action] != defaultBinding else { continue }
+            if shortcuts.apply(defaultBinding, for: action) {
+                bindings[action] = defaultBinding
+            } else {
+                didFail = true
+            }
+        }
+        hotKeyMessage = didFail ? ShortcutRejection.unavailable.message : nil
     }
 
     func setQuickPasteModifier(_ modifier: PlainTextModifier) {

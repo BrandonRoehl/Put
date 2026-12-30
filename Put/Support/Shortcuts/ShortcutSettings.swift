@@ -10,6 +10,8 @@ enum ShortcutsPresentation {
     static let unboundValue = "Not set"
     static let quickPasteDigits = "1…9"
     static let clearButtonTitle = "×"
+    static let restoreDefaultButtonTitle = "↺"
+    static let restoreDefaultsButtonTitle = "Restore Defaults"
     static let missingModifierMessage = "Include at least one modifier key."
     static let unavailableMessage =
         "That shortcut is unavailable. Your previous shortcut is still active."
@@ -32,6 +34,7 @@ struct ShortcutRowModel: Equatable, Sendable {
     let value: String
     let isRecording: Bool
     let isBound: Bool
+    let canRestoreDefault: Bool
 }
 
 extension PutStore {
