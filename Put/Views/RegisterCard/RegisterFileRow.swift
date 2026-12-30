@@ -97,7 +97,9 @@ struct RegisterFileRow: View {
         HStack(alignment: style.alignment, spacing: style.spacing) {
             Image(systemName: iconName)
                 .font(.system(size: style.iconFontSize, weight: .medium))
+                .foregroundStyle(Color.primary.opacity(style.foregroundOpacity))
             nameText
+                .foregroundStyle(Color.primary.opacity(style.foregroundOpacity))
             if style.includesSpacer {
                 Spacer(minLength: style.spacerMinLength)
             }
@@ -105,14 +107,11 @@ struct RegisterFileRow: View {
                 LocateButton { onLocate(missingReferenceIndex) }
             }
         }
-        .foregroundStyle(
-            isMissing ? Color.orange : Color.primary.opacity(style.foregroundOpacity)
-        )
         .padding(.horizontal, isMissing && style.showsMissingStyle ? style.horizontalPadding : 0)
         .padding(.vertical, isMissing && style.showsMissingStyle ? style.verticalPadding : 0)
         .background(
             isMissing && style.showsMissingStyle
-                ? Color.orange.opacity(0.12) : Color.clear,
+                ? Color.orange.opacity(0.14) : Color.clear,
             in: RoundedRectangle(cornerRadius: style.cornerRadius, style: .continuous)
         )
     }

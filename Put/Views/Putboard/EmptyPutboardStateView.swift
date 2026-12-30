@@ -11,7 +11,7 @@ struct EmptyPutboardStateView: View {
                 .accessibilityHidden(true)
             Text(state.message)
                 .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.primary.opacity(0.78))
                 .multilineTextAlignment(.center)
         }
         .padding(24)
@@ -27,7 +27,7 @@ struct EmptyPutboardStateView: View {
                 .scaledToFit()
                 .frame(width: 42, height: 42)
         case .customPutboard:
-            Image(systemName: "clipboard.fill")
+            Image(systemName: "square.stack.fill")
                 .font(.system(size: 38, weight: .regular))
                 .symbolRenderingMode(.hierarchical)
         case .noSearchResults:

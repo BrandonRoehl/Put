@@ -56,6 +56,7 @@ nonisolated struct RegisterCardPresentation: Sendable {
     var missingReferences: [MissingFileReference]
     var sourceAppTint: SourceAppTint
     var sourceAppIcon: SendableSourceAppIcon
+    var sourceAppName: String
     var captureTimeText: String
     var plainPreviewText: String
     var richText: AttributedString?
@@ -126,6 +127,7 @@ nonisolated enum RegisterCardPresentationBuilder {
         let sourceAppAppearance = SourceAppAppearanceResolver.resolve(
             forBundleID: register.sourceAppBundleID
         )
+        let sourceAppName = register.sourceAppName ?? "Unknown app"
         try checkCancellation()
         return LoadedRegister(
             snapshot: register,
@@ -134,6 +136,7 @@ nonisolated enum RegisterCardPresentationBuilder {
                 missingReferences: missingReferences,
                 sourceAppTint: sourceAppAppearance.tint,
                 sourceAppIcon: sourceAppAppearance.icon,
+                sourceAppName: sourceAppName,
                 captureTimeText: RelativeCaptureTime.text(
                     for: register.captureTime,
                     relativeTo: now

@@ -9,6 +9,7 @@ struct OverlayTopBar: View {
     @State private var searchQuery = ""
     @State private var isFilterPopoverPresented = false
     @FocusState private var isSearchFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -79,9 +80,18 @@ struct OverlayTopBar: View {
             searchButton
             if store.isSearchExpanded {
                 searchField
+                    .transition(
+                        .opacity.combined(
+                            with: .scale(scale: 0.94, anchor: .leading)
+                        )
+                    )
                 filterButton
             }
         }
+        .animation(
+            reduceMotion ? nil : .easeOut(duration: 0.16),
+            value: store.isSearchExpanded
+        )
     }
 
     private var filterButton: some View {
@@ -113,7 +123,7 @@ struct OverlayTopBar: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressFeedbackButtonStyle(reduceMotion: reduceMotion))
         .accessibilityLabel(
             store.hasActiveSearchFilters
                 ? "Search filters, active, \(store.activeSearchFilterCount) active"
@@ -134,44 +144,61 @@ struct OverlayTopBar: View {
     }
 
     private var searchButton: some View {
-        Button {
+        OverlayIconButton(
+            systemName: "magnifyingglass",
+            label: store.isSearchExpanded ? "Close search" : "Search",
+            isActive: store.isSearchExpanded
+        ) {
             store.toggleSearch()
-        } label: {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.primary)
-                .frame(width: 28, height: 28)
-                .background(
-                    Color.primary.opacity(store.isSearchExpanded ? 0.15 : 0),
-                    in: Circle()
-                )
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(store.isSearchExpanded ? "Close search" : "Search")
-        .help(store.isSearchExpanded ? "Close search" : "Search")
     }
 
     private var searchField: some View {
-        TextField(
-            "",
-            text: $searchQuery,
-            prompt: Text("Search").foregroundStyle(.secondary)
-        )
-        .textFieldStyle(.plain)
-        .font(.system(size: 13))
-        .foregroundStyle(.primary)
-        .tint(.primary)
-        .focused($isSearchFocused)
+        HStack(spacing: 6) {
+            TextField(
+                "",
+                text: $searchQuery,
+                prompt: Text("Search").foregroundStyle(.secondary)
+            )
+            .textFieldStyle(.plain)
+            .font(.system(size: 13))
+            .foregroundStyle(.primary)
+            .tint(.primary)
+            .focused($isSearchFocused)
+            .onSubmit {
+                isSearchFocused = true
+            }
+            if !searchQuery.isEmpty {
+                Button {
+                    searchQuery = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressFeedbackButtonStyle(reduceMotion: reduceMotion))
+                .accessibilityLabel("Clear search")
+                .help("Clear search")
+            }
+        }
         .frame(width: 136)
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(Color.primary.opacity(0.12), in: Capsule())
+        .overlay {
+            Capsule()
+                .strokeBorder(
+                    Color.accentColor.opacity(isSearchFocused ? 0.8 : 0),
+                    lineWidth: 2
+                )
+        }
+        .animation(
+            reduceMotion ? nil : .easeOut(duration: 0.12),
+            value: isSearchFocused
+        )
         .onAppear {
             focusSearchField()
-        }
-        .onSubmit {
-            isSearchFocused = true
         }
         .accessibilityLabel("Search Registers")
     }
@@ -183,15 +210,52 @@ struct OverlayTopBar: View {
     }
 
     private var menuButton: some View {
-        Button(action: onShowMenu) {
-            Image(systemName: "ellipsis")
-                .font(.system(size: 14, weight: .semibold))
+        OverlayIconButton(
+            systemName: "ellipsis",
+            label: "Put menu",
+            iconSize: 14,
+            action: onShowMenu
+        )
+    }
+}
+
+/// Icon-only top bar button with hover feedback and an active state.
+private struct OverlayIconButton: View {
+    let systemName: String
+    let label: String
+    var isActive = false
+    var iconSize: CGFloat = 13
+    let action: () -> Void
+
+    @State private var isHovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: iconSize, weight: .semibold))
                 .foregroundStyle(.primary)
                 .frame(width: 28, height: 28)
+                .background(
+                    Color.primary.opacity(backgroundOpacity),
+                    in: Circle()
+                )
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Put menu")
-        .help("Put menu")
+        .buttonStyle(PressFeedbackButtonStyle(reduceMotion: reduceMotion))
+        .onHover { hovering in
+            isHovered = hovering
+        }
+        .animation(
+            reduceMotion ? nil : .easeOut(duration: 0.12),
+            value: isHovered
+        )
+        .accessibilityLabel(label)
+        .help(label)
+    }
+
+    private var backgroundOpacity: Double {
+        if isActive { return 0.15 }
+        return isHovered ? 0.1 : 0
     }
 }

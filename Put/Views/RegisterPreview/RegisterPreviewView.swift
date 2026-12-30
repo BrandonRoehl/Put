@@ -44,6 +44,7 @@ struct RegisterPreviewView: View {
     let onWindowNumberChange: (Int?) -> Void
 
     @State private var contentHeight: CGFloat = 0
+    @Environment(\.colorScheme) private var colorScheme
 
     private var presentation: RegisterCardPresentation {
         loaded.presentation
@@ -115,25 +116,29 @@ struct RegisterPreviewView: View {
         HStack(spacing: 10) {
             Image(systemName: metadata.symbolName)
                 .font(.system(size: 16 * scale, weight: .semibold))
+                .help(metadata.kindLabel)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(metadata.kindLabel)
+                Text(sourceAppName)
                     .font(.system(size: 14 * scale, weight: .semibold))
-                Text("\(sourceAppName) · \(captureDateText)")
+                    .lineLimit(1)
+                Text(captureDateText)
                     .font(.system(size: 11 * scale, weight: .medium))
-                    .opacity(0.86)
             }
             Spacer(minLength: 0)
             Image(nsImage: presentation.sourceAppIcon.image)
                 .resizable()
                 .interpolation(.high)
                 .frame(width: 28, height: 28)
+                .accessibilityHidden(true)
         }
-        .foregroundStyle(Color.white)
+        .foregroundStyle(presentation.sourceAppTint.foregroundColor(in: colorScheme))
         .padding(.horizontal, 18)
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: RegisterPreviewLayout.headerHeight(forScale: scale))
-        .background(presentation.sourceAppTint.color)
+        .background(presentation.sourceAppTint.color(in: colorScheme))
         .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text("\(metadata.kindLabel), \(sourceAppName), \(captureDateText)"))
     }
 
     private var sourceAppName: String {
