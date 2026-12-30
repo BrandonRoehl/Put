@@ -58,6 +58,31 @@ final class OverlayStore {
     private var viewportLoadGeneration = 0
 
     @ObservationIgnored
+    private var registerDataGeneration = 0
+
+    @ObservationIgnored
+    private var nextViewportRequestID = 0
+
+    private enum ViewportLoadOutcome {
+        case loaded([LoadedRegister])
+        case cancelled
+        case failed
+    }
+
+    private struct ViewportLoadRequest {
+        let id: Int
+        let dataGeneration: Int
+        let ids: [UUID]
+        let task: Task<ViewportLoadOutcome, Never>
+    }
+
+    @ObservationIgnored
+    private var viewportRequests: [Int: ViewportLoadRequest] = [:]
+
+    @ObservationIgnored
+    private var inFlightViewportRequests: [UUID: Int] = [:]
+
+    @ObservationIgnored
     var registerActionGeneration = 0
 
     @ObservationIgnored
@@ -207,9 +232,12 @@ final class OverlayStore {
             pendingSummaryTask?.cancel()
             pendingSummaryTask = nil
             summaryLoadGeneration += 1
+            registerDataGeneration += 1
             viewportLoadGeneration += 1
+            cancelAllViewportRequests()
             isLoadingSummaries = false
             loadedRegisters = [:]
+            visibleIndexRange = 0..<0
         }
     }
 
@@ -362,37 +390,132 @@ final class OverlayStore {
 
     private func loadSnapshotsForVisibleRangeIfNeeded() async {
         guard let loader else { return }
+        viewportLoadGeneration += 1
+        let viewportGeneration = viewportLoadGeneration
+        let dataGeneration = registerDataGeneration
+        let putboardID = activePutboardID
+
+        while !Task.isCancelled {
+            let ids = currentVisibleIDs()
+            let idSet = Set(ids)
+            loadedRegisters = loadedRegisters.filter { idSet.contains($0.key) }
+            for request in viewportRequests.values
+            where request.dataGeneration != dataGeneration
+                || Set(request.ids).isDisjoint(with: idSet)
+            {
+                request.task.cancel()
+            }
+
+            let missingIDs = ids.filter { loadedRegisters[$0] == nil }
+            guard !missingIDs.isEmpty else { return }
+            let newIDs = missingIDs.filter { inFlightViewportRequests[$0] == nil }
+            if !newIDs.isEmpty {
+                startViewportRequest(
+                    ids: newIDs,
+                    dataGeneration: dataGeneration,
+                    loader: loader
+                )
+            }
+
+            var requests: [Int: ViewportLoadRequest] = [:]
+            for id in missingIDs {
+                guard let requestID = inFlightViewportRequests[id],
+                    let request = viewportRequests[requestID]
+                else { continue }
+                requests[requestID] = request
+            }
+            guard !requests.isEmpty else { return }
+
+            var shouldRetry = false
+            for request in requests.values.sorted(by: { $0.id < $1.id }) {
+                guard viewportGeneration == viewportLoadGeneration,
+                    dataGeneration == registerDataGeneration,
+                    putboardID == activePutboardID
+                else {
+                    return
+                }
+                let outcome = await request.task.value
+                guard viewportGeneration == viewportLoadGeneration,
+                    dataGeneration == registerDataGeneration,
+                    putboardID == activePutboardID
+                else {
+                    return
+                }
+                guard request.dataGeneration == dataGeneration else {
+                    if case .failed = outcome {} else { shouldRetry = true }
+                    continue
+                }
+                switch outcome {
+                case .loaded(let loaded):
+                    let currentIDs = Set(currentVisibleIDs())
+                    for item in loaded where currentIDs.contains(item.snapshot.id) {
+                        loadedRegisters[item.snapshot.id] = item
+                    }
+                case .cancelled:
+                    let currentIDs = Set(currentVisibleIDs())
+                    let stillNeeded = currentIDs.contains { id in
+                        request.ids.contains(id) && loadedRegisters[id] == nil
+                    }
+                    if stillNeeded {
+                        shouldRetry = true
+                    }
+                case .failed:
+                    break
+                }
+            }
+            guard shouldRetry else { return }
+        }
+    }
+
+    private func currentVisibleIDs() -> [UUID] {
         let clamped = clampedRange(
             for: visibleIndexRange,
             count: visibleRegisterSummaries.count
         )
-        let ids = clamped.map { visibleRegisterSummaries[$0].id }
-        let idSet = Set(ids)
-        loadedRegisters = loadedRegisters.filter { idSet.contains($0.key) }
+        return clamped.map { visibleRegisterSummaries[$0].id }
+    }
 
-        let missingIDs = ids.filter { loadedRegisters[$0] == nil }
-        guard !missingIDs.isEmpty else { return }
-        viewportLoadGeneration += 1
-        let generation = viewportLoadGeneration
-        let putboardID = activePutboardID
-        let loaded: [LoadedRegister]
-        do {
-            loaded = try await loader.loadRegisters(ids: missingIDs)
-        } catch {
-            return
+    private func startViewportRequest(
+        ids: [UUID],
+        dataGeneration: Int,
+        loader: any RegisterLoading
+    ) {
+        nextViewportRequestID += 1
+        let requestID = nextViewportRequestID
+        let task = Task { @MainActor [weak self] in
+            let outcome: ViewportLoadOutcome
+            do {
+                outcome = .loaded(try await loader.loadRegisters(ids: ids))
+            } catch is CancellationError {
+                outcome = .cancelled
+            } catch {
+                outcome = Task.isCancelled ? .cancelled : .failed
+            }
+            self?.finishViewportRequest(id: requestID)
+            return outcome
         }
-        guard !Task.isCancelled,
-            generation == viewportLoadGeneration,
-            putboardID == activePutboardID
-        else {
-            return
-        }
-        let currentIDs = Set(
-            clampedRange(for: visibleIndexRange, count: visibleRegisterSummaries.count)
-                .map { visibleRegisterSummaries[$0].id }
+        let request = ViewportLoadRequest(
+            id: requestID,
+            dataGeneration: dataGeneration,
+            ids: ids,
+            task: task
         )
-        for item in loaded where currentIDs.contains(item.snapshot.id) {
-            loadedRegisters[item.snapshot.id] = item
+        viewportRequests[requestID] = request
+        for id in ids {
+            inFlightViewportRequests[id] = requestID
+        }
+    }
+
+    private func cancelAllViewportRequests() {
+        for request in viewportRequests.values {
+            request.task.cancel()
+        }
+    }
+
+    private func finishViewportRequest(id: Int) {
+        guard let request = viewportRequests.removeValue(forKey: id) else { return }
+        for registerID in request.ids where inFlightViewportRequests[registerID] == id {
+            inFlightViewportRequests.removeValue(forKey: registerID)
         }
     }
 
@@ -495,7 +618,9 @@ final class OverlayStore {
         pendingSummaryTask?.cancel()
         pendingSummaryTask = nil
         summaryLoadGeneration += 1
+        registerDataGeneration += 1
         viewportLoadGeneration += 1
+        cancelAllViewportRequests()
         isLoadingSummaries = false
         activeRegisterSummaries = []
         visibleRegisterSummaries = []

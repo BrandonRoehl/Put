@@ -6,11 +6,17 @@ import SwiftData
 actor SwiftDataRegisterLoader: RegisterLoading {
     static let defaultBackfillBatchSize = 100
 
+    typealias PresentationBuilder = @Sendable (
+        RegisterSnapshot,
+        [MissingFileReference]
+    ) -> LoadedRegister
+
     private let container: ModelContainer
     private let fileReferences: (any MissingReferenceChecking)?
     private let backfillBatchSize: Int
     private let backfillObserver: (@Sendable (SearchTextBackfillBatch) async throws -> Void)?
     private let fetchObserver: (@Sendable (RegisterFetchObservation) -> Void)?
+    private let makePresentation: PresentationBuilder
     private var backfillTask: Task<Void, Never>?
     private var backfillError: Error?
     private var didCompleteSearchTextBackfill = false
@@ -21,13 +27,20 @@ actor SwiftDataRegisterLoader: RegisterLoading {
         searchTextBackfillBatchSize: Int = SwiftDataRegisterLoader.defaultBackfillBatchSize,
         searchTextBackfillObserver: (@Sendable (SearchTextBackfillBatch) async throws -> Void)? =
             nil,
-        fetchObserver: (@Sendable (RegisterFetchObservation) -> Void)? = nil
+        fetchObserver: (@Sendable (RegisterFetchObservation) -> Void)? = nil,
+        makePresentation: @escaping PresentationBuilder = {
+            RegisterCardPresentationBuilder.make(
+                register: $0,
+                missingReferences: $1
+            )
+        }
     ) {
         self.container = container
         self.fileReferences = fileReferences
         self.backfillBatchSize = max(1, searchTextBackfillBatchSize)
         self.backfillObserver = searchTextBackfillObserver
         self.fetchObserver = fetchObserver
+        self.makePresentation = makePresentation
     }
 
     func summaries(
@@ -48,6 +61,7 @@ actor SwiftDataRegisterLoader: RegisterLoading {
         try Task.checkCancellation()
         guard !ids.isEmpty else { return [] }
         let uniqueIDs = Array(Set(ids))
+        try Task.checkCancellation()
         let context = ModelContext(container)
         let descriptor = FetchDescriptor<Register>(
             predicate: #Predicate { register in uniqueIDs.contains(register.id) }
@@ -61,7 +75,14 @@ actor SwiftDataRegisterLoader: RegisterLoading {
                 resultCount: models.count
             )
         )
-        return models.map(loadedRegister(from:))
+        try Task.checkCancellation()
+        var loaded: [LoadedRegister] = []
+        loaded.reserveCapacity(models.count)
+        for model in models {
+            loaded.append(try loadedRegister(from: model))
+        }
+        try Task.checkCancellation()
+        return loaded
     }
 
     func loadSnapshot(id: UUID) async throws -> RegisterSnapshot? {
@@ -85,19 +106,25 @@ actor SwiftDataRegisterLoader: RegisterLoading {
     }
 
     func canCommit(_ snapshot: RegisterSnapshot) async -> Bool {
+        guard !Task.isCancelled else { return false }
         guard let fileReferences else {
-            return snapshot.localFileReferences.isEmpty
+            return !Task.isCancelled
+                && snapshot.localFileReferences.isEmpty
         }
-        return fileReferences.missingReferences(for: snapshot).isEmpty
+        let missing = fileReferences.missingReferences(for: snapshot)
+        guard !Task.isCancelled else { return false }
+        return missing.isEmpty
     }
 
-    private func loadedRegister(from model: Register) -> LoadedRegister {
+    private func loadedRegister(from model: Register) throws -> LoadedRegister {
+        try Task.checkCancellation()
         let snapshot = RegisterSnapshot(model: model)
+        try Task.checkCancellation()
         let missing = fileReferences?.missingReferences(for: snapshot) ?? []
-        return RegisterCardPresentationBuilder.make(
-            register: snapshot,
-            missingReferences: missing
-        )
+        try Task.checkCancellation()
+        let loaded = makePresentation(snapshot, missing)
+        try Task.checkCancellation()
+        return loaded
     }
 
     // MARK: - Summaries
@@ -127,25 +154,43 @@ actor SwiftDataRegisterLoader: RegisterLoading {
                 resultCount: models.count
             )
         )
-        let rows: [(id: UUID, entryTime: Date?, searchText: String)] =
-            query.isEmpty
-            ? models.map { ($0.id, $0.entryTime, "") }
-            : models.map { ($0.id, $0.entryTime, $0.searchableText ?? "") }
+        try Task.checkCancellation()
+        var rows: [(id: UUID, entryTime: Date?, searchText: String)] = []
+        rows.reserveCapacity(models.count)
+        for (index, model) in models.enumerated() {
+            if index % 64 == 0 {
+                try Task.checkCancellation()
+            }
+            rows.append(
+                (model.id, model.entryTime, query.isEmpty ? "" : (model.searchableText ?? ""))
+            )
+        }
+        try Task.checkCancellation()
         let sorted = rows.sorted { lhs, rhs in
             let lhsEntry = lhs.entryTime ?? .distantPast
             let rhsEntry = rhs.entryTime ?? .distantPast
             if lhsEntry != rhsEntry { return lhsEntry > rhsEntry }
             return lhs.id.uuidString < rhs.id.uuidString
         }
+        try Task.checkCancellation()
         let active = sorted.map { RegisterSummary(id: $0.id) }
-        let visible =
-            query.isEmpty
-            ? active
-            : sorted
-                .filter {
-                    RegisterSnapshot.matches(searchableText: $0.searchText, query: query)
+        let visible: [RegisterSummary]
+        if query.isEmpty {
+            visible = active
+        } else {
+            var matches: [RegisterSummary] = []
+            matches.reserveCapacity(sorted.count)
+            for (index, row) in sorted.enumerated() {
+                if index % 64 == 0 {
+                    try Task.checkCancellation()
                 }
-                .map { RegisterSummary(id: $0.id) }
+                if RegisterSnapshot.matches(searchableText: row.searchText, query: query) {
+                    matches.append(RegisterSummary(id: row.id))
+                }
+            }
+            visible = matches
+        }
+        try Task.checkCancellation()
         return RegisterSummaryList(active: active, visible: visible)
     }
 
@@ -204,14 +249,10 @@ actor SwiftDataRegisterLoader: RegisterLoading {
         }
 
         var batchIndex = 0
-        var needsVerification = false
         while true {
             try Task.checkCancellation()
             let batchIDs = try migrateNextBackfillBatch()
-            if batchIDs.isEmpty {
-                needsVerification = true
-                break
-            }
+            guard !batchIDs.isEmpty else { break }
             batchIndex += 1
             if let backfillObserver {
                 try await backfillObserver(
@@ -221,7 +262,6 @@ actor SwiftDataRegisterLoader: RegisterLoading {
             try Task.checkCancellation()
         }
 
-        guard needsVerification else { return }
         while true {
             try Task.checkCancellation()
             let remaining = try countLegacyRegisters()
@@ -246,6 +286,7 @@ actor SwiftDataRegisterLoader: RegisterLoading {
 
     /// Migrates one bounded batch in a fresh context and saves only that batch.
     private func migrateNextBackfillBatch() throws -> [UUID] {
+        try Task.checkCancellation()
         let context = ModelContext(container)
         var descriptor = FetchDescriptor<Register>(
             predicate: #Predicate { register in register.searchableText == nil }
@@ -265,11 +306,15 @@ actor SwiftDataRegisterLoader: RegisterLoading {
                 resultCount: models.count
             )
         )
+        try Task.checkCancellation()
         guard !models.isEmpty else { return [] }
 
         var migratedIDs: [UUID] = []
         migratedIDs.reserveCapacity(models.count)
-        for model in models {
+        for (index, model) in models.enumerated() {
+            if index % 64 == 0 {
+                try Task.checkCancellation()
+            }
             let snapshot = RegisterSnapshot(
                 id: model.id,
                 putboardID: nil,
@@ -287,19 +332,25 @@ actor SwiftDataRegisterLoader: RegisterLoading {
             )
             migratedIDs.append(model.id)
         }
+        try Task.checkCancellation()
         try context.save()
+        try Task.checkCancellation()
         return migratedIDs
     }
 
     private func countLegacyRegisters() throws -> Int {
+        try Task.checkCancellation()
         let context = ModelContext(container)
         let descriptor = FetchDescriptor<Register>(
             predicate: #Predicate { register in register.searchableText == nil }
         )
-        return try context.fetchCount(descriptor)
+        let count = try context.fetchCount(descriptor)
+        try Task.checkCancellation()
+        return count
     }
 
     private func hasCompletionMarker() throws -> Bool {
+        try Task.checkCancellation()
         let context = ModelContext(container)
         let key = SearchTextBackfillSettingKeys.completed
         let descriptor = FetchDescriptor<AppSetting>(
@@ -309,6 +360,7 @@ actor SwiftDataRegisterLoader: RegisterLoading {
     }
 
     private func writeCompletionMarker() throws {
+        try Task.checkCancellation()
         let context = ModelContext(container)
         let key = SearchTextBackfillSettingKeys.completed
         let descriptor = FetchDescriptor<AppSetting>(

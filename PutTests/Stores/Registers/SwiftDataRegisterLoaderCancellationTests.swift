@@ -1,0 +1,233 @@
+import Foundation
+import SwiftData
+import Testing
+
+@testable import Put
+
+private final class CancellingFileReferenceChecker: MissingReferenceChecking, @unchecked Sendable {
+    // NSLock guards call count and cancellation target across test tasks.
+    private let lock = NSLock()
+    private var count = 0
+    private let cancelOnCall: Int?
+
+    init(cancelOnCall: Int? = nil) {
+        self.cancelOnCall = cancelOnCall
+    }
+
+    var callCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return count
+    }
+
+    func missingReferences(for register: RegisterSnapshot) -> [MissingFileReference] {
+        lock.lock()
+        count += 1
+        let shouldCancel = cancelOnCall == count
+        lock.unlock()
+        if shouldCancel {
+            withUnsafeCurrentTask { $0?.cancel() }
+        }
+        return []
+    }
+}
+
+private final class PresentationBuilderRecorder: @unchecked Sendable {
+    // NSLock guards call count; RegisterCardPresentationBuilder is immutable-use.
+    private let lock = NSLock()
+    private var count = 0
+    private let cancelOnCall: Int?
+
+    init(cancelOnCall: Int? = nil) {
+        self.cancelOnCall = cancelOnCall
+    }
+
+    var callCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return count
+    }
+
+    func build(
+        register: RegisterSnapshot,
+        missingReferences: [MissingFileReference]
+    ) -> LoadedRegister {
+        lock.lock()
+        count += 1
+        let shouldCancel = cancelOnCall == count
+        lock.unlock()
+        if shouldCancel {
+            withUnsafeCurrentTask { $0?.cancel() }
+        }
+        return RegisterCardPresentationBuilder.make(
+            register: register,
+            missingReferences: missingReferences
+        )
+    }
+}
+
+struct SwiftDataRegisterLoaderCancellationTests {
+    private let base = CaptureTestSupport.baseTime
+    private let historyID = PutboardIdentifiers.clipboardHistory
+
+    private func makeStore() throws -> SwiftDataPutStore {
+        let store = try StorageFixtures.makeStore()
+        try store.savePutboard(.clipboardHistory(updatedAt: base))
+        return store
+    }
+
+    private func saveText(_ text: String, time: TimeInterval, in store: SwiftDataPutStore) throws
+        -> RegisterSnapshot
+    {
+        let date = base.addingTimeInterval(time)
+        let snapshot = RegisterSnapshot(
+            id: UUID(),
+            putboardID: historyID,
+            kind: .text,
+            text: text,
+            isSyncEligible: true,
+            captureTime: date,
+            entryTime: date,
+            updatedAt: date
+        )
+        try store.saveRegister(snapshot)
+        return snapshot
+    }
+
+    @Test func cancelledBeforeActorEntrySkipsBackfillAndRegisterReads() async throws {
+        let store = try makeStore()
+        let legacyID = UUID()
+        let snapshot = PasteboardSnapshot.plainText("Legacy Cancelled")
+        store.context.insert(
+            Register(
+                id: legacyID,
+                putboardID: historyID,
+                kindRawValue: RegisterKind.text.rawValue,
+                text: "Legacy Cancelled",
+                snapshotPayload: try JSONEncoder().encode(snapshot),
+                searchableText: nil,
+                isSyncEligible: true,
+                captureTime: base,
+                entryTime: base,
+                updatedAt: base
+            )
+        )
+        try store.context.save()
+        let register = try saveText("Visible", time: 2, in: store)
+        let checker = CancellingFileReferenceChecker()
+        let recorder = PresentationBuilderRecorder()
+        let loader = SwiftDataRegisterLoader(
+            container: store.container,
+            fileReferences: checker,
+            makePresentation: recorder.build
+        )
+
+        let summaryGate = RegisterLoadGate()
+        let summaryTask = Task {
+            await summaryGate.hold()
+            return try await loader.summaries(onPutboard: historyID, matching: "")
+        }
+        await summaryGate.waitUntilHeld()
+        summaryTask.cancel()
+        await summaryGate.release()
+        await #expect(throws: CancellationError.self) {
+            _ = try await summaryTask.value
+        }
+
+        let batchGate = RegisterLoadGate()
+        let batchTask = Task {
+            await batchGate.hold()
+            return try await loader.loadRegisters(ids: [register.id])
+        }
+        await batchGate.waitUntilHeld()
+        batchTask.cancel()
+        await batchGate.release()
+        await #expect(throws: CancellationError.self) {
+            _ = try await batchTask.value
+        }
+
+        #expect(try store.fetchRegister(id: legacyID)?.searchableText == nil)
+        #expect(checker.callCount == 0)
+        #expect(recorder.callCount == 0)
+    }
+
+    @Test func cancelledDuringFileCheckThrowsBeforeBuildingPresentation() async throws {
+        let store = try makeStore()
+        let first = try saveText("First", time: 2, in: store)
+        let second = try saveText("Second", time: 1, in: store)
+        let checker = CancellingFileReferenceChecker(cancelOnCall: 1)
+        let recorder = PresentationBuilderRecorder()
+        let loader = SwiftDataRegisterLoader(
+            container: store.container,
+            fileReferences: checker,
+            makePresentation: recorder.build
+        )
+
+        await #expect(throws: CancellationError.self) {
+            _ = try await Task {
+                try await loader.loadRegisters(ids: [first.id, second.id])
+            }.value
+        }
+        #expect(checker.callCount == 1)
+        #expect(recorder.callCount == 0)
+
+        let singleChecker = CancellingFileReferenceChecker(cancelOnCall: 1)
+        let singleRecorder = PresentationBuilderRecorder()
+        let singleLoader = SwiftDataRegisterLoader(
+            container: store.container,
+            fileReferences: singleChecker,
+            makePresentation: singleRecorder.build
+        )
+        await #expect(throws: CancellationError.self) {
+            _ = try await Task {
+                try await singleLoader.loadRegister(id: first.id)
+            }.value
+        }
+        #expect(singleChecker.callCount == 1)
+        #expect(singleRecorder.callCount == 0)
+    }
+
+    @Test func cancelledBetweenPresentationItemsStopsBeforeNextItem() async throws {
+        let store = try makeStore()
+        let first = try saveText("First", time: 2, in: store)
+        let second = try saveText("Second", time: 1, in: store)
+        let checker = CancellingFileReferenceChecker()
+        let recorder = PresentationBuilderRecorder(cancelOnCall: 1)
+        let loader = SwiftDataRegisterLoader(
+            container: store.container,
+            fileReferences: checker,
+            makePresentation: recorder.build
+        )
+
+        await #expect(throws: CancellationError.self) {
+            _ = try await Task {
+                try await loader.loadRegisters(ids: [first.id, second.id])
+            }.value
+        }
+        #expect(checker.callCount == 1)
+        #expect(recorder.callCount == 1)
+    }
+
+    @Test func cancelledDuringCommitFileCheckRefusesCommit() async throws {
+        let store = try makeStore()
+        let register = try saveText("Commit", time: 1, in: store)
+        let checker = CancellingFileReferenceChecker()
+        let loader = SwiftDataRegisterLoader(
+            container: store.container,
+            fileReferences: checker
+        )
+        let loaded = try #require(try await loader.loadRegister(id: register.id))
+
+        let cancellingChecker = CancellingFileReferenceChecker(cancelOnCall: 1)
+        let cancellingLoader = SwiftDataRegisterLoader(
+            container: store.container,
+            fileReferences: cancellingChecker
+        )
+        let canCommit = await Task {
+            await cancellingLoader.canCommit(loaded)
+        }.value
+
+        #expect(!canCommit)
+        #expect(cancellingChecker.callCount == 1)
+    }
+}
