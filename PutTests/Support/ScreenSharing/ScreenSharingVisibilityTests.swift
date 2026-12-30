@@ -47,7 +47,7 @@ struct ScreenSharingVisibilityTests {
             recordOwnWrite: { _ in }
         )
         let controller = OverlayController(
-            store: OverlayStore(),
+            store: OverlayStore(loader: LocalRegisterLoader()),
             menuController: AppMenuController(),
             commitExecutor: executor,
             screenSharingVisibility: visibility
@@ -67,7 +67,7 @@ struct ScreenSharingVisibilityTests {
         controller.dismiss()
         visibility.isVisibleInCapture = false
         let later = OverlayController(
-            store: OverlayStore(),
+            store: OverlayStore(loader: LocalRegisterLoader()),
             menuController: AppMenuController(),
             commitExecutor: executor,
             screenSharingVisibility: visibility

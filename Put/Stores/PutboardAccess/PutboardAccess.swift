@@ -1,0 +1,28 @@
+import Foundation
+
+/// Shared accessible-Putboard seam consumed by App Intents, entities, and future
+/// cross-Putboard surfaces.
+///
+/// Lock storage and session unlock policy live behind this seam. App Intents and
+/// entity queries never read lock settings directly; a locked Putboard is simply
+/// absent from `accessiblePutboards(in:)` and returns false from
+/// `isPutboardAccessible(_:in:)`. Shortcuts and Siri have no overlay unlock
+/// session, so a locked Putboard remains inaccessible there.
+protocol PutboardAccessProviding {
+    /// Accessible Putboards in Putboard order.
+    func accessiblePutboards(in store: any PutStore) throws -> [PutboardSnapshot]
+    /// Whether the Putboard exists and is accessible to the caller.
+    func isPutboardAccessible(_ id: UUID, in store: any PutStore) throws -> Bool
+}
+
+/// Default seam implementation for stores without a locked-Putboard feature.
+/// Every existing Putboard is accessible.
+struct UnrestrictedPutboardAccess: PutboardAccessProviding {
+    func accessiblePutboards(in store: any PutStore) throws -> [PutboardSnapshot] {
+        try store.putboards()
+    }
+
+    func isPutboardAccessible(_ id: UUID, in store: any PutStore) throws -> Bool {
+        try store.putboard(id: id) != nil
+    }
+}
