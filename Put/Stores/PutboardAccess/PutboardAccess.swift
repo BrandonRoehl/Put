@@ -38,3 +38,22 @@ struct UnrestrictedPutboardAccess: PutboardAccessProviding {
         try store.putboard(id: id) != nil
     }
 }
+
+/// Production accessible-Putboard seam for surfaces without an overlay unlock
+/// session (MCP, App Intents, entity queries). Lock storage is read only here;
+/// consumers never inspect device-local lock settings directly. Clipboard
+/// History is always accessible and can never be locked.
+struct LockedPutboardAccessProvider: PutboardAccessProviding {
+    func accessiblePutboards(in store: any PutStore) throws -> [PutboardSnapshot] {
+        let lockedIDs = try store.lockedPutboardIDs()
+        return try store.putboards().filter { board in
+            board.isClipboardHistory || !lockedIDs.contains(board.id)
+        }
+    }
+
+    func isPutboardAccessible(_ id: UUID, in store: any PutStore) throws -> Bool {
+        guard let board = try store.putboard(id: id) else { return false }
+        guard !board.isClipboardHistory else { return true }
+        return try !store.lockedPutboardIDs().contains(id)
+    }
+}

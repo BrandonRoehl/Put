@@ -17,7 +17,7 @@ final class PutIntentService {
 
     init(
         store: any PutStore,
-        access: any PutboardAccessProviding = UnrestrictedPutboardAccess(),
+        access: any PutboardAccessProviding = LockedPutboardAccessProvider(),
         now: @escaping () -> Date = { Date() }
     ) {
         self.store = store

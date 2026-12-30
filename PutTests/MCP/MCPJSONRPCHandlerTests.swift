@@ -212,10 +212,11 @@ struct MCPJSONRPCHandlerTests {
         let root = try MCPTestSupport.responseObject(response)
         let result = try #require(root["result"]?.objectValue)
         let tools = try #require(result["tools"]?.arrayValue)
-        #expect(tools.count == 2)
+        #expect(tools.count == 6)
         #expect(
             tools.compactMap { $0.objectValue?["name"]?.stringValue } == [
-                "list_putboards", "search_registers",
+                "list_putboards", "search_registers", "list_recent_registers",
+                "get_register", "create_putboard", "move_register",
             ])
 
         let list = try #require(tools[0].objectValue)
@@ -244,6 +245,32 @@ struct MCPJSONRPCHandlerTests {
         #expect(limit["maximum"]?.intValue == 100)
         #expect(limit["default"]?.intValue == 20)
         #expect(search["outputSchema"]?.objectValue != nil)
+
+        let recent = try #require(tools[2].objectValue)
+        let recentInput = try #require(recent["inputSchema"]?.objectValue)
+        let recentProperties = try #require(recentInput["properties"]?.objectValue)
+        #expect(recentProperties["putboard_id"] != nil)
+        #expect(recentProperties["kind"] != nil)
+        #expect(recentProperties["limit"] != nil)
+        #expect(recent["outputSchema"]?.objectValue != nil)
+
+        let get = try #require(tools[3].objectValue)
+        let getInput = try #require(get["inputSchema"]?.objectValue)
+        #expect(getInput["required"]?.arrayValue?.compactMap(\.stringValue) == ["id"])
+        #expect(get["outputSchema"]?.objectValue != nil)
+
+        let create = try #require(tools[4].objectValue)
+        let createInput = try #require(create["inputSchema"]?.objectValue)
+        #expect(createInput["required"]?.arrayValue?.compactMap(\.stringValue) == ["name"])
+        #expect(create["outputSchema"]?.objectValue != nil)
+
+        let move = try #require(tools[5].objectValue)
+        let moveInput = try #require(move["inputSchema"]?.objectValue)
+        #expect(
+            moveInput["required"]?.arrayValue?.compactMap(\.stringValue) == [
+                "register_id", "putboard_id",
+            ])
+        #expect(move["outputSchema"]?.objectValue != nil)
     }
 
     @Test func toolsCallReturnsStructuredContentAndToolErrors() throws {

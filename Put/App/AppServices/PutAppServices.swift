@@ -13,7 +13,7 @@ final class PutAppServices {
         let exporter = LocalImageFileExporter(rootURL: makeImageExportsRoot())
         return PutAppServices(
             store: makeCanonicalStore(imageExportMaintenance: exporter),
-            access: UnrestrictedPutboardAccess(),
+            access: LockedPutboardAccessProvider(),
             imageExporter: exporter
         )
     }()
@@ -33,7 +33,7 @@ final class PutAppServices {
 
     init(
         store: SwiftDataPutStore,
-        access: any PutboardAccessProviding = UnrestrictedPutboardAccess(),
+        access: any PutboardAccessProviding = LockedPutboardAccessProvider(),
         now: @escaping () -> Date = Date.init,
         imageExporter: LocalImageFileExporter? = nil
     ) {
