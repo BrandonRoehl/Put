@@ -1,13 +1,5 @@
 import SwiftUI
 
-private struct TabContentWidthKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
-    }
-}
-
 private struct LeadingWidthKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
 
@@ -22,11 +14,13 @@ struct PutboardTabStrip<Leading: View>: View {
     let leading: Leading
     let onRequestDelete: (PutboardSnapshot) -> Void
 
-    @State private var naturalWidth: CGFloat = 0
     @State private var leadingWidth: CGFloat = 0
+    @State private var renameDraft = PutboardRenameDraft()
+    @State private var focusLossCommitToken = 0
+    @FocusState private var isRenameFieldFocused: Bool
 
-    private let plusWidth: CGFloat = 28
-    private let spacing: CGFloat = 8
+    private let spacing = PutboardTabLayout.outerSpacing
+    private let plusWidth = PutboardTabLayout.plusWidth
 
     init(
         store: OverlayStore,
@@ -40,9 +34,12 @@ struct PutboardTabStrip<Leading: View>: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let fits =
-                leadingWidth + spacing + naturalWidth + spacing + plusWidth
-                <= geometry.size.width
+            let fits = PutboardTabLayout.fits(
+                putboards: store.putboards,
+                editingPutboardID: store.editingPutboardID,
+                leadingWidth: leadingWidth,
+                availableWidth: geometry.size.width
+            )
             HStack(spacing: spacing) {
                 leading
                     .background(
@@ -66,40 +63,54 @@ struct PutboardTabStrip<Leading: View>: View {
                 }
                 plusButton
             }
-            .frame(width: geometry.size.width, height: geometry.size.height, alignment: .center)
+            .frame(
+                width: geometry.size.width,
+                height: geometry.size.height,
+                alignment: .center
+            )
+        }
+        .onChange(of: store.editingPutboardID, initial: true) { _, id in
+            renameDraft.sync(
+                editingBoardID: id,
+                putboards: store.putboards
+            )
+        }
+        .onChange(of: isRenameFieldFocused) { _, focused in
+            focusLossCommitToken += 1
+            guard !focused, let editingID = store.editingPutboardID else {
+                return
+            }
+            let token = focusLossCommitToken
+            Task { @MainActor in
+                await Task.yield()
+                guard token == focusLossCommitToken,
+                    !isRenameFieldFocused,
+                    store.editingPutboardID == editingID
+                else {
+                    return
+                }
+                store.commitRename(of: editingID, to: renameDraft.name)
+            }
         }
     }
 
     private var tabsRow: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: PutboardTabLayout.tabSpacing) {
             ForEach(store.putboards, id: \.id) { board in
-                PutboardTabView(
-                    board: board,
-                    isActive: board.id == store.activePutboardID,
-                    isEditing: board.id == store.editingPutboardID,
-                    store: store,
-                    onRequestDelete: onRequestDelete
-                )
-                .id(board.id)
+                tabView(for: board)
             }
         }
         .fixedSize(horizontal: true, vertical: false)
-        .background(
-            GeometryReader { proxy in
-                Color.clear.preference(key: TabContentWidthKey.self, value: proxy.size.width)
-            }
-        )
-        .onPreferenceChange(TabContentWidthKey.self) { width in
-            if naturalWidth != width {
-                naturalWidth = width
-            }
-        }
     }
 
     private var scrollingTabs: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
-                tabsRow
+                LazyHStack(spacing: PutboardTabLayout.tabSpacing) {
+                    ForEach(store.putboards, id: \.id) { board in
+                        tabView(for: board)
+                    }
+                }
             }
             .mask(edgeFadeMask)
             .onAppear {
@@ -113,6 +124,26 @@ struct PutboardTabStrip<Leading: View>: View {
         }
     }
 
+    private func tabView(for board: PutboardSnapshot) -> some View {
+        let isEditing = board.id == store.editingPutboardID
+        return PutboardTabView(
+            board: board,
+            isActive: board.id == store.activePutboardID,
+            isEditing: isEditing,
+            store: store,
+            renameDraft: $renameDraft,
+            isNameFocused: $isRenameFieldFocused,
+            onRequestDelete: onRequestDelete
+        )
+        .frame(
+            width: PutboardTabLayout.tabWidth(
+                name: board.name,
+                isEditing: isEditing
+            )
+        )
+        .id(board.id)
+    }
+
     private var edgeFadeMask: some View {
         HStack(spacing: 0) {
             LinearGradient(
@@ -120,7 +151,7 @@ struct PutboardTabStrip<Leading: View>: View {
                 startPoint: .leading,
                 endPoint: .trailing
             )
-            .frame(width: 20)
+            .frame(width: PutboardTabLayout.edgeFadeWidth)
             Rectangle()
                 .fill(Color.black)
             LinearGradient(
@@ -128,7 +159,7 @@ struct PutboardTabStrip<Leading: View>: View {
                 startPoint: .leading,
                 endPoint: .trailing
             )
-            .frame(width: 20)
+            .frame(width: PutboardTabLayout.edgeFadeWidth)
         }
     }
 

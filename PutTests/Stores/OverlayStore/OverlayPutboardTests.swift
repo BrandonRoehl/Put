@@ -217,6 +217,96 @@ struct OverlayPutboardTests {
         #expect(try store.putboard(id: newBoard.id) == nil)
     }
 
+    @Test func fitOverflowTransitionsPreserveActiveEditingAndRegisterSelection()
+        throws
+    {
+        let store = try makeStore()
+        let active = try store.createPutboard(
+            name: "Alpha", color: .blue, at: base.addingTimeInterval(1)
+        )
+        let editing = try store.createPutboard(
+            name: "Beta", color: .green, at: base.addingTimeInterval(2)
+        )
+        let selected = try saveText(
+            "Alpha one", on: active.id, at: base.addingTimeInterval(3), in: store
+        )
+        let overlay = OverlayStore(store: store)
+        overlay.markPresented()
+        overlay.selectPutboard(id: active.id)
+        overlay.beginRenamingPutboard(id: editing.id)
+        #expect(overlay.activePutboardID == active.id)
+        #expect(overlay.editingPutboardID == editing.id)
+        #expect(overlay.selectedRegisterID == selected.id)
+
+        let leadingWidth: CGFloat = 28
+        let tabsWidth =
+            overlay.putboards.reduce(CGFloat(0)) { total, board in
+                let width = PutboardTabLayout.tabWidth(
+                    name: board.name,
+                    isEditing: board.id == overlay.editingPutboardID
+                )
+                return total + width
+            } + CGFloat(max(0, overlay.putboards.count - 1))
+            * PutboardTabLayout.tabSpacing
+        let availableWidth =
+            leadingWidth + PutboardTabLayout.outerSpacing * 2
+            + PutboardTabLayout.plusWidth + tabsWidth + 24
+        #expect(
+            PutboardTabLayout.fits(
+                putboards: overlay.putboards,
+                editingPutboardID: overlay.editingPutboardID,
+                leadingWidth: 28,
+                availableWidth: availableWidth
+            )
+        )
+
+        var extras: [PutboardSnapshot] = []
+        for index in 0..<20 {
+            extras.append(
+                try store.createPutboard(
+                    name: "A very long custom Putboard name \(index)",
+                    color: .gray,
+                    at: base.addingTimeInterval(Double(10 + index))
+                )
+            )
+        }
+        overlay.loadPutboards()
+        #expect(
+            !PutboardTabLayout.fits(
+                putboards: overlay.putboards,
+                editingPutboardID: overlay.editingPutboardID,
+                leadingWidth: 28,
+                availableWidth: availableWidth
+            )
+        )
+        #expect(overlay.activePutboardID == active.id)
+        #expect(overlay.editingPutboardID == editing.id)
+        #expect(overlay.selectedRegisterID == selected.id)
+
+        for (index, extra) in extras.enumerated() {
+            try store.deleteCustomPutboard(
+                id: extra.id,
+                at: base.addingTimeInterval(Double(100 + index))
+            )
+        }
+        overlay.loadPutboards()
+        #expect(
+            PutboardTabLayout.fits(
+                putboards: overlay.putboards,
+                editingPutboardID: overlay.editingPutboardID,
+                leadingWidth: 28,
+                availableWidth: availableWidth
+            )
+        )
+        #expect(overlay.activePutboardID == active.id)
+        #expect(overlay.editingPutboardID == editing.id)
+        #expect(overlay.selectedRegisterID == selected.id)
+        #expect(
+            overlay.putboards.map(\.id) == [
+                historyID, active.id, editing.id,
+            ])
+    }
+
     @Test func moveAndDeleteFromOverlayAdjustSelectionToValidNeighbor() throws {
         let store = try makeStore()
         let custom = try store.createPutboard(name: "Custom", color: .purple, at: base)

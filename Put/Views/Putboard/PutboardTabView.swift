@@ -6,10 +6,9 @@ struct PutboardTabView: View {
     let isActive: Bool
     let isEditing: Bool
     let store: OverlayStore
+    @Binding var renameDraft: PutboardRenameDraft
+    @FocusState.Binding var isNameFocused: Bool
     let onRequestDelete: (PutboardSnapshot) -> Void
-
-    @State private var draftName = ""
-    @FocusState private var isNameFocused: Bool
 
     private var isCustom: Bool {
         board.isCustom
@@ -54,22 +53,23 @@ struct PutboardTabView: View {
     }
 
     private var tabBody: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: PutboardTabLayout.contentSpacing) {
             Image(systemName: "clipboard.fill")
                 .font(.system(size: 12, weight: .medium))
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(tint)
+                .frame(width: PutboardTabLayout.iconWidth)
             if isEditing {
                 nameField
                 colorChoices
             } else {
                 Text(board.name)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: PutboardTabLayout.baseFontSize, weight: .medium))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, PutboardTabLayout.horizontalPadding)
         .padding(.vertical, 6)
         .background(Color.primary.opacity(isActive ? 0.15 : 0), in: Capsule())
         .contentShape(Capsule())
@@ -82,11 +82,14 @@ struct PutboardTabView: View {
     }
 
     private var colorChoices: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: PutboardTabLayout.colorDotSpacing) {
             colorOptions(inline: true) { color in
                 Circle()
                     .fill(color.color)
-                    .frame(width: 11, height: 11)
+                    .frame(
+                        width: PutboardTabLayout.colorDotWidth,
+                        height: PutboardTabLayout.colorDotWidth
+                    )
                     .overlay {
                         if board.color == color {
                             Circle().strokeBorder(.white, lineWidth: 1.5)
@@ -140,11 +143,11 @@ struct PutboardTabView: View {
     }
 
     private var nameField: some View {
-        TextField("", text: $draftName)
+        TextField("", text: $renameDraft.name)
             .textFieldStyle(.plain)
-            .font(.system(size: 13, weight: .medium))
+            .font(.system(size: PutboardTabLayout.baseFontSize, weight: .medium))
             .foregroundStyle(.primary)
-            .frame(width: 120)
+            .frame(width: PutboardTabLayout.nameFieldWidth)
             .focused($isNameFocused)
             .onSubmit {
                 commitName()
@@ -155,15 +158,13 @@ struct PutboardTabView: View {
             .onChange(of: isEditing) { _, editing in
                 if editing { startEditing() }
             }
-            .onChange(of: isNameFocused) { _, focused in
-                if !focused && isEditing {
-                    commitName()
-                }
-            }
     }
 
     private func startEditing() {
-        draftName = board.name
+        renameDraft.sync(
+            editingBoardID: board.id,
+            putboards: store.putboards
+        )
         Task {
             isNameFocused = true
         }
@@ -171,7 +172,7 @@ struct PutboardTabView: View {
 
     private func commitName() {
         guard isEditing, store.editingPutboardID == board.id else { return }
-        store.commitRename(of: board.id, to: draftName)
+        store.commitRename(of: board.id, to: renameDraft.name)
     }
 
     private func handleDrop(_ items: [PutDragPayload]) -> Bool {
