@@ -1,0 +1,93 @@
+import CoreTransferable
+import Foundation
+import UniformTypeIdentifiers
+
+nonisolated enum RegisterDragExportError: Error, Equatable, Sendable {
+    case exportFailed
+    case noExportedImageFile
+    case fileMissing
+}
+
+/// Off-MainActor seam that resolves external drag files through the shared image exporter.
+nonisolated struct RegisterDragProvider: Sendable {
+    let imageExporter: (any ImageFileExporting)?
+
+    init(imageExporter: (any ImageFileExporting)? = nil) {
+        self.imageExporter = imageExporter
+    }
+
+    /// Deterministic exported file URLs for an image Register, sorted by item index.
+    /// Non-image Registers never invoke the exporter.
+    @concurrent
+    func exportedImageFileURLs(for register: RegisterSnapshot) async throws -> [URL] {
+        guard register.kind == .image else { return [] }
+        guard let imageExporter else { return [] }
+        try Task.checkCancellation()
+        let exported = try await imageExporter.exportImageFiles(for: register)
+        try Task.checkCancellation()
+        return exported
+            .sorted { $0.key < $1.key }
+            .map(\.value)
+            .filter(\.isFileURL)
+    }
+}
+
+/// Register card drag payload: keeps the internal Put payload for Putboard tab drops
+/// while exposing exported image files as `public.file-url` file representations.
+nonisolated struct RegisterDragPayload: Transferable, Sendable {
+    let register: RegisterSnapshot
+    let internalPayload: PutDragPayload
+    let provider: RegisterDragProvider
+
+    init(
+        register: RegisterSnapshot,
+        imageExporter: (any ImageFileExporting)? = nil
+    ) {
+        self.register = register
+        self.internalPayload = .register(register.id)
+        self.provider = RegisterDragProvider(imageExporter: imageExporter)
+    }
+
+    init(register: RegisterSnapshot, provider: RegisterDragProvider) {
+        self.register = register
+        self.internalPayload = .register(register.id)
+        self.provider = provider
+    }
+
+    var supportsExternalFile: Bool {
+        register.kind == .image && provider.imageExporter != nil
+    }
+
+    /// Exposes all deterministic exported image file URLs for this drag's Register.
+    @concurrent
+    func exportedImageFileURLs() async throws -> [URL] {
+        try await provider.exportedImageFileURLs(for: register)
+    }
+
+    static var transferRepresentation: some TransferRepresentation {
+        ProxyRepresentation { payload in
+            payload.internalPayload
+        }
+        FileRepresentation(exportedContentType: .fileURL) { payload in
+            let urls: [URL]
+            do {
+                urls = try await payload.exportedImageFileURLs()
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                throw RegisterDragExportError.exportFailed
+            }
+            try Task.checkCancellation()
+            guard let url = urls.first else {
+                throw RegisterDragExportError.noExportedImageFile
+            }
+            guard FileManager.default.fileExists(atPath: url.path) else {
+                throw RegisterDragExportError.fileMissing
+            }
+            return SentTransferredFile(url, allowAccessingOriginalFile: true)
+        }
+        .exportingCondition { payload in
+            payload.supportsExternalFile
+        }
+    }
+}

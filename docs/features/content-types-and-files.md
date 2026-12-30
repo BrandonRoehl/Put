@@ -43,6 +43,24 @@ When the setting is OFF, image commits are unchanged from the normal full-snapsh
 
 Manual check: enable **Paste images as files**, copy an image, commit it from the Putboard overlay, and paste into a browser file-upload field and into Finder; the exported file has a valid image extension and exact image bytes. With the setting off, the same commit pastes only the original image snapshot.
 
+## Drag images as files
+
+Dragging an image Register card out of the Putboard overlay exposes its exported image file through the same `ImageFileExporting` service, independent of the **Paste images as files** setting:
+
+- The image card's drag item advertises a `public.file-url` file representation pointing at the deterministic exported file under Put's managed image-export cache. The file is produced on demand at drag time (using the same PNG/JPEG/HEIC/TIFF primary selection, filename extension, idempotent reuse, and missing-file repair as paste export), and exists when the drop occurs.
+- The internal `com.brandonroehl.Put.dragPayload` Register payload is advertised alongside the file representation. Dragging the same image card onto a Putboard tab still moves the Register through the existing Putboard tab drop handling.
+- Non-image cards keep their existing internal drag payload and do not invoke the image exporter or advertise a file URL representation. Putboard tab drag-reordering is unchanged.
+- If export fails at drag time (exporter error, no usable image, or missing file), the drag degrades without crashing: the internal Put payload remains usable and the external file representation fails cleanly. Repeated drags of the same Register reuse the deterministic file path and do not create duplicate export files.
+- Multi-item image snapshots resolve their deterministic exported files in item order; the external file representation supplies the first exported item, and the drag provider exposes every exported file URL for that Register.
+- Drag export is asynchronous work owned by the nonisolated drag provider and exporter, checks cancellation before and after export, and discards stale results when a drag is cancelled. Exports remain local-only derived cache: they never sync and are cleaned up with their Register.
+
+Manual drag checks:
+
+- Capture an image Register, open the Putboard overlay, and drag its card to Finder (desktop or an open Finder window). A file with the deterministic name (for example `0.png`), valid image extension, and the exact image bytes appears; the original Register stays in its Putboard.
+- Drag the same image card to a browser file-upload field (for example an `<input type="file">` upload area). The browser accepts the dragged image file and can submit it.
+- Drag the image card onto a Putboard tab. The Register moves to that Putboard as before; dragging does not leave the overlay stuck or create duplicate export files.
+- Drag a text or link card to Finder and to a Putboard tab. External file drop is unchanged (no file is offered), and the Putboard tab drop behavior is unchanged.
+
 ## Missing references and restore
 
 - A Register containing any missing referenced file shows the missing-reference state (icon `questionmark.text.page`) and a **Locate…** action.

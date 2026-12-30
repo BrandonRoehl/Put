@@ -22,7 +22,7 @@ A **Putboard** is a named, colored collection of Registers. Every Register belon
 ## Moving Registers
 
 - A Register can be moved between Putboards but cannot exist in more than one and must always exist in one.
-- Move via the card context menu ("Move to Putboard ▸" list of every other Putboard) or by dragging a card onto a Putboard tab.
+- Move via the card context menu ("Move to Putboard ▸" list of every other Putboard) or by dragging a card onto a Putboard tab. Dragging an image card also offers its exported image file to external apps and Finder, but dropping it on a Putboard tab still performs the internal move (see `content-types-and-files.md`).
 - A move removes the Register from its source Putboard and inserts it at the front of the destination with a fresh entry time. A batch move preserves the moved Registers' relative order.
 - Capture timestamp never changes on move. Duplicate coalescing refreshes capture and entry times only for the newest Register currently in Clipboard History.
 - Deleting a single Register (context menu Delete, or Delete key on the selected card) deletes it globally with no confirmation; it disappears from its Putboard.

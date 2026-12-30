@@ -59,6 +59,9 @@ final class OverlayStore {
     let loader: any RegisterLoading
 
     @ObservationIgnored
+    let dragProvider: RegisterDragProvider
+
+    @ObservationIgnored
     private var previewPopoverWindowNumber: Int?
 
     @ObservationIgnored
@@ -117,11 +120,13 @@ final class OverlayStore {
         store: (any PutStore)? = nil,
         fileReferences: (any FileReferenceServicing)? = nil,
         loader: any RegisterLoading,
+        imageExporter: (any ImageFileExporting)? = nil,
         onCommit: ((RegisterSnapshot) -> Void)? = nil
     ) {
         self.store = store
         self.fileReferences = fileReferences
         self.loader = loader
+        self.dragProvider = RegisterDragProvider(imageExporter: imageExporter)
         self.onCommit = onCommit
     }
 
@@ -158,6 +163,11 @@ final class OverlayStore {
 
     func isPreviewPresented(for registerID: UUID) -> Bool {
         previewRegisterID == registerID && selectedRegisterID == registerID
+    }
+
+    /// Card drag payload carrying the internal Put payload and lazy image-file export.
+    func dragPayload(for register: RegisterSnapshot) -> RegisterDragPayload {
+        RegisterDragPayload(register: register, provider: dragProvider)
     }
 
     func isRegisterSelected(_ registerID: UUID) -> Bool {

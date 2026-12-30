@@ -47,6 +47,7 @@ The **Putboard overlay** is the borderless panel opened by Activate Put, the men
   - Reload preserves selected IDs that still exist and reconciles a deleted/moved focused Register using the existing neighbor/first-visible fallback; a new capture never adds itself to the selection. Dismissal, Putboard switches, and search resets clear multi-selection; search query changes keep the focused Register under the existing rules while collapsing extra selected cards to that focus.
   - Accessibility exposes selected state with the selected trait and focused state through the card's accessibility value.
 - Quick Paste: ⌘1…⌘9 (or configured modifier) commits the matching card immediately while the overlay is open, even if search is focused; combines with the Plain Text Mode modifier. Quick Paste, Enter, and Plain Text modifier still target only their single intended Register even when several cards are selected.
+- Dragging an image card exposes its deterministic exported image file to Finder and other file-accepting apps while retaining the internal Put drag payload for Putboard tab drops; non-image card drag behavior is unchanged (details and manual checks in `content-types-and-files.md`).
 
 ## Register preview
 
