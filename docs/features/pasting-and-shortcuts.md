@@ -3,6 +3,7 @@
 ## Commit matrix
 
 - Default commit is rich/full snapshot: all stored representations, preserving clipboard formatting and multi-item state.
+- Plain click, Enter, Quick Paste, and Plain Text Mode modifier behavior still act on only their single intended/focused Register even when several cards are selected; multi-selection never turns a commit into a bulk commit.
 - Holding the Plain Text Mode modifier (default ⇧, configurable in Shortcuts) while clicking, pressing Enter, or quick-pasting commits the plain-text projection only (see `content-types-and-files.md`).
 - "Always paste as Plain Text" in General makes every commit plain regardless of modifier.
 - Plain-text commit shows no extra badge; behavior is otherwise identical.

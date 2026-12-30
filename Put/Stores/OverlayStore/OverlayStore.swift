@@ -25,7 +25,16 @@ final class OverlayStore {
             dismissPreview()
         }
     }
-    private(set) var selectedRegisterID: UUID?
+    private(set) var selection = RegisterSelection.empty
+    var selectedRegisterID: UUID? {
+        selection.focusedID
+    }
+    var selectedRegisterIDs: Set<UUID> {
+        selection.selectedIDs
+    }
+    var selectedRegisterIDsInVisibleOrder: [UUID] {
+        selection.orderedSelectedIDs(in: visibleRegisterSummaries.map(\.id))
+    }
     private(set) var previewRegisterID: UUID?
     var plainTextModifier: PlainTextModifier = .shift
     var quickPasteModifier: PlainTextModifier = .command
@@ -151,6 +160,14 @@ final class OverlayStore {
         previewRegisterID == registerID && selectedRegisterID == registerID
     }
 
+    func isRegisterSelected(_ registerID: UUID) -> Bool {
+        selection.isSelected(registerID)
+    }
+
+    func isRegisterFocused(_ registerID: UUID) -> Bool {
+        selection.isFocused(registerID)
+    }
+
     func togglePreview() {
         guard let selectedRegisterID, loadedRegisters[selectedRegisterID] != nil else {
             dismissPreview()
@@ -265,6 +282,7 @@ final class OverlayStore {
         dismissPreview()
         isSearchExpanded = false
         isSearchFieldFocused = false
+        selection.collapseToFocus()
         let queryChanged = !searchQueryStorage.isEmpty
         searchQueryStorage = ""
         searchResetToken += 1
@@ -280,6 +298,7 @@ final class OverlayStore {
     func updateSearchQuery(_ newValue: String) {
         guard newValue != searchQueryStorage else { return }
         dismissPreview()
+        selection.collapseToFocus()
         searchQueryStorage = newValue
         scheduleLazySummaryLoad(query: newValue, completion: .keepSelection)
     }
@@ -312,6 +331,7 @@ final class OverlayStore {
     /// Reloads the active Putboard while keeping selection when it still exists.
     func reloadRegisters() {
         let previousSelection = selectedRegisterID
+        let previousSelectedIDs = selectedRegisterIDs
         let previousIndex = previousSelection.flatMap { id in
             activeRegisterSummaries.firstIndex { $0.id == id }
         }
@@ -319,6 +339,7 @@ final class OverlayStore {
             query: searchQueryStorage,
             completion: .reload(
                 previousSelection: previousSelection,
+                previousSelectedIDs: previousSelectedIDs,
                 previousActiveIndex: previousIndex,
                 queryWasNonEmpty: !searchQueryStorage.isEmpty
             )
@@ -335,17 +356,48 @@ final class OverlayStore {
 
     func moveSelection(by delta: Int) {
         dismissPreview()
-        let visible = visibleRegisterSummaries
-        guard !visible.isEmpty else {
-            setSelectedRegisterID(nil)
-            return
-        }
-        let currentIndex =
-            selectedRegisterID.flatMap { id in
-                visible.firstIndex { $0.id == id }
-            } ?? 0
-        let targetIndex = min(max(currentIndex + delta, 0), visible.count - 1)
-        setSelectedRegisterID(visible[targetIndex].id)
+        selection.moveFocus(
+            by: delta,
+            visibleIDs: visibleRegisterSummaries.map(\.id)
+        )
+    }
+
+    func collapseSelectionToFocus() {
+        selection.collapseToFocus()
+    }
+
+    func extendSelectionPrevious() {
+        extendSelection(by: -1)
+    }
+
+    func extendSelectionNext() {
+        extendSelection(by: 1)
+    }
+
+    func extendSelection(by delta: Int) {
+        dismissPreview()
+        selection.extendRange(
+            by: delta,
+            visibleIDs: visibleRegisterSummaries.map(\.id)
+        )
+    }
+
+    func extendSelection(to registerID: UUID) {
+        guard visibleRegisterSummaries.contains(where: { $0.id == registerID }) else { return }
+        dismissPreview()
+        selection.extendRange(
+            to: registerID,
+            visibleIDs: visibleRegisterSummaries.map(\.id)
+        )
+    }
+
+    func toggleSelection(registerID: UUID) {
+        guard visibleRegisterSummaries.contains(where: { $0.id == registerID }) else { return }
+        dismissPreview()
+        selection.toggle(
+            registerID,
+            visibleIDs: visibleRegisterSummaries.map(\.id)
+        )
     }
 
     // MARK: - Viewport loading
@@ -517,6 +569,7 @@ final class OverlayStore {
         case keepSelectionAndRevealSelection
         case reload(
             previousSelection: UUID?,
+            previousSelectedIDs: Set<UUID>,
             previousActiveIndex: Int?,
             queryWasNonEmpty: Bool
         )
@@ -576,22 +629,23 @@ final class OverlayStore {
 
         switch completion {
         case .selectFirstVisible:
-            setSelectedRegisterID(visibleRegisterSummaries.first?.id)
+            selectOnly(visibleRegisterSummaries.first?.id)
         case .keepSelection:
             break
         case .keepSelectionAndRevealSelection:
             scrollToSelectionToken += 1
-        case .reload(let previousSelection, let previousActiveIndex, let queryWasNonEmpty):
-            if let selectedRegisterID,
-                activeRegisterSummaries.contains(where: { $0.id == selectedRegisterID })
-            {
-                break
-            }
-            if previousSelection != nil && queryWasNonEmpty {
-                selectNeighbor(around: previousActiveIndex)
-            } else {
-                setSelectedRegisterID(visibleRegisterSummaries.first?.id)
-            }
+        case .reload(
+            let previousSelection,
+            let previousSelectedIDs,
+            let previousActiveIndex,
+            let queryWasNonEmpty
+        ):
+            reconcileSelectionAfterReload(
+                previousSelection: previousSelection,
+                previousSelectedIDs: previousSelectedIDs,
+                previousActiveIndex: previousActiveIndex,
+                queryWasNonEmpty: queryWasNonEmpty
+            )
         case .restoreSelection(let previousIndex, let selectionRemoved):
             restoreSelection(afterMutatingAt: previousIndex, selectionRemoved: selectionRemoved)
         }
@@ -636,10 +690,14 @@ final class OverlayStore {
     }
 
     func setSelectedRegisterID(_ id: UUID?) {
+        selectOnly(id)
+    }
+
+    func selectOnly(_ id: UUID?) {
         if previewRegisterID != id {
             dismissPreview()
         }
-        selectedRegisterID = id
+        selection.selectOnly(id)
     }
 
     func resetBoardPresentationAndLoadRegisters() {
@@ -653,33 +711,118 @@ final class OverlayStore {
         searchResetToken += 1
         scrollToStartToken += 1
         clearLazyRegisterData()
-        setSelectedRegisterID(nil)
+        selectOnly(nil)
     }
 
     func selectNeighbor(around index: Int?) {
-        guard !activeRegisterSummaries.isEmpty else {
-            setSelectedRegisterID(nil)
+        let activeIDs = activeRegisterSummaries.map(\.id)
+        guard let targetID = neighborID(around: index, activeIDs: activeIDs) else {
+            selectOnly(nil)
             return
         }
-        let target = min(max(index ?? 0, 0), activeRegisterSummaries.count - 1)
-        setSelectedRegisterID(activeRegisterSummaries[target].id)
+        let activeSet = Set(activeIDs)
+        let retained = selectedRegisterIDs.intersection(activeSet)
+        var reconciled = retained
+        reconciled.insert(targetID)
+        applySelectionReconciliation(reconciled, focusedID: targetID, activeIDs: activeIDs)
     }
 
     func restoreSelection(afterMutatingAt previousIndex: Int?, selectionRemoved: Bool) {
-        if selectionRemoved {
-            selectNeighbor(around: previousIndex)
+        let activeIDs = activeRegisterSummaries.map(\.id)
+        let activeSet = Set(activeIDs)
+        let retained = selectedRegisterIDs.intersection(activeSet)
+        let currentFocus = selectedRegisterID
+        if !selectionRemoved, let currentFocus, activeSet.contains(currentFocus) {
+            var reconciled = retained
+            reconciled.insert(currentFocus)
+            applySelectionReconciliation(
+                reconciled,
+                focusedID: currentFocus,
+                activeIDs: activeIDs
+            )
             return
         }
-        if let selectedRegisterID,
-            activeRegisterSummaries.contains(where: { $0.id == selectedRegisterID })
+        if selectionRemoved || currentFocus != nil {
+            guard let neighborID = neighborID(around: previousIndex, activeIDs: activeIDs) else {
+                selectOnly(nil)
+                return
+            }
+            var reconciled = retained
+            reconciled.insert(neighborID)
+            applySelectionReconciliation(
+                reconciled,
+                focusedID: neighborID,
+                activeIDs: activeIDs
+            )
+            return
+        }
+        selectOnly(visibleRegisterSummaries.first?.id)
+    }
+
+    private func reconcileSelectionAfterReload(
+        previousSelection: UUID?,
+        previousSelectedIDs: Set<UUID>,
+        previousActiveIndex: Int?,
+        queryWasNonEmpty: Bool
+    ) {
+        let activeIDs = activeRegisterSummaries.map(\.id)
+        let activeSet = Set(activeIDs)
+        let retained = previousSelectedIDs.intersection(activeSet)
+        if let previousSelection, activeSet.contains(previousSelection) {
+            var reconciled = retained
+            reconciled.insert(previousSelection)
+            applySelectionReconciliation(
+                reconciled,
+                focusedID: previousSelection,
+                activeIDs: activeIDs
+            )
+            return
+        }
+        let fallbackID: UUID?
+        if previousSelection != nil && queryWasNonEmpty {
+            fallbackID = neighborID(around: previousActiveIndex, activeIDs: activeIDs)
+        } else {
+            fallbackID = visibleRegisterSummaries.first?.id
+        }
+        if retained.isEmpty {
+            selectOnly(fallbackID)
+            return
+        }
+        if let fallbackID {
+            var reconciled = retained
+            reconciled.insert(fallbackID)
+            applySelectionReconciliation(
+                reconciled,
+                focusedID: fallbackID,
+                activeIDs: activeIDs
+            )
+        } else {
+            applySelectionReconciliation(retained, focusedID: nil, activeIDs: activeIDs)
+        }
+    }
+
+    private func neighborID(around index: Int?, activeIDs: [UUID]) -> UUID? {
+        guard !activeIDs.isEmpty else { return nil }
+        let target = min(max(index ?? 0, 0), activeIDs.count - 1)
+        return activeIDs[target]
+    }
+
+    private func applySelectionReconciliation(
+        _ selectedIDs: Set<UUID>,
+        focusedID: UUID?,
+        activeIDs: [UUID]
+    ) {
+        let previousFocus = selectedRegisterID
+        selection.reconcile(
+            selectedIDs: selectedIDs,
+            focusedID: focusedID,
+            orderedIDs: activeIDs
+        )
+        if previousFocus != selection.focusedID,
+            previewRegisterID != selection.focusedID
         {
-            return
+            dismissPreview()
         }
-        if selectedRegisterID != nil {
-            selectNeighbor(around: previousIndex)
-            return
-        }
-        setSelectedRegisterID(visibleRegisterSummaries.first?.id)
     }
 
     func scheduleLazyReload(completion: SelectionAfterSummaryLoad) {

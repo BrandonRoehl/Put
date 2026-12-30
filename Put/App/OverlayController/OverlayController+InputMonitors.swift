@@ -94,11 +94,19 @@ extension OverlayController {
             return nil
         case 123:
             store.dismissPreview()
-            store.selectPrevious()
+            if event.modifierFlags.contains(.shift) {
+                store.extendSelectionPrevious()
+            } else {
+                store.selectPrevious()
+            }
             return nil
         case 124:
             store.dismissPreview()
-            store.selectNext()
+            if event.modifierFlags.contains(.shift) {
+                store.extendSelectionNext()
+            } else {
+                store.selectNext()
+            }
             return nil
         case 36, 76:
             store.dismissPreview()
