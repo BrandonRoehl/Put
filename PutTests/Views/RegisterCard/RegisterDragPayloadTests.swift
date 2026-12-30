@@ -141,7 +141,19 @@ struct RegisterDragPayloadTests {
 
         let provider = NSItemProvider()
         provider.register(payload)
-        #expect(provider.registeredTypeIdentifiers == [UTType.putDragPayload.identifier])
+        #expect(provider.registeredTypeIdentifiers.contains(UTType.putDragPayload.identifier))
+        #expect(provider.registeredTypeIdentifiers.contains(UTType.utf8PlainText.identifier))
+        let textData: Data = try await withCheckedThrowingContinuation { continuation in
+            provider.loadDataRepresentation(forTypeIdentifier: UTType.utf8PlainText.identifier) {
+                data, error in
+                if let data {
+                    continuation.resume(returning: data)
+                } else {
+                    continuation.resume(throwing: error ?? LoadFailure())
+                }
+            }
+        }
+        #expect(textData == Data("Hello".utf8))
 
         let decoded = try await loadInternalPayload(from: provider)
         guard case .register(let registerID) = decoded.kind else {
@@ -152,6 +164,34 @@ struct RegisterDragPayloadTests {
 
         #expect(try await payload.exportedImageFileURLs().isEmpty)
         #expect(fake.callCount == 0)
+    }
+
+    @Test func multiItemAndMultiRegisterTextDragsDoNotExportPartialText() throws {
+        let item = PasteboardSnapshot.plainText("First").items[0]
+        let second = PasteboardSnapshot.plainText("Second").items[0]
+        let multiItem = try ImageExportFixtures.register(
+            kind: .text,
+            snapshot: PasteboardSnapshot(items: [item, second]),
+            text: "First"
+        )
+        let multiItemProvider = NSItemProvider()
+        multiItemProvider.register(RegisterDragPayload(register: multiItem))
+        #expect(!multiItemProvider.registeredTypeIdentifiers.contains(UTType.utf8PlainText.identifier))
+
+        let single = try ImageExportFixtures.register(
+            kind: .text,
+            snapshot: .plainText("First"),
+            text: "First"
+        )
+        let selectionProvider = NSItemProvider()
+        selectionProvider.register(
+            RegisterDragPayload(
+                register: single,
+                internalPayload: .registers([single.id, UUID()])
+            )
+        )
+        #expect(!selectionProvider.registeredTypeIdentifiers.contains(UTType.utf8PlainText.identifier))
+        #expect(selectionProvider.registeredTypeIdentifiers.contains(UTType.putDragPayload.identifier))
     }
 
     @Test func exportFailureDegradesWithoutCrashingAndKeepsInternalPayload() async throws {

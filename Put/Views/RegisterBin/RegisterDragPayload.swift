@@ -6,6 +6,7 @@ nonisolated enum RegisterDragExportError: Error, Equatable, Sendable {
     case exportFailed
     case noExportedImageFile
     case fileMissing
+    case textUnavailable
 }
 
 /// Off-MainActor seam that resolves external drag files through the shared image exporter.
@@ -78,6 +79,18 @@ nonisolated struct RegisterDragPayload: Transferable, Sendable {
         self.provider = provider
     }
 
+    var externalTextData: Data? {
+        guard register.kind == .text else { return nil }
+        if case .registers(let ids) = internalPayload.kind, ids.count != 1 { return nil }
+        if let snapshot = register.capturedSnapshot {
+            guard snapshot.items.count == 1 else { return nil }
+            guard let text = snapshot.items[0].plainTextRepresentationString else { return nil }
+            return Data(text.utf8)
+        }
+        guard register.snapshotPayload == nil, let text = register.text else { return nil }
+        return Data(text.utf8)
+    }
+
     var supportsExternalFile: Bool {
         register.kind == .image && provider.imageExporter != nil
     }
@@ -92,6 +105,13 @@ nonisolated struct RegisterDragPayload: Transferable, Sendable {
         ProxyRepresentation { payload in
             payload.internalPayload
         }
+        DataRepresentation(exportedContentType: .utf8PlainText) { payload in
+            guard let data = payload.externalTextData else {
+                throw RegisterDragExportError.textUnavailable
+            }
+            return data
+        }
+        .exportingCondition { $0.externalTextData != nil }
         FileRepresentation(exportedContentType: .fileURL) { payload in
             let urls: [URL]
             do {

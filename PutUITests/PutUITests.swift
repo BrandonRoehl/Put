@@ -110,6 +110,33 @@ struct PutUITests {
         #expect(beta.frame.minX < alpha.frame.minX)
     }
 
+    @Test func draggingTextRegisterInsertsContentIntoTextEdit() throws {
+        let editor = XCUIApplication(bundleIdentifier: "com.apple.TextEdit")
+        editor.activate()
+        editor.typeKey("n", modifierFlags: .command)
+        let textView = editor.textViews.firstMatch
+        try #require(textView.waitForExistence(timeout: 10))
+        try #require((textView.value as? String ?? "").isEmpty)
+
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing", "--ui-testing-drag"]
+        app.launch()
+        defer { app.terminate() }
+
+        let card = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS %@", "Drag Alpha")
+        ).firstMatch
+        try #require(card.waitForExistence(timeout: 10))
+        try #require(textView.isHittable)
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .click(
+                forDuration: 0.2,
+                thenDragTo: textView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            )
+
+        #expect((textView.value as? String)?.contains("UI test content Drag Alpha") == true)
+    }
+
     @Test func deletingRegisterBinKeepsOverlayOpen() throws {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing"]
