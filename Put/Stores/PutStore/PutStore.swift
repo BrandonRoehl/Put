@@ -59,6 +59,8 @@ protocol PutStore: AnyObject {
     func applyRemoteHistoryCapacity(_ count: Int, updatedAt: Date?) throws
     func applyRemote(_ snapshot: ProjectionSnapshot) throws
 
+    /// Newest-entered Clipboard History Register used for consecutive duplicate coalescing.
+    func newestClipboardHistoryRegister() throws -> RegisterSnapshot?
     /// Clipboard History Registers ordered newest-entered first.
     func clipboardHistoryRegisters() throws -> [RegisterSnapshot]
     /// Evicts oldest-entered Clipboard History Registers beyond history capacity.
@@ -74,6 +76,10 @@ protocol PutStore: AnyObject {
 }
 
 extension PutStore {
+    func newestClipboardHistoryRegister() throws -> RegisterSnapshot? {
+        try clipboardHistoryRegisters().first
+    }
+
     func clipboardHistoryRegisters() throws -> [RegisterSnapshot] {
         try registers(onPutboard: PutboardIdentifiers.clipboardHistory)
     }

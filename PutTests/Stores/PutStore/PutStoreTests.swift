@@ -4,6 +4,77 @@ import Testing
 @testable import Put
 
 struct PutStoreTests {
+    @Test func newestHistoryRegisterMatchesPutboardOrderAndIgnoresCustomPutboards() throws {
+        let store = try StorageFixtures.makeStore()
+        try store.savePutboard(.clipboardHistory())
+        let custom = try store.createPutboard(
+            name: "Custom",
+            color: .blue,
+            at: StorageFixtures.timestamp
+        )
+        let firstID = UUID(uuidString: "00000000-0000-0000-0000-000000000010")!
+        let secondID = UUID(uuidString: "00000000-0000-0000-0000-000000000020")!
+        let legacyID = UUID(uuidString: "00000000-0000-0000-0000-000000000030")!
+        let customID = UUID(uuidString: "00000000-0000-0000-0000-000000000040")!
+        let newestID = UUID(uuidString: "00000000-0000-0000-0000-000000000050")!
+
+        func makeRegister(
+            id: UUID,
+            owner: UUID,
+            entryTime: Date?
+        ) -> RegisterSnapshot {
+            RegisterSnapshot(
+                id: id,
+                putboardID: owner,
+                kind: .text,
+                text: id.uuidString,
+                captureTime: StorageFixtures.timestamp,
+                entryTime: entryTime,
+                updatedAt: StorageFixtures.timestamp
+            )
+        }
+
+        #expect(try store.newestClipboardHistoryRegister() == nil)
+        try store.saveRegister(makeRegister(id: legacyID, owner: PutboardIdentifiers.clipboardHistory, entryTime: nil))
+        try store.saveRegister(
+            makeRegister(
+                id: secondID,
+                owner: PutboardIdentifiers.clipboardHistory,
+                entryTime: StorageFixtures.timestamp
+            )
+        )
+        try store.saveRegister(
+            makeRegister(
+                id: firstID,
+                owner: PutboardIdentifiers.clipboardHistory,
+                entryTime: StorageFixtures.timestamp
+            )
+        )
+        try store.saveRegister(
+            makeRegister(
+                id: customID,
+                owner: custom.id,
+                entryTime: StorageFixtures.timestamp.addingTimeInterval(60)
+            )
+        )
+
+        #expect(try store.newestClipboardHistoryRegister()?.id == firstID)
+
+        try store.saveRegister(
+            makeRegister(
+                id: newestID,
+                owner: PutboardIdentifiers.clipboardHistory,
+                entryTime: StorageFixtures.timestamp.addingTimeInterval(1)
+            )
+        )
+        #expect(try store.newestClipboardHistoryRegister()?.id == newestID)
+
+        try store.deleteRegister(id: newestID)
+        try store.deleteRegister(id: firstID)
+        try store.deleteRegister(id: secondID)
+        #expect(try store.newestClipboardHistoryRegister()?.id == legacyID)
+    }
+
     @Test func projectionSnapshotContainsOnlyEligibleRecordsAndHistoryCapacity() throws {
         let store = try StorageFixtures.makeStore()
         try StorageFixtures.seed(store)

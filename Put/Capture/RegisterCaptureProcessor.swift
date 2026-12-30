@@ -62,8 +62,8 @@ final class RegisterCaptureProcessor {
             return .skipped(.storageFailed)
         }
 
-        let history = try store.clipboardHistoryRegisters()
-        if let newest = history.first, newest.capturedSnapshot == snapshot {
+        let newest = try store.newestClipboardHistoryRegister()
+        if let newest, newest.capturedSnapshot == snapshot {
             var refreshed = newest
             refreshed.captureTime = now
             refreshed.entryTime = now

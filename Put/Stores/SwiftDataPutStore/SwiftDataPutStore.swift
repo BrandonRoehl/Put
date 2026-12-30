@@ -66,6 +66,19 @@ final class SwiftDataPutStore: PutStore {
             .sorted { StorageSnapshotSorting.registers($0, $1) }
     }
 
+    func newestClipboardHistoryRegister() throws -> RegisterSnapshot? {
+        let historyID = PutboardIdentifiers.clipboardHistory
+        var descriptor = FetchDescriptor<Register>(
+            predicate: #Predicate { register in register.putboardID == historyID },
+            sortBy: [
+                SortDescriptor(\.entryTime, order: .reverse),
+                SortDescriptor(\.id, order: .forward),
+            ]
+        )
+        descriptor.fetchLimit = 1
+        return try context.fetch(descriptor).first.map { RegisterSnapshot(model: $0) }
+    }
+
     // MARK: - Settings
 
     func setSetting(_ value: String, forKey key: String) throws {
