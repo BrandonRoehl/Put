@@ -3,13 +3,14 @@ import SwiftUI
 
 /// Shared text metrics for how many preview lines fit in the card body.
 enum PreviewTextMetrics {
-    static let fontSize: CGFloat = 12
     static let verticalPadding: CGFloat = 10
 
-    private static let font = NSFont.systemFont(ofSize: fontSize)
-    static let lineHeight: CGFloat = NSLayoutManager().defaultLineHeight(for: font)
+    static func lineHeight(forFontSize fontSize: CGFloat) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: fontSize)
+        return NSLayoutManager().defaultLineHeight(for: font)
+    }
 
-    static func maxLineCount(height: CGFloat) -> Int {
+    static func maxLineCount(height: CGFloat, lineHeight: CGFloat) -> Int {
         // Use the bottom padding for one more line when it fits, so text reaches the last row.
         let availableHeight = height - verticalPadding
         guard availableHeight > 0 else { return 1 }
@@ -17,28 +18,31 @@ enum PreviewTextMetrics {
     }
 }
 
-/// Shared ruled-paper metrics so horizontal rules match the text line height.
-enum RuledPaperMetrics {
-    static let fontSize: CGFloat = 12
+/// Ruled-paper metrics derived from the current scaled preview font size.
+struct RuledPaperMetrics {
     static let horizontalPadding: CGFloat = 12
-    static let verticalPadding: CGFloat = 10
-
-    private static let font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
-
-    static let lineHeight: CGFloat = NSLayoutManager().defaultLineHeight(for: font)
-
-    static let firstBaselineY: CGFloat = {
-        let contentHeight = font.ascender - font.descender
-        let leading = (lineHeight - contentHeight) / 2
-        return verticalPadding + font.ascender + leading
-    }()
+    static let verticalPadding: CGFloat = PreviewTextMetrics.verticalPadding
 
     /// Small gap so text sits just above each rule instead of touching it.
     static let baselineClearance: CGFloat = 1.5
 
-    static let firstRuleY: CGFloat = firstBaselineY + baselineClearance
+    let fontSize: CGFloat
+    let lineHeight: CGFloat
+    let firstBaselineY: CGFloat
+    let firstRuleY: CGFloat
 
-    static func linePositions(height: CGFloat) -> [CGFloat] {
+    init(fontSize: CGFloat) {
+        self.fontSize = fontSize
+        let font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        let lineHeight = NSLayoutManager().defaultLineHeight(for: font)
+        self.lineHeight = lineHeight
+        let contentHeight = font.ascender - font.descender
+        let leading = (lineHeight - contentHeight) / 2
+        firstBaselineY = Self.verticalPadding + font.ascender + leading
+        firstRuleY = firstBaselineY + Self.baselineClearance
+    }
+
+    func linePositions(height: CGFloat) -> [CGFloat] {
         var positions: [CGFloat] = []
         var y = firstRuleY
         while y < height + lineHeight {
@@ -54,6 +58,8 @@ struct RegisterCardPreview: View {
     let register: RegisterSnapshot
     let metadata: RegisterCardMetadata
     var onLocate: ((Int) -> Void)?
+
+    @ScaledMetric(relativeTo: .callout) private var previewFontSize: CGFloat = 12
 
     @ViewBuilder var body: some View {
         switch metadata.template {
@@ -74,11 +80,15 @@ struct RegisterCardPreview: View {
 
     private var ruledPaperPreview: some View {
         GeometryReader { geometry in
-            let maxLines = PreviewTextMetrics.maxLineCount(height: geometry.size.height)
+            let metrics = RuledPaperMetrics(fontSize: previewFontSize)
+            let maxLines = PreviewTextMetrics.maxLineCount(
+                height: geometry.size.height,
+                lineHeight: metrics.lineHeight
+            )
             ZStack(alignment: .topLeading) {
                 CardPalette.ruledPaper
                 Path { path in
-                    for y in RuledPaperMetrics.linePositions(height: geometry.size.height) {
+                    for y in metrics.linePositions(height: geometry.size.height) {
                         path.move(to: CGPoint(x: 0, y: y))
                         path.addLine(to: CGPoint(x: geometry.size.width, y: y))
                     }
@@ -88,7 +98,7 @@ struct RegisterCardPreview: View {
                 Text(plainPreviewText)
                     .font(
                         .system(
-                            size: RuledPaperMetrics.fontSize,
+                            size: metrics.fontSize,
                             weight: .regular,
                             design: .monospaced
                         )
@@ -117,7 +127,7 @@ struct RegisterCardPreview: View {
         }
         return cleanBody { maxLines in
             Text(RegisterCardAttributedText.make(data: data, plainText: fallback))
-                .font(.system(size: PreviewTextMetrics.fontSize))
+                .font(.system(size: previewFontSize))
                 .foregroundStyle(Color.primary.opacity(0.84))
                 .lineLimit(maxLines)
                 .multilineTextAlignment(.leading)
@@ -134,7 +144,7 @@ struct RegisterCardPreview: View {
         }
         return cleanBody { maxLines in
             Text(text)
-                .font(.system(size: PreviewTextMetrics.fontSize, weight: .medium))
+                .font(.system(size: previewFontSize, weight: .medium))
                 .foregroundStyle(Color.primary.opacity(0.84))
                 .lineLimit(maxLines)
                 .multilineTextAlignment(.leading)
@@ -170,12 +180,18 @@ struct RegisterCardPreview: View {
     private func cleanBody<Content: View>(
         @ViewBuilder content: @escaping (Int) -> Content
     ) -> some View {
-        GeometryReader { geometry in
-            content(PreviewTextMetrics.maxLineCount(height: geometry.size.height))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .padding(.horizontal, RuledPaperMetrics.horizontalPadding)
-                .padding(.vertical, PreviewTextMetrics.verticalPadding)
-                .background(CardPalette.surface)
+        let lineHeight = PreviewTextMetrics.lineHeight(forFontSize: previewFontSize)
+        return GeometryReader { geometry in
+            content(
+                PreviewTextMetrics.maxLineCount(
+                    height: geometry.size.height,
+                    lineHeight: lineHeight
+                )
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(.horizontal, RuledPaperMetrics.horizontalPadding)
+            .padding(.vertical, PreviewTextMetrics.verticalPadding)
+            .background(CardPalette.surface)
         }
     }
 
