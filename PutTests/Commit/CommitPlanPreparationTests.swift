@@ -73,20 +73,28 @@ nonisolated final class GatedCommitPlanner: CommitPlanning, @unchecked Sendable 
     }
 }
 
-@MainActor
-final class MainActorFileReferenceSpy: FileReferenceServicing {
+nonisolated final class MainActorFileReferenceSpy: FileReferenceServicing, @unchecked Sendable {
     var resolved: PasteboardSnapshot?
     private(set) var resolvedSnapshotCalls = 0
     private(set) var resolvedOnMainThreads: [Bool] = []
 
-    func prepareCapture(
-        snapshot: PasteboardSnapshot,
-        mode: FileStorageMode,
-        groupID: UUID
-    ) throws -> PreparedFileCapture {
-        Issue.record("Unexpected prepareCapture")
+    @concurrent
+    func prepare(_ input: FileCapturePreparationInput) async throws -> StagedFileCapture {
+        Issue.record("Unexpected file capture preparation")
         throw FileReferenceError.storageFailed
     }
+
+    @concurrent
+    func finalize(_ staged: StagedFileCapture) async throws -> FinalizedFileCapture {
+        Issue.record("Unexpected file capture finalization")
+        throw FileReferenceError.storageFailed
+    }
+
+    @concurrent
+    func discardStaged(_ staged: StagedFileCapture) async {}
+
+    @concurrent
+    func discardFinalized(_ finalized: FinalizedFileCapture) async {}
 
     func missingReferences(for register: RegisterSnapshot) -> [MissingFileReference] {
         []
@@ -98,6 +106,7 @@ final class MainActorFileReferenceSpy: FileReferenceServicing {
         return resolved
     }
 
+    @MainActor
     @discardableResult
     func relink(
         registerID: UUID,
