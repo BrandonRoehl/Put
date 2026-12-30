@@ -4,13 +4,19 @@ import Foundation
 extension AppDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let launchReason = LaunchReason.current()
-        let store = Self.makeCanonicalStore()
+        let imageExporter = LocalImageFileExporter(rootURL: Self.imageExportsRoot())
+        let store = Self.makeCanonicalStore(imageExportMaintenance: imageExporter)
         do {
             if try store.putboard(id: PutboardIdentifiers.clipboardHistory) == nil {
                 try store.savePutboard(.clipboardHistory(updatedAt: Date()))
             }
         } catch {
             NSLog("Put: failed to prepare Clipboard History: \(error)")
+        }
+        do {
+            imageExporter.sweepOrphanExports(keeping: try store.registerIDs())
+        } catch {
+            NSLog("Put: failed to sweep image exports: \(error)")
         }
 
         let menuController = AppMenuController { [weak self] in
@@ -75,12 +81,14 @@ extension AppDelegate {
             recordOwnWrite: { [weak monitor] changeCount in
                 monitor?.recordOwnWrite(changeCount: changeCount)
             },
-            soundPlayer: GatedCommitSoundPlayer(store: store)
+            soundPlayer: GatedCommitSoundPlayer(store: store),
+            imageExportMaintenance: imageExporter
         )
 
         let directPaste = DirectPasteCoordinator(
             commitExecutor: commitExecutor,
             store: store,
+            imageExporter: imageExporter,
             isSupported: DirectPasteSupport.isSupported,
             accessibility: SystemAccessibilityTrustProvider(),
             pasteKeystroke: SystemPasteKeystrokePoster(),

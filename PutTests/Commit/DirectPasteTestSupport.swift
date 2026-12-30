@@ -140,7 +140,9 @@ final class DirectPasteHarness {
         isSupported: Bool = true,
         store: SwiftDataPutStore? = nil,
         planner: (any CommitPlanning)? = nil,
-        activationWaiter: (any DirectPasteActivationWaiting)? = nil
+        activationWaiter: (any DirectPasteActivationWaiting)? = nil,
+        imageExporter: (any ImageFileExporting)? = nil,
+        imageExportMaintenance: (any ImageExportMaintaining)? = nil
     ) throws {
         let store = try store ?? StorageFixtures.makeStore()
         let pasteboard = FakePasteboard()
@@ -162,13 +164,15 @@ final class DirectPasteHarness {
         let executor = CommitExecutor(
             pasteboard: pasteboard,
             toastPresenter: presenter,
-            recordOwnWrite: { ownWrites.record($0) }
+            recordOwnWrite: { ownWrites.record($0) },
+            imageExportMaintenance: imageExportMaintenance
         )
         self.commitExecutor = executor
         self.coordinator = DirectPasteCoordinator(
             commitExecutor: executor,
             commitPlanner: planner,
             store: store,
+            imageExporter: imageExporter,
             isSupported: isSupported,
             accessibility: accessibility,
             pasteKeystroke: poster,

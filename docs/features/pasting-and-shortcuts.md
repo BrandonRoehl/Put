@@ -2,7 +2,7 @@
 
 ## Commit matrix
 
-- Default commit is rich/full snapshot: all stored representations, preserving clipboard formatting and multi-item state.
+- Default commit is rich/full snapshot: all stored representations, preserving clipboard formatting and multi-item state. When **Paste images as files** is on, image commits also append one exported `public.file-url` representation per image item (see `content-types-and-files.md`); export failure falls back to the normal snapshot.
 - Holding the Plain Text Mode modifier (default ⇧, configurable in Shortcuts) while clicking, pressing Enter, or quick-pasting commits the plain-text projection only (see `content-types-and-files.md`).
 - "Always paste as Plain Text" in General makes every commit plain regardless of modifier.
 - Plain-text commit shows no extra badge; behavior is otherwise identical.

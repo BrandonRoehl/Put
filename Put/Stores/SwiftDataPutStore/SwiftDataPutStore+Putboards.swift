@@ -104,7 +104,7 @@ extension SwiftDataPutStore {
             model.updatedAt = date
             model.searchableText = snapshot.searchableText
         }
-        _ = try evictOverflowingHistory(at: date)
+        let evictedIDs = try evictOverflowingHistory(at: date)
         let remainingBoards = try context.fetch(FetchDescriptor<Putboard>())
             .filter { !isHistoryBoard($0) && $0.id != id }
             .sorted(by: boardModelOrder)
@@ -113,5 +113,6 @@ extension SwiftDataPutStore {
         }
         context.delete(board)
         try saveOrRollback()
+        cleanupImageExports(for: evictedIDs)
     }
 }

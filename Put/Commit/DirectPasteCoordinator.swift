@@ -7,6 +7,7 @@ final class DirectPasteCoordinator {
     private let commitExecutor: CommitExecutor
     private let commitPlanner: any CommitPlanning
     private let store: (any PutStore)?
+    private let imageExporter: (any ImageFileExporting)?
     private let accessibility: any AccessibilityTrustProviding
     private let pasteKeystroke: any PasteKeystrokePosting
     private let activationWaiter: any DirectPasteActivationWaiting
@@ -20,6 +21,7 @@ final class DirectPasteCoordinator {
         commitExecutor: CommitExecutor,
         commitPlanner: (any CommitPlanning)? = nil,
         store: (any PutStore)? = nil,
+        imageExporter: (any ImageFileExporting)? = nil,
         isSupported: Bool? = nil,
         accessibility: (any AccessibilityTrustProviding)? = nil,
         pasteKeystroke: (any PasteKeystrokePosting)? = nil,
@@ -30,6 +32,7 @@ final class DirectPasteCoordinator {
         self.commitExecutor = commitExecutor
         self.commitPlanner = commitPlanner ?? CommitPlanner()
         self.store = store
+        self.imageExporter = imageExporter
         self.isSupported = isSupported ?? DirectPasteSupport.isSupported
         self.accessibility = accessibility ?? SystemAccessibilityTrustProvider()
         self.pasteKeystroke = pasteKeystroke ?? SystemPasteKeystrokePoster()
@@ -111,11 +114,20 @@ final class DirectPasteCoordinator {
         let generation = actionGeneration
         actionTask?.cancel()
         actionTask = nil
+        let pasteImagesAsFiles: Bool
+        if let store {
+            pasteImagesAsFiles =
+                (try? store.pasteImagesAsFiles()) ?? GeneralSettingDefaults.pasteImagesAsFiles
+        } else {
+            pasteImagesAsFiles = GeneralSettingDefaults.pasteImagesAsFiles
+        }
         let request = CommitPlanner.request(
             for: register,
             plainTextOnly: plainTextOnly,
             fileReferences: fileReferences,
-            backgroundCapturePaused: backgroundCapturePaused
+            backgroundCapturePaused: backgroundCapturePaused,
+            pasteImagesAsFiles: pasteImagesAsFiles,
+            imageExporter: imageExporter
         )
         let task = Task { [weak self] in
             guard let self else { return }

@@ -24,18 +24,21 @@ extension SwiftDataPutStore {
 
     func applyRemoteHistoryCapacity(_ count: Int, updatedAt: Date?) throws {
         try validateHistoryCapacity(count)
+        let evictedIDs: [UUID]
         do {
             try stageHistoryCapacity(count, updatedAt: updatedAt)
-            _ = try evictOverflowingHistory(at: updatedAt ?? Date(), capacity: count)
+            evictedIDs = try evictOverflowingHistory(at: updatedAt ?? Date(), capacity: count)
         } catch {
             context.rollback()
             throw error
         }
         try saveOrRollback()
+        cleanupImageExports(for: evictedIDs)
     }
 
     func applyRemote(_ snapshot: ProjectionSnapshot) throws {
         try validateHistoryCapacity(snapshot.historyCapacity)
+        let evictedIDs: [UUID]
         do {
             for board in snapshot.putboards {
                 try stageRemotePutboard(board)
@@ -47,7 +50,7 @@ extension SwiftDataPutStore {
                 snapshot.historyCapacity,
                 updatedAt: snapshot.historyCapacityUpdatedAt
             )
-            _ = try evictOverflowingHistory(
+            evictedIDs = try evictOverflowingHistory(
                 at: snapshot.historyCapacityUpdatedAt ?? Date(),
                 capacity: snapshot.historyCapacity
             )
@@ -56,6 +59,7 @@ extension SwiftDataPutStore {
             throw error
         }
         try saveOrRollback()
+        cleanupImageExports(for: evictedIDs)
     }
 }
 

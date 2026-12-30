@@ -96,6 +96,18 @@ extension PutStore {
         try setBoolSetting(visible, forKey: GeneralSettingKeys.showPutDuringScreenSharing)
     }
 
+    /// Device-local paste-images-as-files preference; defaults OFF and is read at commit time.
+    func pasteImagesAsFiles() throws -> Bool {
+        try boolSetting(
+            forKey: GeneralSettingKeys.pasteImagesAsFiles,
+            default: GeneralSettingDefaults.pasteImagesAsFiles
+        )
+    }
+
+    func setPasteImagesAsFiles(_ enabled: Bool) throws {
+        try setBoolSetting(enabled, forKey: GeneralSettingKeys.pasteImagesAsFiles)
+    }
+
     /// Device-local iCloud Sync toggle; defaults OFF.
     func iCloudSyncEnabled() throws -> Bool {
         try boolSetting(forKey: SyncSettingKeys.iCloudSyncEnabled, default: false)

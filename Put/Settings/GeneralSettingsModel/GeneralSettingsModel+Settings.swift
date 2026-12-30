@@ -37,6 +37,11 @@ extension GeneralSettingsModel {
         try? store.setFileStorageMode(mode)
     }
 
+    func setPasteImagesAsFiles(_ enabled: Bool) {
+        pasteImagesAsFiles = enabled
+        try? store.setPasteImagesAsFiles(enabled)
+    }
+
     func setSoundEffectsEnabled(_ enabled: Bool) {
         soundEffectsEnabled = enabled
         try? store.setSoundEffectsEnabled(enabled)

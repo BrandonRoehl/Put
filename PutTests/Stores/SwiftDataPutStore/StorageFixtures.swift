@@ -9,9 +9,12 @@ enum StorageFixtures {
     static let localOnlyRegisterID = UUID(uuidString: "20000000-0000-0000-0000-000000000003")!
     static let timestamp = Date(timeIntervalSince1970: 1_700_000_000)
 
-    static func makeStore() throws -> SwiftDataPutStore {
+    static func makeStore(
+        imageExportMaintenance: (any ImageExportMaintaining)? = nil
+    ) throws -> SwiftDataPutStore {
         try SwiftDataPutStore(
-            configuration: PutStoreConfiguration.canonical(inMemory: true)
+            configuration: PutStoreConfiguration.canonical(inMemory: true),
+            imageExportMaintenance: imageExportMaintenance
         )
     }
 
