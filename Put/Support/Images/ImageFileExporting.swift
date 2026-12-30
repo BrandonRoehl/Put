@@ -117,14 +117,15 @@ nonisolated enum ImageFileExportSelection {
 /// Local managed image-export cache under a dedicated application-support directory.
 ///
 /// `@unchecked Sendable` invariant: the root URL and `FileManager` are immutable,
-/// file work operates on disjoint per-Register directories, and the in-use/pending
-/// cleanup state is synchronized with `lock`.
+/// all file work is serialized by `operationLock` so cleanup cannot race an active
+/// export, and the in-use/pending cleanup state is synchronized with `lock`.
 nonisolated final class LocalImageFileExporter: ImageFileExporting, ImageExportMaintaining,
     @unchecked Sendable
 {
     let rootURL: URL
     let fileManager: FileManager
     private let lock = NSLock()
+    private let operationLock = NSRecursiveLock()
     private var inUsePaths: Set<String> = []
     private var pendingCleanupDirectories: Set<URL> = []
 
@@ -148,6 +149,13 @@ nonisolated final class LocalImageFileExporter: ImageFileExporting, ImageExportM
 
     @concurrent
     func exportImageFiles(for register: RegisterSnapshot) async throws -> [Int: URL] {
+        try Task.checkCancellation()
+        return try exportImageFilesSync(for: register)
+    }
+
+    private func exportImageFilesSync(for register: RegisterSnapshot) throws -> [Int: URL] {
+        operationLock.lock()
+        defer { operationLock.unlock() }
         try Task.checkCancellation()
         guard register.kind == .image else { return [:] }
         guard let snapshot = register.capturedSnapshot else {
@@ -229,6 +237,8 @@ nonisolated final class LocalImageFileExporter: ImageFileExporting, ImageExportM
     }
 
     private func cleanupDirectory(_ directory: URL) {
+        operationLock.lock()
+        defer { operationLock.unlock() }
         guard fileManager.fileExists(atPath: directory.path) else {
             _ = lock.withLock { pendingCleanupDirectories.remove(directory) }
             return

@@ -55,7 +55,7 @@ phrases, so they appear in Shortcuts.app and Siri without user setup:
 
 - Open Put: “Open Put”, “Show Put”, “Open Put overlay”
 - Get Latest Register: “Get latest register from Put”, “Get latest Put
-  register”, “Get latest clipboard item from Put”
+  register”, “Get newest register from Put”
 
 Search Registers, Create Text Register, Create Link Register, and Move Register
 to Putboard appear in Shortcuts.app as regular actions with parameter summaries

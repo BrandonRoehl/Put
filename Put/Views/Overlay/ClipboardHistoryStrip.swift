@@ -189,7 +189,8 @@ struct ClipboardHistoryStrip: View {
         source: RegisterSnapshot
     ) -> some View {
         Menu("Move to Putboard") {
-            ForEach(store.otherPutboards(for: source), id: \.id) { board in
+            ForEach(store.contextMenuMoveDestinations(for: registerID, source: source), id: \.id) {
+                board in
                 Button(board.name) {
                     let target = store.prepareContextMenu(for: registerID)
                     if target.isBulk {

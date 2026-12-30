@@ -142,6 +142,30 @@ extension OverlayStore {
         putboards.filter { $0.id != register.putboardID && isPutboardAccessible($0.id) }
     }
 
+    /// Move-to-Putboard destinations for the active context-menu target.
+    /// Single selections omit their own Putboard; a mixed-Putboard bulk selection
+    /// offers every accessible Putboard because already-resident members are ignored.
+    func contextMenuMoveDestinations(
+        for registerID: UUID,
+        source: RegisterSnapshot
+    ) -> [PutboardSnapshot] {
+        let target = contextMenuTarget(for: registerID)
+        guard target.isBulk else { return otherPutboards(for: source) }
+        let selectedBoardIDs = Set(
+            target.orderedRegisterIDs.compactMap { id -> UUID? in
+                visibleRegisterSummaries.first(where: { $0.id == id })?.putboardID
+                    ?? loadedRegister(for: id)?.snapshot.putboardID
+            }
+        )
+        return putboards.filter { board in
+            guard isPutboardAccessible(board.id) else { return false }
+            if selectedBoardIDs.count == 1, selectedBoardIDs.contains(board.id) {
+                return false
+            }
+            return true
+        }
+    }
+
     func loadPutboards(enforceActiveAccessibility: Bool = true) {
         guard let store else {
             setPutboards([.clipboardHistory()])

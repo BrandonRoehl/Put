@@ -74,6 +74,26 @@ extension PutStore {
     }
 
     /// Fallback used by test doubles that do not override the SwiftData query.
+    func registerMatches(
+        inPutboardIDs boardIDs: Set<UUID>,
+        matching query: String?,
+        kind: RegisterKind?
+    ) throws -> [RegisterSnapshot] {
+        guard !boardIDs.isEmpty else { return [] }
+        let ordered = try registers().sorted {
+            StorageSnapshotSorting.registers($0, $1)
+        }
+        return ordered.filter { register in
+            guard let boardID = register.putboardID, boardIDs.contains(boardID) else {
+                return false
+            }
+            if let kind, register.kind != kind { return false }
+            guard let query, !query.isEmpty else { return true }
+            return register.matchesSearch(query)
+        }
+    }
+
+    /// Fallback used by test doubles that do not override the SwiftData query.
     func registerSearchSnapshots(
         inPutboardIDs boardIDs: Set<UUID>,
         matching query: String,
@@ -81,16 +101,11 @@ extension PutStore {
         limit: Int
     ) throws -> [RegisterSnapshot] {
         guard limit > 0 else { return [] }
-        let ordered = try registers().sorted {
-            StorageSnapshotSorting.registers($0, $1)
-        }
-        let matches = ordered.filter { register in
-            guard let boardID = register.putboardID, boardIDs.contains(boardID) else {
-                return false
-            }
-            if let kind, register.kind != kind { return false }
-            return register.matchesSearch(query)
-        }
+        let matches = try registerMatches(
+            inPutboardIDs: boardIDs,
+            matching: query,
+            kind: kind
+        )
         return Array(matches.prefix(limit))
     }
 }

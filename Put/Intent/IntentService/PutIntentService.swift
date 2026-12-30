@@ -312,7 +312,11 @@ final class PutIntentService {
         )
         let registers: [RegisterSnapshot]
         do {
-            registers = try store.registers()
+            registers = try store.registerMatches(
+                inPutboardIDs: Set(boards.map(\.id)),
+                matching: query,
+                kind: kind
+            )
         } catch let error as PutIntentError {
             throw error
         } catch {
@@ -321,13 +325,11 @@ final class PutIntentService {
         let filtered = registers.filter { register in
             guard let ownerID = register.putboardID,
                 boardRank[ownerID] != nil,
-                putboardID == nil || ownerID == putboardID,
-                kind == nil || register.kind == kind
+                putboardID == nil || ownerID == putboardID
             else {
                 return false
             }
-            guard let query else { return true }
-            return register.matchesSearch(query)
+            return true
         }
         return filtered.sorted { lhs, rhs in
             let lhsEntry = lhs.entryTime ?? .distantPast

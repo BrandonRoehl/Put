@@ -19,7 +19,7 @@ nonisolated struct PutAppShortcuts: AppShortcutsProvider {
             phrases: [
                 "Get latest register from \(.applicationName)",
                 "Get latest \(.applicationName) register",
-                "Get latest clipboard item from \(.applicationName)",
+                "Get newest register from \(.applicationName)",
             ],
             shortTitle: "Get Latest Register",
             systemImageName: "clock.arrow.circlepath"

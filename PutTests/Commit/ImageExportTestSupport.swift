@@ -2,6 +2,7 @@ import Foundation
 
 @testable import Put
 
+/// `@unchecked Sendable` invariant: all mutable state is guarded by `lock`.
 nonisolated final class FakeImageFileExporter: ImageFileExporting, @unchecked Sendable {
     private let lock = NSLock()
     private var result: Result<[Int: URL], Error>
@@ -39,6 +40,7 @@ nonisolated final class FakeImageFileExporter: ImageFileExporting, @unchecked Se
     }
 }
 
+/// `@unchecked Sendable` invariant: all mutable state is guarded by `lock`.
 nonisolated final class GatedImageFileExporter: ImageFileExporting, @unchecked Sendable {
     private let lock = NSLock()
     private var pending: CheckedContinuation<[Int: URL], Error>?

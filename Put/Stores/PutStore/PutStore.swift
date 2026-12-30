@@ -97,6 +97,14 @@ protocol PutStore: AnyObject {
         kind: RegisterKind?,
         limit: Int
     ) throws -> [RegisterSnapshot]
+
+    /// Lightweight matching Registers across the given Putboards. Storage-backed
+    /// implementations use one predicate query instead of materializing every Register.
+    func registerMatches(
+        inPutboardIDs boardIDs: Set<UUID>,
+        matching query: String?,
+        kind: RegisterKind?
+    ) throws -> [RegisterSnapshot]
 }
 
 extension PutStore {

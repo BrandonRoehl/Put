@@ -7,6 +7,7 @@ private enum BulkDeleteSaveError: Error, Equatable {
     case failed
 }
 
+/// `@unchecked Sendable` invariant: all mutable state is guarded by `lock`.
 nonisolated final class BulkDeleteImageExportSpy: ImageExportMaintaining, @unchecked Sendable {
     private let lock = NSLock()
     private var removedBatches: [[UUID]] = []
