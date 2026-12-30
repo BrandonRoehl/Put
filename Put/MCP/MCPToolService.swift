@@ -48,7 +48,12 @@ final class PutMCPToolService: MCPToolServicing {
     }
 
     var toolDefinitions: [MCPToolDefinition] {
-        [Self.listPutboardsDefinition, Self.searchRegistersDefinition]
+        [
+            Self.listPutboardsDefinition,
+            Self.searchRegistersDefinition,
+            Self.getRegisterDefinition,
+            Self.listRecentRegistersDefinition,
+        ]
     }
 
     func callTool(name: String, arguments: [String: MCPJSONValue]) throws -> MCPJSONValue {
@@ -58,6 +63,10 @@ final class PutMCPToolService: MCPToolServicing {
                 return try listPutboards(arguments: arguments)
             case MCPToolNames.searchRegisters:
                 return try searchRegisters(arguments: arguments)
+            case MCPToolNames.getRegister:
+                return try getRegister(arguments: arguments)
+            case MCPToolNames.listRecentRegisters:
+                return try listRecentRegisters(arguments: arguments)
             default:
                 throw MCPToolServiceError.invalidParams("Unknown tool: \(name)")
             }
@@ -108,6 +117,65 @@ final class PutMCPToolService: MCPToolServicing {
             limit: limit
         )
         let boardSummaries = try boardSummaryMap(for: boards)
+        var results: [MCPJSONValue] = []
+        results.reserveCapacity(registers.count)
+        for register in registers {
+            guard let boardID = register.putboardID, let board = boardSummaries[boardID] else {
+                continue
+            }
+            results.append(Self.registerSummary(register, putboard: board))
+        }
+        return .object(["registers": .array(results)])
+    }
+
+    private func getRegister(
+        arguments: [String: MCPJSONValue]
+    ) throws -> MCPJSONValue {
+        try rejectUnexpectedArguments(arguments, allowed: ["id"])
+        guard let id = try uuidArgument("id", in: arguments) else {
+            throw MCPToolServiceError.invalidParams("id is required")
+        }
+        let boards = try accessibleBoards()
+        guard let register = try store.register(id: id),
+            let boardID = register.putboardID,
+            let board = boards.first(where: { $0.id == boardID })
+        else {
+            throw MCPToolServiceError.toolError("Register not found")
+        }
+        let count = try store.registerCount(onPutboard: board.id)
+        let putboard = Self.putboardSummary(board, registerCount: count)
+        return Self.registerDetail(register, putboard: putboard)
+    }
+
+    private func listRecentRegisters(
+        arguments: [String: MCPJSONValue]
+    ) throws -> MCPJSONValue {
+        try rejectUnexpectedArguments(
+            arguments,
+            allowed: ["putboard_id", "kind", "limit"]
+        )
+        let requestedBoardID = try uuidArgument("putboard_id", in: arguments)
+        let kind = try kindArgument(in: arguments)
+        let limit = try limitArgument(in: arguments)
+
+        let boards = try accessibleBoards()
+        let targetBoards: [PutboardSnapshot]
+        if let requestedBoardID {
+            guard let board = boards.first(where: { $0.id == requestedBoardID }) else {
+                throw MCPToolServiceError.toolError("Putboard not found")
+            }
+            targetBoards = [board]
+        } else {
+            targetBoards = boards
+        }
+        let boardIDs = Set(targetBoards.map(\.id))
+        let registers = try store.registerSearchSnapshots(
+            inPutboardIDs: boardIDs,
+            matching: "",
+            kind: kind,
+            limit: limit
+        )
+        let boardSummaries = try boardSummaryMap(for: targetBoards)
         var results: [MCPJSONValue] = []
         results.reserveCapacity(registers.count)
         for register in registers {
@@ -231,15 +299,102 @@ final class PutMCPToolService: MCPToolServicing {
         ])
     }
 
+    static func registerDetail(
+        _ register: RegisterSnapshot,
+        putboard: MCPJSONValue
+    ) -> MCPJSONValue {
+        let snapshot = register.capturedSnapshot
+        let text = plainText(for: register, snapshot: snapshot)
+        let urls = nonFileURLs(for: register, snapshot: snapshot)
+        let fileNames = register.fileDisplayNames
+        let hasFileData =
+            register.kind == .files
+            || !(register.localMetadata?.files.isEmpty ?? true)
+            || snapshot?.items.contains(where: { item in
+                item.hasFileData || !item.fileURLs.isEmpty
+            }) == true
+        let hasImageData =
+            register.kind == .image
+            || snapshot?.items.contains(where: { item in
+                item.hasImageData || item.kind == .image
+            }) == true
+        let hasAttachments =
+            snapshot?.items.contains(where: \.containsInlineAttachments) == true
+        let isLocalOnly =
+            hasImageData || hasFileData || hasAttachments || register.localPayload != nil
+            || snapshot?.containsLocalOnlyContent == true
+        return .object([
+            "id": .string(register.id.uuidString),
+            "kind": .string(register.kind.rawValue),
+            "text": .string(text),
+            "urls": .array(urls.map { .string($0) }),
+            "file_names": .array(fileNames.map { .string($0) }),
+            "source_app": .object([
+                "bundle_id": .stringOrNull(register.sourceAppBundleID),
+                "name": .stringOrNull(register.sourceAppName),
+            ]),
+            "putboard": putboard,
+            "capture_time": iso8601(register.captureTime),
+            "entry_time": iso8601(register.entryTime),
+            "is_local_only": .bool(isLocalOnly),
+            "has_image_data": .bool(hasImageData),
+            "has_file_data": .bool(hasFileData),
+        ])
+    }
+
     static func plainText(for register: RegisterSnapshot) -> String {
+        plainText(for: register, snapshot: register.capturedSnapshot)
+    }
+
+    private static func plainText(
+        for register: RegisterSnapshot,
+        snapshot: PasteboardSnapshot?
+    ) -> String {
         if let text = register.text, !text.isEmpty { return text }
-        if let snapshot = register.capturedSnapshot, let projection = snapshot.plainTextProjection {
+        if let snapshot, let projection = snapshot.plainTextProjection {
             return projection
         }
         if let metadata = register.localMetadata, !metadata.files.isEmpty {
             return metadata.fileDisplayNames.joined(separator: "\n")
         }
         return register.text ?? ""
+    }
+
+    private static func nonFileURLs(
+        for register: RegisterSnapshot,
+        snapshot: PasteboardSnapshot?
+    ) -> [String] {
+        var urls: [String] = []
+        var seen = Set<String>()
+        func append(_ raw: String?) {
+            guard let raw else { return }
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, seen.insert(trimmed).inserted else { return }
+            urls.append(trimmed)
+        }
+        if let snapshot {
+            for item in snapshot.items {
+                for representation in item.representations
+                where PasteboardTypeName.nonFileURLTypes.contains(representation.type) {
+                    if let url = PasteboardItemSnapshot.parseURL(representation.data),
+                        !url.isFileURL
+                    {
+                        append(url.absoluteString)
+                    }
+                }
+                if let fallback = item.plainTextFallback,
+                    RegisterKindClassifier.isSingleAbsoluteURL(fallback)
+                {
+                    append(fallback)
+                }
+            }
+        }
+        if urls.isEmpty, register.kind == .link, let text = register.text,
+            RegisterKindClassifier.isSingleAbsoluteURL(text)
+        {
+            append(text)
+        }
+        return urls
     }
 
     private static func iso8601(_ date: Date?) -> MCPJSONValue {
@@ -262,20 +417,7 @@ final class PutMCPToolService: MCPToolServicing {
             "properties": .object([
                 "putboards": .object([
                     "type": .string("array"),
-                    "items": .object([
-                        "type": .string("object"),
-                        "properties": .object([
-                            "id": .object(["type": .string("string")]),
-                            "name": .object(["type": .string("string")]),
-                            "color": .object(["type": .string("string")]),
-                            "is_clipboard_history": .object(["type": .string("boolean")]),
-                            "register_count": .object(["type": .string("integer")]),
-                        ]),
-                        "required": .array([
-                            .string("id"), .string("name"), .string("color"),
-                            .string("is_clipboard_history"), .string("register_count"),
-                        ]),
-                    ]),
+                    "items": PutMCPToolService.putboardSummarySchema(),
                 ])
             ]),
             "required": .array([.string("putboards")]),
@@ -319,7 +461,124 @@ final class PutMCPToolService: MCPToolServicing {
             ]),
             "additionalProperties": .bool(false),
         ]),
+        outputSchema: PutMCPToolService.registerListOutputSchema()
+    )
+
+    private static let getRegisterDefinition = MCPToolDefinition(
+        name: MCPToolNames.getRegister,
+        description:
+            "Read one accessible Register's full text and metadata without image or file bytes.",
+        inputSchema: .object([
+            "type": .string("object"),
+            "properties": .object([
+                "id": .object([
+                    "type": .string("string"),
+                    "format": .string("uuid"),
+                    "description": .string("UUID of the accessible Register to read."),
+                ])
+            ]),
+            "required": .array([.string("id")]),
+            "additionalProperties": .bool(false),
+        ]),
         outputSchema: .object([
+            "type": .string("object"),
+            "properties": .object([
+                "id": .object(["type": .string("string")]),
+                "kind": .object([
+                    "type": .string("string"),
+                    "enum": .array(RegisterKind.allCases.map { .string($0.rawValue) }),
+                ]),
+                "text": .object(["type": .string("string")]),
+                "urls": .object([
+                    "type": .string("array"),
+                    "items": .object(["type": .string("string")]),
+                ]),
+                "file_names": .object([
+                    "type": .string("array"),
+                    "items": .object(["type": .string("string")]),
+                ]),
+                "source_app": .object([
+                    "type": .string("object"),
+                    "properties": .object([
+                        "bundle_id": .object([
+                            "type": .array([.string("string"), .string("null")])
+                        ]),
+                        "name": .object([
+                            "type": .array([.string("string"), .string("null")])
+                        ]),
+                    ]),
+                    "required": .array([.string("bundle_id"), .string("name")]),
+                ]),
+                "putboard": PutMCPToolService.putboardSummarySchema(),
+                "capture_time": .object([
+                    "type": .array([.string("string"), .string("null")])
+                ]),
+                "entry_time": .object([
+                    "type": .array([.string("string"), .string("null")])
+                ]),
+                "is_local_only": .object(["type": .string("boolean")]),
+                "has_image_data": .object(["type": .string("boolean")]),
+                "has_file_data": .object(["type": .string("boolean")]),
+            ]),
+            "required": .array([
+                .string("id"), .string("kind"), .string("text"), .string("urls"),
+                .string("file_names"), .string("source_app"), .string("putboard"),
+                .string("capture_time"), .string("entry_time"), .string("is_local_only"),
+                .string("has_image_data"), .string("has_file_data"),
+            ]),
+        ])
+    )
+
+    private static let listRecentRegistersDefinition = MCPToolDefinition(
+        name: MCPToolNames.listRecentRegisters,
+        description:
+            "List accessible Registers newest-entered first with optional Putboard, kind, "
+            + "and limit filters. Never returns image or file bytes.",
+        inputSchema: .object([
+            "type": .string("object"),
+            "properties": .object([
+                "putboard_id": .object([
+                    "type": .string("string"),
+                    "format": .string("uuid"),
+                    "description": .string("Optional accessible Putboard UUID filter."),
+                ]),
+                "kind": .object([
+                    "type": .string("string"),
+                    "enum": .array(RegisterKind.allCases.map { .string($0.rawValue) }),
+                    "description": .string("Optional Register kind filter."),
+                ]),
+                "limit": .object([
+                    "type": .string("integer"),
+                    "minimum": .integer(1),
+                    "maximum": .integer(100),
+                    "default": .integer(20),
+                    "description": .string("Maximum number of summaries to return."),
+                ]),
+            ]),
+            "additionalProperties": .bool(false),
+        ]),
+        outputSchema: PutMCPToolService.registerListOutputSchema()
+    )
+
+    private static func putboardSummarySchema() -> MCPJSONValue {
+        .object([
+            "type": .string("object"),
+            "properties": .object([
+                "id": .object(["type": .string("string")]),
+                "name": .object(["type": .string("string")]),
+                "color": .object(["type": .string("string")]),
+                "is_clipboard_history": .object(["type": .string("boolean")]),
+                "register_count": .object(["type": .string("integer")]),
+            ]),
+            "required": .array([
+                .string("id"), .string("name"), .string("color"),
+                .string("is_clipboard_history"), .string("register_count"),
+            ]),
+        ])
+    }
+
+    private static func registerListOutputSchema() -> MCPJSONValue {
+        .object([
             "type": .string("object"),
             "properties": .object([
                 "registers": .object([
@@ -348,7 +607,7 @@ final class PutMCPToolService: MCPToolServicing {
                                     ]),
                                 ]),
                             ]),
-                            "putboard": .object(["type": .string("object")]),
+                            "putboard": putboardSummarySchema(),
                             "capture_time": .object([
                                 "type": .array([.string("string"), .string("null")])
                             ]),
@@ -367,7 +626,7 @@ final class PutMCPToolService: MCPToolServicing {
             ]),
             "required": .array([.string("registers")]),
         ])
-    )
+    }
 
     /// Reserved for write tools added by later tickets; reads never mutate state.
     func noteStoreMutated() {
