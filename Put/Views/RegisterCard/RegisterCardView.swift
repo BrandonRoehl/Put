@@ -50,7 +50,7 @@ struct RegisterCardView: View {
         .background {
             if isSelected || isFocused {
                 cardShape.inset(by: -3)
-                    .strokeBorder(.selection, lineWidth: 3)
+					.strokeBorder(Color.accentColor, lineWidth: 3)
             }
         }
         .scaleEffect(isHovered && !reduceMotion ? 1.025 : 1)
