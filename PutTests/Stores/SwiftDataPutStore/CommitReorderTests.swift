@@ -220,7 +220,7 @@ struct CommitReorderTests {
         #expect(registers.first?.entryTime != oldest.entryTime)
     }
 
-    @Test func syncRoundTripCarriesRefreshedEntryTimeAndOrder() throws {
+    @Test func syncRoundTripCarriesRefreshedEntryTimeAndOrder() async throws {
         let storeA = try StorageFixtures.makeStore()
         let storeB = try StorageFixtures.makeStore()
         let oldestID = UUID()
@@ -249,13 +249,13 @@ struct CommitReorderTests {
         let transport = SyncTestTransport()
         let controllerA = SyncProjectionController(store: storeA) { transport }
         let controllerB = SyncProjectionController(store: storeB) { transport }
-        try controllerA.setEnabled(true)
-        try controllerB.setEnabled(true)
+        try await controllerA.setEnabled(true)
+        try await controllerB.setEnabled(true)
 
         let commitTime = base.addingTimeInterval(100)
         _ = try storeA.refreshEntryTime(id: oldestID, at: commitTime)
-        try controllerA.refreshFromStore()
-        try controllerB.refreshFromStore()
+        try await controllerA.refreshFromStore()
+        try await controllerB.refreshFromStore()
 
         let registers = try storeB.clipboardHistoryRegisters()
         #expect(registers.map(\.text) == ["Oldest", "Newest"])
