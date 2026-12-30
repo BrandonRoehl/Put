@@ -3,9 +3,10 @@
 ## Starting a ticket
 
 1. Read the parent spec #1, the ticket, its comments, and every referenced feature/ADR document.
-2. Confirm the native blocker count is zero with `gh api repos/BrandonRoehl/Put/issues/<n> --jq .issue_dependencies_summary.blocked_by`.
-3. Claim the ticket with `gh issue edit <n> --add-assignee @me` only when the user has asked for implementation.
-4. Keep the ticket's acceptance criteria and issue dependencies current. Do not start downstream work on the basis of titles alone.
+2. Read `GLOSSARY.md` and every ADR in `docs/adr/` that touches the area you are changing.
+3. Confirm the native blocker count is zero with `gh api repos/BrandonRoehl/Put/issues/<n> --jq .issue_dependencies_summary.blocked_by`.
+4. Assign the ticket to yourself with `gh issue edit <n> --add-assignee @me` when the user has asked for implementation.
+5. Keep the ticket's acceptance criteria and issue dependencies current. Do not start downstream work on the basis of titles alone.
 
 ## Interim UI staging
 
