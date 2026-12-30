@@ -39,6 +39,23 @@ final class OverlayStore {
     var selectedRegisterIDsInVisibleOrder: [UUID] {
         selection.orderedSelectedIDs(in: visibleRegisterSummaries.map(\.id))
     }
+    /// Every selected ID in deterministic order: visible order first, then any
+    /// selected Registers hidden by Search or no longer in the visible summary.
+    var orderedSelectedRegisterIDs: [UUID] {
+        let visibleIDs = visibleRegisterSummaries.map(\.id)
+        var ordered = selection.orderedSelectedIDs(in: visibleIDs)
+        var seen = Set(ordered)
+        for summary in activeRegisterSummaries
+        where selectedRegisterIDs.contains(summary.id) && !seen.contains(summary.id) {
+            ordered.append(summary.id)
+            seen.insert(summary.id)
+        }
+        let remaining = selectedRegisterIDs
+            .subtracting(seen)
+            .sorted { $0.uuidString < $1.uuidString }
+        ordered.append(contentsOf: remaining)
+        return ordered
+    }
     private(set) var previewRegisterID: UUID?
     var plainTextModifier: PlainTextModifier = .shift
     var quickPasteModifier: PlainTextModifier = .command
@@ -259,8 +276,16 @@ final class OverlayStore {
     }
 
     /// Card drag payload carrying the internal Put payload and lazy image-file export.
+    /// Selected cards drag the whole visible selection; unselected cards drag only themselves.
     func dragPayload(for register: RegisterSnapshot) -> RegisterDragPayload {
-        RegisterDragPayload(register: register, provider: dragProvider)
+        RegisterDragPayload(
+            register: register,
+            internalPayload: PutDragPayload.registerDrag(
+                registerID: register.id,
+                selectedRegisterIDs: selectedRegisterIDsInVisibleOrder
+            ),
+            provider: dragProvider
+        )
     }
 
     func isRegisterSelected(_ registerID: UUID) -> Bool {
@@ -580,6 +605,29 @@ final class OverlayStore {
         dismissPreview()
         selection.toggle(
             registerID,
+            visibleIDs: visibleRegisterSummaries.map(\.id)
+        )
+    }
+
+    /// Applies context-menu targeting rules for the right-clicked card.
+    @discardableResult
+    func prepareContextMenu(for registerID: UUID) -> RegisterCardContextMenuTarget {
+        let target = RegisterCardContextMenuTarget.resolve(
+            registerID: registerID,
+            selection: selection,
+            visibleIDs: visibleRegisterSummaries.map(\.id)
+        )
+        if target.selection != selection {
+            dismissPreview()
+            selection = target.selection
+        }
+        return target
+    }
+
+    func contextMenuTarget(for registerID: UUID) -> RegisterCardContextMenuTarget {
+        RegisterCardContextMenuTarget.resolve(
+            registerID: registerID,
+            selection: selection,
             visibleIDs: visibleRegisterSummaries.map(\.id)
         )
     }

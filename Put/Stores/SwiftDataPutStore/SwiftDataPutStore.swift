@@ -78,10 +78,25 @@ final class SwiftDataPutStore: PutStore {
     // MARK: - Registers
 
     func deleteRegister(id: UUID) throws {
-        guard let model = try fetchRegister(id: id) else { return }
-        context.delete(model)
-        try context.save()
-        cleanupImageExports(for: [id])
+        _ = try deleteRegisters(ids: [id])
+    }
+
+    @discardableResult
+    func deleteRegisters(ids: [UUID]) throws -> Int {
+        let candidateIDs = ids
+        guard !candidateIDs.isEmpty else { return 0 }
+        let descriptor = FetchDescriptor<Register>(
+            predicate: #Predicate { register in candidateIDs.contains(register.id) }
+        )
+        let models = try context.fetch(descriptor)
+        guard !models.isEmpty else { return 0 }
+        let registerIDs = models.map(\.id)
+        for model in models {
+            context.delete(model)
+        }
+        try saveOrRollback()
+        cleanupImageExports(for: registerIDs)
+        return registerIDs.count
     }
 
     func register(id: UUID) throws -> RegisterSnapshot? {

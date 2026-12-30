@@ -32,3 +32,38 @@ nonisolated struct RegisterCardAccessibilityState: Equatable, Sendable {
         return ""
     }
 }
+
+
+/// Selection and ordered action target for a Register card context menu.
+///
+/// Right-clicking an unselected card selects only that card; right-clicking a
+/// selected card preserves the whole selection.
+nonisolated struct RegisterCardContextMenuTarget: Equatable, Sendable {
+    let selection: RegisterSelection
+    let orderedRegisterIDs: [UUID]
+
+    var isBulk: Bool {
+        selection.selectedIDs.count > 1
+    }
+
+    static func resolve(
+        registerID: UUID,
+        selection: RegisterSelection,
+        visibleIDs: [UUID]
+    ) -> RegisterCardContextMenuTarget {
+        guard visibleIDs.contains(registerID) else {
+            return RegisterCardContextMenuTarget(
+                selection: selection,
+                orderedRegisterIDs: selection.orderedSelectedIDs(in: visibleIDs)
+            )
+        }
+        var resolved = selection
+        if !resolved.isSelected(registerID) {
+            resolved.selectOnly(registerID)
+        }
+        return RegisterCardContextMenuTarget(
+            selection: resolved,
+            orderedRegisterIDs: resolved.orderedSelectedIDs(in: visibleIDs)
+        )
+    }
+}

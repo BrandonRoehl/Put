@@ -350,6 +350,10 @@ private final class RelinkPutStoreSpy: PutStore {
         try base.deleteCustomPutboard(id: id, at: date)
     }
     func deleteRegister(id: UUID) throws { try base.deleteRegister(id: id) }
+    @discardableResult
+    func deleteRegisters(ids: [UUID]) throws -> Int {
+        try base.deleteRegisters(ids: ids)
+    }
     func registers() throws -> [RegisterSnapshot] { try base.registers() }
     func moveRegister(
         id: UUID,
