@@ -32,7 +32,7 @@ private final class CancellingFileReferenceChecker: MissingReferenceChecking, @u
     }
 }
 
-private final class PresentationBuilderRecorder: @unchecked Sendable {
+private nonisolated final class PresentationBuilderRecorder: @unchecked Sendable {
     // NSLock guards call count; RegisterCardPresentationBuilder is immutable-use.
     private let lock = NSLock()
     private var count = 0
@@ -178,12 +178,13 @@ struct SwiftDataRegisterLoaderCancellationTests {
             fileReferences: singleChecker,
             makePresentation: singleRecorder.build
         )
-        await #expect(throws: CancellationError.self) {
-            _ = try await Task {
-                try await singleLoader.loadRegister(id: first.id)
+        let snapshot = try #require(
+            try await Task {
+                try await singleLoader.loadSnapshot(id: first.id)
             }.value
-        }
-        #expect(singleChecker.callCount == 1)
+        )
+        #expect(snapshot.id == first.id)
+        #expect(singleChecker.callCount == 0)
         #expect(singleRecorder.callCount == 0)
     }
 
@@ -216,7 +217,7 @@ struct SwiftDataRegisterLoaderCancellationTests {
             container: store.container,
             fileReferences: checker
         )
-        let loaded = try #require(try await loader.loadRegister(id: register.id))
+        let snapshot = try #require(try await loader.loadSnapshot(id: register.id))
 
         let cancellingChecker = CancellingFileReferenceChecker(cancelOnCall: 1)
         let cancellingLoader = SwiftDataRegisterLoader(
@@ -224,7 +225,7 @@ struct SwiftDataRegisterLoaderCancellationTests {
             fileReferences: cancellingChecker
         )
         let canCommit = await Task {
-            await cancellingLoader.canCommit(loaded)
+            await cancellingLoader.canCommit(snapshot)
         }.value
 
         #expect(!canCommit)
