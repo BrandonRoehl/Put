@@ -26,25 +26,27 @@ struct ClipboardHistoryStrip: View {
             let summaries = store.visibleRegisterSummaries
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: OverlayLayout.registerCardSpacing) {
-                        ForEach(summaries, id: \.id) { summary in
-                            Group {
-                                if let loaded = store.loadedRegister(for: summary.id) {
-                                    card(for: loaded, height: cardHeight)
-                                } else {
-                                    RegisterCardPlaceholderView()
-                                        .frame(
-                                            width: OverlayLayout.registerCardWidth,
-                                            height: cardHeight
-                                        )
+                    GlassEffectContainer {
+                        LazyHStack(spacing: OverlayLayout.registerCardSpacing) {
+                            ForEach(summaries, id: \.id) { summary in
+                                Group {
+                                    if let loaded = store.loadedRegister(for: summary.id) {
+                                        card(for: loaded, height: cardHeight)
+                                    } else {
+                                        RegisterCardPlaceholderView()
+                                            .frame(
+                                                width: OverlayLayout.registerCardWidth,
+                                                height: cardHeight
+                                            )
+                                    }
                                 }
+                                .id(summary.id)
                             }
-                            .id(summary.id)
                         }
+                        .padding(.horizontal, OverlayLayout.registerStripHorizontalPadding)
+                        .padding(.vertical, OverlayLayout.registerStripVerticalPadding)
+                        .background(RegisterStripWheelMonitor())
                     }
-                    .padding(.horizontal, OverlayLayout.registerStripHorizontalPadding)
-                    .padding(.vertical, OverlayLayout.registerStripVerticalPadding)
-                    .background(RegisterStripWheelMonitor())
                 }
                 .onScrollGeometryChange(for: StripScrollMetrics.self) { geometry in
                     StripScrollMetrics(

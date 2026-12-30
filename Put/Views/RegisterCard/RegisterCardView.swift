@@ -12,8 +12,6 @@ struct RegisterCardView: View {
     var onLocate: ((Int) -> Void)? = nil
     let onTap: (RegisterCardTapAction) -> Void
 
-    @State private var isHovered = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @Environment(\.colorScheme) private var colorScheme
 
@@ -53,18 +51,17 @@ struct RegisterCardView: View {
         }
         .background(CardPalette.surface)
         .clipShape(cardShape)
+        .glassEffect(.regular.interactive(), in: cardShape)
         .overlay {
             if isSelected {
-                cardShape.fill(
-                    Color.accentColor.opacity(isFocused ? 0.10 : 0.06)
-                )
+                cardShape.fill(Color.accentColor.opacity(0.10))
             }
         }
         .overlay {
             if isSelected {
                 cardShape.strokeBorder(
                     Color.accentColor,
-                    lineWidth: isFocused ? 3 : 2
+                    lineWidth: 3
                 )
             } else {
                 cardShape.strokeBorder(
@@ -74,26 +71,6 @@ struct RegisterCardView: View {
                     lineWidth: colorSchemeContrast == .increased ? 1.5 : 1
                 )
             }
-        }
-        .overlay {
-            if isFocused {
-                cardShape
-                    .inset(by: -4)
-                    .strokeBorder(Color.accentColor.opacity(0.55), lineWidth: 2)
-            }
-        }
-        .shadow(
-            color: Color.black.opacity(isHovered ? 0.24 : 0.16),
-            radius: isHovered ? 10 : 6,
-            y: isHovered ? 4 : 2
-        )
-        .scaleEffect(reduceMotion ? 1 : (isHovered ? 1.015 : 1))
-        .animation(
-            reduceMotion ? nil : .easeOut(duration: 0.12),
-            value: isHovered
-        )
-        .onHover { hovering in
-            isHovered = hovering
         }
         .onTapGesture {
             let flags = NSApp.currentEvent?.modifierFlags ?? NSEvent.modifierFlags
