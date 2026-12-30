@@ -32,6 +32,7 @@ nonisolated struct SearchTextBackfillBatch: Equatable, Sendable {
 /// Observable shape of a Register fetch used to verify bounded request behavior.
 nonisolated enum RegisterFetchPurpose: Equatable, Sendable {
     case summaries(query: String)
+    case sourceApps
     case backfillBatch
     case loadRegisters
     case loadSnapshot
@@ -57,6 +58,20 @@ nonisolated protocol RegisterLoading: Sendable {
         onPutboards putboardIDs: [UUID],
         matching query: String
     ) async throws -> RegisterSummaryList
+    /// Storage-driven filtered Search over the selected accessible Putboard
+    /// scope. An empty query ignores filter groups and returns the normal list.
+    func summaries(
+        onPutboards putboardIDs: [UUID],
+        matching query: String,
+        filters: SearchFilters,
+        now: Date,
+        calendar: Calendar
+    ) async throws -> RegisterSummaryList
+    /// Distinct Source apps present in the selected Putboard scope, for the
+    /// Search filter popover. One bounded storage read per scope load.
+    func sourceApps(
+        onPutboards putboardIDs: [UUID]
+    ) async throws -> [SearchSourceAppOption]
     func loadRegisters(ids: [UUID]) async throws -> [LoadedRegister]
     func loadSnapshot(id: UUID) async throws -> RegisterSnapshot?
     func canCommit(_ snapshot: RegisterSnapshot) async -> Bool
@@ -122,6 +137,32 @@ extension RegisterLoading {
             active: active.sorted(by: sort),
             visible: visible.sorted(by: sort)
         )
+    }
+
+    /// Compatibility fallback for lightweight test adapters that only implement
+    /// the unfiltered summary overloads.
+    func summaries(
+        onPutboards putboardIDs: [UUID],
+        matching query: String,
+        filters: SearchFilters,
+        now: Date,
+        calendar: Calendar
+    ) async throws -> RegisterSummaryList {
+        try await summaries(onPutboards: putboardIDs, matching: query)
+    }
+
+    /// Compatibility fallback for lightweight test adapters without Source app
+    /// metadata; production and local adapters provide distinct options.
+    func sourceApps(
+        onPutboards putboardIDs: [UUID]
+    ) async throws -> [SearchSourceAppOption] {
+        []
+    }
+
+    func sourceApps(
+        onPutboard putboardID: UUID
+    ) async throws -> [SearchSourceAppOption] {
+        try await sourceApps(onPutboards: [putboardID])
     }
 
     private func deduplicatedPutboardIDs(_ ids: [UUID]) -> [UUID] {

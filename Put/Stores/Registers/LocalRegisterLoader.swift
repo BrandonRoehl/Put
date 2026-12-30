@@ -4,6 +4,7 @@ import Foundation
 /// deterministically without a SwiftData container.
 nonisolated enum LocalRegisterLoadRequest: Equatable, Sendable {
     case summaries(index: Int, putboardID: UUID, query: String)
+    case sourceApps(index: Int, putboardIDs: [UUID])
     case loadRegisters(index: Int, ids: [UUID])
     case loadSnapshot(id: UUID)
     case canCommit(id: UUID)
@@ -25,6 +26,7 @@ actor LocalRegisterLoader: RegisterLoading {
     private let onRequest: (@Sendable (LocalRegisterLoadRequest) async throws -> Void)?
     private let makePresentation: PresentationBuilder
     private var summaryCount = 0
+    private var sourceAppCount = 0
     private var viewportCount = 0
 
     init(
@@ -61,6 +63,38 @@ actor LocalRegisterLoader: RegisterLoading {
         onPutboards putboardIDs: [UUID],
         matching query: String
     ) async throws -> RegisterSummaryList {
+        try await summariesWithOptionalFilters(
+            onPutboards: putboardIDs,
+            matching: query,
+            filters: nil,
+            now: Date(),
+            calendar: .current
+        )
+    }
+
+    func summaries(
+        onPutboards putboardIDs: [UUID],
+        matching query: String,
+        filters: SearchFilters,
+        now: Date,
+        calendar: Calendar
+    ) async throws -> RegisterSummaryList {
+        try await summariesWithOptionalFilters(
+            onPutboards: putboardIDs,
+            matching: query,
+            filters: filters,
+            now: now,
+            calendar: calendar
+        )
+    }
+
+    private func summariesWithOptionalFilters(
+        onPutboards putboardIDs: [UUID],
+        matching query: String,
+        filters: SearchFilters?,
+        now: Date,
+        calendar: Calendar
+    ) async throws -> RegisterSummaryList {
         try Task.checkCancellation()
         let boards = deduplicated(putboardIDs)
         guard !boards.isEmpty else {
@@ -85,7 +119,8 @@ actor LocalRegisterLoader: RegisterLoading {
         try Task.checkCancellation()
         let visible = active.compactMap { summary -> RegisterSummary? in
             guard let snapshot = snapshots[summary.id],
-                snapshot.matchesSearch(query)
+                snapshot.matchesSearch(query),
+                filters.map { $0.matches(snapshot, now: now, calendar: calendar) } ?? true
             else {
                 return nil
             }
@@ -93,6 +128,23 @@ actor LocalRegisterLoader: RegisterLoading {
         }
         try Task.checkCancellation()
         return RegisterSummaryList(active: active, visible: visible)
+    }
+
+    func sourceApps(
+        onPutboards putboardIDs: [UUID]
+    ) async throws -> [SearchSourceAppOption] {
+        try Task.checkCancellation()
+        let boards = deduplicated(putboardIDs)
+        guard !boards.isEmpty else { return [] }
+        sourceAppCount += 1
+        try await onRequest?(.sourceApps(index: sourceAppCount, putboardIDs: boards))
+        try Task.checkCancellation()
+        let selected = Set(boards)
+        let scoped = snapshots.values.filter { snapshot in
+            snapshot.putboardID.map(selected.contains) ?? false
+        }
+        try Task.checkCancellation()
+        return SearchSourceAppOption.options(from: Array(scoped))
     }
 
     func loadRegisters(ids: [UUID]) async throws -> [LoadedRegister] {

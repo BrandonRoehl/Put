@@ -248,4 +248,415 @@ struct SwiftDataRegisterLoaderPutboardSearchTests {
         #expect(result.visible.isEmpty)
         #expect(fetches.observations.isEmpty)
     }
+
+    // MARK: - Kind, Source app, and capture date filters
+
+    private func filterCalendar() -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        calendar.locale = Locale(identifier: "en_US_POSIX")
+        return calendar
+    }
+
+    private func localDate(
+        _ calendar: Calendar,
+        year: Int,
+        month: Int,
+        day: Int,
+        hour: Int = 0
+    ) -> Date {
+        calendar.date(
+            from: DateComponents(year: year, month: month, day: day, hour: hour)
+        )!
+    }
+
+    private func filteredRegister(
+        _ text: String,
+        kind: RegisterKind = .text,
+        boardID: UUID,
+        bundleID: String? = nil,
+        sourceAppName: String? = nil,
+        captureTime: Date? = nil,
+        entryTime: Date? = nil,
+        id: UUID = UUID()
+    ) -> RegisterSnapshot {
+        RegisterSnapshot(
+            id: id,
+            putboardID: boardID,
+            kind: kind,
+            text: text,
+            sourceAppBundleID: bundleID,
+            sourceAppName: sourceAppName,
+            isSyncEligible: kind.supportsSync,
+            captureTime: captureTime,
+            entryTime: entryTime ?? captureTime,
+            updatedAt: entryTime ?? captureTime
+        )
+    }
+
+    @Test func filteredSearchCombinesGroupsHonorsMissingFieldsAndKeepsOrderingAndScope()
+        async throws
+    {
+        let store = try makeStore()
+        let boardA = try store.createPutboard(name: "A", color: .blue, at: base)
+        let boardB = try store.createPutboard(name: "B", color: .green, at: base)
+        let calendar = filterCalendar()
+        let now = localDate(calendar, year: 2026, month: 3, day: 15, hour: 15)
+        let todayStart = localDate(calendar, year: 2026, month: 3, day: 15)
+        let today = localDate(calendar, year: 2026, month: 3, day: 15, hour: 9)
+        let recent = localDate(calendar, year: 2026, month: 3, day: 12, hour: 9)
+        let old = localDate(calendar, year: 2026, month: 3, day: 1, hour: 9)
+        let justBeforeToday = todayStart.addingTimeInterval(-1)
+
+        let hLinkToday = filteredRegister(
+            "Needle History Link Today",
+            kind: .link,
+            boardID: historyID,
+            bundleID: "com.apple.Safari",
+            sourceAppName: "Safari",
+            captureTime: today
+        )
+        let hTextToday = filteredRegister(
+            "Needle History Text Today",
+            kind: .text,
+            boardID: historyID,
+            captureTime: localDate(calendar, year: 2026, month: 3, day: 15, hour: 10)
+        )
+        let hLinkOld = filteredRegister(
+            "Needle History Link Old",
+            kind: .link,
+            boardID: historyID,
+            bundleID: "com.apple.Safari",
+            sourceAppName: "Safari",
+            captureTime: old
+        )
+        let hBoundaryBefore = filteredRegister(
+            "Needle History Boundary Before",
+            kind: .link,
+            boardID: historyID,
+            bundleID: "com.apple.Safari",
+            sourceAppName: "Safari",
+            captureTime: justBeforeToday
+        )
+        let aLinkRecent = filteredRegister(
+            "Needle A Link Recent",
+            kind: .link,
+            boardID: boardA.id,
+            bundleID: "com.apple.Safari",
+            sourceAppName: "Safari",
+            captureTime: recent
+        )
+        let aImageToday = filteredRegister(
+            "Needle A Image Today",
+            kind: .image,
+            boardID: boardA.id,
+            bundleID: "com.apple.Safari",
+            sourceAppName: "Safari",
+            captureTime: todayStart
+        )
+        let bLinkFallback = filteredRegister(
+            "Needle B Link Fallback",
+            kind: .link,
+            boardID: boardB.id,
+            sourceAppName: "Safari",
+            captureTime: today
+        )
+        let bMissingSource = filteredRegister(
+            "Needle B Missing Source",
+            kind: .link,
+            boardID: boardB.id,
+            captureTime: today
+        )
+        let bMissingCapture = filteredRegister(
+            "Needle B Missing Capture",
+            kind: .link,
+            boardID: boardB.id,
+            bundleID: "com.apple.Safari",
+            sourceAppName: "Safari"
+        )
+        let bOutOfScope = filteredRegister(
+            "Needle B Other",
+            kind: .text,
+            boardID: boardB.id,
+            captureTime: today
+        )
+        for register in [
+            hLinkToday, hTextToday, hLinkOld, hBoundaryBefore, aLinkRecent,
+            aImageToday, bLinkFallback, bMissingSource, bMissingCapture, bOutOfScope,
+        ] {
+            try store.saveRegister(register)
+        }
+
+        let fetches = RegisterFetchRecorder()
+        let loader = SwiftDataRegisterLoader(
+            container: store.container,
+            fetchObserver: { fetches.record($0) }
+        )
+
+        // Default filters preserve single-Putboard newest-entered order and scope.
+        var filters = SearchFilters(putboardIDs: [historyID])
+        let unfiltered = try await loader.summaries(
+            onPutboards: [historyID],
+            matching: "needle",
+            filters: filters,
+            now: now,
+            calendar: calendar
+        )
+        #expect(
+            unfiltered.visible.map(\.id) == [
+                hTextToday.id, hLinkToday.id, hBoundaryBefore.id, hLinkOld.id,
+            ]
+        )
+        #expect(unfiltered.active.count == 4)
+
+        // Kind filter alone (multi-select) excludes other kinds.
+        filters.kinds = [.link]
+        let linksOnly = try await loader.summaries(
+            onPutboards: [historyID],
+            matching: "needle",
+            filters: filters,
+            now: now,
+            calendar: calendar
+        )
+        #expect(
+            linksOnly.visible.map(\.id) == [hLinkToday.id, hBoundaryBefore.id, hLinkOld.id]
+        )
+
+        // Source app filter matches bundle ID and excludes missing Source apps.
+        filters.kinds = []
+        filters.sourceAppFilterIDs = [
+            SourceAppFilterID(bundleID: "com.apple.Safari", sourceAppName: "Safari")
+        ]
+        let bundleSource = try await loader.summaries(
+            onPutboards: [historyID],
+            matching: "needle",
+            filters: filters,
+            now: now,
+            calendar: calendar
+        )
+        #expect(
+            bundleSource.visible.map(\.id) == [
+                hLinkToday.id, hBoundaryBefore.id, hLinkOld.id,
+            ]
+        )
+
+        // Fallback Source app ID matches only registers without a bundle ID.
+        filters.sourceAppFilterIDs = [
+            SourceAppFilterID(bundleID: nil, sourceAppName: "Safari")
+        ]
+        let fallbackSource = try await loader.summaries(
+            onPutboards: [historyID, boardA.id, boardB.id],
+            matching: "needle",
+            filters: filters,
+            now: now,
+            calendar: calendar
+        )
+        #expect(fallbackSource.visible.map(\.id) == [bLinkFallback.id])
+
+        // Date presets use local calendar midnight boundaries and exclude missing times.
+        filters.sourceAppFilterIDs = []
+        filters.dateFilter = .today
+        let todayOnly = try await loader.summaries(
+            onPutboards: [historyID],
+            matching: "needle",
+            filters: filters,
+            now: now,
+            calendar: calendar
+        )
+        #expect(todayOnly.visible.map(\.id) == [hTextToday.id, hLinkToday.id])
+
+        filters.dateFilter = .last7Days
+        let lastSeven = try await loader.summaries(
+            onPutboards: [historyID],
+            matching: "needle",
+            filters: filters,
+            now: now,
+            calendar: calendar
+        )
+        #expect(
+            lastSeven.visible.map(\.id) == [
+                hTextToday.id, hLinkToday.id, hBoundaryBefore.id,
+            ]
+        )
+
+        // Multiple filter groups combine with query and selected Putboard scope only.
+        filters.kinds = [.link]
+        filters.sourceAppFilterIDs = [
+            SourceAppFilterID(bundleID: "com.apple.Safari", sourceAppName: "Safari")
+        ]
+        filters.dateFilter = .last7Days
+        let combinedScope = [historyID, boardA.id]
+        let combined = try await loader.summaries(
+            onPutboards: combinedScope,
+            matching: "needle",
+            filters: filters,
+            now: now,
+            calendar: calendar
+        )
+        // Multi-Putboard order: entryTime descending, then Putboard order, then ID.
+        #expect(
+            combined.visible.map(\.id) == [
+                hLinkToday.id, hBoundaryBefore.id, aLinkRecent.id,
+            ]
+        )
+        #expect(!combined.visible.contains { $0.id == bLinkFallback.id })
+        #expect(!combined.visible.contains { $0.id == bMissingSource.id })
+        #expect(!combined.visible.contains { $0.id == bMissingCapture.id })
+        #expect(!combined.visible.contains { $0.id == bOutOfScope.id })
+
+        // Combined query mismatch returns no results; empty query ignores all filters.
+        let noMatch = try await loader.summaries(
+            onPutboards: combinedScope,
+            matching: "not-present",
+            filters: filters,
+            now: now,
+            calendar: calendar
+        )
+        #expect(noMatch.visible.isEmpty)
+        let emptyQuery = try await loader.summaries(
+            onPutboards: combinedScope,
+            matching: "",
+            filters: filters,
+            now: now,
+            calendar: calendar
+        )
+        #expect(emptyQuery.active.count == 6)
+        #expect(emptyQuery.visible == emptyQuery.active)
+
+        // Both midnight boundaries are correct in storage-driven search too.
+        var boundaryFilters = SearchFilters(putboardIDs: [historyID])
+        boundaryFilters.dateFilter = .today
+        let boundary = try await loader.summaries(
+            onPutboards: [historyID],
+            matching: "needle",
+            filters: boundaryFilters,
+            now: now,
+            calendar: calendar
+        )
+        #expect(boundary.visible.map(\.id) == [hTextToday.id, hLinkToday.id])
+        #expect(!boundary.visible.contains { $0.id == hBoundaryBefore.id })
+    }
+
+    @Test func filteredSummaryFetchShapeStaysBoundedAndSourceAppsAreLightweightAndDistinct()
+        async throws
+    {
+        let store = try makeStore()
+        let boardA = try store.createPutboard(name: "A", color: .blue, at: base)
+        let calendar = filterCalendar()
+        let now = localDate(calendar, year: 2026, month: 3, day: 15, hour: 15)
+        let today = localDate(calendar, year: 2026, month: 3, day: 15, hour: 9)
+        let scope = [historyID, boardA.id]
+        for index in 0..<12 {
+            let boardID = index.isMultiple(of: 2) ? historyID : boardA.id
+            let hasBundle = !index.isMultiple(of: 4)
+            try store.saveRegister(
+                filteredRegister(
+                    "Needle \(index)",
+                    kind: index.isMultiple(of: 3) ? .link : .text,
+                    boardID: boardID,
+                    bundleID: hasBundle ? "com.apple.Safari" : nil,
+                    sourceAppName: hasBundle ? "Safari" : "Notes",
+                    captureTime: index.isMultiple(of: 5) ? nil : today
+                )
+            )
+        }
+
+        let fetches = RegisterFetchRecorder()
+        let loader = SwiftDataRegisterLoader(
+            container: store.container,
+            fetchObserver: { fetches.record($0) }
+        )
+        var filters = SearchFilters(putboardIDs: Set(scope))
+        filters.kinds = [.text, .link]
+        filters.sourceAppFilterIDs = [
+            SourceAppFilterID(bundleID: "com.apple.Safari", sourceAppName: "Safari")
+        ]
+        filters.dateFilter = .today
+
+        let first = try await loader.summaries(
+            onPutboards: scope,
+            matching: "needle",
+            filters: filters,
+            now: now,
+            calendar: calendar
+        )
+        #expect(first.visible.count == 7)
+        let summaryFetches = fetches.observations.filter {
+            if case .summaries = $0.purpose { return true }
+            return false
+        }
+        #expect(summaryFetches.count == 2)
+        #expect(
+            summaryFetches.allSatisfy { observation in
+                let properties = observation.properties ?? []
+                return !properties.contains("searchableText")
+                    && !properties.contains("snapshotPayload")
+                    && !properties.contains("localPayload")
+                    && !properties.contains("localMetadataPayload")
+                    && properties.contains("id")
+                    && properties.contains("entryTime")
+                    && properties.contains("putboardID")
+            }
+        )
+        #expect(summaryFetches.first?.properties == ["id", "entryTime", "putboardID"])
+        #expect(
+            summaryFetches.last?.properties == [
+                "id", "entryTime", "putboardID", "kindRawValue", "sourceAppBundleID",
+                "sourceAppName", "captureTime",
+            ]
+        )
+
+        // Another query with unchanged filters still uses one active + one visible fetch.
+        _ = try await loader.summaries(
+            onPutboards: scope,
+            matching: "needle 1",
+            filters: filters,
+            now: now,
+            calendar: calendar
+        )
+        let afterSecondQuery = fetches.observations.filter {
+            if case .summaries = $0.purpose { return true }
+            return false
+        }
+        #expect(afterSecondQuery.count == 4)
+
+        // Source app options read only Source app columns once and deduplicate.
+        let options = try await loader.sourceApps(onPutboards: scope)
+        #expect(options.map(\.displayName) == ["Notes", "Safari"])
+        let sourceAppFetches = fetches.observations.filter { $0.purpose == .sourceApps }
+        #expect(sourceAppFetches.count == 1)
+        #expect(sourceAppFetches.first?.properties == ["sourceAppBundleID", "sourceAppName"])
+        #expect(sourceAppFetches.first?.resultCount == 12)
+
+        // Empty scope returns nothing without a storage fetch.
+        let beforeEmpty = fetches.observations.count
+        #expect(try await loader.sourceApps(onPutboards: []).isEmpty)
+        #expect(fetches.observations.count == beforeEmpty)
+    }
+
+    @Test func sourceAppFetchHonorsCancellationAfterStorageRead() async throws {
+        let store = try makeStore()
+        try store.saveRegister(
+            filteredRegister(
+                "Needle",
+                boardID: historyID,
+                bundleID: "com.apple.Safari",
+                sourceAppName: "Safari",
+                captureTime: base
+            )
+        )
+        let loader = SwiftDataRegisterLoader(
+            container: store.container,
+            fetchObserver: { observation in
+                if observation.purpose == .sourceApps {
+                    withUnsafeCurrentTask { $0?.cancel() }
+                }
+            }
+        )
+        await #expect(throws: CancellationError.self) {
+            _ = try await Task {
+                try await loader.sourceApps(onPutboards: [historyID])
+            }.value
+        }
+    }
 }
