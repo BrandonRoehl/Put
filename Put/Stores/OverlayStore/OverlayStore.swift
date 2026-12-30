@@ -13,6 +13,10 @@ import Observation
 final class OverlayStore {
     private(set) var isPresented = false
     private(set) var putboards: [PutboardSnapshot] = [.clipboardHistory()]
+    /// Device-local locked Putboard UUIDs. Never part of canonical snapshots or CloudKit projection.
+    private(set) var lockedPutboardIDs: Set<UUID> = []
+    /// Session-only unlocks, cleared on every overlay dismissal.
+    private(set) var sessionUnlockedPutboardIDs: Set<UUID> = []
     private(set) var activePutboardID: UUID = PutboardIdentifiers.clipboardHistory
     private(set) var activeRegisterSummaries: [RegisterSummary] = []
     private(set) var visibleRegisterSummaries: [RegisterSummary] = []
@@ -48,6 +52,15 @@ final class OverlayStore {
 
     @ObservationIgnored
     let loader: any RegisterLoading
+
+    @ObservationIgnored
+    let unlockProvider: any PutboardUnlockProviding
+
+    @ObservationIgnored
+    var pendingUnlockTask: Task<Void, Never>?
+
+    @ObservationIgnored
+    var unlockActionGeneration = 0
 
     @ObservationIgnored
     private var previewPopoverWindowNumber: Int?
@@ -108,11 +121,13 @@ final class OverlayStore {
         store: (any PutStore)? = nil,
         fileReferences: (any FileReferenceServicing)? = nil,
         loader: any RegisterLoading,
+        unlockProvider: (any PutboardUnlockProviding)? = nil,
         onCommit: ((RegisterSnapshot) -> Void)? = nil
     ) {
         self.store = store
         self.fileReferences = fileReferences
         self.loader = loader
+        self.unlockProvider = unlockProvider ?? SystemPutboardUnlockProvider()
         self.onCommit = onCommit
     }
 
@@ -198,11 +213,24 @@ final class OverlayStore {
     }
 
     func markPresented(preferClipboardHistory: Bool = false) {
+        invalidatePendingUnlockAction()
+        sessionUnlockedPutboardIDs.removeAll()
         isPresented = true
-        loadPutboards()
+        loadPutboards(enforceActiveAccessibility: false)
         if preferClipboardHistory {
             activePutboardID = PutboardIdentifiers.clipboardHistory
-            persistLastViewedPutboard(activePutboardID)
+            let storedLastViewed = (try? store?.lastViewedPutboardID()) ?? nil
+            let storedLastViewedIsLocked: Bool
+            if let storedLastViewed,
+                putboards.contains(where: { $0.id == storedLastViewed })
+            {
+                storedLastViewedIsLocked = !isPutboardAccessible(storedLastViewed)
+            } else {
+                storedLastViewedIsLocked = false
+            }
+            if !storedLastViewedIsLocked {
+                persistLastViewedPutboard(activePutboardID)
+            }
         } else {
             restoreLastViewedPutboard()
         }
@@ -211,6 +239,8 @@ final class OverlayStore {
     }
 
     func markDismissed() {
+        invalidatePendingUnlockAction()
+        sessionUnlockedPutboardIDs.removeAll()
         registerActionGeneration += 1
         pendingRegisterActionTask?.cancel()
         pendingRegisterActionTask = nil
@@ -375,6 +405,7 @@ final class OverlayStore {
     }
 
     private func loadSnapshotsForVisibleRangeIfNeeded() async {
+        guard isPutboardAccessible(activePutboardID) else { return }
         viewportLoadGeneration += 1
         let viewportGeneration = viewportLoadGeneration
         let dataGeneration = registerDataGeneration
@@ -415,14 +446,16 @@ final class OverlayStore {
             for request in requests.values.sorted(by: { $0.id < $1.id }) {
                 guard viewportGeneration == viewportLoadGeneration,
                     dataGeneration == registerDataGeneration,
-                    putboardID == activePutboardID
+                    putboardID == activePutboardID,
+                    isPutboardAccessible(putboardID)
                 else {
                     return
                 }
                 let outcome = await request.task.value
                 guard viewportGeneration == viewportLoadGeneration,
                     dataGeneration == registerDataGeneration,
-                    putboardID == activePutboardID
+                    putboardID == activePutboardID,
+                    isPutboardAccessible(putboardID)
                 else {
                     return
                 }
@@ -532,6 +565,12 @@ final class OverlayStore {
         summaryLoadGeneration += 1
         let generation = summaryLoadGeneration
         let putboardID = activePutboardID
+        guard isPutboardAccessible(putboardID) else {
+            pendingSummaryTask = nil
+            clearLazyRegisterData()
+            setSelectedRegisterID(nil)
+            return
+        }
         isLoadingSummaries = true
         let task = Task { [weak self] in
             let result: RegisterSummaryList?
@@ -561,6 +600,7 @@ final class OverlayStore {
     ) async {
         guard generation == summaryLoadGeneration,
             putboardID == activePutboardID,
+            isPutboardAccessible(putboardID),
             query == searchQueryStorage
         else {
             return
@@ -614,6 +654,30 @@ final class OverlayStore {
     }
 
     // MARK: - Internal state updates for extensions
+
+    func setLockedPutboardIDs(_ ids: Set<UUID>) {
+        lockedPutboardIDs = ids
+    }
+
+    func insertLockedPutboardID(_ id: UUID) {
+        lockedPutboardIDs.insert(id)
+    }
+
+    func setSessionUnlockedPutboardIDs(_ ids: Set<UUID>) {
+        sessionUnlockedPutboardIDs = ids
+    }
+
+    func insertSessionUnlockedPutboardID(_ id: UUID) {
+        sessionUnlockedPutboardIDs.insert(id)
+    }
+
+    func removeSessionUnlockedPutboardID(_ id: UUID) {
+        sessionUnlockedPutboardIDs.remove(id)
+    }
+
+    func intersectSessionUnlockedPutboardIDs(with ids: Set<UUID>) {
+        sessionUnlockedPutboardIDs.formIntersection(ids)
+    }
 
     func setPutboards(_ boards: [PutboardSnapshot]) {
         putboards = boards

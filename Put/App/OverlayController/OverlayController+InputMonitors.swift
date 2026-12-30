@@ -194,10 +194,13 @@ extension OverlayController {
         else {
             return
         }
-        if application.processIdentifier != ProcessInfo.processInfo.processIdentifier {
-            guard isOpen else { return }
-            hidePanel()
-            clearOutsideInteraction()
-        }
+        handleApplicationActivation(processIdentifier: application.processIdentifier)
+    }
+
+    func handleApplicationActivation(processIdentifier: pid_t) {
+        guard processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
+        guard isOpen else { return }
+        hidePanel()
+        clearOutsideInteraction()
     }
 }

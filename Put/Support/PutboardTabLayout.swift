@@ -10,6 +10,7 @@ import Foundation
 /// tabs it actually creates.
 enum PutboardTabLayout {
     static let iconWidth: CGFloat = 13
+    static let lockIconWidth: CGFloat = 10
     static let horizontalPadding: CGFloat = 12
     static let contentSpacing: CGFloat = 6
     static let tabSpacing: CGFloat = 4
@@ -51,11 +52,13 @@ enum PutboardTabLayout {
     static func tabWidth(
         name: String,
         isEditing: Bool,
+        isLocked: Bool = false,
         scale: CGFloat = 1
     ) -> CGFloat {
         tabWidth(
             name: name,
             isEditing: isEditing,
+            isLocked: isLocked,
             scale: scale,
             measureText: { textWidth(for: $0, scale: $1) }
         )
@@ -64,6 +67,7 @@ enum PutboardTabLayout {
     static func tabWidth(
         name: String,
         isEditing: Bool,
+        isLocked: Bool = false,
         scale: CGFloat,
         measureText: (String, CGFloat) -> CGFloat
     ) -> CGFloat {
@@ -71,18 +75,22 @@ enum PutboardTabLayout {
             return editingAccessoryWidth
         }
         let text = ceil(measureText(name, scale))
-        return iconWidth + contentSpacing + text + horizontalPadding * 2
+        let lockAccessory =
+            isLocked ? contentSpacing + lockIconWidth : 0
+        return iconWidth + contentSpacing + text + lockAccessory + horizontalPadding * 2
     }
 
     static func fits(
         putboards: [PutboardSnapshot],
         editingPutboardID: UUID?,
+        lockedPutboardIDs: Set<UUID> = [],
         leadingWidth: CGFloat,
         availableWidth: CGFloat
     ) -> Bool {
         fits(
             putboards: putboards,
             editingPutboardID: editingPutboardID,
+            lockedPutboardIDs: lockedPutboardIDs,
             leadingWidth: leadingWidth,
             availableWidth: availableWidth,
             scale: 1,
@@ -93,6 +101,7 @@ enum PutboardTabLayout {
     static func fits(
         putboards: [PutboardSnapshot],
         editingPutboardID: UUID?,
+        lockedPutboardIDs: Set<UUID> = [],
         leadingWidth: CGFloat,
         availableWidth: CGFloat,
         scale: CGFloat,
@@ -109,6 +118,7 @@ enum PutboardTabLayout {
             let width = tabWidth(
                 name: board.name,
                 isEditing: board.id == editingPutboardID,
+                isLocked: lockedPutboardIDs.contains(board.id),
                 scale: scale,
                 measureText: measureText
             )

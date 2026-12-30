@@ -159,6 +159,7 @@ extension OverlayStore {
         guard !Task.isCancelled,
             generation == registerActionGeneration,
             isPresented,
+            isPutboardAccessible(activePutboardID),
             visibleRegisterSummaries.contains(where: { $0.id == id })
         else {
             return false

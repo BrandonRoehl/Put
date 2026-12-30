@@ -2,8 +2,13 @@ import Foundation
 
 extension OverlayStore {
     func selectPutboard(id: UUID) {
-        guard putboards.contains(where: { $0.id == id }), activePutboardID != id else { return }
-        activatePutboard(id)
+        guard putboards.contains(where: { $0.id == id }) else { return }
+        if isPutboardAccessible(id) {
+            guard activePutboardID != id else { return }
+            activatePutboard(id)
+            return
+        }
+        beginUnlock(of: id)
     }
 
     func showNextPutboard() {
@@ -21,11 +26,16 @@ extension OverlayStore {
     }
 
     func cyclePutboard(by offset: Int) {
-        guard !putboards.isEmpty else { return }
-        let current = putboards.firstIndex { $0.id == activePutboardID } ?? 0
-        let count = putboards.count
-        let target = ((current + offset) % count + count) % count
-        activatePutboard(putboards[target].id)
+        let accessible = accessiblePutboards
+        guard !accessible.isEmpty else { return }
+        let count = accessible.count
+        let targetIndex: Int
+        if let current = accessible.firstIndex(where: { $0.id == activePutboardID }) {
+            targetIndex = ((current + offset) % count + count) % count
+        } else {
+            targetIndex = offset >= 0 ? 0 : count - 1
+        }
+        activatePutboard(accessible[targetIndex].id)
     }
 
     @discardableResult
@@ -41,22 +51,22 @@ extension OverlayStore {
             return nil
         }
         loadPutboards()
-        setActivePutboardID(board.id)
-        persistLastViewedPutboard(board.id)
-        resetBoardPresentationAndLoadRegisters()
+        activatePutboard(board.id)
         setEditingPutboardID(board.id)
         storeDidMutate()
         return board
     }
 
     func beginRenamingPutboard(id: UUID) {
-        guard putboards.contains(where: { $0.id == id && $0.isCustom }) else { return }
+        guard putboards.contains(where: { $0.id == id && $0.isCustom }),
+            isPutboardAccessible(id)
+        else { return }
         setEditingPutboardID(id)
     }
 
     func commitRename(of id: UUID, to name: String, at date: Date = Date()) {
         setEditingPutboardID(nil)
-        guard let store else { return }
+        guard let store, isPutboardAccessible(id) else { return }
         _ = try? store.renamePutboard(id: id, to: name, at: date)
         loadPutboards()
         storeDidMutate()
@@ -67,21 +77,22 @@ extension OverlayStore {
     }
 
     func renamePutboard(id: UUID, to name: String, at date: Date = Date()) throws {
-        guard let store else { return }
+        guard let store, isPutboardAccessible(id) else { return }
         _ = try store.renamePutboard(id: id, to: name, at: date)
         loadPutboards()
         storeDidMutate()
     }
 
     func recolorPutboard(id: UUID, color: PutboardPalette, at date: Date = Date()) throws {
-        guard let store else { return }
+        guard let store, isPutboardAccessible(id) else { return }
         _ = try store.recolorPutboard(id: id, color: color, at: date)
         loadPutboards()
         storeDidMutate()
     }
 
     func deletePutboard(id: UUID, at date: Date = Date()) throws {
-        guard let store else { return }
+        guard let store, isPutboardAccessible(id) else { return }
+        invalidatePendingUnlockAction()
         let wasActive = activePutboardID == id
         try store.deleteCustomPutboard(id: id, at: date)
         if editingPutboardID == id {
@@ -117,12 +128,13 @@ extension OverlayStore {
     }
 
     func otherPutboards(for register: RegisterSnapshot) -> [PutboardSnapshot] {
-        putboards.filter { $0.id != register.putboardID }
+        putboards.filter { $0.id != register.putboardID && isPutboardAccessible($0.id) }
     }
 
-    func loadPutboards() {
+    func loadPutboards(enforceActiveAccessibility: Bool = true) {
         guard let store else {
             setPutboards([.clipboardHistory()])
+            loadLockedPutboards(enforcingActiveAccessibility: enforceActiveAccessibility)
             return
         }
         var loaded = (try? store.putboards()) ?? []
@@ -130,9 +142,15 @@ extension OverlayStore {
             loaded.insert(.clipboardHistory(), at: 0)
         }
         setPutboards(loaded)
+        loadLockedPutboards(enforcingActiveAccessibility: enforceActiveAccessibility)
     }
 
     func activatePutboard(_ id: UUID) {
+        invalidatePendingUnlockAction()
+        performPutboardActivation(id)
+    }
+
+    func performPutboardActivation(_ id: UUID) {
         setActivePutboardID(id)
         persistLastViewedPutboard(id)
         resetBoardPresentationAndLoadRegisters()
@@ -143,7 +161,10 @@ extension OverlayStore {
         if let store, let id = try? store.lastViewedPutboardID() {
             stored = id
         }
-        if let stored, putboards.contains(where: { $0.id == stored }) {
+        if let stored,
+            putboards.contains(where: { $0.id == stored }),
+            isPutboardAccessible(stored)
+        {
             setActivePutboardID(stored)
         } else {
             setActivePutboardID(PutboardIdentifiers.clipboardHistory)
