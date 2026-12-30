@@ -96,6 +96,7 @@ extension OverlayStore {
             persistLastViewedPutboard(PutboardIdentifiers.clipboardHistory)
             resetBoardPresentationAndLoadRegisters()
         }
+        normalizeSearchFiltersAfterPutboardChange()
         return true
     }
 
@@ -187,6 +188,7 @@ extension OverlayStore {
             persistLastViewedPutboard(PutboardIdentifiers.clipboardHistory)
             resetBoardPresentationAndLoadRegisters()
         }
+        normalizeSearchFiltersAfterPutboardChange()
     }
 
     func persistLockedPutboards() {

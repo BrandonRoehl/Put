@@ -226,7 +226,7 @@ final class OverlayStore {
         guard
             let putboardID = summary.putboardID
                 ?? loadedRegisters[summary.id]?.snapshot.putboardID,
-            let board = putboards.first(where: { $0.id == putboardID })
+            let board = accessiblePutboards.first(where: { $0.id == putboardID })
         else {
             return nil
         }
@@ -489,17 +489,19 @@ final class OverlayStore {
     }
 
     func setSearchPutboardSelected(_ id: UUID, _ selected: Bool) {
-        guard accessiblePutboards.contains(where: { $0.id == id }) else { return }
+        let accessible = accessiblePutboards
+        guard accessible.contains(where: { $0.id == id }) else { return }
         var updated = searchFilters
-        updated.putboardIDs.formIntersection(Set(accessiblePutboards.map(\.id)))
+        updated.putboardIDs.formIntersection(Set(accessible.map(\.id)))
         updated.setPutboard(id, selected: selected)
         updateSearchFilters(updated)
     }
 
     func toggleSearchPutboard(id: UUID) {
-        guard accessiblePutboards.contains(where: { $0.id == id }) else { return }
+        let accessible = accessiblePutboards
+        guard accessible.contains(where: { $0.id == id }) else { return }
         var updated = searchFilters
-        updated.putboardIDs.formIntersection(Set(accessiblePutboards.map(\.id)))
+        updated.putboardIDs.formIntersection(Set(accessible.map(\.id)))
         updated.togglePutboard(id)
         updateSearchFilters(updated)
     }
@@ -1082,7 +1084,7 @@ final class OverlayStore {
         normalizeSearchFiltersAfterPutboardChange(reloadWhenScopeUnchanged: true)
     }
 
-    private func normalizeSearchFiltersAfterPutboardChange(
+    func normalizeSearchFiltersAfterPutboardChange(
         reloadWhenScopeUnchanged: Bool = false
     ) {
         let accessible = accessiblePutboards
