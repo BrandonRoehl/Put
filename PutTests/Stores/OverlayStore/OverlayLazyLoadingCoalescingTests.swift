@@ -142,39 +142,76 @@ struct OverlayLazyLoadingCoalescingTests {
         #expect(overlay.loadedRegister(for: a) == nil)
     }
 
-    @Test func staleViewportCompletionCannotEvictOrOverwriteCurrentRange() async throws {
-        let (a, b, c) = (UUID(), UUID(), UUID())
+    @Test func adjacentOverscanRangeReusesInflightIDsWithoutDuplicates() async throws {
+        let ids = (0..<6).map { _ in UUID() }
         let gate = RegisterGenerationGate()
         let loader = FakeRegisterLoader(
-            active: [summary(a), summary(b), summary(c)],
-            loaded: [
-                a: loadedRegister(id: a, text: "A"),
-                b: loadedRegister(id: b, text: "B"),
-                c: loadedRegister(id: c, text: "C"),
-            ],
+            active: ids.map(summary),
+            loaded: Dictionary(uniqueKeysWithValues: ids.enumerated().map { index, id in
+                (id, loadedRegister(id: id, text: "R\(index)"))
+            }),
             batchGate: gate
         )
         let overlay = OverlayStore(loader: loader)
         overlay.markPresented()
         await overlay.waitForPendingSummaryLoad()
 
-        let rangeAB = Task { await overlay.setVisibleRange(0..<2) }
+        let first = Task { await overlay.setVisibleRange(0..<2) }
         await gate.waitUntilHeld(1)
-        let rangeC = Task { await overlay.setVisibleRange(2..<3) }
+        let second = Task { await overlay.setVisibleRange(1..<3) }
+        await gate.waitUntilHeld(2)
+        #expect(await loader.batchRequests == [[ids[0], ids[1], ids[2]], [ids[3]]])
+
+        await gate.release(1)
+        await gate.release(2)
+        await first.value
+        await second.value
+
+        #expect(await loader.batchRequests == [[ids[0], ids[1], ids[2]], [ids[3]]])
+        #expect(await loader.batchCancellationStates[1] == false)
+        #expect(await loader.batchCancellationStates[2] == false)
+        #expect(await loader.presentationBuilds == 4)
+        for id in ids[0...3] {
+            #expect(overlay.loadedRegister(for: id) != nil)
+        }
+        #expect(overlay.loadedRegister(for: ids[4]) == nil)
+    }
+
+    @Test func staleViewportCompletionCannotEvictOrOverwriteCurrentRange() async throws {
+        let ids = (0..<5).map { _ in UUID() }
+        let (a, b) = (ids[0], ids[1])
+        let (d, e) = (ids[3], ids[4])
+        let gate = RegisterGenerationGate()
+        let loader = FakeRegisterLoader(
+            active: ids.map(summary),
+            loaded: Dictionary(uniqueKeysWithValues: ids.enumerated().map { index, id in
+                (id, loadedRegister(id: id, text: "R\(index)"))
+            }),
+            batchGate: gate
+        )
+        let overlay = OverlayStore(loader: loader)
+        overlay.markPresented()
+        await overlay.waitForPendingSummaryLoad()
+
+        let rangeAB = Task { await overlay.setVisibleRange(0..<1) }
+        await gate.waitUntilHeld(1)
+        let rangeDE = Task { await overlay.setVisibleRange(4..<5) }
         await gate.waitUntilHeld(2)
         await gate.waitUntilCancelled(1)
 
         await gate.release(2)
-        await rangeC.value
-        #expect(overlay.loadedRegister(for: c)?.snapshot.text == "C")
+        await rangeDE.value
+        #expect(overlay.loadedRegister(for: d)?.snapshot.text == "R3")
+        #expect(overlay.loadedRegister(for: e)?.snapshot.text == "R4")
 
         await gate.release(1)
         await rangeAB.value
 
         #expect(overlay.loadedRegister(for: a) == nil)
         #expect(overlay.loadedRegister(for: b) == nil)
-        #expect(overlay.loadedRegister(for: c)?.snapshot.text == "C")
-        #expect(await loader.batchRequests == [[a, b], [c]])
+        #expect(overlay.loadedRegister(for: d)?.snapshot.text == "R3")
+        #expect(overlay.loadedRegister(for: e)?.snapshot.text == "R4")
+        #expect(await loader.batchRequests == [[a, b], [d, e]])
         #expect(await loader.batchCancellationStates[1] == true)
     }
 

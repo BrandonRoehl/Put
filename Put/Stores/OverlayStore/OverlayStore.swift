@@ -381,6 +381,19 @@ final class OverlayStore {
         loadedRegisters[id]
     }
 
+    /// Register indices intersecting the current viewport, clamped to active summaries.
+    var visibleRegisterIndexRange: Range<Int> {
+        clampedRange(for: visibleIndexRange, count: visibleRegisterSummaries.count)
+    }
+
+    /// Visible Register indices plus bounded adjacent overscan, clamped to active summaries.
+    var preparedRegisterIndexRange: Range<Int> {
+        RegisterStripViewport.preparedRange(
+            for: visibleIndexRange,
+            registerCount: visibleRegisterSummaries.count
+        )
+    }
+
     /// Reports the Register indices intersecting the strip's visible viewport.
     func setVisibleRange(_ range: Range<Int>) async {
         visibleIndexRange = range
@@ -396,7 +409,7 @@ final class OverlayStore {
         let putboardID = activePutboardID
 
         while !Task.isCancelled {
-            let ids = currentVisibleIDs()
+            let ids = currentPreparedIDs()
             let idSet = Set(ids)
             loadedRegisters = loadedRegisters.filter { idSet.contains($0.key) }
             for request in viewportRequests.values
@@ -447,12 +460,12 @@ final class OverlayStore {
                 }
                 switch outcome {
                 case .loaded(let loaded):
-                    let currentIDs = Set(currentVisibleIDs())
+                    let currentIDs = Set(currentPreparedIDs())
                     for item in loaded where currentIDs.contains(item.snapshot.id) {
                         loadedRegisters[item.snapshot.id] = item
                     }
                 case .cancelled:
-                    let currentIDs = Set(currentVisibleIDs())
+                    let currentIDs = Set(currentPreparedIDs())
                     let stillNeeded = currentIDs.contains { id in
                         request.ids.contains(id) && loadedRegisters[id] == nil
                     }
@@ -467,12 +480,8 @@ final class OverlayStore {
         }
     }
 
-    private func currentVisibleIDs() -> [UUID] {
-        let clamped = clampedRange(
-            for: visibleIndexRange,
-            count: visibleRegisterSummaries.count
-        )
-        return clamped.map { visibleRegisterSummaries[$0].id }
+    private func currentPreparedIDs() -> [UUID] {
+        preparedRegisterIndexRange.map { visibleRegisterSummaries[$0].id }
     }
 
     private func startViewportRequest(
