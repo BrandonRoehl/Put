@@ -35,8 +35,16 @@ The borderless panel opened by Activate Put that shows the Putboard tab bar and 
 _Avoid_: Paste window, clipboard window, popup
 
 **Search**:
-The live filter over the active **Putboard**'s **Registers**. Search changes only which Registers are shown; selection, scroll, and stored Registers remain unchanged, and exiting restores the unsearched view.
+The live filter over the active **Putboard**'s **Registers**. Search changes only which Registers are shown; the focused selection, scroll, and stored Registers remain unchanged, and changing the query collapses any multi-selection to the focused Register. Exiting restores the unsearched view.
 _Avoid_: Filter mode, query state
+
+**Selected Registers**:
+The set of visible **Registers** currently marked in the **Putboard overlay**; every selected Register shows the selection treatment. At most one selected Register is the **Focused Register**, which is always a member of any non-empty selection.
+_Avoid_: Checked items, highlighted entries
+
+**Focused Register**:
+The one selected **Register** that Enter, Quick Paste/preview targeting, and the distinct focus emphasis use; Command-click moves focus, Shift-click/Shift-arrows set focus to the range target, and plain arrows collapse selection to the newly focused Register.
+_Avoid_: Active clip, current item
 
 **Register preview**:
 The full-detail popover anchored above the selected **Register** card, opened and closed with Space. It shows the complete content for every **Register kind** without editing.

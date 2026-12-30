@@ -122,7 +122,8 @@ struct ClipboardHistoryStrip: View {
         let registerID = loaded.snapshot.id
         return RegisterCardView(
             presentation: loaded.presentation,
-            isSelected: store.selectedRegisterID == registerID,
+            isSelected: store.isRegisterSelected(registerID),
+            isFocused: store.isRegisterFocused(registerID),
             quickPasteBadge: store.quickPasteBadge(forRegisterID: registerID),
             plainTextModifierGlyph: store.activePlainTextGlyph,
             onLocate: { referenceIndex in
@@ -130,10 +131,18 @@ struct ClipboardHistoryStrip: View {
                     registerID: registerID,
                     referenceIndex: referenceIndex
                 )
+            },
+            onTap: { action in
+                switch action {
+                case .commit:
+                    store.commit(registerID: registerID)
+                case .toggleSelection:
+                    store.toggleSelection(registerID: registerID)
+                case .extendSelection:
+                    store.extendSelection(to: registerID)
+                }
             }
-        ) {
-            store.commit(registerID: registerID)
-        }
+        )
         .frame(
             width: OverlayLayout.registerCardWidth,
             height: height

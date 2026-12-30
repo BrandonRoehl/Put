@@ -5,10 +5,11 @@ import SwiftUI
 struct RegisterCardView: View {
     let presentation: RegisterCardPresentation
     let isSelected: Bool
+    let isFocused: Bool
     var quickPasteBadge: String? = nil
     var plainTextModifierGlyph: String? = nil
     var onLocate: ((Int) -> Void)? = nil
-    let onCommit: () -> Void
+    let onTap: (RegisterCardTapAction) -> Void
 
     @State private var isHovered = false
 
@@ -37,10 +38,24 @@ struct RegisterCardView: View {
         .background(CardPalette.surface)
         .clipShape(cardShape)
         .overlay {
+            if isSelected {
+                cardShape.fill(
+                    Color.accentColor.opacity(isFocused ? 0.10 : 0.06)
+                )
+            }
+        }
+        .overlay {
             cardShape.strokeBorder(
                 isSelected ? Color.accentColor : Color.clear,
-                lineWidth: 3
+                lineWidth: isFocused ? 3 : 2
             )
+        }
+        .overlay {
+            if isFocused {
+                cardShape
+                    .inset(by: -4)
+                    .strokeBorder(Color.accentColor.opacity(0.55), lineWidth: 2)
+            }
         }
         .shadow(
             color: Color.black.opacity(isHovered ? 0.24 : 0.16),
@@ -53,12 +68,17 @@ struct RegisterCardView: View {
             isHovered = hovering
         }
         .onTapGesture {
-            guard !metadata.hasMissingReference else { return }
-            onCommit()
+            let flags = NSApp.currentEvent?.modifierFlags ?? NSEvent.modifierFlags
+            let action = RegisterCardTapAction.action(for: flags)
+            if action == .commit && metadata.hasMissingReference {
+                return
+            }
+            onTap(action)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityLabel(Text(metadata.accessibilityLabel))
+        .accessibilityValue(Text(accessibilityStateText))
         .accessibilityHint(
             Text(
                 metadata.hasMissingReference
@@ -66,6 +86,13 @@ struct RegisterCardView: View {
                     : "Click to put on the system clipboard"
             )
         )
+    }
+
+    private var accessibilityStateText: String {
+        RegisterCardAccessibilityState(
+            isSelected: isSelected,
+            isFocused: isFocused
+        ).value
     }
 
     private var header: some View {

@@ -11,7 +11,7 @@ The **Putboard overlay** is the borderless panel opened by Activate Put, the men
 - Esc, Activate Put, the menu bar icon, manual app reopen, or any mouse-down outside the overlay panel and its Register preview popover dismisses it. Outside mouse-downs include other apps, the desktop, Dock, Put's own Settings/About windows, and Put's menus; drags beginning outside count because they start with a mouse-down. Scrolling, hovering, and keyboard input do not dismiss an open overlay.
 - Pressing the menu-bar icon's left button while open closes the overlay once; right-click/control-click dismisses it and shows the app menu. Manual reopen follows the overlay toggle: it opens a closed overlay without taking focus and closes an overlay that was open when the app was clicked.
 - Closing resets search, clears selection, and resets scroll. Reopening shows the last viewed Putboard, scrolled to the left with the first card selected.
-- Selection outline: accent-purple focus ring (`AccentColor`, with light and dark variants) around the selected card.
+- Selection treatment: selected cards use the accent-purple selection border and translucent fill (`AccentColor`, with light and dark variants); the focused card has a thicker accent ring plus outer focus halo so the commit target stays distinct.
 - Overlay chrome uses adaptive primary/secondary text styles with vibrancy over Liquid Glass.
 
 ## Top bar
@@ -38,8 +38,15 @@ The **Putboard overlay** is the borderless panel opened by Activate Put, the men
   - Center: `N characters` for single-item text/rich text/link (grapheme count of the plain projection), `1 file`/`N files` for files (zips count as files), `1 image`/`N images` for images, `N items` for other multi-item snapshots.
   - Right: Plain Text Mode modifier glyph (e.g. `⇧`) visible only while that modifier is held; otherwise empty.
   - Modifier hints update live for currently held modifiers even while another app stays frontmost, including modifiers already held when the overlay opens; they appear and disappear immediately.
-- Selection: first card selected on open; left/right arrows move selection and scroll into view; hover shows only click affordance and does not move selection; Enter commits selection; single click commits the clicked card.
-- Quick Paste: ⌘1…⌘9 (or configured modifier) commits the matching card immediately while the overlay is open, even if search is focused; combines with the Plain Text Mode modifier.
+- Selection: first card selected on open. Exactly one Register is focused for Enter, Quick Paste/preview targeting, and the distinct focus emphasis; every selected Register shows the selection treatment.
+  - Plain click commits the clicked card immediately, as before.
+  - Command-click toggles a visible card in or out of the selection without committing, moving focus to a newly selected card; removing the focused card picks another selected card in visible order or clears the selection.
+  - Shift-click selects the contiguous range in current visible order from the selection anchor to the clicked card, setting focus to the clicked card and keeping the anchor across consecutive Shift actions.
+  - Left/Right arrows move focus and collapse the selection to a single Register, scrolling it into view; Shift-Left/Right extends or shrinks the range from the anchor.
+  - Hover shows only click affordance and does not move selection; Enter commits the focused Register; modifier state is read from the current mouse event flags.
+  - Reload preserves selected IDs that still exist and reconciles a deleted/moved focused Register using the existing neighbor/first-visible fallback; a new capture never adds itself to the selection. Dismissal, Putboard switches, and search resets clear multi-selection; search query changes keep the focused Register under the existing rules while collapsing extra selected cards to that focus.
+  - Accessibility exposes selected state with the selected trait and focused state through the card's accessibility value.
+- Quick Paste: ⌘1…⌘9 (or configured modifier) commits the matching card immediately while the overlay is open, even if search is focused; combines with the Plain Text Mode modifier. Quick Paste, Enter, and Plain Text modifier still target only their single intended Register even when several cards are selected.
 
 ## Register preview
 
@@ -55,7 +62,7 @@ The **Putboard overlay** is the borderless panel opened by Activate Put, the men
 
 - Scope: current Putboard only; live, case- and diacritic-insensitive substring match.
 - Searched fields: Register plain/rich-text content, link URLs, referenced and copied file display names, Source app name. No OCR for images.
-- Search only filters the visible Registers; it never changes selection, scroll, or stored Registers. Filtered Registers keep order and Quick Paste slots renumber 1–9 over the filtered list.
+- Search only filters the visible Registers; it never changes scroll or stored Registers. The focused Register follows the existing search rules (preserved while hidden and restored when visible again), and changing the query collapses any extra multi-selection to that focused Register so stale selected cards do not carry into another search context. Filtered Registers keep order and Quick Paste slots renumber 1–9 over the filtered list.
 - While the search field is focused, text editing keys (characters, backspace/delete, arrows, Return, and standard edit shortcuts) go to the field; Register navigation, deletion, and commit shortcuts are inactive. ⌘F and Quick Paste shortcuts remain active, except Quick Paste modifiers that produce typed characters (Shift/Option without Command/Control) are left to the field.
 - Exiting search (clicking the search icon again or pressing Esc) clears the query and restores the unsearched view with its prior selection and scroll. Esc exits search first; next Esc closes the overlay. Closing clears search.
 - Switching Putboard clears the query and resets to the first Register of the new Putboard.
@@ -65,3 +72,12 @@ The **Putboard overlay** is the borderless panel opened by Activate Put, the men
 - Empty Clipboard History: `AppTitlebar` + "Copy something and it will appear here."
 - Empty custom Putboard: `clipboard.fill` + "Move Registers here to keep them."
 - No search results: `magnifyingglass` + "No matching Registers."
+
+## Manual verification (multi-selection)
+
+Check these interactions on a real macOS session after building the app:
+
+- **Mouse:** With several cards visible, Command-click cards to add/remove them without committing; spot that the newly selected card gets focus and that removing the focused card moves focus. Shift-click a distant card and verify the whole contiguous visible range is selected; Shift-click again to shrink or flip the range. Plain-click a card and verify only that card commits and the overlay dismisses. Hold the Plain Text Mode modifier and click/quick-paste to verify only the single target commits with plain text.
+- **Keyboard:** Press Shift-Right/Shift-Left repeatedly and verify the range grows/shrinks from the anchor while focus moves; press plain Left/Right and verify selection collapses to the single moved card. With several selected, press Enter and verify only the focused card commits; press Quick Paste digits and verify only the matching card commits. Hold Space and verify preview anchors on the focused card only. Reload by capturing a new copy and verify selected cards stay selected and the new card is not selected.
+- **VoiceOver:** Enable VoiceOver and move through cards with VO navigation; selected cards announce the selected state/trait, the focused card announces "Focused", and unselected cards announce neither. Verify search query changes/reopening the overlay reset multi-selection and announcements remain clear.
+- **Contexts:** Verify Putboard switch and Esc dismissal clear multi-selection, search query changes collapse to the focused card, and empty/search-empty Putboards leave no focused or selected card.
