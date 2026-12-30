@@ -171,7 +171,7 @@ struct ClipboardHistoryStrip: View {
                 }
             )
         }
-        .draggable(PutDragPayload.register(registerID))
+        .draggable(store.dragPayload(for: loaded.snapshot))
         .contextMenu {
             Menu("Move to Putboard") {
                 ForEach(store.otherPutboards(for: loaded.snapshot), id: \.id) { board in

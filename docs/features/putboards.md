@@ -57,7 +57,7 @@ Run these checks on a Mac with Touch ID (and again with password fallback only, 
 ## Moving Registers
 
 - A Register can be moved between Putboards but cannot exist in more than one and must always exist in one.
-- Move via the card context menu ("Move to Putboard ▸" list of every other accessible Putboard) or by dragging a card onto a Putboard tab.
+- Move via the card context menu ("Move to Putboard ▸" list of every other accessible Putboard) or by dragging a card onto a Putboard tab. Dragging an image card also offers its exported image file to external apps and Finder, but dropping it on a Putboard tab still performs the internal move (see `content-types-and-files.md`).
 - Inaccessible locked Putboards are omitted from Move to Putboard lists and reject Register drops (including multi-Register payloads) with a brief notice until session-unlocked. A drop payload sourced from an inaccessible Putboard onto an accessible tab is also rejected.
 - Programmatic moves into or out of an inaccessible Putboard throw `PutboardAccessError.inaccessiblePutboard` without mutation; batch moves validate every source and the destination before touching storage.
 - A move removes the Register from its source Putboard and inserts it at the front of the destination with a fresh entry time. A batch move preserves the moved Registers' relative order.

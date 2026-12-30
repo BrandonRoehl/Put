@@ -3,11 +3,13 @@ import Foundation
 import UniformTypeIdentifiers
 
 extension UTType {
-    static let putDragPayload = UTType(exportedAs: "com.brandonroehl.Put.dragPayload")
+    nonisolated static let putDragPayload = UTType(
+        exportedAs: "com.brandonroehl.Put.dragPayload"
+    )
 }
 
 /// Local drag payload for moving Registers and reordering custom Putboard tabs.
-struct PutDragPayload: Codable, Transferable {
+nonisolated struct PutDragPayload: Codable, Transferable {
     enum Kind: Codable {
         case register(UUID)
         case registers([UUID])
