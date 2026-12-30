@@ -61,7 +61,7 @@ struct FileReferenceHealthTests {
         #expect(pasteboard.writtenSnapshots.isEmpty)
 
         let replacementA = try FileTestFixtures.writeFile("new-a.txt", in: root)
-        let firstRelinked = try service.relink(
+        let firstRelinked = try await service.relink(
             registerID: registerID,
             referenceIndex: 0,
             to: replacementA,
@@ -77,7 +77,7 @@ struct FileReferenceHealthTests {
         #expect(overlayStore.missingReferences(for: registerID).map(\.index) == [1])
 
         let replacementB = try FileTestFixtures.writeFile("new-b.txt", in: root)
-        _ = try service.relink(
+        _ = try await service.relink(
             registerID: registerID,
             referenceIndex: 1,
             to: replacementB,

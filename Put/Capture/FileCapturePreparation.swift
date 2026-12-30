@@ -37,6 +37,26 @@ nonisolated struct StagedFileCapture: Equatable, Sendable {
     }
 }
 
+/// Immutable input to off-MainActor relink preparation for one missing reference.
+nonisolated struct FileRelinkPreparationInput: Equatable, Sendable {
+    let register: RegisterSnapshot
+    let referenceIndex: Int
+    let replacementURL: URL
+    let groupID: UUID
+
+    init(
+        register: RegisterSnapshot,
+        referenceIndex: Int,
+        replacementURL: URL,
+        groupID: UUID
+    ) {
+        self.register = register
+        self.referenceIndex = referenceIndex
+        self.replacementURL = replacementURL
+        self.groupID = groupID
+    }
+}
+
 /// One managed-copy group moved into its final location by this capture transaction.
 nonisolated struct FinalizedManagedFileGroup: Equatable, Sendable {
     let groupID: UUID
@@ -75,4 +95,13 @@ nonisolated protocol FileCapturePreparing: Sendable {
 
     @concurrent
     func discardFinalized(_ finalized: FinalizedFileCapture) async
+}
+
+/// Relink preparation uses the same staged-file transaction types and finalize/discard
+/// ownership as capture so relinking cannot create a second file-staging abstraction.
+nonisolated protocol FileRelinkPreparing: FileCapturePreparing {
+    @concurrent
+    func prepareRelink(
+        _ input: FileRelinkPreparationInput
+    ) async throws -> StagedFileCapture
 }

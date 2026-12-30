@@ -378,7 +378,7 @@ struct OverlayPutboardTests {
         #expect(committed.isEmpty)
 
         let replacement = try FileTestFixtures.writeFile("relinked.txt", in: root)
-        try overlay.relinkMissingReference(
+        try await overlay.relinkMissingReference(
             registerID: registerID,
             referenceIndex: 0,
             to: replacement

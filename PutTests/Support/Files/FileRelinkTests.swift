@@ -31,7 +31,7 @@ struct FileRelinkTests {
             in: root,
             bytes: Data("replacement bytes".utf8)
         )
-        let updated = try service.relink(
+        let updated = try await service.relink(
             registerID: registerID,
             referenceIndex: 0,
             to: replacement,
@@ -76,7 +76,7 @@ struct FileRelinkTests {
         #expect(service.missingReferences(for: register).map(\.index) == [1])
 
         let replacement = try FileTestFixtures.writeFile("new-b.txt", in: root)
-        let updated = try service.relink(
+        let updated = try await service.relink(
             registerID: registerID,
             referenceIndex: 1,
             to: replacement,
