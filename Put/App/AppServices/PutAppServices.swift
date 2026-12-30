@@ -41,7 +41,7 @@ final class PutAppServices {
         self.access = access
         self.now = now
         self.imageExporter = imageExporter
-        self.intentService = PutIntentService(store: store, access: access)
+        self.intentService = PutIntentService(store: store, access: access, now: now)
         self.intentService.onStoreMutated = { [weak self] in
             self?.notifyStoreMutated()
         }
