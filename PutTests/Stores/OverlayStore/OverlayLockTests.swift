@@ -106,7 +106,7 @@ struct OverlayLockTests {
         #expect(try seeded.store.registerBins() == canonicalBefore)
         #expect(try seeded.store.projectionSnapshot() == projectionBefore)
         #expect(
-            canonicalSchemaNames == ["AppSetting", "Bin", "Register"]
+            canonicalSchemaNames == ["AppSetting", "RegisterBin", "Register"]
         )
         #expect(
             projectedSchemaNames == [

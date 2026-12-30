@@ -63,7 +63,7 @@ struct RegisterBinLockStoreTests {
         #expect(try reopened.registerBin(id: boardID)?.name == "Work")
         #expect(
             Set(CanonicalSchema.schema.entities.map(\.name)) == [
-                "AppSetting", "Bin", "Register",
+                "AppSetting", "RegisterBin", "Register",
             ]
         )
         #expect(
