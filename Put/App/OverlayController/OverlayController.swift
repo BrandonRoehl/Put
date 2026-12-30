@@ -215,6 +215,7 @@ final class OverlayController: NSObject {
             previousApp: previousApp,
             beforeCompletion: { [weak self] in
                 self?.dismiss()
+                self?.store.recordCommit(registerID: register.id)
             },
             backgroundCapturePaused: accessController?.isBackgroundCapturePaused ?? false
         )

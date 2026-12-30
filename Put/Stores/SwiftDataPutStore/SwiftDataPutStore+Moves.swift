@@ -49,6 +49,22 @@ extension SwiftDataPutStore {
         try moveRegisters(ids: [id], toPutboard: destinationID, at: date).first
     }
 
+    @discardableResult
+    func refreshEntryTime(
+        id: UUID,
+        at date: Date
+    ) throws -> RegisterSnapshot? {
+        guard let model = try fetchRegister(id: id) else { return nil }
+        let latestOtherEntry = try context.fetch(FetchDescriptor<Register>())
+            .filter { $0.putboardID == model.putboardID && $0.id != model.id }
+            .compactMap(\.entryTime)
+            .max()
+        model.entryTime = freshEntryBase(after: latestOtherEntry, now: date)
+        model.updatedAt = date
+        try saveOrRollback()
+        return RegisterSnapshot(model: model)
+    }
+
     func trimClipboardHistory() throws {
         _ = try trimClipboardHistory(at: Date())
     }

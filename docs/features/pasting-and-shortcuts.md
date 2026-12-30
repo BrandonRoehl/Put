@@ -8,6 +8,7 @@
 - Plain-text commit shows no extra badge; behavior is otherwise identical.
 - Esc and click-outside dismiss without committing.
 - An explicit commit may write its payload while background pasteboard capture is paused by privacy settings (see `permissions-and-status.md`).
+- After a commit write succeeds, the committed Register moves to the front of its current Putboard by refreshing its entry time; capture time is unchanged. This applies to every commit path and every Putboard, and the refreshed entry time syncs like a move.
 
 ## Direct Paste (supported builds, permission granted)
 
