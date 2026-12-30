@@ -23,7 +23,7 @@ The maximum number of **Registers** held by **Clipboard History** (100, 1,000, 1
 _Avoid_: History limit, retention
 
 **Putboard order**:
-Newest-entered first within a **Putboard**. A new capture enters when it is captured; consecutive duplicate coalescing and moving a **Register** refresh its entry time. Moving preserves the original capture time shown to the user.
+Newest-entered first within a **Putboard**. A new capture enters when it is captured; consecutive duplicate coalescing, moving a **Register**, and committing it refresh its entry time. Moving preserves the original capture time shown to the user.
 _Avoid_: Capture order, insertion order
 
 **Duplicate coalescing**:

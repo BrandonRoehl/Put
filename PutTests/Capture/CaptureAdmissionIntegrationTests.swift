@@ -73,6 +73,9 @@ private final class TrimThrowingPutStore: PutStore {
     ) throws -> [RegisterSnapshot] {
         try base.moveRegisters(ids: ids, toPutboard: destinationID, at: date)
     }
+    func refreshEntryTime(id: UUID, at date: Date) throws -> RegisterSnapshot? {
+        try base.refreshEntryTime(id: id, at: date)
+    }
     func setSetting(_ value: String, forKey key: String) throws {
         try base.setSetting(value, forKey: key)
     }

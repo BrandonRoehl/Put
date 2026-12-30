@@ -44,6 +44,11 @@ protocol PutStore: AnyObject {
         toPutboard destinationID: UUID,
         at date: Date
     ) throws -> [RegisterSnapshot]
+    /// Refreshes a Register's entry time in its current Putboard so it enters at the front.
+    func refreshEntryTime(
+        id: UUID,
+        at date: Date
+    ) throws -> RegisterSnapshot?
 
     func setSetting(_ value: String, forKey key: String) throws
     func setting(forKey key: String) throws -> String?
@@ -134,4 +139,5 @@ extension PutStore {
     ) throws -> [RegisterSnapshot] {
         try moveRegisters(ids: ids, toPutboard: destinationID, at: Date())
     }
+
 }

@@ -21,16 +21,16 @@ extension SwiftDataPutStore {
         guard !moving.isEmpty else {
             return models.map { RegisterSnapshot(model: $0) }
         }
-        let movingIDs = Set(moving.map(\.id))
-        let destinationLatest = try context.fetch(FetchDescriptor<Register>())
-            .filter { $0.putboardID == destinationID && !movingIDs.contains($0.id) }
-            .compactMap(\.entryTime)
-            .max()
+        let movingIDs = moving.map(\.id)
+        let destinationLatest = try latestOtherEntryTime(
+            onPutboard: destinationID,
+            excluding: movingIDs
+        )
         let base = freshEntryBase(after: destinationLatest, now: date)
         for (index, model) in moving.enumerated() {
             model.putboardID = destinationID
             model.entryTime = base.addingTimeInterval(-Double(index) * entryStep)
-            model.updatedAt = date
+            model.updatedAt = freshUpdatedAt(after: model.updatedAt, now: date)
             model.searchableText = RegisterSnapshot(model: model).searchableText
         }
         if destinationID == PutboardIdentifiers.clipboardHistory {
@@ -47,6 +47,22 @@ extension SwiftDataPutStore {
         at date: Date
     ) throws -> RegisterSnapshot? {
         try moveRegisters(ids: [id], toPutboard: destinationID, at: date).first
+    }
+
+    @discardableResult
+    func refreshEntryTime(
+        id: UUID,
+        at date: Date
+    ) throws -> RegisterSnapshot? {
+        guard let model = try fetchRegister(id: id) else { return nil }
+        let latestOtherEntry = try latestOtherEntryTime(
+            onPutboard: model.putboardID,
+            excluding: [model.id]
+        )
+        model.entryTime = freshEntryBase(after: latestOtherEntry, now: date)
+        model.updatedAt = freshUpdatedAt(after: model.updatedAt, now: date)
+        try saveOrRollback()
+        return RegisterSnapshot(model: model)
     }
 
     func trimClipboardHistory() throws {
