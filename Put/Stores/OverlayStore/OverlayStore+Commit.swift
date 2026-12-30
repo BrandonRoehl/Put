@@ -30,9 +30,11 @@ extension OverlayStore {
 
     func commitSelected() {
         if usesLazyLoading {
-            Task { [weak self] in
-                _ = await self?.commitSelectedLazily()
+            let generation = beginRegisterAction()
+            let task = Task { [weak self] in
+                await self?.commitSelectedLazily(generation: generation)
             }
+            retainRegisterActionTask(task, generation: generation)
             return
         }
         guard let selectedRegister, canCommit(selectedRegister) else { return }
@@ -41,10 +43,20 @@ extension OverlayStore {
 
     @discardableResult
     func commitSelectedLazily() async -> RegisterSnapshot? {
-        guard let id = selectedRegisterID,
-            let loaded = await loadedSnapshotForAction(id: id, requirePresented: true),
-            selectedRegisterID == id,
-            await canCommitLoaded(loaded)
+        guard !Task.isCancelled else { return nil }
+        let generation = beginRegisterAction()
+        return await commitSelectedLazily(generation: generation)
+    }
+
+    private func commitSelectedLazily(generation: Int) async -> RegisterSnapshot? {
+        guard !Task.isCancelled, let id = selectedRegisterID else { return nil }
+        guard let loaded = await loadedSnapshotForAction(
+            id: id,
+            generation: generation,
+            requiresSelection: true
+        ),
+            await canCommitLoaded(loaded),
+            isCurrentRegisterAction(generation, id: id, requiresSelection: true)
         else {
             return nil
         }
@@ -54,9 +66,11 @@ extension OverlayStore {
 
     func commit(registerID: UUID) {
         if usesLazyLoading {
-            Task { [weak self] in
-                _ = await self?.commitLazily(registerID: registerID)
+            let generation = beginRegisterAction()
+            let task = Task { [weak self] in
+                await self?.commitLazily(registerID: registerID, generation: generation)
             }
+            retainRegisterActionTask(task, generation: generation)
             return
         }
         guard let register = visibleRegisters.first(where: { $0.id == registerID }),
@@ -69,11 +83,20 @@ extension OverlayStore {
 
     @discardableResult
     func commitLazily(registerID: UUID) async -> RegisterSnapshot? {
+        guard !Task.isCancelled else { return nil }
+        let generation = beginRegisterAction()
+        return await commitLazily(registerID: registerID, generation: generation)
+    }
+
+    private func commitLazily(registerID: UUID, generation: Int) async -> RegisterSnapshot? {
+        guard !Task.isCancelled else { return nil }
         guard let loaded = await loadedSnapshotForAction(
             id: registerID,
-            requirePresented: true
+            generation: generation,
+            requiresSelection: false
         ),
-            await canCommitLoaded(loaded)
+            await canCommitLoaded(loaded),
+            isCurrentRegisterAction(generation, id: registerID, requiresSelection: false)
         else {
             return nil
         }
@@ -91,9 +114,11 @@ extension OverlayStore {
     @discardableResult
     func quickPaste(slot: Int) -> RegisterSnapshot? {
         if usesLazyLoading {
-            Task { [weak self] in
-                _ = await self?.quickPasteLazily(slot: slot)
+            let generation = beginRegisterAction()
+            let task = Task { [weak self] in
+                await self?.quickPasteLazily(slot: slot, generation: generation)
             }
+            retainRegisterActionTask(task, generation: generation)
             return nil
         }
         guard isPresented,
@@ -108,7 +133,13 @@ extension OverlayStore {
 
     @discardableResult
     func quickPasteLazily(slot: Int) async -> RegisterSnapshot? {
-        guard isPresented,
+        guard !Task.isCancelled else { return nil }
+        let generation = beginRegisterAction()
+        return await quickPasteLazily(slot: slot, generation: generation)
+    }
+
+    private func quickPasteLazily(slot: Int, generation: Int) async -> RegisterSnapshot? {
+        guard !Task.isCancelled,
             slot >= 1,
             slot <= 9,
             slot <= visibleRegisterSummaries.count
@@ -116,8 +147,13 @@ extension OverlayStore {
             return nil
         }
         let id = visibleRegisterSummaries[slot - 1].id
-        guard let loaded = await loadedSnapshotForAction(id: id, requirePresented: true),
-            await canCommitLoaded(loaded)
+        guard let loaded = await loadedSnapshotForAction(
+            id: id,
+            generation: generation,
+            requiresSelection: false
+        ),
+            await canCommitLoaded(loaded),
+            isCurrentRegisterAction(generation, id: id, requiresSelection: false)
         else {
             return nil
         }
@@ -125,16 +161,54 @@ extension OverlayStore {
         return loaded.snapshot
     }
 
+    private func beginRegisterAction() -> Int {
+        pendingRegisterActionTask?.cancel()
+        pendingRegisterActionTask = nil
+        registerActionGeneration += 1
+        return registerActionGeneration
+    }
+
+    private func retainRegisterActionTask(
+        _ task: Task<RegisterSnapshot?, Never>,
+        generation: Int
+    ) {
+        guard generation == registerActionGeneration else {
+            task.cancel()
+            return
+        }
+        pendingRegisterActionTask = task
+    }
+
+    private func isCurrentRegisterAction(
+        _ generation: Int,
+        id: UUID,
+        requiresSelection: Bool
+    ) -> Bool {
+        guard !Task.isCancelled,
+            generation == registerActionGeneration,
+            isPresented,
+            visibleRegisterSummaries.contains(where: { $0.id == id })
+        else {
+            return false
+        }
+        return !requiresSelection || selectedRegisterID == id
+    }
+
     private func loadedSnapshotForAction(
         id: UUID,
-        requirePresented: Bool
+        generation: Int,
+        requiresSelection: Bool
     ) async -> LoadedRegister? {
-        guard let loader else { return nil }
-        if requirePresented && !isPresented { return nil }
-        guard visibleRegisterSummaries.contains(where: { $0.id == id }) else { return nil }
-        guard let loaded = try? await loader.loadRegister(id: id) else { return nil }
-        if requirePresented && !isPresented { return nil }
-        guard visibleRegisterSummaries.contains(where: { $0.id == id }) else { return nil }
+        guard let loader,
+            isCurrentRegisterAction(generation, id: id, requiresSelection: requiresSelection)
+        else {
+            return nil
+        }
+        guard let loaded = try? await loader.loadRegister(id: id),
+            isCurrentRegisterAction(generation, id: id, requiresSelection: requiresSelection)
+        else {
+            return nil
+        }
         return loaded
     }
 

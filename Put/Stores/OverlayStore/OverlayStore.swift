@@ -47,6 +47,12 @@ final class OverlayStore {
     private var viewportLoadGeneration = 0
 
     @ObservationIgnored
+    var registerActionGeneration = 0
+
+    @ObservationIgnored
+    var pendingRegisterActionTask: Task<RegisterSnapshot?, Never>?
+
+    @ObservationIgnored
     private var visibleIndexRange: Range<Int> = 0..<0
 
     @ObservationIgnored
@@ -133,6 +139,9 @@ final class OverlayStore {
     }
 
     func markDismissed() {
+        registerActionGeneration += 1
+        pendingRegisterActionTask?.cancel()
+        pendingRegisterActionTask = nil
         isPresented = false
         selectedRegisterID = nil
         isPlainTextModifierHeld = false
@@ -556,5 +565,10 @@ final class OverlayStore {
     /// Test seam: waits for the most recently scheduled summary load (and its viewport load).
     func waitForPendingSummaryLoad() async {
         await pendingSummaryTask?.value
+    }
+
+    /// Test seam: waits for the most recently scheduled Register action.
+    func waitForPendingRegisterAction() async {
+        _ = await pendingRegisterActionTask?.value
     }
 }
