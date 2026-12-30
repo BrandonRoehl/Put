@@ -99,7 +99,7 @@ nonisolated struct RegisterCardMetadata: Equatable, Sendable {
             template = .mixed
         } else {
             switch kind {
-            case .text: template = .ruledPaper
+            case .text: template = .plainText
             case .richText: template = .richText
             case .link: template = .link
             case .image: template = .image

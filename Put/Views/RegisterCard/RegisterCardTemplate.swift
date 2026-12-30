@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated enum RegisterCardTemplate: Equatable, Sendable {
-    case ruledPaper
+    case plainText
     case richText
     case link
     case image

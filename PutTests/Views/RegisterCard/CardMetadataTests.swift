@@ -44,7 +44,7 @@ struct CardMetadataTests {
         let text = RegisterCardMetadata.make(for: textRegister)
         #expect(text.kindLabel == "Text")
         #expect(text.symbolName == "text.page")
-        #expect(text.template == .ruledPaper)
+        #expect(text.template == .plainText)
         #expect(text.footerText == "\(textString.count) characters")
         #expect(text.plainProjectionCharacterCount == textString.count)
         #expect(text.accessibilityLabel == "Text, \(textString.count) characters, Safari")

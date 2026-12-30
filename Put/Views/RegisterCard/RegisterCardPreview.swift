@@ -19,41 +19,6 @@ enum PreviewTextMetrics {
     }
 }
 
-/// Ruled-paper metrics derived from the current scaled preview font size.
-struct RuledPaperMetrics {
-    static let horizontalPadding: CGFloat = 12
-    static let verticalPadding: CGFloat = PreviewTextMetrics.verticalPadding
-
-    /// Small gap so text sits just above each rule instead of touching it.
-    static let baselineClearance: CGFloat = 1.5
-
-    let fontSize: CGFloat
-    let lineHeight: CGFloat
-    let firstBaselineY: CGFloat
-    let firstRuleY: CGFloat
-
-    init(fontSize: CGFloat) {
-        self.fontSize = fontSize
-        let font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
-        let lineHeight = NSLayoutManager().defaultLineHeight(for: font)
-        self.lineHeight = lineHeight
-        let contentHeight = font.ascender - font.descender
-        let leading = (lineHeight - contentHeight) / 2
-        firstBaselineY = Self.verticalPadding + font.ascender + leading
-        firstRuleY = firstBaselineY + Self.baselineClearance
-    }
-
-    func linePositions(height: CGFloat) -> [CGFloat] {
-        var positions: [CGFloat] = []
-        var y = firstRuleY
-        while y < height + lineHeight {
-            positions.append(y)
-            y += lineHeight
-        }
-        return positions
-    }
-}
-
 /// Body templates for the five Register kinds and mixed previews.
 struct RegisterCardPreview: View {
     let presentation: RegisterCardPresentation
@@ -69,8 +34,12 @@ struct RegisterCardPreview: View {
 
     @ViewBuilder var body: some View {
         switch metadata.template {
-        case .ruledPaper:
-            ruledPaperPreview
+        case .plainText:
+            cleanBody { maxLines in
+                Text(presentation.plainPreviewText)
+                    .font(.system(size: previewFontSize, design: .monospaced))
+                    .lineLimit(maxLines)
+            }
         case .richText:
             richTextPreview
         case .link:
@@ -84,47 +53,10 @@ struct RegisterCardPreview: View {
         }
     }
 
-    private var ruledPaperPreview: some View {
-        GeometryReader { geometry in
-            let metrics = RuledPaperMetrics(fontSize: previewFontSize)
-            let maxLines = PreviewTextMetrics.maxLineCount(
-                height: geometry.size.height,
-                lineHeight: metrics.lineHeight
-            )
-            ZStack(alignment: .topLeading) {
-                CardPalette.ruledPaper
-                Path { path in
-                    for y in metrics.linePositions(height: geometry.size.height) {
-                        path.move(to: CGPoint(x: 0, y: y))
-                        path.addLine(to: CGPoint(x: geometry.size.width, y: y))
-                    }
-                }
-                .stroke(Color.blue.opacity(0.13), lineWidth: 1)
-                .clipped()
-                Text(presentation.plainPreviewText)
-                    .font(
-                        .system(
-                            size: metrics.fontSize,
-                            weight: .regular,
-                            design: .monospaced
-                        )
-                    )
-                    .foregroundStyle(Color.primary.opacity(0.82))
-                    .lineLimit(maxLines)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .padding(.horizontal, RuledPaperMetrics.horizontalPadding)
-                    .padding(.vertical, RuledPaperMetrics.verticalPadding)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
     private var richTextPreview: some View {
         cleanBody { maxLines in
             Text(presentation.richText ?? AttributedString(presentation.plainPreviewText))
                 .font(.system(size: previewFontSize))
-                .foregroundStyle(Color.primary.opacity(0.84))
                 .lineLimit(maxLines)
                 .multilineTextAlignment(.leading)
         }
@@ -140,7 +72,6 @@ struct RegisterCardPreview: View {
         return cleanBody { maxLines in
             Text(text)
                 .font(.system(size: previewFontSize, weight: .medium))
-                .foregroundStyle(Color.primary.opacity(0.84))
                 .lineLimit(maxLines)
                 .multilineTextAlignment(.leading)
                 .textSelection(.disabled)
@@ -150,7 +81,6 @@ struct RegisterCardPreview: View {
     private var imagePreview: some View {
         GeometryReader { geometry in
             ZStack {
-                CardPalette.imageBackground
                 if let image = presentation.image {
                     Image(decorative: image.cgImage, scale: 1)
                         .resizable()
@@ -161,9 +91,10 @@ struct RegisterCardPreview: View {
                 } else {
                     Image(systemName: "photo")
                         .font(.system(size: 28))
-                        .foregroundStyle(Color.secondary.opacity(0.65))
+                        .foregroundStyle(.secondary)
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
@@ -179,9 +110,8 @@ struct RegisterCardPreview: View {
                 )
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(.horizontal, RuledPaperMetrics.horizontalPadding)
+            .padding(.horizontal, 12)
             .padding(.vertical, PreviewTextMetrics.verticalPadding)
-            .background(CardPalette.surface)
         }
     }
 }

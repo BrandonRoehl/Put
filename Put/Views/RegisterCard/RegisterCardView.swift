@@ -14,7 +14,6 @@ struct RegisterCardView: View {
 
     @State private var isHovered = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @Environment(\.colorScheme) private var colorScheme
 
     private var metadata: RegisterCardMetadata {
@@ -41,31 +40,20 @@ struct RegisterCardView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            Rectangle()
-                .fill(
-                    Color.primary.opacity(
-                        colorSchemeContrast == .increased ? 0.35 : 0.16
-                    )
-                )
-                .frame(height: 1)
+            Divider()
             preview
             footer
         }
-        .background(CardPalette.surface)
         .clipShape(cardShape)
-		.scaleEffect(reduceMotion ? 1 : (isHovered ? 1.015 : 1))
-        .overlay {
+        .contentShape(cardShape)
+        .glassEffect(.regular.tint(CardPalette.surface).interactive(), in: cardShape)
+        .background {
             if isSelected || isFocused {
-                cardShape.strokeBorder(
-                    Color.accentColor,
-                    lineWidth: 3
-                )
+                cardShape.inset(by: -3)
+                    .strokeBorder(.selection, lineWidth: 3)
             }
         }
-        .glassEffect(
-            .regular.tint(isHovered ? Color.primary.opacity(0.08) : nil).interactive(),
-            in: cardShape
-        )
+        .scaleEffect(isHovered && !reduceMotion ? 1.025 : 1)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovered)
         .onHover { isHovered = $0 }
         .onTapGesture {
@@ -105,18 +93,18 @@ struct RegisterCardView: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 5) {
                     Image(systemName: metadata.symbolName)
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.subheadline.weight(.semibold))
                         .frame(width: 16, height: 16)
                         .contentShape(Rectangle())
                         .help(metadata.kindLabel)
                         .accessibilityHidden(true)
                     Text(presentation.sourceAppName)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.body.weight(.semibold))
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }
                 Text(presentation.captureTimeText)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.caption.weight(.medium))
             }
             .foregroundStyle(headerTint.foregroundColor(in: colorScheme))
             Spacer(minLength: 0)
@@ -146,11 +134,11 @@ struct RegisterCardView: View {
             ?? RegisterBinPalette.clipboardHistoryColor
         return HStack(spacing: 3) {
             Image(systemName: "clipboard.fill")
-                .font(.system(size: 9, weight: .semibold))
+                .font(.caption2.weight(.semibold))
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(tint)
             Text(context.name)
-                .font(.system(size: 9, weight: .semibold))
+                .font(.caption2.weight(.semibold))
                 .foregroundStyle(headerTint.foregroundColor(in: colorScheme))
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -172,20 +160,17 @@ struct RegisterCardView: View {
     private var footer: some View {
         ZStack {
             Text(metadata.footerText)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(Color.primary.opacity(0.78))
+                .font(.caption.weight(.medium))
             HStack(spacing: 0) {
                 if let quickPasteBadge {
                     Text(quickPasteBadge)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Color.primary.opacity(0.78))
+                        .font(.caption.weight(.semibold))
                         .accessibilityHidden(true)
                 }
                 Spacer(minLength: 0)
                 if let plainTextModifierGlyph {
                     Text(plainTextModifierGlyph)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Color.primary.opacity(0.78))
+                        .font(.subheadline.weight(.semibold))
                         .accessibilityHidden(true)
                 }
             }
@@ -193,6 +178,6 @@ struct RegisterCardView: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: 28)
-        .background(CardPalette.surface)
+        .foregroundStyle(.secondary)
     }
 }

@@ -23,12 +23,10 @@ extension RegisterCardPreview {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(10)
         }
-        .background(CardPalette.surface)
     }
 
     var mixedPreview: some View {
         ZStack(alignment: .topLeading) {
-            CardPalette.mixedBackground
             ForEach(Array(presentation.mixedItems.enumerated()), id: \.offset) { index, item in
                 RegisterCardCompactPreview(item: item, onLocate: onLocate)
                     .padding(9)

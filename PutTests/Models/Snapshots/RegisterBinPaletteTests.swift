@@ -27,23 +27,15 @@ struct RegisterBinPaletteTests {
         #expect(RegisterBinPalette(rawValue: "#E5484D") == nil)
     }
 
-    @Test func cardColorsHaveLightAndDarkVariants() {
+    @Test func cardSurfaceHasLightAndDarkVariants() {
         var lightEnvironment = EnvironmentValues()
         lightEnvironment.colorScheme = .light
         var darkEnvironment = EnvironmentValues()
         darkEnvironment.colorScheme = .dark
-        let colors = [
-            CardPalette.surface,
-            CardPalette.ruledPaper,
-            CardPalette.imageBackground,
-            CardPalette.mixedBackground,
-        ]
-        for color in colors {
-            let light = color.resolve(in: lightEnvironment)
-            let dark = color.resolve(in: darkEnvironment)
-            #expect(light != dark)
-            #expect(light.opacity == 1)
-            #expect(dark.opacity == 1)
-        }
+        let light = CardPalette.surface.resolve(in: lightEnvironment)
+        let dark = CardPalette.surface.resolve(in: darkEnvironment)
+        #expect(light != dark)
+        #expect(light.opacity == 1)
+        #expect(dark.opacity == 1)
     }
 }
