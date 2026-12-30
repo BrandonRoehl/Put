@@ -53,6 +53,7 @@ struct RegisterCardView: View {
         }
         .background(CardPalette.surface)
         .clipShape(cardShape)
+		.scaleEffect(reduceMotion ? 1 : (isHovered ? 1.015 : 1))
         .overlay {
             if isSelected || isFocused {
                 cardShape.strokeBorder(
@@ -65,7 +66,6 @@ struct RegisterCardView: View {
             .regular.tint(isHovered ? Color.primary.opacity(0.08) : nil).interactive(),
             in: cardShape
         )
-        .scaleEffect(reduceMotion ? 1 : (isHovered ? 1.015 : 1))
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovered)
         .onHover { isHovered = $0 }
         .onTapGesture {
