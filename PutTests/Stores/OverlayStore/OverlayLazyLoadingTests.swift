@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import Testing
 
 @testable import Put
@@ -467,6 +468,53 @@ struct OverlayLazyLoadingTests {
         #expect(overlay.visibleRegisterSummaries.map(\.id) == [c, b, a])
         #expect(overlay.selectedRegisterID == c)
         #expect(overlay.scrollToSelectionToken > selectionScrollToken)
+    }
+
+    @Test func unsearchedSummariesAppearWhileLegacyBackfillIsPausedAndSearchFiltersAfter()
+        async throws
+    {
+        let store = try StorageFixtures.makeStore()
+        try store.savePutboard(.clipboardHistory(updatedAt: CaptureTestSupport.baseTime))
+        var ids: [UUID] = []
+        for index in 0..<5 {
+            let id = UUID()
+            ids.append(id)
+            try SearchBackfillFixtures.insertLegacy(
+                into: store,
+                id: id,
+                text: "Legacy Row \(index)",
+                entryTime: CaptureTestSupport.baseTime.addingTimeInterval(Double(index))
+            )
+        }
+        try store.context.save()
+        let gate = BackfillGate()
+        let batches = BackfillBatchRecorder()
+        let loader = SwiftDataRegisterLoader(
+            container: store.container,
+            searchTextBackfillBatchSize: 2,
+            searchTextBackfillObserver: { batch in
+                batches.record(batch)
+                if batch.index == 1 {
+                    try await gate.pause()
+                }
+            }
+        )
+        let overlay = OverlayStore(store: store, loader: loader)
+
+        overlay.markPresented()
+        await overlay.waitForPendingSummaryLoad()
+        await gate.waitUntilEntered()
+
+        #expect(overlay.visibleRegisterSummaries.map(\.id) == Array(ids.reversed()))
+        #expect(overlay.selectedRegisterID == ids.last)
+        #expect(batches.batches.map(\.registerIDs.count) == [2])
+        #expect(!(try SearchBackfillFixtures.hasCompletionMarker(in: store)))
+
+        await gate.release()
+        overlay.searchQuery = "legacy"
+        await overlay.waitForPendingSummaryLoad()
+        #expect(overlay.visibleRegisterSummaries.map(\.id) == Array(ids.reversed()))
+        #expect(try SearchBackfillFixtures.hasCompletionMarker(in: store))
     }
 
     @Test func missingReferencesFollowViewportEvictionAndReloadKeepsSelection() async throws {

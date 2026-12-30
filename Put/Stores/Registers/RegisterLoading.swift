@@ -15,6 +15,27 @@ nonisolated struct RegisterSummaryList: Equatable, Sendable {
     var visible: [RegisterSummary]
 }
 
+/// One bounded legacy derived-text backfill batch that has been saved.
+nonisolated struct SearchTextBackfillBatch: Equatable, Sendable {
+    let index: Int
+    let registerIDs: [UUID]
+}
+
+/// Observable shape of a Register fetch used to verify bounded request behavior.
+nonisolated enum RegisterFetchPurpose: Equatable, Sendable {
+    case summaries(query: String)
+    case backfillBatch
+    case loadRegisters
+    case loadRegister
+}
+
+nonisolated struct RegisterFetchObservation: Equatable, Sendable {
+    let purpose: RegisterFetchPurpose
+    let properties: [String]?
+    let fetchLimit: Int?
+    let resultCount: Int
+}
+
 /// Background reads the overlay uses to load only summaries and viewport Registers.
 nonisolated protocol RegisterLoading: Sendable {
     func summaries(

@@ -28,3 +28,7 @@ enum SyncSettingKeys {
     static let iCloudSyncEnabled = "iCloudSyncEnabled"
     static let projectionBaseline = "sync.projectionBaseline"
 }
+
+nonisolated enum SearchTextBackfillSettingKeys {
+    static let completed = "searchTextBackfill.completed"
+}
