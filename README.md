@@ -18,9 +18,14 @@ Put includes App Intents and App Shortcuts for Shortcuts.app and Siri:
 - **Get Latest Register** — returns the newest accessible Register, optionally
   filtered by kind (Any, Text, Rich Text, Link, Image, Files) or Putboard.
   Example phrase: “Get latest register from Put”.
+- **Move Register to Putboard** — moves an accessible Register to an accessible
+  Putboard, refreshing its entry time while preserving its capture time.
+  Example Shortcut step: chain **Get Latest Register** into **Move Register to
+  Putboard** and choose a Putboard such as “Work”.
 
-Putboard and Register entities appear in Shortcuts.app, and locked Putboards are
-excluded from queries and rejected as requested targets. See
+Putboard and Register entities appear in Shortcuts.app. Locked Putboards are
+excluded from Putboard pickers and queries, rejected as requested targets, and
+cannot be unlocked from Shortcuts or Siri; unlock them in Put's overlay. See
 [docs/features/app-intents.md](docs/features/app-intents.md) for behavior,
 ordering/error rules, and manual Shortcuts.app and Siri verification steps.
 

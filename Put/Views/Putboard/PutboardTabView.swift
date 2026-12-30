@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// One Putboard tab with tinted glyph, active pill, inline rename, and context menu.
+/// One Putboard tab with tinted glyph, active pill, lock state, inline rename, and context menu.
 struct PutboardTabView: View {
     let board: PutboardSnapshot
     let isActive: Bool
     let isEditing: Bool
+    let isLocked: Bool
     let store: OverlayStore
     @Binding var renameDraft: PutboardRenameDraft
     @FocusState.Binding var isNameFocused: Bool
@@ -14,10 +15,18 @@ struct PutboardTabView: View {
         board.isCustom
     }
 
+    private var isAccessible: Bool {
+        store.isPutboardAccessible(board.id)
+    }
+
     private var tint: Color {
         board.isClipboardHistory
             ? PutboardPalette.clipboardHistoryColor
             : board.color.color
+    }
+
+    private var accessibilityTabLabel: String {
+        isLocked ? "\(board.name), locked" : board.name
     }
 
     var body: some View {
@@ -25,21 +34,10 @@ struct PutboardTabView: View {
             if isCustom {
                 tabBody
                     .contextMenu {
-                        Button("Rename") {
-                            store.beginRenamingPutboard(id: board.id)
-                        }
-                        Menu("Change Color") {
-                            colorOptions { color in
-                                if board.color == color {
-                                    Label(color.displayName, systemImage: "checkmark")
-                                } else {
-                                    Text(color.displayName)
-                                }
-                            }
-                        }
-                        Divider()
-                        Button("Delete", role: .destructive) {
-                            onRequestDelete(board)
+                        if isAccessible {
+                            accessibleMenu
+                        } else {
+                            inaccessibleMenu
                         }
                     }
                     .draggable(PutDragPayload.putboardTab(board.id))
@@ -52,6 +50,45 @@ struct PutboardTabView: View {
         }
     }
 
+    @ViewBuilder
+    private var accessibleMenu: some View {
+        Button("Rename") {
+            store.beginRenamingPutboard(id: board.id)
+        }
+        Menu("Change Color") {
+            colorOptions { color in
+                if board.color == color {
+                    Label(color.displayName, systemImage: "checkmark")
+                } else {
+                    Text(color.displayName)
+                }
+            }
+        }
+        Divider()
+        Button("Lock Putboard") {
+            _ = store.lockPutboard(id: board.id)
+        }
+        .disabled(!store.canLockPutboard(id: board.id))
+        if let reason = store.putboardUnlockUnavailableReason {
+            Text(reason)
+        }
+        Divider()
+        Button("Delete", role: .destructive) {
+            onRequestDelete(board)
+        }
+    }
+
+    @ViewBuilder
+    private var inaccessibleMenu: some View {
+        Button("Unlock Putboard…") {
+            store.unlockPutboard(id: board.id)
+        }
+        .disabled(!store.isPutboardAuthenticationAvailable)
+        if let reason = store.putboardUnlockUnavailableReason {
+            Text(reason)
+        }
+    }
+
     private var tabBody: some View {
         HStack(spacing: PutboardTabLayout.contentSpacing) {
             Image(systemName: "clipboard.fill")
@@ -59,6 +96,7 @@ struct PutboardTabView: View {
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(tint)
                 .frame(width: PutboardTabLayout.iconWidth)
+                .accessibilityHidden(true)
             if isEditing {
                 nameField
                 colorChoices
@@ -67,6 +105,13 @@ struct PutboardTabView: View {
                     .font(.system(size: PutboardTabLayout.baseFontSize, weight: .medium))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
+                if isLocked {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: PutboardTabLayout.lockIconWidth)
+                        .accessibilityHidden(true)
+                }
             }
         }
         .padding(.horizontal, PutboardTabLayout.horizontalPadding)
@@ -78,6 +123,7 @@ struct PutboardTabView: View {
             store.selectPutboard(id: board.id)
         }
         .accessibilityElement(children: isEditing ? .contain : .combine)
+        .accessibilityLabel(accessibilityTabLabel)
         .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
     }
 
@@ -179,9 +225,17 @@ struct PutboardTabView: View {
         guard let payload = items.first else { return false }
         switch payload.kind {
         case .register(let registerID):
+            guard store.isPutboardAccessible(board.id) else {
+                store.showNotice("Unlock “\(board.name)” to move Registers.")
+                return false
+            }
             try? store.moveRegister(id: registerID, to: board.id)
             return true
         case .registers(let registerIDs):
+            guard store.isPutboardAccessible(board.id) else {
+                store.showNotice("Unlock “\(board.name)” to move Registers.")
+                return false
+            }
             try? store.moveRegisters(ids: registerIDs, to: board.id)
             return true
         case .putboardTab(let draggedID):

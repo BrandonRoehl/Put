@@ -289,6 +289,34 @@ struct CardMetadataTests {
         #expect(metadata.accessibilityLabel == "Text, 3 items, Safari")
     }
 
+    @Test func putboardContextChipAddsPutboardNameToAccessibilityLabel() throws {
+        let textRegister = try register(
+            kind: .text,
+            items: [
+                PasteboardItemSnapshot(representations: [
+                    rep(PasteboardTypeName.utf8PlainText, "Hello")
+                ])
+            ],
+            text: "Hello"
+        )
+        let context = RegisterCardPutboardContext(
+            putboardID: UUID(),
+            name: "Work",
+            colorName: PutboardPalette.blue.rawValue
+        )
+        let withContext = RegisterCardMetadata.make(
+            for: textRegister,
+            putboardContext: context
+        )
+        #expect(withContext.putboardContext == context)
+        #expect(withContext.putboardContext?.palette == .blue)
+        #expect(withContext.accessibilityLabel == "Text, 5 characters, Safari, Work")
+
+        let withoutContext = RegisterCardMetadata.make(for: textRegister)
+        #expect(withoutContext.putboardContext == nil)
+        #expect(withoutContext.accessibilityLabel == "Text, 5 characters, Safari")
+    }
+
     @Test func missingReferenceHookAndPlainTextGlyphAreExposedInMetadata() throws {
         let file = try register(
             kind: .files,

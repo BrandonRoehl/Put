@@ -17,6 +17,7 @@ App branding uses the layered Register Stack Icon Composer icon and its matching
 | Missing reference | `questionmark.text.page` | Overrides file icon when any referenced file is missing |
 | File collection | `book.pages` | Two or more files |
 | Search | `magnifyingglass` | Overlay top bar, no-results empty state |
+| Putboard filter | `line.3.horizontal.decrease.circle` / `.fill` | Overlay Search top bar; filled with an active indicator when scoped beyond the active Putboard |
 | Add Putboard | `plus` | Overlay top bar |
 | Overflow menu | `ellipsis` | Overlay top bar |
 
@@ -43,7 +44,7 @@ For the snapshot card, any missing referenced file overrides the icon with `ques
 - Header:
   - Pastel tint derived from the Source app icon's dominant color (neutral gray fallback).
   - Left: Register-kind icon + kind label ("Text", "Rich Text", "Link", "Image", "File", "Files", "Missing File") + relative capture time, in white.
-  - Top right: Source app icon.
+  - Top right: Source app icon. When Search results span more than one Putboard, a compact Putboard context chip with the colored `clipboard.fill` glyph and truncated Putboard name sits below it.
 - Body templates:
   - Text → ruled-paper lines with monospaced preview.
   - Rich text → clean surface body rendering attributed preview.
@@ -62,7 +63,7 @@ For the snapshot card, any missing referenced file overrides the icon with `ques
 ## Overlay chrome
 
 - Background: Liquid Glass, Exposé-style, bottom-anchored full-width panel with rounded top corners.
-- Top bar: search icon, horizontally scrollable Putboard tab strip (edge fades when overflowing, centered when fitting), `+`, and ellipsis at right.
+- Top bar: search icon, expanded search field with Putboard filter button, horizontally scrollable Putboard tab strip (edge fades when overflowing, centered when fitting), `+`, and ellipsis at right.
 - Empty states:
   - Clipboard History: `AppTitlebar` + "Copy something and it will appear here."
   - Custom Putboard: `clipboard.fill` + "Move Registers here to keep them."

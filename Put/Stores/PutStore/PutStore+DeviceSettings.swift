@@ -1,5 +1,22 @@
 import Foundation
 
+/// JSON encoding for the device-local locked Putboard UUID list.
+nonisolated enum PutboardLockStateCoding {
+    static func decode(_ raw: String?) -> Set<UUID> {
+        guard let raw, let data = raw.data(using: .utf8) else { return [] }
+        guard let strings = try? JSONDecoder().decode([String].self, from: data) else {
+            return []
+        }
+        return Set(strings.compactMap { UUID(uuidString: $0) })
+    }
+
+    static func encode(_ ids: Set<UUID>) -> String {
+        let strings = ids.map(\.uuidString).sorted()
+        guard let data = try? JSONEncoder().encode(strings) else { return "[]" }
+        return String(decoding: data, as: UTF8.self)
+    }
+}
+
 extension PutStore {
     /// Device-local only; never part of the CloudKit projection.
     func lastViewedPutboardID() throws -> UUID? {
@@ -11,6 +28,35 @@ extension PutStore {
 
     func setLastViewedPutboardID(_ id: UUID?) throws {
         try setSetting(id?.uuidString ?? "", forKey: PutboardSettingKeys.lastViewedPutboardID)
+    }
+
+    /// Device-local locked Putboard UUIDs; never part of canonical Putboard snapshots
+    /// or the CloudKit projection. Unknown/malformed entries are ignored.
+    func lockedPutboardIDs() throws -> Set<UUID> {
+        PutboardLockStateCoding.decode(try setting(forKey: PutboardSettingKeys.lockedPutboardIDs))
+    }
+
+    func setLockedPutboardIDs(_ ids: Set<UUID>) throws {
+        try setSetting(
+            PutboardLockStateCoding.encode(ids),
+            forKey: PutboardSettingKeys.lockedPutboardIDs
+        )
+    }
+
+    func isPutboardLocked(_ id: UUID) throws -> Bool {
+        try lockedPutboardIDs().contains(id)
+    }
+
+    func addLockedPutboardID(_ id: UUID) throws {
+        var locked = try lockedPutboardIDs()
+        locked.insert(id)
+        try setLockedPutboardIDs(locked)
+    }
+
+    func removeLockedPutboardID(_ id: UUID) throws {
+        var locked = try lockedPutboardIDs()
+        guard locked.remove(id) != nil else { return }
+        try setLockedPutboardIDs(locked)
     }
 
     /// Device-local Direct Paste toggle; defaults ON in supported builds.

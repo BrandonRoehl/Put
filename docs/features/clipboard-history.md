@@ -2,7 +2,7 @@
 
 **Clipboard History** is the built-in Putboard.
 
-- Always the first tab; undeletable, unrenameable, unrecolorable, and not reorderable.
+- Always the first tab; undeletable, unrenameable, unrecolorable, not reorderable, and cannot be locked. It is always accessible, and any stored lock entry for Clipboard History is ignored/pruned.
 - Every accepted local capture lands here automatically; it is the only Putboard that receives Registers automatically.
 - Its sync-eligible Registers participate in iCloud Sync along with custom Putboards. Remote imports are matched by stable identity only, never content-deduplicated.
 - It is the only Putboard bound by **history capacity**: 100 / 1,000 / 10,000 / 100,000 Registers, default 1,000.
