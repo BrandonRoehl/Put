@@ -20,12 +20,12 @@ extension OverlayStore {
         return fileReferences.missingReferences(for: register).isEmpty
     }
 
-    func canCommitLoaded(_ loaded: LoadedRegister) -> Bool {
-        guard loaded.presentation.missingReferences.isEmpty else { return false }
-        guard fileReferences != nil else {
-            return loaded.snapshot.localFileReferences.isEmpty
+    func canCommitLoaded(_ loaded: LoadedRegister) async -> Bool {
+        guard let loader else {
+            return loaded.presentation.missingReferences.isEmpty
+                && loaded.snapshot.localFileReferences.isEmpty
         }
-        return true
+        return await loader.canCommit(loaded)
     }
 
     func commitSelected() {
@@ -42,13 +42,12 @@ extension OverlayStore {
     @discardableResult
     func commitSelectedLazily() async -> RegisterSnapshot? {
         guard let id = selectedRegisterID,
-            visibleRegisterSummaries.contains(where: { $0.id == id }),
-            let loader
+            let loaded = await loadedSnapshotForAction(id: id, requirePresented: true),
+            selectedRegisterID == id,
+            await canCommitLoaded(loaded)
         else {
             return nil
         }
-        guard let loaded = try? await loader.loadRegister(id: id) else { return nil }
-        guard isPresented, selectedRegisterID == id, canCommitLoaded(loaded) else { return nil }
         onCommit?(loaded.snapshot)
         return loaded.snapshot
     }
@@ -70,14 +69,11 @@ extension OverlayStore {
 
     @discardableResult
     func commitLazily(registerID: UUID) async -> RegisterSnapshot? {
-        guard visibleRegisterSummaries.contains(where: { $0.id == registerID }),
-            let loader
-        else {
-            return nil
-        }
-        guard let loaded = try? await loader.loadRegister(id: registerID) else { return nil }
-        guard visibleRegisterSummaries.contains(where: { $0.id == registerID }),
-            canCommitLoaded(loaded)
+        guard let loaded = await loadedSnapshotForAction(
+            id: registerID,
+            requirePresented: true
+        ),
+            await canCommitLoaded(loaded)
         else {
             return nil
         }
@@ -115,21 +111,31 @@ extension OverlayStore {
         guard isPresented,
             slot >= 1,
             slot <= 9,
-            slot <= visibleRegisterSummaries.count,
-            let loader
+            slot <= visibleRegisterSummaries.count
         else {
             return nil
         }
         let id = visibleRegisterSummaries[slot - 1].id
-        guard let loaded = try? await loader.loadRegister(id: id) else { return nil }
-        guard isPresented,
-            visibleRegisterSummaries.contains(where: { $0.id == id }),
-            canCommitLoaded(loaded)
+        guard let loaded = await loadedSnapshotForAction(id: id, requirePresented: true),
+            await canCommitLoaded(loaded)
         else {
             return nil
         }
         onCommit?(loaded.snapshot)
         return loaded.snapshot
+    }
+
+    private func loadedSnapshotForAction(
+        id: UUID,
+        requirePresented: Bool
+    ) async -> LoadedRegister? {
+        guard let loader else { return nil }
+        if requirePresented && !isPresented { return nil }
+        guard visibleRegisterSummaries.contains(where: { $0.id == id }) else { return nil }
+        guard let loaded = try? await loader.loadRegister(id: id) else { return nil }
+        if requirePresented && !isPresented { return nil }
+        guard visibleRegisterSummaries.contains(where: { $0.id == id }) else { return nil }
+        return loaded
     }
 
     /// Relinks exactly one missing reference and reloads the overlay.

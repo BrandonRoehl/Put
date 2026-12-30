@@ -129,13 +129,7 @@ final class OverlayStore {
             restoreLastViewedPutboard()
         }
         isSearchFieldFocused = false
-        if usesLazyLoading {
-            resetBoardPresentation()
-            scheduleLazySummaryLoad(query: "", completion: .selectFirstVisible)
-        } else {
-            loadRegisters()
-            resetBoardPresentation()
-        }
+        resetBoardPresentationAndLoadRegisters()
     }
 
     func markDismissed() {
@@ -304,15 +298,10 @@ final class OverlayStore {
 
     private func loadSnapshotsForVisibleRangeIfNeeded() async {
         guard let loader else { return }
-        let count = visibleRegisterSummaries.count
-        let clamped: Range<Int>
-        if count == 0 {
-            clamped = 0..<0
-        } else {
-            let lower = min(max(visibleIndexRange.lowerBound, 0), count)
-            let upper = min(max(visibleIndexRange.upperBound, lower), count)
-            clamped = lower..<upper
-        }
+        let clamped = clampedRange(
+            for: visibleIndexRange,
+            count: visibleRegisterSummaries.count
+        )
         let ids = clamped.map { visibleRegisterSummaries[$0].id }
         let idSet = Set(ids)
         loadedRegisters = loadedRegisters.filter { idSet.contains($0.key) }
@@ -321,7 +310,7 @@ final class OverlayStore {
         guard !missingIDs.isEmpty else { return }
         viewportLoadGeneration += 1
         let generation = viewportLoadGeneration
-        let boardID = activePutboardID
+        let putboardID = activePutboardID
         let loaded: [LoadedRegister]
         do {
             loaded = try await loader.loadRegisters(ids: missingIDs)
@@ -330,7 +319,7 @@ final class OverlayStore {
         }
         guard !Task.isCancelled,
             generation == viewportLoadGeneration,
-            boardID == activePutboardID
+            putboardID == activePutboardID
         else {
             return
         }
@@ -372,19 +361,19 @@ final class OverlayStore {
         pendingSummaryTask?.cancel()
         summaryLoadGeneration += 1
         let generation = summaryLoadGeneration
-        let boardID = activePutboardID
+        let putboardID = activePutboardID
         isLoadingSummaries = true
         let task = Task { [weak self] in
             let result: RegisterSummaryList?
             do {
-                result = try await loader.summaries(onPutboard: boardID, matching: query)
+                result = try await loader.summaries(onPutboard: putboardID, matching: query)
             } catch {
                 result = nil
             }
             guard let self, !Task.isCancelled else { return }
             await self.applyLazySummaryLoad(
                 result,
-                boardID: boardID,
+                putboardID: putboardID,
                 query: query,
                 generation: generation,
                 completion: completion
@@ -395,13 +384,13 @@ final class OverlayStore {
 
     private func applyLazySummaryLoad(
         _ result: RegisterSummaryList?,
-        boardID: UUID,
+        putboardID: UUID,
         query: String,
         generation: Int,
         completion: SelectionAfterSummaryLoad
     ) async {
         guard generation == summaryLoadGeneration,
-            boardID == activePutboardID,
+            putboardID == activePutboardID,
             query == searchQueryStorage
         else {
             return
@@ -482,6 +471,16 @@ final class OverlayStore {
 
     func setSelectedRegisterID(_ id: UUID?) {
         selectedRegisterID = id
+    }
+
+    func resetBoardPresentationAndLoadRegisters() {
+        if usesLazyLoading {
+            resetBoardPresentation()
+            scheduleLazySummaryLoad(query: "", completion: .selectFirstVisible)
+        } else {
+            loadRegisters()
+            resetBoardPresentation()
+        }
     }
 
     func resetBoardPresentation() {

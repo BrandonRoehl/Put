@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -6,6 +7,11 @@ import SwiftUI
 /// Decoded bitmap ready for SwiftUI rendering without doing image I/O in a view body.
 nonisolated struct DecodedRegisterImage: @unchecked Sendable {
     let cgImage: CGImage
+}
+
+/// App icon resolved off-main for SwiftUI rendering.
+nonisolated struct SendableSourceAppIcon: @unchecked Sendable {
+    let image: NSImage
 }
 
 /// Pre-decoded compact preview item used by mixed Register cards.
@@ -26,7 +32,8 @@ nonisolated enum RegisterCardDecodedPreviewItem: Sendable {
 nonisolated struct RegisterCardPresentation: Sendable {
     var metadata: RegisterCardMetadata
     var missingReferences: [MissingFileReference]
-    var sourceAppBundleID: String?
+    var sourceAppTint: SourceAppTint
+    var sourceAppIcon: SendableSourceAppIcon
     var captureTimeText: String
     var plainPreviewText: String
     var richText: AttributedString?
@@ -56,12 +63,17 @@ nonisolated enum RegisterCardPresentationBuilder {
         let richText = decodedRichText(register: register, metadata: metadata)
         let image = decodedImage(metadata: metadata)
         let mixedItems = decodedMixedItems(metadata: metadata)
+        let sourceAppTint = SourceAppTintResolver.tint(forBundleID: register.sourceAppBundleID)
+        let sourceAppIcon = SendableSourceAppIcon(
+            image: SourceAppIconResolver.icon(forBundleID: register.sourceAppBundleID)
+        )
         return LoadedRegister(
             snapshot: register,
             presentation: RegisterCardPresentation(
                 metadata: metadata,
                 missingReferences: missingReferences,
-                sourceAppBundleID: register.sourceAppBundleID,
+                sourceAppTint: sourceAppTint,
+                sourceAppIcon: sourceAppIcon,
                 captureTimeText: RelativeCaptureTime.text(
                     for: register.captureTime,
                     relativeTo: now

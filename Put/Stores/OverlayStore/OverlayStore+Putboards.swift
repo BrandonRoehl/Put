@@ -43,13 +43,7 @@ extension OverlayStore {
         loadPutboards()
         setActivePutboardID(board.id)
         persistLastViewedPutboard(board.id)
-        if usesLazyLoading {
-            resetBoardPresentation()
-            scheduleLazySummaryLoad(query: "", completion: .selectFirstVisible)
-        } else {
-            loadRegisters()
-            resetBoardPresentation()
-        }
+        resetBoardPresentationAndLoadRegisters()
         setEditingPutboardID(board.id)
         storeDidMutate()
         return board
@@ -97,13 +91,7 @@ extension OverlayStore {
         if wasActive || !putboards.contains(where: { $0.id == activePutboardID }) {
             setActivePutboardID(PutboardIdentifiers.clipboardHistory)
             persistLastViewedPutboard(activePutboardID)
-            if usesLazyLoading {
-                resetBoardPresentation()
-                scheduleLazySummaryLoad(query: "", completion: .selectFirstVisible)
-            } else {
-                loadRegisters()
-                resetBoardPresentation()
-            }
+            resetBoardPresentationAndLoadRegisters()
         }
         storeDidMutate()
     }
@@ -147,13 +135,7 @@ extension OverlayStore {
     func activatePutboard(_ id: UUID) {
         setActivePutboardID(id)
         persistLastViewedPutboard(id)
-        if usesLazyLoading {
-            resetBoardPresentation()
-            scheduleLazySummaryLoad(query: "", completion: .selectFirstVisible)
-        } else {
-            loadRegisters()
-            resetBoardPresentation()
-        }
+        resetBoardPresentationAndLoadRegisters()
     }
 
     func restoreLastViewedPutboard() {

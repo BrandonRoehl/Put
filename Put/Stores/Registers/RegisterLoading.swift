@@ -18,9 +18,17 @@ nonisolated struct RegisterSummaryList: Equatable, Sendable {
 /// Background reads the overlay uses to load only summaries and viewport Registers.
 nonisolated protocol RegisterLoading: Sendable {
     func summaries(
-        onPutboard boardID: UUID,
+        onPutboard putboardID: UUID,
         matching query: String
     ) async throws -> RegisterSummaryList
     func loadRegisters(ids: [UUID]) async throws -> [LoadedRegister]
     func loadRegister(id: UUID) async throws -> LoadedRegister?
+    func canCommit(_ loaded: LoadedRegister) async -> Bool
+}
+
+extension RegisterLoading {
+    func canCommit(_ loaded: LoadedRegister) async -> Bool {
+        loaded.presentation.missingReferences.isEmpty
+            && loaded.snapshot.localFileReferences.isEmpty
+    }
 }

@@ -3,29 +3,61 @@ import Testing
 
 @testable import Put
 
+private actor RegisterLoadGate {
+    private var started = false
+    private var startWaiters: [CheckedContinuation<Void, Never>] = []
+    private var releaseWaiter: CheckedContinuation<Void, Never>?
+
+    func hold() async {
+        started = true
+        for waiter in startWaiters {
+            waiter.resume()
+        }
+        startWaiters.removeAll()
+        await withCheckedContinuation { continuation in
+            releaseWaiter = continuation
+        }
+    }
+
+    func waitUntilHeld() async {
+        guard !started else { return }
+        await withCheckedContinuation { continuation in
+            startWaiters.append(continuation)
+        }
+    }
+
+    func release() {
+        releaseWaiter?.resume()
+        releaseWaiter = nil
+    }
+}
+
 private actor FakeRegisterLoader: RegisterLoading {
     private(set) var active: [RegisterSummary]
     private(set) var searchResults: [String: [RegisterSummary]]
     private(set) var loaded: [UUID: LoadedRegister]
-    private(set) var summaryRequests: [(boardID: UUID, query: String)] = []
+    private(set) var summaryRequests: [(putboardID: UUID, query: String)] = []
     private(set) var batchRequests: [[UUID]] = []
     private(set) var singleRequests: [UUID] = []
+    private let gate: RegisterLoadGate?
 
     init(
         active: [RegisterSummary],
         searchResults: [String: [RegisterSummary]] = [:],
-        loaded: [UUID: LoadedRegister] = [:]
+        loaded: [UUID: LoadedRegister] = [:],
+        gate: RegisterLoadGate? = nil
     ) {
         self.active = active
         self.searchResults = searchResults
         self.loaded = loaded
+        self.gate = gate
     }
 
     func summaries(
-        onPutboard boardID: UUID,
+        onPutboard putboardID: UUID,
         matching query: String
     ) async throws -> RegisterSummaryList {
-        summaryRequests.append((boardID, query))
+        summaryRequests.append((putboardID, query))
         let visible = query.isEmpty ? active : (searchResults[query] ?? [])
         return RegisterSummaryList(active: active, visible: visible)
     }
@@ -37,6 +69,9 @@ private actor FakeRegisterLoader: RegisterLoading {
 
     func loadRegister(id: UUID) async throws -> LoadedRegister? {
         singleRequests.append(id)
+        if let gate {
+            await gate.hold()
+        }
         return loaded[id]
     }
 
@@ -150,6 +185,36 @@ struct OverlayLazyLoadingTests {
         #expect(committed == [ids[2], ids[1]])
         #expect(overlay.loadedRegister(for: ids[2]) == nil)
         #expect(overlay.loadedRegister(for: ids[1]) == nil)
+
+        let viaCard = await overlay.commitLazily(registerID: ids[0])
+        #expect(viaCard?.id == ids[0])
+        #expect(committed == [ids[2], ids[1], ids[0]])
+        #expect(overlay.loadedRegister(for: ids[0]) == nil)
+    }
+
+    @Test func dismissingDuringOnDemandCommitLoadCancelsCommit() async throws {
+        let id = UUID()
+        var committed: [UUID] = []
+        let gate = RegisterLoadGate()
+        let loader = FakeRegisterLoader(
+            active: [summary(id)],
+            loaded: [id: loadedRegister(id: id, text: "A")],
+            gate: gate
+        )
+        let overlay = OverlayStore(loader: loader)
+        overlay.onCommit = { committed.append($0.id) }
+        overlay.markPresented()
+        await overlay.waitForPendingSummaryLoad()
+
+        let commitTask = Task {
+            await overlay.commitLazily(registerID: id)
+        }
+        await gate.waitUntilHeld()
+        overlay.markDismissed()
+        await gate.release()
+        let result = await commitTask.value
+        #expect(result == nil)
+        #expect(committed.isEmpty)
     }
 
     @Test func searchReloadsVisibleSummariesWithoutChangingSelection() async throws {

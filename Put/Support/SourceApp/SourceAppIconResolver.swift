@@ -1,12 +1,28 @@
-import AppKit
+@preconcurrency import AppKit
 
-/// Resolves real app icons from installed bundles with a generic fallback.
-private enum SourceAppIconCacheEntry {
-    case resolved(NSImage?)
+private struct SourceAppIconCacheEntry {
+    let image: NSImage?
 }
 
-enum SourceAppIconResolver {
-    private static var cache: [String: SourceAppIconCacheEntry] = [:]
+private nonisolated final class SourceAppIconCache: @unchecked Sendable {
+    private let lock = NSLock()
+    private var entries: [String: SourceAppIconCacheEntry] = [:]
+
+    func icon(for bundleID: String, resolve: () -> NSImage?) -> NSImage? {
+        lock.lock()
+        defer { lock.unlock() }
+        if let cached = entries[bundleID] {
+            return cached.image
+        }
+        let resolved = resolve()
+        entries[bundleID] = SourceAppIconCacheEntry(image: resolved)
+        return resolved
+    }
+}
+
+/// Resolves real app icons from installed bundles with a generic fallback.
+nonisolated enum SourceAppIconResolver {
+    private static let cache = SourceAppIconCache()
 
     static func icon(forBundleID bundleID: String?) -> NSImage {
         iconIfInstalled(forBundleID: bundleID) ?? fallbackIcon()
@@ -14,15 +30,9 @@ enum SourceAppIconResolver {
 
     static func iconIfInstalled(forBundleID bundleID: String?) -> NSImage? {
         guard let bundleID else { return nil }
-        if let cached = cache[bundleID] {
-            switch cached {
-            case .resolved(let icon):
-                return icon
-            }
+        return cache.icon(for: bundleID) {
+            resolveIcon(forBundleID: bundleID)
         }
-        let resolved = resolveIcon(forBundleID: bundleID)
-        cache[bundleID] = .resolved(resolved)
-        return resolved
     }
 
     private static func resolveIcon(forBundleID bundleID: String) -> NSImage? {

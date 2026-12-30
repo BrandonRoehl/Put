@@ -28,7 +28,8 @@ struct SwiftDataRegisterLoaderTests {
     private func textRegister(
         _ text: String,
         time: TimeInterval,
-        sourceApp: String? = nil
+        sourceApp: String? = nil,
+        sourceAppBundleID: String? = nil
     ) -> RegisterSnapshot {
         let date = base.addingTimeInterval(time)
         return RegisterSnapshot(
@@ -36,6 +37,7 @@ struct SwiftDataRegisterLoaderTests {
             putboardID: historyID,
             kind: .text,
             text: text,
+            sourceAppBundleID: sourceAppBundleID,
             sourceAppName: sourceApp,
             isSyncEligible: true,
             captureTime: date,
@@ -178,13 +180,22 @@ struct SwiftDataRegisterLoaderTests {
 
     @Test func loadingSnapshotsIsLimitedToRequestedIDsAndBuildsPresentation() async throws {
         let store = try makeStore()
-        let first = try save(textRegister("First", time: 3), in: store)
+        let first = try save(
+            textRegister(
+                "First",
+                time: 3,
+                sourceAppBundleID: "com.apple.finder"
+            ),
+            in: store
+        )
         let second = try save(textRegister("Second", time: 2), in: store)
         _ = try save(textRegister("Third", time: 1), in: store)
 
         let loader = SwiftDataRegisterLoader(container: store.container)
         let loaded = try await loader.loadRegisters(ids: [first.id, second.id])
         #expect(Set(loaded.map(\.snapshot.id)) == Set([first.id, second.id]))
+        let firstLoaded = try #require(loaded.first { $0.snapshot.id == first.id })
+        #expect(firstLoaded.presentation.sourceAppIcon.image.size.width > 0)
         let secondLoaded = try #require(loaded.first { $0.snapshot.id == second.id })
         #expect(secondLoaded.presentation.metadata.kindLabel == "Text")
         #expect(secondLoaded.presentation.metadata.footerText == "6 characters")

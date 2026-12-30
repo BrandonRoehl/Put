@@ -198,8 +198,10 @@ final class OverlayController: NSObject {
         store.quickPaste(slot: slot)
     }
 
-    func commit(_ register: RegisterSnapshot) {
-        guard store.canCommit(register) else { return }
+    func commit(_ register: RegisterSnapshot, canCommitValidated: Bool = false) {
+        if !canCommitValidated {
+            guard store.canCommit(register) else { return }
+        }
         let flags = modifierFlagsProvider()
         store.updateModifierFlags(flags)
         let plainTextOnly = store.alwaysPastePlainText || plainTextModifier.isHeld(in: flags)

@@ -134,7 +134,7 @@ extension AppDelegate {
         }
         menuController.onMenuAction = dismissOverlay
         overlayStore.onCommit = { [weak overlayController] register in
-            overlayController?.commit(register)
+            overlayController?.commit(register, canCommitValidated: true)
         }
 
         let statusItemController = StatusItemController(

@@ -17,13 +17,13 @@ actor SwiftDataRegisterLoader: RegisterLoading {
     }
 
     func summaries(
-        onPutboard boardID: UUID,
+        onPutboard putboardID: UUID,
         matching query: String
     ) async throws -> RegisterSummaryList {
         try ensureSearchTextBackfill()
         let context = ModelContext(container)
         var descriptor = FetchDescriptor<Register>(
-            predicate: #Predicate { register in register.putboardID == boardID }
+            predicate: #Predicate { register in register.putboardID == putboardID }
         )
         if query.isEmpty {
             descriptor.propertiesToFetch = [\.id, \.entryTime]
@@ -60,14 +60,7 @@ actor SwiftDataRegisterLoader: RegisterLoading {
             predicate: #Predicate { register in uniqueIDs.contains(register.id) }
         )
         let models = try context.fetch(descriptor)
-        return models.map { model in
-            let snapshot = RegisterSnapshot(model: model)
-            let missing = fileReferences?.missingReferences(for: snapshot) ?? []
-            return RegisterCardPresentationBuilder.make(
-                register: snapshot,
-                missingReferences: missing
-            )
-        }
+        return models.map(loadedRegister(from:))
     }
 
     func loadRegister(id: UUID) async throws -> LoadedRegister? {
@@ -76,6 +69,17 @@ actor SwiftDataRegisterLoader: RegisterLoading {
             predicate: #Predicate { register in register.id == id }
         )
         guard let model = try context.fetch(descriptor).first else { return nil }
+        return loadedRegister(from: model)
+    }
+
+    func canCommit(_ loaded: LoadedRegister) async -> Bool {
+        guard let fileReferences else {
+            return loaded.snapshot.localFileReferences.isEmpty
+        }
+        return fileReferences.missingReferences(for: loaded.snapshot).isEmpty
+    }
+
+    private func loadedRegister(from model: Register) -> LoadedRegister {
         let snapshot = RegisterSnapshot(model: model)
         let missing = fileReferences?.missingReferences(for: snapshot) ?? []
         return RegisterCardPresentationBuilder.make(
@@ -88,21 +92,14 @@ actor SwiftDataRegisterLoader: RegisterLoading {
     /// searchable text was persisted.
     private func ensureSearchTextBackfill() throws {
         guard !didBackfillSearchText else { return }
-        let probeContext = ModelContext(container)
-        var probeDescriptor = FetchDescriptor<Register>(
-            predicate: #Predicate { register in register.searchableText == nil }
-        )
-        probeDescriptor.fetchLimit = 1
-        guard try probeContext.fetch(probeDescriptor).isEmpty == false else {
+        let probeDescriptor = searchTextBackfillDescriptor(fetchLimit: 1)
+        guard try ModelContext(container).fetch(probeDescriptor).isEmpty == false else {
             didBackfillSearchText = true
             return
         }
 
         let context = ModelContext(container)
-        let descriptor = FetchDescriptor<Register>(
-            predicate: #Predicate { register in register.searchableText == nil }
-        )
-        let legacy = try context.fetch(descriptor)
+        let legacy = try context.fetch(searchTextBackfillDescriptor())
         for model in legacy {
             model.searchableText = RegisterSnapshot(model: model).searchableText
         }
@@ -110,5 +107,15 @@ actor SwiftDataRegisterLoader: RegisterLoading {
             try context.save()
         }
         didBackfillSearchText = true
+    }
+
+    private func searchTextBackfillDescriptor(fetchLimit: Int? = nil) -> FetchDescriptor<Register> {
+        var descriptor = FetchDescriptor<Register>(
+            predicate: #Predicate { register in register.searchableText == nil }
+        )
+        if let fetchLimit {
+            descriptor.fetchLimit = fetchLimit
+        }
+        return descriptor
     }
 }

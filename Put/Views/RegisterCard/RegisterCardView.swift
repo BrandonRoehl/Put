@@ -21,11 +21,11 @@ struct RegisterCardView: View {
     }
 
     private var headerTint: SourceAppTint {
-        SourceAppTintResolver.tint(forBundleID: presentation.sourceAppBundleID)
+        presentation.sourceAppTint
     }
 
     private var sourceAppIcon: NSImage {
-        SourceAppIconResolver.icon(forBundleID: presentation.sourceAppBundleID)
+        presentation.sourceAppIcon.image
     }
 
     var body: some View {

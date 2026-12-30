@@ -1,22 +1,34 @@
-import AppKit
+@preconcurrency import AppKit
 import SwiftUI
 
-enum SourceAppTintResolver {
+private nonisolated final class SourceAppTintCache: @unchecked Sendable {
+    private let lock = NSLock()
+    private var entries: [String: SourceAppTint] = [:]
+
+    func tint(for bundleID: String, resolve: () -> SourceAppTint) -> SourceAppTint {
+        lock.lock()
+        defer { lock.unlock() }
+        if let cached = entries[bundleID] {
+            return cached
+        }
+        let resolved = resolve()
+        entries[bundleID] = resolved
+        return resolved
+    }
+}
+
+nonisolated enum SourceAppTintResolver {
     static let fallback = SourceAppTint.neutralGray
-    private static var bundleTintCache: [String: SourceAppTint] = [:]
+    private static let cache = SourceAppTintCache()
 
     static func tint(forBundleID bundleID: String?) -> SourceAppTint {
         guard let bundleID else { return fallback }
-        if let cached = bundleTintCache[bundleID] {
-            return cached
+        return cache.tint(for: bundleID) {
+            guard let icon = SourceAppIconResolver.iconIfInstalled(forBundleID: bundleID) else {
+                return fallback
+            }
+            return tint(for: icon)
         }
-        guard let icon = SourceAppIconResolver.iconIfInstalled(forBundleID: bundleID) else {
-            bundleTintCache[bundleID] = fallback
-            return fallback
-        }
-        let resolved = tint(for: icon)
-        bundleTintCache[bundleID] = resolved
-        return resolved
     }
 
     static func tint(for icon: NSImage?) -> SourceAppTint {

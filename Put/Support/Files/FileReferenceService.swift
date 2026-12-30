@@ -61,7 +61,7 @@ final class PreparedFileCapture {
 final class LocalFileReferenceService: FileReferenceServicing, MissingReferenceChecking, @unchecked Sendable {
     nonisolated let bookmarks: any BookmarkProviding
     nonisolated let managed: ManagedFileStore
-    nonisolated let fileManager: FileManager
+    nonisolated(unsafe) let fileManager: FileManager
 
     init(
         bookmarks: any BookmarkProviding,
