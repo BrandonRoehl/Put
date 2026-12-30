@@ -102,6 +102,7 @@ extension SwiftDataPutStore {
             model.putboardID = PutboardIdentifiers.clipboardHistory
             model.entryTime = base.addingTimeInterval(-Double(index) * entryStep)
             model.updatedAt = date
+            model.searchableText = snapshot.searchableText
         }
         _ = try evictOverflowingHistory(at: date)
         let remainingBoards = try context.fetch(FetchDescriptor<Putboard>())

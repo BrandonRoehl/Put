@@ -1,7 +1,7 @@
 import Foundation
 
 /// Relative capture-time text shown on Register cards.
-enum RelativeCaptureTime {
+nonisolated enum RelativeCaptureTime {
     static func text(for date: Date?, relativeTo now: Date) -> String {
         guard let date else { return "" }
         let interval = now.timeIntervalSince(date)

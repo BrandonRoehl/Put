@@ -1,7 +1,7 @@
 import Foundation
 
 /// Storage policy for file and image captures. Device-local, future captures only.
-enum FileStorageMode: String, Codable, Equatable, Sendable {
+nonisolated enum FileStorageMode: String, Codable, Equatable, Sendable {
     case reference
     case storeCopies
 
@@ -18,13 +18,13 @@ enum FileStorageMode: String, Codable, Equatable, Sendable {
 }
 
 /// How one captured file URL is persisted.
-enum FileReferenceKind: Codable, Equatable, Sendable {
+nonisolated enum FileReferenceKind: Codable, Equatable, Sendable {
     case securityScopedBookmark(Data)
     case managedCopy(relativePath: String)
 }
 
 /// Device-local metadata for one file URL occurrence in a snapshot.
-struct FileReferenceMetadata: Codable, Equatable, Sendable {
+nonisolated struct FileReferenceMetadata: Codable, Equatable, Sendable {
     var itemIndex: Int
     var representationIndex: Int
     var elementIndex: Int
@@ -53,7 +53,7 @@ struct FileReferenceMetadata: Codable, Equatable, Sendable {
 }
 
 /// Device-local file metadata persisted alongside a Register.
-struct LocalRegisterMetadata: Codable, Equatable, Sendable {
+nonisolated struct LocalRegisterMetadata: Codable, Equatable, Sendable {
     var storageMode: FileStorageMode
     var files: [FileReferenceMetadata]
 
@@ -76,20 +76,20 @@ struct LocalRegisterMetadata: Codable, Equatable, Sendable {
 }
 
 /// One missing file reference shown in the card and used for one-at-a-time relinking.
-struct MissingFileReference: Equatable, Hashable, Sendable {
+nonisolated struct MissingFileReference: Equatable, Hashable, Sendable {
     var index: Int
     var displayName: String
 }
 
 /// One file URL occurrence within a complete pasteboard snapshot.
-struct PasteboardFileOccurrence: Equatable, Sendable {
+nonisolated struct PasteboardFileOccurrence: Equatable, Sendable {
     var itemIndex: Int
     var representationIndex: Int
     var elementIndex: Int
     var url: URL
 }
 
-enum FileReferenceError: Error, Equatable {
+nonisolated enum FileReferenceError: Error, Equatable {
     case missingReference
     case missingSource
     case missingSnapshot
@@ -112,7 +112,7 @@ extension PutStore {
     }
 }
 
-extension RegisterSnapshot {
+nonisolated extension RegisterSnapshot {
     var localMetadata: LocalRegisterMetadata? {
         guard let localMetadataPayload else { return nil }
         return try? JSONDecoder().decode(LocalRegisterMetadata.self, from: localMetadataPayload)

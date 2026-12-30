@@ -1,6 +1,6 @@
 import Foundation
 
-extension PasteboardItemSnapshot {
+nonisolated extension PasteboardItemSnapshot {
     /// File URLs carried by one representation, in element order.
     static func fileURLs(in representation: PasteboardRepresentationSnapshot) -> [URL] {
         if PasteboardTypeName.fileURLTypes.contains(representation.type) {
@@ -91,7 +91,7 @@ extension PasteboardItemSnapshot {
     }
 }
 
-extension PasteboardSnapshot {
+nonisolated extension PasteboardSnapshot {
     var fileOccurrences: [PasteboardFileOccurrence] {
         items.enumerated().flatMap { itemIndex, item in
             item.fileOccurrences(itemIndex: itemIndex)

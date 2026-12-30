@@ -58,10 +58,10 @@ final class PreparedFileCapture {
 }
 
 /// Stores file references or managed copies and resolves them for restore.
-final class LocalFileReferenceService: FileReferenceServicing {
-    let bookmarks: any BookmarkProviding
-    let managed: ManagedFileStore
-    let fileManager: FileManager
+final class LocalFileReferenceService: FileReferenceServicing, MissingReferenceChecking, @unchecked Sendable {
+    nonisolated let bookmarks: any BookmarkProviding
+    nonisolated let managed: ManagedFileStore
+    nonisolated let fileManager: FileManager
 
     init(
         bookmarks: any BookmarkProviding,
@@ -175,4 +175,9 @@ private extension LocalFileReferenceService {
             }
         )
     }
+}
+
+/// Off-main missing-reference check used by the background Register loader.
+nonisolated protocol MissingReferenceChecking: Sendable {
+    func missingReferences(for register: RegisterSnapshot) -> [MissingFileReference]
 }

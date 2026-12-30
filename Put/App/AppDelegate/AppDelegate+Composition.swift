@@ -82,7 +82,15 @@ extension AppDelegate {
         )
         self.directPaste = directPaste
 
-        let overlayStore = OverlayStore(store: store, fileReferences: fileReferences)
+        let registerLoader = SwiftDataRegisterLoader(
+            container: store.container,
+            fileReferences: fileReferences
+        )
+        let overlayStore = OverlayStore(
+            store: store,
+            fileReferences: fileReferences,
+            loader: registerLoader
+        )
         overlayStore.onNotice = { [weak toastController] spec in
             toastController?.show(spec)
         }

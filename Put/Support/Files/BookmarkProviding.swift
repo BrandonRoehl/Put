@@ -1,12 +1,12 @@
 import Foundation
 
-struct BookmarkResolution: Equatable, Sendable {
+nonisolated struct BookmarkResolution: Equatable, Sendable {
     var url: URL
     var isStale: Bool
 }
 
 /// Injectable security-scoped bookmark seam; tests use an in-memory fake.
-protocol BookmarkProviding: AnyObject {
+nonisolated protocol BookmarkProviding: AnyObject {
     func createBookmark(for url: URL) throws -> Data
     func resolve(_ data: Data) throws -> BookmarkResolution
     func startAccessing(_ url: URL) -> Bool
@@ -14,7 +14,7 @@ protocol BookmarkProviding: AnyObject {
 }
 
 /// Production provider using security-scoped bookmark APIs.
-final class SystemSecurityScopedBookmarkProvider: BookmarkProviding {
+nonisolated final class SystemSecurityScopedBookmarkProvider: BookmarkProviding {
     func createBookmark(for url: URL) throws -> Data {
         try url.bookmarkData(
             options: [.withSecurityScope],

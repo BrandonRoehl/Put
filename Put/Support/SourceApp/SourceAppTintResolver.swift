@@ -3,12 +3,20 @@ import SwiftUI
 
 enum SourceAppTintResolver {
     static let fallback = SourceAppTint.neutralGray
+    private static var bundleTintCache: [String: SourceAppTint] = [:]
 
     static func tint(forBundleID bundleID: String?) -> SourceAppTint {
+        guard let bundleID else { return fallback }
+        if let cached = bundleTintCache[bundleID] {
+            return cached
+        }
         guard let icon = SourceAppIconResolver.iconIfInstalled(forBundleID: bundleID) else {
+            bundleTintCache[bundleID] = fallback
             return fallback
         }
-        return tint(for: icon)
+        let resolved = tint(for: icon)
+        bundleTintCache[bundleID] = resolved
+        return resolved
     }
 
     static func tint(for icon: NSImage?) -> SourceAppTint {

@@ -50,6 +50,7 @@ extension SwiftDataPutStore {
         model.snapshotPayload = register.snapshotPayload
         model.localPayload = register.localPayload
         model.localMetadataPayload = register.localMetadataPayload
+        model.searchableText = register.searchableText
         model.isSyncEligible = register.isSyncEligible
         model.captureTime = register.captureTime
         model.entryTime = register.entryTime

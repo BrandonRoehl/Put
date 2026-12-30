@@ -1,7 +1,7 @@
 import Foundation
 
 /// Deterministic Register kind classification.
-enum RegisterKindClassifier {
+nonisolated enum RegisterKindClassifier {
     static func kind(for item: PasteboardItemSnapshot) -> RegisterKind? {
         if !item.fileURLs.isEmpty { return .files }
         if item.firstNonFileURL != nil { return .link }
@@ -43,7 +43,7 @@ enum RegisterKindClassifier {
     }
 }
 
-extension PasteboardSnapshot {
+nonisolated extension PasteboardSnapshot {
     var registerKind: RegisterKind? {
         RegisterKindClassifier.kind(for: self)
     }

@@ -1,7 +1,7 @@
 import Foundation
 import UniformTypeIdentifiers
 
-extension PasteboardItemSnapshot {
+nonisolated extension PasteboardItemSnapshot {
     var types: [String] {
         representations.map(\.type)
     }

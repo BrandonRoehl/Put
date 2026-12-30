@@ -2,12 +2,12 @@ import Foundation
 import SwiftData
 
 /// Stable identities shared by the canonical store and the sync projection.
-enum PutboardIdentifiers {
+nonisolated enum PutboardIdentifiers {
     static let clipboardHistory = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
 }
 
 /// The kinds of pasteboard snapshot a Register can hold.
-enum RegisterKind: String, CaseIterable, Sendable {
+nonisolated enum RegisterKind: String, CaseIterable, Sendable {
     case text
     case richText
     case link
@@ -26,7 +26,7 @@ enum RegisterKind: String, CaseIterable, Sendable {
 }
 
 /// Shared history-capacity rules and the projection's stable singleton identity.
-enum HistoryCapacity {
+nonisolated enum HistoryCapacity {
     static let settingKey = "historyCapacity"
     static let defaultCount = 1_000
     static let allowedCounts = [100, 1_000, 10_000, 100_000]
@@ -47,7 +47,7 @@ enum HistoryCapacity {
 
 /// Canonical local Putboard: Clipboard History or a custom Putboard.
 @Model
-final class Putboard {
+nonisolated final class Putboard {
     var id: UUID = UUID()
     var isClipboardHistory: Bool = false
     var name: String = ""
@@ -74,7 +74,7 @@ final class Putboard {
 
 /// Canonical local Register. Ownership uses a stable Putboard UUID, not a relationship.
 @Model
-final class Register {
+nonisolated final class Register {
     var id: UUID = UUID()
     var putboardID: UUID?
     var kindRawValue: String = "text"
@@ -84,6 +84,8 @@ final class Register {
     var snapshotPayload: Data?
     var localPayload: Data?
     var localMetadataPayload: Data?
+    /// Derived searchable text for lightweight listing; nil on legacy rows until backfilled.
+    var searchableText: String?
     var isSyncEligible: Bool = false
     var captureTime: Date?
     var entryTime: Date?
@@ -99,6 +101,7 @@ final class Register {
         snapshotPayload: Data? = nil,
         localPayload: Data? = nil,
         localMetadataPayload: Data? = nil,
+        searchableText: String? = nil,
         isSyncEligible: Bool = false,
         captureTime: Date? = nil,
         entryTime: Date? = nil,
@@ -113,6 +116,7 @@ final class Register {
         self.snapshotPayload = snapshotPayload
         self.localPayload = localPayload
         self.localMetadataPayload = localMetadataPayload
+        self.searchableText = searchableText
         self.isSyncEligible = isSyncEligible
         self.captureTime = captureTime
         self.entryTime = entryTime
@@ -122,7 +126,7 @@ final class Register {
 
 /// Canonical app setting. Only `historyCapacity` is ever projected.
 @Model
-final class AppSetting {
+nonisolated final class AppSetting {
     var key: String = ""
     var value: String = ""
     var updatedAt: Date?
@@ -135,7 +139,7 @@ final class AppSetting {
 }
 
 /// Canonical local schema; always opened with CloudKit disabled.
-enum CanonicalSchema {
+nonisolated enum CanonicalSchema {
     static var schema: Schema {
         Schema([Putboard.self, Register.self, AppSetting.self])
     }

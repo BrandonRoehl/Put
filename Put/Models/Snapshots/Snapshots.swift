@@ -1,7 +1,7 @@
 import Foundation
 
 /// Stable-ID snapshot of a canonical Putboard, safe to project.
-struct PutboardSnapshot: Equatable, Sendable {
+nonisolated struct PutboardSnapshot: Equatable, Sendable {
     var id: UUID
     var isClipboardHistory: Bool
     var name: String
@@ -37,7 +37,7 @@ struct PutboardSnapshot: Equatable, Sendable {
 }
 
 /// Canonical Register snapshot, including local-only fields that never project.
-struct RegisterSnapshot: Equatable, Sendable {
+nonisolated struct RegisterSnapshot: Equatable, Sendable {
     var id: UUID
     var putboardID: UUID?
     var kind: RegisterKind
@@ -108,7 +108,7 @@ struct RegisterSnapshot: Equatable, Sendable {
 }
 
 /// Snapshot of a sync-eligible Register; carries no local-only payload.
-struct ProjectedRegisterSnapshot: Equatable, Sendable {
+nonisolated struct ProjectedRegisterSnapshot: Equatable, Sendable {
     var id: UUID
     var putboardID: UUID?
     var kind: RegisterKind
@@ -140,7 +140,7 @@ struct ProjectedRegisterSnapshot: Equatable, Sendable {
 }
 
 /// Complete projection payload: eligible Putboards, Registers, and history capacity.
-struct ProjectionSnapshot: Equatable, Sendable {
+nonisolated struct ProjectionSnapshot: Equatable, Sendable {
     var putboards: [PutboardSnapshot]
     var registers: [ProjectedRegisterSnapshot]
     var historyCapacity: Int

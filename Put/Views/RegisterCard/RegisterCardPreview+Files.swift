@@ -3,7 +3,7 @@ import SwiftUI
 extension RegisterCardPreview {
     var filesPreview: some View {
         ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 6) {
+            LazyVStack(alignment: .leading, spacing: 6) {
                 ForEach(Array(metadata.items.enumerated()), id: \.offset) { _, item in
                     if case .file(
                         let name,
@@ -29,7 +29,7 @@ extension RegisterCardPreview {
     var mixedPreview: some View {
         ZStack(alignment: .topLeading) {
             CardPalette.mixedBackground
-            ForEach(Array(mixedItems.enumerated()), id: \.offset) { index, item in
+            ForEach(Array(presentation.mixedItems.enumerated()), id: \.offset) { index, item in
                 RegisterCardCompactPreview(item: item, onLocate: onLocate)
                     .padding(9)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -44,18 +44,6 @@ extension RegisterCardPreview {
         }
         .padding(8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private var mixedItems: [RegisterCardPreviewItem] {
-        guard metadata.hasMissingReference else {
-            return Array(metadata.items.prefix(2))
-        }
-        let missing = metadata.items.filter { item in
-            if case .file(_, _, true, _) = item { return true }
-            return false
-        }
-        guard !missing.isEmpty else { return Array(metadata.items.prefix(2)) }
-        return Array((missing + metadata.items.filter { !missing.contains($0) }).prefix(2))
     }
 
     private func fileRow(
