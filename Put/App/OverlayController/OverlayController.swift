@@ -26,6 +26,7 @@ final class OverlayController: NSObject {
     let menuController: AppMenuController
     let directPaste: DirectPasteCoordinator
     let accessController: PasteboardAccessController?
+    let screenSharingVisibility: ScreenSharingVisibilityController
     var quickPasteHotKeys: QuickPasteHotKeyManager?
     var plainTextModifier: PlainTextModifier {
         didSet {
@@ -60,6 +61,8 @@ final class OverlayController: NSObject {
         commitExecutor: CommitExecutor,
         directPaste: DirectPasteCoordinator? = nil,
         accessController: PasteboardAccessController? = nil,
+        screenSharingVisibility: ScreenSharingVisibilityController =
+            ScreenSharingVisibilityController(),
         plainTextModifier: PlainTextModifier = .shift,
         quickPasteModifier: PlainTextModifier = .command,
         modifierFlagsProvider: @escaping () -> NSEvent.ModifierFlags = {
@@ -77,6 +80,7 @@ final class OverlayController: NSObject {
         self.directPaste =
             directPaste ?? DirectPasteCoordinator.clipboardOnly(executor: commitExecutor)
         self.accessController = accessController
+        self.screenSharingVisibility = screenSharingVisibility
         self.plainTextModifier = plainTextModifier
         self.quickPasteModifier = quickPasteModifier
         self.modifierFlagsProvider = modifierFlagsProvider
@@ -253,6 +257,7 @@ final class OverlayController: NSObject {
 
     private func makePanel() -> OverlayPanel {
         let panel = OverlayPanel.makeOverlayPanel()
+        screenSharingVisibility.register(panel)
         panel.onEscape = { [weak self] in self?.handleEscape() }
         panel.contentView = NSHostingView(
             rootView: OverlayRootView(

@@ -57,7 +57,13 @@ extension AppDelegate {
         )
         self.clipboardMonitor = monitor
 
-        let toastController = ToastController()
+        let screenSharingVisibility = ScreenSharingVisibilityController(
+            isVisibleInCapture: (try? store.showPutDuringScreenSharing())
+                ?? GeneralSettingDefaults.showPutDuringScreenSharing
+        )
+        let toastController = ToastController(
+            screenSharingVisibility: screenSharingVisibility
+        )
         self.toastController = toastController
         monitor.onNotice = { [weak toastController] spec in
             toastController?.show(spec)
@@ -124,6 +130,7 @@ extension AppDelegate {
             commitExecutor: commitExecutor,
             directPaste: directPaste,
             accessController: accessController,
+            screenSharingVisibility: screenSharingVisibility,
             plainTextModifier: (try? store.plainTextModifier()) ?? .shift,
             quickPasteModifier: (try? store.quickPasteModifier()) ?? .command,
             quickPasteRegistrar: hotKeyCenter
@@ -156,6 +163,9 @@ extension AppDelegate {
             },
             onMenuBarVisibilityChange: { [weak statusItemController] visible in
                 statusItemController?.setVisible(visible)
+            },
+            onScreenSharingVisibilityChange: { visible in
+                screenSharingVisibility.isVisibleInCapture = visible
             },
             onDataChange: { [weak self, weak overlayStore] in
                 overlayStore?.reloadRegisters()

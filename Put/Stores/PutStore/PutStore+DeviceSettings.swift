@@ -84,6 +84,18 @@ extension PutStore {
         try setBoolSetting(visible, forKey: GeneralSettingKeys.showMenuBarIcon)
     }
 
+    /// Device-local screen-sharing visibility preference; defaults ON.
+    func showPutDuringScreenSharing() throws -> Bool {
+        try boolSetting(
+            forKey: GeneralSettingKeys.showPutDuringScreenSharing,
+            default: GeneralSettingDefaults.showPutDuringScreenSharing
+        )
+    }
+
+    func setShowPutDuringScreenSharing(_ visible: Bool) throws {
+        try setBoolSetting(visible, forKey: GeneralSettingKeys.showPutDuringScreenSharing)
+    }
+
     /// Device-local iCloud Sync toggle; defaults OFF.
     func iCloudSyncEnabled() throws -> Bool {
         try boolSetting(forKey: SyncSettingKeys.iCloudSyncEnabled, default: false)

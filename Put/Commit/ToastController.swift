@@ -21,8 +21,17 @@ enum ToastLayout {
 
 /// Owns the click-through, non-focusing Liquid Glass toast window.
 final class ToastController: NSObject, ToastPresenting {
-    private var panel: ToastPanel?
+    private(set) var panel: ToastPanel?
     private var dismissTask: Task<Void, Never>?
+    private let screenSharingVisibility: ScreenSharingVisibilityController
+
+    init(
+        screenSharingVisibility: ScreenSharingVisibilityController =
+            ScreenSharingVisibilityController()
+    ) {
+        self.screenSharingVisibility = screenSharingVisibility
+        super.init()
+    }
 
     func show(_ spec: ToastSpec) {
         dismissTask?.cancel()
@@ -98,6 +107,7 @@ final class ToastController: NSObject, ToastPresenting {
         panel.isMovable = false
         panel.isReleasedWhenClosed = false
         panel.animationBehavior = .none
+        screenSharingVisibility.register(panel)
         self.panel = panel
         return panel
     }
@@ -114,7 +124,7 @@ final class ToastController: NSObject, ToastPresenting {
     }
 }
 
-private final class ToastPanel: NSPanel {
+final class ToastPanel: CaptureVisibilityPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 }

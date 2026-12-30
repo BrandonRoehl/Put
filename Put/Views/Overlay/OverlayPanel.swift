@@ -1,7 +1,7 @@
 import AppKit
 
 /// Borderless non-activating panel that can take keyboard focus without activating Put.
-final class OverlayPanel: NSPanel {
+final class OverlayPanel: CaptureVisibilityPanel {
     var onEscape: (() -> Void)?
 
     static func makeOverlayPanel() -> OverlayPanel {
