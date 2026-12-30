@@ -242,6 +242,78 @@ struct PutboardStoreTests {
         #expect(try store.registers().allSatisfy { $0.putboardID != nil })
     }
 
+    @Test func batchMoveIgnoresRegistersAlreadyInDestinationAndRefreshesOnlyMoved() throws {
+        let store = try makeStoreWithHistory()
+        let base = CaptureTestSupport.baseTime
+        let historyID = PutboardIdentifiers.clipboardHistory
+        let custom = try store.createPutboard(name: "Custom", color: .orange, at: base)
+        let existing = try saveText(
+            "Existing",
+            on: custom.id,
+            entry: base.addingTimeInterval(5),
+            in: store
+        )
+        let first = try saveText("First", on: historyID, entry: base, in: store)
+        let second = try saveText(
+            "Second", on: historyID, entry: base.addingTimeInterval(1), in: store
+        )
+        let moveTime = base.addingTimeInterval(30)
+
+        let moved = try store.moveRegisters(
+            ids: [existing.id, second.id, first.id],
+            toPutboard: custom.id,
+            at: moveTime
+        )
+
+        #expect(moved.map(\.id) == [second.id, first.id])
+        let destination = try store.registers(onPutboard: custom.id)
+        #expect(destination.map(\.id) == [second.id, first.id, existing.id])
+        #expect(destination[2] == existing)
+        #expect(destination[0].captureTime == second.captureTime)
+        #expect(destination[1].captureTime == first.captureTime)
+        #expect(destination[0].entryTime == moveTime)
+        #expect(destination[1].entryTime! < destination[0].entryTime!)
+        #expect(destination[1].entryTime! > existing.entryTime!)
+        #expect(try store.clipboardHistoryRegisters().isEmpty)
+    }
+
+    @Test func batchMoveIntoHistoryAppliesCapacityEvictionToOldestEntered() throws {
+        let store = try makeStoreWithHistory()
+        let base = CaptureTestSupport.baseTime
+        let historyID = PutboardIdentifiers.clipboardHistory
+        let custom = try store.createPutboard(name: "Custom", color: .red, at: base)
+        try store.setSetting("2", forKey: HistoryCapacity.settingKey)
+        let oldHistory = try saveText(
+            "Old History", on: historyID, entry: base, in: store
+        )
+        let newerHistory = try saveText(
+            "Newer History", on: historyID, entry: base.addingTimeInterval(1), in: store
+        )
+        let first = try saveText(
+            "First", on: custom.id, entry: base.addingTimeInterval(10), in: store
+        )
+        let second = try saveText(
+            "Second", on: custom.id, entry: base.addingTimeInterval(11), in: store
+        )
+        let third = try saveText(
+            "Third", on: custom.id, entry: base.addingTimeInterval(12), in: store
+        )
+        let moveTime = base.addingTimeInterval(100)
+
+        let moved = try store.moveRegisters(
+            ids: [first.id, second.id, third.id],
+            toPutboard: historyID,
+            at: moveTime
+        )
+
+        #expect(moved.map(\.id) == [first.id, second.id, third.id])
+        #expect(try store.clipboardHistoryRegisters().map(\.id) == [first.id, second.id])
+        #expect(try store.register(id: oldHistory.id) == nil)
+        #expect(try store.register(id: newerHistory.id) == nil)
+        #expect(try store.register(id: third.id) == nil)
+        #expect(try store.registers(onPutboard: custom.id).isEmpty)
+    }
+
     @Test func moveToHistoryEvictsOldestEnteredAndFailureIsPartialFree() throws {
         let store = try makeStoreWithHistory()
         let base = CaptureTestSupport.baseTime

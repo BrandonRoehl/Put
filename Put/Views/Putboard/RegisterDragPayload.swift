@@ -43,14 +43,38 @@ nonisolated struct RegisterDragPayload: Transferable, Sendable {
         register: RegisterSnapshot,
         imageExporter: (any ImageFileExporting)? = nil
     ) {
+        self.init(
+            register: register,
+            internalPayload: .register(register.id),
+            imageExporter: imageExporter
+        )
+    }
+
+    init(
+        register: RegisterSnapshot,
+        internalPayload: PutDragPayload,
+        imageExporter: (any ImageFileExporting)? = nil
+    ) {
         self.register = register
-        self.internalPayload = .register(register.id)
+        self.internalPayload = internalPayload
         self.provider = RegisterDragProvider(imageExporter: imageExporter)
     }
 
     init(register: RegisterSnapshot, provider: RegisterDragProvider) {
+        self.init(
+            register: register,
+            internalPayload: .register(register.id),
+            provider: provider
+        )
+    }
+
+    init(
+        register: RegisterSnapshot,
+        internalPayload: PutDragPayload,
+        provider: RegisterDragProvider
+    ) {
         self.register = register
-        self.internalPayload = .register(register.id)
+        self.internalPayload = internalPayload
         self.provider = provider
     }
 

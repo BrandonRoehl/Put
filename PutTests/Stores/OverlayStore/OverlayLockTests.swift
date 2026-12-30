@@ -347,6 +347,26 @@ struct OverlayLockTests {
             try seeded.store.register(id: seeded.boardRegister.id)?.putboardID
                 == seeded.board.id
         )
+        #expect(throws: PutboardAccessError.inaccessiblePutboard(seeded.board.id)) {
+            try overlay.moveSelectedRegisters(to: seeded.board.id)
+        }
+        #expect(
+            try seeded.store.register(id: seeded.historyRegister.id)?.putboardID == historyID
+        )
+        #expect(throws: PutboardAccessError.inaccessiblePutboard(seeded.board.id)) {
+            try overlay.moveRegisters(
+                ids: [seeded.boardRegister.id],
+                to: seeded.otherBoard.id
+            )
+        }
+        #expect(
+            try seeded.store.register(id: seeded.boardRegister.id)?.putboardID
+                == seeded.board.id
+        )
+        #expect(throws: PutboardAccessError.inaccessiblePutboard(seeded.board.id)) {
+            try overlay.deleteRegisters(ids: [seeded.boardRegister.id])
+        }
+        #expect(try seeded.store.register(id: seeded.boardRegister.id) != nil)
         #expect(
             overlay.otherPutboards(for: seeded.historyRegister).map(\.id)
                 == [seeded.otherBoard.id]

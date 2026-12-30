@@ -44,7 +44,7 @@ struct MCPLoopbackListenerTests {
         let tools = try #require(
             root["result"]?.objectValue?["tools"]?.arrayValue
         )
-        #expect(tools.count == 4)
+        #expect(tools.count == 6)
 
         let unauthorized = try await send(
             url: url,

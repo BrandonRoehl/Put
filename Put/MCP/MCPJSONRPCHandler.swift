@@ -149,9 +149,10 @@ final class MCPJSONRPCHandler {
                 "version": .string(appVersion),
             ]),
             "instructions": .string(
-                "Search Put's accessible clipboard Registers, list and create Putboards, "
-                    + "and move accessible Registers between accessible Putboards. "
-                    + "Locked Putboards are hidden. Image and file bytes are never returned."
+                "Search, read, and list Put's accessible clipboard Registers and Putboards, "
+                    + "create Putboards, and move accessible Registers between accessible "
+                    + "Putboards. Locked Putboards are hidden. Image and file bytes are "
+                    + "never returned."
             ),
         ])
     }
