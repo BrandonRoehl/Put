@@ -71,6 +71,7 @@ final class MCPSettingsModel {
         access: (any PutboardAccessProviding)? = nil,
         tokenGenerator: @escaping () -> String = { MCPTokenGenerator.randomHex() },
         appVersion: String = MCPAppInfo.version,
+        now: @escaping () -> Date = Date.init,
         onStoreMutated: @escaping () -> Void = {}
     ) {
         self.store = store
@@ -79,6 +80,7 @@ final class MCPSettingsModel {
         let toolService = PutMCPToolService(
             store: store,
             access: access ?? UnrestrictedPutboardAccess(),
+            now: now,
             onStoreMutated: onStoreMutated
         )
         self.toolService = toolService
