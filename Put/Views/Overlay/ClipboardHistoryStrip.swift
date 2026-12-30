@@ -43,6 +43,7 @@ struct ClipboardHistoryStrip: View {
                     }
                     .padding(.horizontal, OverlayLayout.registerStripHorizontalPadding)
                     .padding(.vertical, OverlayLayout.registerStripVerticalPadding)
+                    .background(RegisterStripWheelMonitor())
                 }
                 .onScrollGeometryChange(for: StripScrollMetrics.self) { geometry in
                     StripScrollMetrics(
@@ -210,6 +211,59 @@ struct ClipboardHistoryStrip: View {
                 try? store.deleteRegister(id: registerID)
             }
         }
+    }
+}
+
+/// Routes conventional vertical mouse wheels to the horizontal Register strip.
+private struct RegisterStripWheelMonitor: NSViewRepresentable {
+    func makeNSView(context: Context) -> MonitorView { MonitorView() }
+
+    func updateNSView(_ nsView: MonitorView, context: Context) {}
+
+    final class MonitorView: NSView {
+        private var eventMonitor: Any?
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            removeEventMonitor()
+            guard window != nil else { return }
+            eventMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) {
+                [weak self] event in
+                guard let self, let window = self.window, event.window === window,
+                    let strip = self.enclosingScrollView,
+                    let content = window.contentView
+                else { return event }
+
+                let point = content.convert(event.locationInWindow, from: nil)
+                return RegisterStripWheelRouting.scroll(
+                    strip: strip, hit: content.hitTest(point),
+                    precise: event.hasPreciseScrollingDeltas, deltaY: event.scrollingDeltaY
+                ) ? nil : event
+            }
+        }
+
+        deinit { removeEventMonitor() }
+
+        private func removeEventMonitor() {
+            guard let eventMonitor else { return }
+            NSEvent.removeMonitor(eventMonitor)
+            self.eventMonitor = nil
+        }
+    }
+}
+
+enum RegisterStripWheelRouting {
+    @discardableResult
+    static func scroll(strip: NSScrollView, hit: NSView?, precise: Bool, deltaY: CGFloat) -> Bool {
+        guard !precise, deltaY != 0, hit?.enclosingScrollView === strip else { return false }
+        let clip = strip.contentView
+        let maxX = max(0, (strip.documentView?.frame.width ?? 0) - clip.bounds.width)
+        let x = min(max(clip.bounds.origin.x - deltaY * 40, 0), maxX)
+        clip.scroll(to: NSPoint(x: x, y: clip.bounds.origin.y))
+        strip.reflectScrolledClipView(clip)
+        return true
     }
 }
 
