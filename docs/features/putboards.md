@@ -64,6 +64,7 @@ Run these checks on a Mac with Touch ID (and again with password fallback only, 
 - Capture timestamp never changes on move. Duplicate coalescing refreshes capture and entry times only for the newest Register currently in Clipboard History.
 - Deleting a Register (context menu Delete, or Delete key on the selected card) deletes it globally with no confirmation; it disappears from its Putboard. With multiple cards selected, context-menu Delete and Delete/forward-Delete remove every selected Register in one atomic store operation and reconcile selection/focus with the neighbor fallback.
 - Captures only modify Clipboard History; custom Putboards are never modified automatically.
+- MCP `create_putboard` and `move_register` use the same Putboard naming/creation and Register move rules (including entry-time refresh, preserved capture time, Clipboard History capacity eviction, and locked-Putboard rejection through the shared access seam). See `settings-mcp.md`.
 
 ## Cycling
 

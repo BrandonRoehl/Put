@@ -42,9 +42,11 @@ MCP settings (`mcp.enabled`, `mcp.port`, `mcp.token`) persist through the device
 - Malformed JSON returns JSON-RPC parse error `-32700` with HTTP `400`. Invalid requests return `-32600`; unknown methods return `-32601`; invalid params return `-32602`. Notifications receive no JSON-RPC response (`202`).
 - Tool calls succeed with `content` text containing the JSON payload plus `structuredContent` and `isError: false`. Domain errors return `isError: true` with a concise text message and no internal details or tokens.
 
-## Tools (this release)
+## Tools
 
-All tools use the canonical local store and the shared accessible-Putboard seam. Locked or otherwise inaccessible Putboards and their Registers are excluded; MCP has no overlay unlock session. Reads never return image or file bytes or embedded attachments.
+All six tools use the canonical local store and the shared accessible-Putboard seam. Locked or otherwise inaccessible Putboards and their Registers are excluded; MCP has no overlay unlock session. Reads never return image or file bytes or embedded attachments.
+
+Tool validation and domain failures return MCP tool errors (`isError: true` with a concise message and no structured content). Missing or malformed argument types/UUIDs/palette names return JSON-RPC invalid params (`-32602`), matching the transport rules above.
 
 ### `list_putboards`
 
@@ -103,6 +105,40 @@ Inputs (all optional, `additionalProperties: false`):
 
 Returns `{ "registers": [ ... ] }` of accessible Register summaries newest-entered first with the same deterministic `id.uuidString` ascending tie-break as `search_registers`, excluding inaccessible Putboards. Summaries use the same contract as `search_registers`.
 
+### `create_putboard`
+
+Inputs (`additionalProperties: false`):
+- `name` (required): string. Leading/trailing whitespace is trimmed using the same normalization as the UI. A blank or whitespace-only name returns the tool error `Name cannot be blank`; missing or non-string values return invalid params.
+- `color` (optional): one of `red|orange|yellow|green|blue|purple|pink|gray`; defaults to `gray`. Unknown or non-string values return invalid params.
+
+Creates the Putboard through the canonical store with the same name normalization, ordering (appended after existing custom Putboards), and timestamp behavior as the UI. Duplicate names are allowed; the new Putboard is unlocked and has zero Registers. This tool is unaffected by existing locked Putboards.
+
+Returns the Putboard summary directly:
+`{ "id", "name", "color", "is_clipboard_history", "register_count" }`.
+
+On success it invokes the same overlay reload and Sync projection refresh callbacks as UI mutations, exactly once. Validation or storage failure returns a tool error, leaves canonical state unchanged, and triggers no refresh.
+
+### `move_register`
+
+Inputs (`additionalProperties: false`):
+- `register_id` (required): UUID string of an accessible Register.
+- `putboard_id` (required): UUID string of an accessible destination Putboard.
+
+Both ids are required; missing, non-string, or malformed UUID values return invalid params. Both source and destination are validated through the shared accessible-Putboard seam (never by reading lock storage directly):
+
+- A missing or locked source Register returns the tool error `Register not found`.
+- A missing or locked destination Putboard returns the tool error `Putboard not found`.
+
+Both errors use the same wording for missing and locked ids so locked existence is not leaked. Moving into or out of a locked Putboard never mutates state.
+
+Moves through the canonical single-Register move operation: the Register is removed from its source, enters the front of the destination with a fresh entry time, keeps its original capture time, and updates canonical metadata and searchable projections. Moving into Clipboard History applies history-capacity eviction (oldest-entered first); custom Putboards are uncapped.
+
+If the Register is already in the destination, the move is idempotent: canonical state is unchanged, the existing summary is returned, and one success refresh still runs.
+
+Returns the updated Register summary directly with the same shape as `search_registers` summaries, including the destination Putboard summary with its post-move `register_count`.
+
+On success it invokes the overlay reload and Sync projection refresh callbacks once. Validation or storage failure returns a tool error (storage failures return `Storage failure`), canonical state rolls back coherently, and no refresh runs.
+
 ## Sample client configuration
 
 ```json
@@ -122,22 +158,24 @@ Returns `{ "registers": [ ... ] }` of accessible Register summaries newest-enter
 ## Implementation seams
 
 - `MCPJSONRPCHandler` handles JSON-RPC/MCP framing and tool dispatch independently of networking.
-- `PutMCPToolService` uses the canonical `PutStore`, the shared `PutboardAccessProviding` accessible-Putboard seam, and existing post-mutation refresh callbacks (overlay reload and Sync refresh) for future write tools.
+- `PutMCPToolService` uses the canonical `PutStore`, the shared `PutboardAccessProviding` accessible-Putboard seam, and existing post-mutation refresh callbacks (overlay reload and Sync refresh) for all six tools. Write tools call the canonical Putboard creation and Register move operations and invoke refresh callbacks only after a successful mutation. Tests inject a deterministic clock for timestamps.
 - `MCPHTTPRequestProcessor` owns bearer authorization and HTTP routing.
 - `MCPSettingsModel` owns persisted enable/port/token state, status, listener lifecycle, and cancellation of stale starts. Tests inject a fake `MCPListening` listener.
 - `MCPLoopbackListener` is the Network.framework listener bound exclusively to IPv4 loopback.
 
 ## Verification and manual real-client check
 
-Automated tests cover JSON-RPC framing, auth, settings persistence, port validation/rollback, fake-listener lifecycle and stale-start cancellation, real in-memory canonical store tools, accessible-only filtering, schema shape, entitlements, and a real ephemeral-port loopback request/response smoke test.
+Automated tests cover JSON-RPC framing, auth, settings persistence, port validation/rollback, fake-listener lifecycle and stale-start cancellation, real in-memory canonical store tools, accessible-only filtering, schema shape, entitlements, a real ephemeral-port loopback request/response smoke test, read-tool detail/binary redaction/locked not-found equivalence, and write-tool creation, validation, idempotence, capacity eviction, storage-failure rollback, locked source/target rejection, and refresh callback counts.
 
 Manual check with a real MCP client (for example MCP Inspector, Claude, or Codex):
 
 1. Build and launch Put, open Settings → MCP, enable the server, and copy the endpoint and bearer token.
-2. Configure the client with the sample configuration (Streamable HTTP `POST /mcp` plus `Authorization: Bearer <token>`). Confirm `initialize` and `tools/list` succeed and show `list_putboards`, `search_registers`, `get_register`, and `list_recent_registers`.
+2. Configure the client with the sample configuration (Streamable HTTP `POST /mcp` plus `Authorization: Bearer <token>`). Confirm `initialize` and `tools/list` succeed and show `list_putboards`, `search_registers`, `get_register`, `list_recent_registers`, `create_putboard`, and `move_register`.
 3. Call `list_putboards`; verify accessible Putboards appear in tab order with counts. Call `search_registers` with a copied phrase, a Putboard id filter, a kind filter, and limits `1` and `100`; verify summaries, ordering, preview truncation, and that image/file responses contain no binary data.
 4. Call `get_register` on a text, link, file, and image Register; verify full text/URLs/file names/timestamps and local-only flags are returned with no binary payloads. Call it with a missing UUID and a Register in a locked Putboard; verify both return the identical `Register not found` tool error. Call `list_recent_registers` with Putboard, kind, and limit filters; verify newest-entered ordering and excluded locked Putboards.
-5. Disable the server in Settings and confirm client requests fail with connection refused.
-6. Re-enable, click **Regenerate Token**, and confirm the old token receives `401` while the new token succeeds.
-7. If Putboard locking (#43) is present in the build, lock a Putboard and confirm it and its Registers are absent from all tools; until the MCP lock integration ticket (#51) lands, verify the seam behavior through injected `PutboardAccessProviding` tests.
-8. Verify all three schemes (`Put`, `Put Copy-Only`, `Put MAS`) build and the test suite passes. Launch the MAS build locally and confirm loopback requests work with the sandbox network-server entitlement.
+5. Call `create_putboard` with a padded name and omitted color, then with an explicit palette color. Verify trimmed names, gray default, palette color, appended order, zero register count, and that the overlay and Sync projection reflect the new Putboards. Call it with a blank name and confirm `isError: true` with `Name cannot be blank` and no new Putboard.
+6. Call `move_register` to move a Register into a custom Putboard; confirm it appears at the front with refreshed entry time, unchanged capture time, and updated summary count, and that the overlay reloads and Sync refreshes. Repeat the same move and confirm it is idempotent. Move a Register into Clipboard History with capacity at its limit and confirm oldest-entered eviction. Call it with missing/locked ids and confirm concise tool errors with no state or refresh change.
+7. Disable the server in Settings and confirm client requests fail with connection refused.
+8. Re-enable, click **Regenerate Token**, and confirm the old token receives `401` while the new token succeeds.
+9. Lock a Putboard and confirm it and its Registers are absent from the read tools and rejected as move_register source/target; confirm `create_putboard` still works. (Until the MCP lock integration ticket #51 lands, verify the seam behavior through injected `PutboardAccessProviding` tests.)
+10. Verify all three schemes (`Put`, `Put Copy-Only`, `Put MAS`) build and the test suite passes. Launch the MAS build locally and confirm loopback requests work with the sandbox network-server entitlement.
