@@ -94,12 +94,10 @@ nonisolated struct RegisterSnapshot: Equatable, Sendable {
 
     /// Sanitized snapshot containing only sync-safe representations, encoded for projection.
     var syncSafeSnapshotPayload: Data? {
-        guard let safe = capturedSnapshot?.syncSafe,
-            let encoded = try? JSONEncoder().encode(safe)
-        else {
-            return nil
-        }
-        return encoded
+        guard let safe = capturedSnapshot?.syncSafe else { return nil }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return try? encoder.encode(safe)
     }
 
     var persistedByteCount: Int {

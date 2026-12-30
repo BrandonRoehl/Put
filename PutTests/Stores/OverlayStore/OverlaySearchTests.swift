@@ -235,7 +235,7 @@ struct OverlaySearchTests {
         #expect(overlay.emptyState == .noSearchResults)
     }
 
-    @Test func searchIsScopedToActivePutboardPreservesOrderAndLeavesStateUntouched() async throws {
+    @Test func searchIsScopedToActivePutboardOrdersAndSelectsFirstVisible() async throws {
         let store = try makeStore()
         let board = try store.createPutboard(name: "Other", color: .blue, at: base)
         let newest = try save(
@@ -258,31 +258,36 @@ struct OverlaySearchTests {
         let initialScrollToken = overlay.scrollToStartToken
         await overlay.updateSearchForTesting("ALPHA")
         #expect(overlay.visibleRegisters.map(\.id) == [newest.id, oldest.id])
-        #expect(overlay.selectedRegisterID == beta.id)
-        #expect(overlay.selectedRegister == nil)
-        #expect(overlay.scrollToStartToken == initialScrollToken)
+        #expect(overlay.selectedRegisterID == newest.id)
+        #expect(overlay.selectedRegister?.text == "Alpha One")
+        #expect(overlay.scrollToStartToken > initialScrollToken)
 
+        let alphaScrollToken = overlay.scrollToStartToken
         await overlay.updateSearchForTesting("beta")
         #expect(overlay.visibleRegisters.map(\.text) == ["Beta"])
         #expect(overlay.selectedRegister?.text == "Beta")
-        #expect(overlay.scrollToStartToken == initialScrollToken)
+        #expect(overlay.scrollToStartToken > alphaScrollToken)
 
+        let betaScrollToken = overlay.scrollToStartToken
         await overlay.updateSearchForTesting("missing")
         #expect(overlay.visibleRegisters.isEmpty)
-        #expect(overlay.selectedRegisterID == beta.id)
+        #expect(overlay.selectedRegisterID == nil)
         #expect(overlay.emptyState == .noSearchResults)
         #expect(overlay.emptyState?.symbolName == "magnifyingglass")
         #expect(overlay.emptyState?.message == "No matching Registers.")
-        #expect(overlay.scrollToStartToken == initialScrollToken)
+        #expect(overlay.scrollToStartToken > betaScrollToken)
 
+        let missingScrollToken = overlay.scrollToStartToken
         await overlay.updateSearchForTesting("")
         #expect(overlay.visibleRegisters.map(\.text) == ["Alpha One", "Beta", "Alphabet"])
-        #expect(overlay.selectedRegister?.text == "Beta")
-        #expect(overlay.scrollToStartToken == initialScrollToken)
+        #expect(overlay.selectedRegister?.text == "Alpha One")
+        #expect(overlay.scrollToStartToken > missingScrollToken)
         #expect(
             try store.registers(onPutboard: historyID).map(\.id)
                 == [newest.id, beta.id, oldest.id]
         )
+        overlay.selectNext()
+        #expect(overlay.selectedRegister?.text == "Beta")
         overlay.selectNext()
         #expect(overlay.selectedRegister?.text == "Alphabet")
         overlay.selectPrevious()
@@ -290,6 +295,7 @@ struct OverlaySearchTests {
 
         await overlay.updateSearchForTesting("alpha")
         #expect(overlay.visibleRegisters.map(\.id) == [newest.id, oldest.id])
+        #expect(overlay.selectedRegisterID == newest.id)
         let resetSearchToken = overlay.searchResetToken
         let resetScrollToken = overlay.scrollToStartToken
         await overlay.selectPutboardForTesting(id: board.id)
@@ -324,7 +330,7 @@ struct OverlaySearchTests {
         #expect(overlay.searchQuery.isEmpty)
         #expect(overlay.visibleRegisters.count == 2)
         #expect(overlay.selectedRegister?.text == "Beta")
-        #expect(overlay.scrollToStartToken == unsearchedScrollToken)
+        #expect(overlay.scrollToStartToken > unsearchedScrollToken)
 
         overlay.toggleSearch()
         await overlay.updateSearchForTesting("alpha")
@@ -362,7 +368,7 @@ struct OverlaySearchTests {
         #expect(overlay.selectedRegisterID == nil)
     }
 
-    @Test func deletingOrMovingWhileFilteredKeepsSelectionAndFallsBackToFullListNeighbor() async throws {
+    @Test func deletingOrMovingWhileFilteredKeepsSelectionAndFallsBackToNeighbor() async throws {
         let store = try makeStore()
         let custom = try store.createPutboard(name: "Custom", color: .purple, at: base)
         let newest = try save(textRegister("Newest", time: 3), in: store)
@@ -376,15 +382,13 @@ struct OverlaySearchTests {
 
         await overlay.updateSearchForTesting("newest")
         #expect(overlay.visibleRegisters.map(\.id) == [newest.id])
+        #expect(overlay.selectedRegisterID == newest.id)
         try overlay.moveRegister(id: middle.id, to: custom.id)
         await overlay.loadVisibleRegistersForTesting()
 
         #expect(overlay.activeRegisterSummaries.map(\.id) == [newest.id, oldest.id])
-        #expect(overlay.selectedRegisterID == oldest.id)
+        #expect(overlay.selectedRegisterID == newest.id)
         #expect(overlay.visibleRegisters.map(\.text) == ["Newest"])
-
-        await overlay.updateSearchForTesting("")
-        #expect(overlay.selectedRegister?.text == "Oldest")
 
         await overlay.updateSearchForTesting("newest")
         try overlay.deleteRegister(id: newest.id)
@@ -392,6 +396,9 @@ struct OverlaySearchTests {
         #expect(overlay.activeRegisterSummaries.map(\.id) == [oldest.id])
         #expect(overlay.selectedRegisterID == oldest.id)
         #expect(overlay.visibleRegisters.isEmpty)
+
+        await overlay.updateSearchForTesting("")
+        #expect(overlay.selectedRegister?.text == "Oldest")
 
         let secondStore = try makeStore()
         let alpha = try save(textRegister("Alpha", time: 3), in: secondStore)
@@ -401,17 +408,18 @@ struct OverlaySearchTests {
         await secondOverlay.presentForTesting()
         secondOverlay.selectNext()
         secondOverlay.selectNext()
-        #expect(secondOverlay.selectedRegisterID == gamma.id)
+        #expect(secondOverlay.selectedRegister?.text == "Gamma")
 
         await secondOverlay.updateSearchForTesting("alpha")
         #expect(secondOverlay.visibleRegisters.map(\.id) == [alpha.id])
+        #expect(secondOverlay.selectedRegisterID == alpha.id)
         try secondOverlay.deleteRegister(id: alpha.id)
         await secondOverlay.loadVisibleRegistersForTesting()
         #expect(secondOverlay.activeRegisterSummaries.map(\.id) == [beta.id, gamma.id])
-        #expect(secondOverlay.selectedRegisterID == gamma.id)
+        #expect(secondOverlay.selectedRegisterID == beta.id)
 
         await secondOverlay.updateSearchForTesting("")
-        #expect(secondOverlay.selectedRegister?.text == "Gamma")
+        #expect(secondOverlay.selectedRegister?.text == "Beta")
     }
 
     @Test func reloadWhileFilteredFallsBackToFullListNeighbor() async throws {
@@ -426,12 +434,19 @@ struct OverlaySearchTests {
         #expect(overlay.selectedRegisterID == middle.id)
         await overlay.updateSearchForTesting("newest")
         #expect(overlay.visibleRegisters.map(\.text) == ["Newest"])
+        #expect(overlay.selectedRegisterID == newest.id)
 
         try store.deleteRegister(id: middle.id)
         await overlay.reloadRegistersForTesting()
 
         #expect(overlay.activeRegisterSummaries.map(\.id) == [newest.id, oldest.id])
-        #expect(overlay.selectedRegisterID == oldest.id)
+        #expect(overlay.selectedRegisterID == newest.id)
         #expect(overlay.visibleRegisters.map(\.text) == ["Newest"])
+
+        try store.deleteRegister(id: newest.id)
+        await overlay.reloadRegistersForTesting()
+        #expect(overlay.activeRegisterSummaries.map(\.id) == [oldest.id])
+        #expect(overlay.selectedRegisterID == oldest.id)
+        #expect(overlay.visibleRegisters.isEmpty)
     }
 }

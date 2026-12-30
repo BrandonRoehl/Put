@@ -8,6 +8,7 @@ struct RegisterCardView: View {
     let isFocused: Bool
     var quickPasteBadge: String? = nil
     var plainTextModifierGlyph: String? = nil
+    var putboardContext: RegisterCardPutboardContext? = nil
     var onLocate: ((Int) -> Void)? = nil
     let onTap: (RegisterCardTapAction) -> Void
 
@@ -15,6 +16,11 @@ struct RegisterCardView: View {
 
     private var metadata: RegisterCardMetadata {
         presentation.metadata
+    }
+
+    private var accessibilityLabel: String {
+        guard let putboardContext else { return metadata.accessibilityLabel }
+        return "\(metadata.accessibilityLabel), \(putboardContext.name)"
     }
 
     private var cardShape: RoundedRectangle {
@@ -77,7 +83,7 @@ struct RegisterCardView: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityLabel(Text(metadata.accessibilityLabel))
+        .accessibilityLabel(Text(accessibilityLabel))
         .accessibilityValue(Text(accessibilityStateText))
         .accessibilityHint(
             Text(
@@ -110,16 +116,43 @@ struct RegisterCardView: View {
             }
             .foregroundStyle(.white)
             Spacer(minLength: 0)
-            Image(nsImage: sourceAppIcon)
-                .resizable()
-                .interpolation(.high)
-                .frame(width: 28, height: 28)
-                .accessibilityHidden(true)
+            VStack(alignment: .trailing, spacing: 5) {
+                Image(nsImage: sourceAppIcon)
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: 28, height: 28)
+                    .accessibilityHidden(true)
+                if let putboardContext {
+                    putboardChip(putboardContext)
+                }
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, minHeight: 62, alignment: .topLeading)
         .background(headerTint.color)
+    }
+
+    private func putboardChip(_ context: RegisterCardPutboardContext) -> some View {
+        let tint =
+            context.palette?.color
+            ?? PutboardPalette.clipboardHistoryColor
+        return HStack(spacing: 3) {
+            Image(systemName: "clipboard.fill")
+                .font(.system(size: 9, weight: .semibold))
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(tint)
+            Text(context.name)
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .truncationMode(.tail)
+        }
+        .padding(.horizontal, 5)
+        .padding(.vertical, 2)
+        .frame(maxWidth: 96, alignment: .leading)
+        .background(Color.white.opacity(0.18), in: Capsule())
+        .accessibilityHidden(true)
     }
 
     private var preview: some View {

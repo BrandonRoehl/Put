@@ -5,6 +5,7 @@ import Foundation
 /// What an in-app mouse-down hit while the overlay is open.
 enum OverlayMouseDownTarget: Equatable {
     case previewPopover
+    case filterPopover
     case panel
     case outside
 }
@@ -122,6 +123,9 @@ extension OverlayController {
         if store.isPreviewPopoverWindowNumber(windowNumber) {
             return .previewPopover
         }
+        if store.isFilterPopoverWindowNumber(windowNumber) {
+            return .filterPopover
+        }
         if let panel, windowNumber == panel.windowNumber {
             return .panel
         }
@@ -135,7 +139,7 @@ extension OverlayController {
     ) {
         store.updateModifierFlags(modifierFlags)
         switch mouseDownTarget(forWindowNumber: windowNumber) {
-        case .previewPopover:
+        case .previewPopover, .filterPopover:
             break
         case .panel:
             store.dismissPreview()

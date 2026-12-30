@@ -92,6 +92,7 @@ actor FakeRegisterLoader: RegisterLoading {
     private(set) var searchResults: [String: [RegisterSummary]]
     private(set) var loaded: [UUID: LoadedRegister]
     private(set) var summaryRequests: [(putboardID: UUID, query: String)] = []
+    private(set) var scopeSummaryRequests: [(putboardIDs: [UUID], query: String)] = []
     private(set) var summaryCancellationStates: [Int: Bool] = [:]
     private(set) var batchRequests: [[UUID]] = []
     private(set) var batchCancellationStates: [Int: Bool] = [:]
@@ -137,6 +138,7 @@ actor FakeRegisterLoader: RegisterLoading {
         matching query: String
     ) async throws -> RegisterSummaryList {
         summaryRequests.append((putboardID, query))
+        scopeSummaryRequests.append(([putboardID], query))
         let generation = summaryRequests.count
         if let summaryGate {
             await summaryGate.hold(generation)
@@ -148,6 +150,56 @@ actor FakeRegisterLoader: RegisterLoading {
         let boardActive = summariesByPutboard[putboardID] ?? active
         let visible = query.isEmpty ? boardActive : (searchResults[query] ?? [])
         return RegisterSummaryList(active: boardActive, visible: visible)
+    }
+
+    func summaries(
+        onPutboards putboardIDs: [UUID],
+        matching query: String
+    ) async throws -> RegisterSummaryList {
+        if putboardIDs.count == 1, let putboardID = putboardIDs.first {
+            return try await summaries(onPutboard: putboardID, matching: query)
+        }
+        summaryRequests.append((putboardIDs.first ?? UUID(), query))
+        scopeSummaryRequests.append((putboardIDs, query))
+        let generation = summaryRequests.count
+        if let summaryGate {
+            await summaryGate.hold(generation)
+        }
+        summaryCancellationStates[generation] = Task.isCancelled
+        if throwsOnCancellation && Task.isCancelled {
+            throw CancellationError()
+        }
+        var combinedActive: [RegisterSummary] = []
+        for putboardID in putboardIDs {
+            let boardActive =
+                summariesByPutboard[putboardID]
+                ?? (putboardID == PutboardIdentifiers.clipboardHistory ? active : [])
+            combinedActive.append(
+                contentsOf: boardActive.map {
+                    RegisterSummary(
+                        id: $0.id,
+                        putboardID: $0.putboardID ?? putboardID,
+                        entryTime: $0.entryTime
+                    )
+                }
+            )
+        }
+        let selectedIDs = Set(putboardIDs)
+        let activeOrdered = combinedActive.filter { summary in
+            summary.putboardID.map(selectedIDs.contains) ?? true
+        }
+        guard !query.isEmpty else {
+            return RegisterSummaryList(active: activeOrdered, visible: activeOrdered)
+        }
+        let visible = (searchResults[query] ?? []).compactMap { summary -> RegisterSummary? in
+            guard let putboardID = summary.putboardID,
+                !selectedIDs.contains(putboardID)
+            else {
+                return summary
+            }
+            return nil
+        }
+        return RegisterSummaryList(active: activeOrdered, visible: visible)
     }
 
     func loadRegisters(ids: [UUID]) async throws -> [LoadedRegister] {

@@ -1,5 +1,18 @@
 import Foundation
 
+/// Optional Putboard context shown on a card when Search results span more
+/// than one Putboard. Supplied by the overlay; card rendering never reads
+/// Putboard data itself.
+nonisolated struct RegisterCardPutboardContext: Equatable, Sendable {
+    var putboardID: UUID
+    var name: String
+    var colorName: String?
+
+    var palette: PutboardPalette? {
+        colorName.flatMap(PutboardPalette.init(rawValue:))
+    }
+}
+
 /// Pure card presentation metadata derived from a Register and its snapshot.
 nonisolated struct RegisterCardMetadata: Equatable, Sendable {
     var kind: RegisterKind
@@ -15,13 +28,15 @@ nonisolated struct RegisterCardMetadata: Equatable, Sendable {
     var isMultiItem: Bool
     var missingReferences: [MissingFileReference]
     var hasMissingReference: Bool
+    var putboardContext: RegisterCardPutboardContext?
 
     static func make(
         for register: RegisterSnapshot,
         quickPasteBadge: String? = nil,
         plainTextModifierGlyph: String? = nil,
         missingFileNames: [String] = [],
-        missingReferences: [MissingFileReference] = []
+        missingReferences: [MissingFileReference] = [],
+        putboardContext: RegisterCardPutboardContext? = nil
     ) -> RegisterCardMetadata {
         let snapshot = register.capturedSnapshot
         let snapshotItems = snapshot?.items ?? []
@@ -100,6 +115,10 @@ nonisolated struct RegisterCardMetadata: Equatable, Sendable {
             fallbackText: register.text
         )
         let appName = register.sourceAppName ?? "Unknown app"
+        let baseAccessibilityLabel = "\(kindLabel), \(footerText), \(appName)"
+        let accessibilityLabel = putboardContext.map {
+            "\(baseAccessibilityLabel), \($0.name)"
+        } ?? baseAccessibilityLabel
         return RegisterCardMetadata(
             kind: kind,
             template: template,
@@ -110,10 +129,11 @@ nonisolated struct RegisterCardMetadata: Equatable, Sendable {
             quickPasteBadge: quickPasteBadge,
             plainTextModifierGlyph: plainTextModifierGlyph,
             plainProjectionCharacterCount: characterCount,
-            accessibilityLabel: "\(kindLabel), \(footerText), \(appName)",
+            accessibilityLabel: accessibilityLabel,
             isMultiItem: isMultiItem,
             missingReferences: missingReferences,
-            hasMissingReference: hasMissing
+            hasMissingReference: hasMissing,
+            putboardContext: putboardContext
         )
     }
 
