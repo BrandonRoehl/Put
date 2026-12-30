@@ -12,6 +12,8 @@ struct RegisterCardView: View {
     var onLocate: ((Int) -> Void)? = nil
     let onTap: (RegisterCardTapAction) -> Void
 
+    @State private var isHovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @Environment(\.colorScheme) private var colorScheme
 
@@ -51,27 +53,21 @@ struct RegisterCardView: View {
         }
         .background(CardPalette.surface)
         .clipShape(cardShape)
-        .glassEffect(.regular.interactive(), in: cardShape)
         .overlay {
-            if isSelected {
-                cardShape.fill(Color.accentColor.opacity(0.10))
-            }
-        }
-        .overlay {
-            if isSelected {
+            if isSelected || isFocused {
                 cardShape.strokeBorder(
                     Color.accentColor,
                     lineWidth: 3
                 )
-            } else {
-                cardShape.strokeBorder(
-                    Color.primary.opacity(
-                        colorSchemeContrast == .increased ? 0.45 : 0.16
-                    ),
-                    lineWidth: colorSchemeContrast == .increased ? 1.5 : 1
-                )
             }
         }
+        .glassEffect(
+            .regular.tint(isHovered ? Color.primary.opacity(0.08) : nil).interactive(),
+            in: cardShape
+        )
+        .scaleEffect(reduceMotion ? 1 : (isHovered ? 1.015 : 1))
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovered)
+        .onHover { isHovered = $0 }
         .onTapGesture {
             let flags = NSApp.currentEvent?.modifierFlags ?? NSEvent.modifierFlags
             let action = RegisterCardTapAction.action(for: flags)
