@@ -5,56 +5,153 @@ enum ProjectionSyncError: Error, Equatable {
     case duplicateRegisterIdentity(UUID)
 }
 
+nonisolated enum SyncReconciliationOutcome: Equatable, Sendable {
+    case completed
+    case superseded
+}
+
+nonisolated struct ProjectionHistoryCapacityUpdate: Equatable, Sendable {
+    var count: Int
+    var updatedAt: Date?
+}
+
+/// Pure merge plan over Sendable snapshots, applied by the owning MainActor store.
+nonisolated struct ProjectionReconciliationPlan: Equatable, Sendable {
+    var putboardsToApply: [PutboardSnapshot] = []
+    var putboardIDsToDelete: [UUID] = []
+    var registersToApply: [ProjectedRegisterSnapshot] = []
+    var registerIDsToDelete: [UUID] = []
+    var historyCapacityUpdate: ProjectionHistoryCapacityUpdate?
+}
+
 /// Merges canonical local state with the projection store before uploading.
 /// Local-only data stays canonical; remote changes apply by stable ID.
 struct SyncProjectionReconciler {
     let store: any PutStore
     let transport: any ProjectionTransport
+    let converter: any ProjectionConverting
 
-    func sync() throws {
-        let local = try store.projectionSnapshot()
+    init(
+        store: any PutStore,
+        transport: any ProjectionTransport,
+        converter: any ProjectionConverting = ProjectionConverter()
+    ) {
+        self.store = store
+        self.transport = transport
+        self.converter = converter
+    }
+
+    @discardableResult
+    func sync(
+        isCurrent: @escaping @MainActor () -> Bool = { true }
+    ) async throws -> SyncReconciliationOutcome {
+        guard isCurrent() else { return .superseded }
+        try Task.checkCancellation()
+        let source = try store.canonicalProjectionSource()
         let remote = try transport.currentSnapshot()
         let baseline = try store.projectionBaseline() ?? ProjectionSyncBaseline()
+        try Task.checkCancellation()
+        let local = try await converter.convert(source)
+        guard isCurrent() else { return .superseded }
+        try Task.checkCancellation()
+        let plan = try await ProjectionReconciliationPlanner.plan(
+            local: local,
+            remote: remote,
+            baseline: baseline
+        )
+        guard isCurrent() else { return .superseded }
+        try Task.checkCancellation()
+
+        try apply(plan)
+
+        let finalSource = try store.canonicalProjectionSource()
+        try Task.checkCancellation()
+        let final = try await converter.convert(finalSource)
+        guard isCurrent() else { return .superseded }
+        try Task.checkCancellation()
+        try transport.upload(final)
+        try store.setProjectionBaseline(ProjectionSyncBaseline(snapshot: final))
+        return .completed
+    }
+}
+
+private extension SyncProjectionReconciler {
+    func apply(_ plan: ProjectionReconciliationPlan) throws {
+        for board in plan.putboardsToApply {
+            try store.applyRemotePutboard(board)
+        }
+        for id in plan.putboardIDsToDelete {
+            try store.deleteCustomPutboard(id: id, at: Date())
+        }
+        for register in plan.registersToApply {
+            try store.applyRemoteRegister(register)
+        }
+        for id in plan.registerIDsToDelete {
+            try store.deleteRegister(id: id)
+        }
+        if let capacity = plan.historyCapacityUpdate {
+            try store.applyRemoteHistoryCapacity(capacity.count, updatedAt: capacity.updatedAt)
+        }
+        _ = try store.trimClipboardHistory()
+    }
+}
+
+/// Pure identity-indexed merge computation that runs off MainActor.
+nonisolated enum ProjectionReconciliationPlanner {
+    private enum BaselineIdentityKind {
+        case putboard
+        case register
+    }
+
+    @concurrent
+    static func plan(
+        local: ProjectionSnapshot,
+        remote: ProjectionSnapshot,
+        baseline: ProjectionSyncBaseline
+    ) async throws -> ProjectionReconciliationPlan {
+        try Task.checkCancellation()
         let localRegistersByID = try indexedRegisters(local.registers)
         let remoteRegistersByID = try indexedRegisters(remote.registers)
         let localBoardsByID = try indexedBoards(local.putboards)
         let remoteBoardsByID = try indexedBoards(remote.putboards)
-        let baselineRegistersByID = try indexedBaselineEntries(baseline.registers, kind: .register)
-        let baselineBoardsByID = try indexedBaselineEntries(baseline.putboards, kind: .putboard)
+        let baselineRegistersByID = try indexedBaselineEntries(
+            baseline.registers,
+            kind: .register
+        )
+        let baselineBoardsByID = try indexedBaselineEntries(
+            baseline.putboards,
+            kind: .putboard
+        )
         let hasRemoteBoards = !remote.putboards.isEmpty
+        try Task.checkCancellation()
 
+        var plan = ProjectionReconciliationPlan()
         try mergeBoards(
             local: local,
             remote: remote,
             baseline: baselineBoardsByID,
             localByID: localBoardsByID,
             remoteByID: remoteBoardsByID,
-            deletesMissing: hasRemoteBoards
+            deletesMissing: hasRemoteBoards,
+            into: &plan
         )
+        try Task.checkCancellation()
         try mergeRegisters(
             local: local,
             remote: remote,
             baseline: baselineRegistersByID,
             localByID: localRegistersByID,
             remoteByID: remoteRegistersByID,
-            deletesMissing: hasRemoteBoards
+            deletesMissing: hasRemoteBoards,
+            into: &plan
         )
-        try mergeCapacity(local: local, remote: remote)
-        _ = try store.trimClipboardHistory()
-
-        let final = try store.projectionSnapshot()
-        try transport.upload(final)
-        try store.setProjectionBaseline(ProjectionSyncBaseline(snapshot: final))
-    }
-}
-
-private extension SyncProjectionReconciler {
-    enum BaselineIdentityKind {
-        case putboard
-        case register
+        try Task.checkCancellation()
+        mergeCapacity(local: local, remote: remote, into: &plan)
+        try Task.checkCancellation()
+        return plan
     }
 
-    func indexedRegisters(
+    private static func indexedRegisters(
         _ registers: [ProjectedRegisterSnapshot]
     ) throws -> [UUID: ProjectedRegisterSnapshot] {
         var indexed: [UUID: ProjectedRegisterSnapshot] = [:]
@@ -68,7 +165,7 @@ private extension SyncProjectionReconciler {
         return indexed
     }
 
-    func indexedBoards(
+    private static func indexedBoards(
         _ boards: [PutboardSnapshot]
     ) throws -> [UUID: PutboardSnapshot] {
         var indexed: [UUID: PutboardSnapshot] = [:]
@@ -82,7 +179,7 @@ private extension SyncProjectionReconciler {
         return indexed
     }
 
-    func indexedBaselineEntries(
+    private static func indexedBaselineEntries(
         _ entries: [ProjectionSyncBaseline.Entry],
         kind: BaselineIdentityKind
     ) throws -> [UUID: ProjectionSyncBaseline.Entry] {
@@ -102,15 +199,17 @@ private extension SyncProjectionReconciler {
         return indexed
     }
 
-    func mergeRegisters(
+    private static func mergeRegisters(
         local: ProjectionSnapshot,
         remote: ProjectionSnapshot,
         baseline: [UUID: ProjectionSyncBaseline.Entry],
         localByID: [UUID: ProjectedRegisterSnapshot],
         remoteByID: [UUID: ProjectedRegisterSnapshot],
-        deletesMissing: Bool
+        deletesMissing: Bool,
+        into plan: inout ProjectionReconciliationPlan
     ) throws {
         for remoteRegister in remote.registers {
+            try Task.checkCancellation()
             if let localRegister = localByID[remoteRegister.id] {
                 let entry = baseline[remoteRegister.id]
                 if shouldApplyRemote(
@@ -118,30 +217,33 @@ private extension SyncProjectionReconciler {
                     remoteDate: remoteRegister.updatedAt,
                     baseline: entry
                 ) {
-                    try store.applyRemoteRegister(remoteRegister)
+                    plan.registersToApply.append(remoteRegister)
                 }
             } else if baseline[remoteRegister.id] == nil {
-                try store.applyRemoteRegister(remoteRegister)
+                plan.registersToApply.append(remoteRegister)
             }
         }
         guard deletesMissing else { return }
         for localRegister in local.registers where remoteByID[localRegister.id] == nil {
+            try Task.checkCancellation()
             guard let entry = baseline[localRegister.id] else { continue }
             if !isLocalChange(localRegister.updatedAt, baseline: entry) {
-                try store.deleteRegister(id: localRegister.id)
+                plan.registerIDsToDelete.append(localRegister.id)
             }
         }
     }
 
-    func mergeBoards(
+    private static func mergeBoards(
         local: ProjectionSnapshot,
         remote: ProjectionSnapshot,
         baseline: [UUID: ProjectionSyncBaseline.Entry],
         localByID: [UUID: PutboardSnapshot],
         remoteByID: [UUID: PutboardSnapshot],
-        deletesMissing: Bool
+        deletesMissing: Bool,
+        into plan: inout ProjectionReconciliationPlan
     ) throws {
         for remoteBoard in remote.putboards {
+            try Task.checkCancellation()
             if let localBoard = localByID[remoteBoard.id] {
                 let entry = baseline[remoteBoard.id]
                 if shouldApplyRemote(
@@ -149,37 +251,45 @@ private extension SyncProjectionReconciler {
                     remoteDate: remoteBoard.updatedAt,
                     baseline: entry
                 ) {
-                    try store.applyRemotePutboard(remoteBoard)
+                    plan.putboardsToApply.append(remoteBoard)
                 }
             } else if baseline[remoteBoard.id] == nil {
-                try store.applyRemotePutboard(remoteBoard)
+                plan.putboardsToApply.append(remoteBoard)
             }
         }
         guard deletesMissing else { return }
-        for localBoard in local.putboards where localBoard.isCustom {
+        for localBoard in local.putboards
+        where !localBoard.isClipboardHistory
+            && localBoard.id != PutboardIdentifiers.clipboardHistory
+        {
+            try Task.checkCancellation()
             guard remoteByID[localBoard.id] == nil,
                 let entry = baseline[localBoard.id]
             else {
                 continue
             }
             if !isLocalChange(localBoard.updatedAt, baseline: entry) {
-                try store.deleteCustomPutboard(id: localBoard.id, at: Date())
+                plan.putboardIDsToDelete.append(localBoard.id)
             }
         }
     }
 
-    func mergeCapacity(local: ProjectionSnapshot, remote: ProjectionSnapshot) throws {
+    private static func mergeCapacity(
+        local: ProjectionSnapshot,
+        remote: ProjectionSnapshot,
+        into plan: inout ProjectionReconciliationPlan
+    ) {
         guard let remoteDate = remote.historyCapacityUpdatedAt else { return }
         let localDate = local.historyCapacityUpdatedAt
         if localDate == nil || remoteDate > localDate! {
-            try store.applyRemoteHistoryCapacity(
-                remote.historyCapacity,
+            plan.historyCapacityUpdate = ProjectionHistoryCapacityUpdate(
+                count: remote.historyCapacity,
                 updatedAt: remoteDate
             )
         }
     }
 
-    func shouldApplyRemote(
+    private static func shouldApplyRemote(
         localDate: Date?,
         remoteDate: Date?,
         baseline: ProjectionSyncBaseline.Entry?
@@ -197,7 +307,10 @@ private extension SyncProjectionReconciler {
         return (remoteDate ?? .distantPast) >= (localDate ?? .distantPast)
     }
 
-    func isLocalChange(_ localDate: Date?, baseline: ProjectionSyncBaseline.Entry?) -> Bool {
+    private static func isLocalChange(
+        _ localDate: Date?,
+        baseline: ProjectionSyncBaseline.Entry?
+    ) -> Bool {
         guard let baseline else { return true }
         return (localDate ?? .distantPast) > (baseline.updatedAt ?? .distantPast)
     }

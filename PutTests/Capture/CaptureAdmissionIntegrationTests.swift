@@ -83,6 +83,9 @@ private final class TrimThrowingPutStore: PutStore {
     func setHistoryCapacity(_ count: Int) throws { try base.setHistoryCapacity(count) }
     func historyCapacity() throws -> Int { try base.historyCapacity() }
     func projectionSnapshot() throws -> ProjectionSnapshot { try base.projectionSnapshot() }
+    func canonicalProjectionSource() throws -> CanonicalProjectionSource {
+        try base.canonicalProjectionSource()
+    }
     func applyRemotePutboard(_ board: PutboardSnapshot) throws {
         try base.applyRemotePutboard(board)
     }

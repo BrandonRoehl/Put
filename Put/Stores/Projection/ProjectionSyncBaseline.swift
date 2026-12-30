@@ -2,8 +2,8 @@ import Foundation
 
 /// Device-local bookkeeping of the last successfully projected canonical snapshot.
 /// Used to distinguish local deletions from remote ones without syncing this metadata.
-struct ProjectionSyncBaseline: Codable, Equatable, Sendable {
-    struct Entry: Codable, Equatable, Sendable {
+nonisolated struct ProjectionSyncBaseline: Codable, Equatable, Sendable {
+    nonisolated struct Entry: Codable, Equatable, Sendable {
         var id: UUID
         var updatedAt: Date?
     }

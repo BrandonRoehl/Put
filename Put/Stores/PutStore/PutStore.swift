@@ -58,6 +58,9 @@ protocol PutStore: AnyObject {
     /// Only sync-eligible records and history capacity enter this snapshot.
     func projectionSnapshot() throws -> ProjectionSnapshot
 
+    /// MainActor materialization of immutable canonical values for off-MainActor projection.
+    func canonicalProjectionSource() throws -> CanonicalProjectionSource
+
     /// Idempotent remote application by stable ID, without capture rules or content dedupe.
     func applyRemotePutboard(_ board: PutboardSnapshot) throws
     func applyRemoteRegister(_ register: ProjectedRegisterSnapshot) throws

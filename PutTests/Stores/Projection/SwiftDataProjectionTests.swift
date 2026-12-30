@@ -3,7 +3,7 @@ import Testing
 @testable import Put
 
 struct SwiftDataProjectionTests {
-    @Test func inMemoryProjectionContainsOnlyEligibleRecords() throws {
+    @Test func inMemoryProjectionContainsOnlyEligibleRecords() async throws {
         let store = try StorageFixtures.makeStore()
         try StorageFixtures.seed(store)
         let controller = SyncProjectionController(store: store) {
@@ -15,7 +15,7 @@ struct SwiftDataProjectionTests {
             )
         }
 
-        try controller.setEnabled(true)
+        try await controller.setEnabled(true)
         let projected = try #require(try controller.projectedSnapshot())
         #expect(projected == (try store.projectionSnapshot()))
         #expect(
@@ -27,15 +27,15 @@ struct SwiftDataProjectionTests {
         #expect(projected.registers.allSatisfy { $0.text != nil })
         #expect(projected.historyCapacity == 100)
 
-        try controller.refreshFromStore()
-        try controller.refreshFromStore()
+        try await controller.refreshFromStore()
+        try await controller.refreshFromStore()
         #expect(try controller.projectedSnapshot() == projected)
 
         try store.setHistoryCapacity(100_000)
-        try controller.refreshFromStore()
+        try await controller.refreshFromStore()
         #expect(try controller.projectedSnapshot()?.historyCapacity == 100_000)
 
-        try controller.setEnabled(false)
+        try await controller.setEnabled(false)
         #expect(try controller.projectedSnapshot() == nil)
     }
 

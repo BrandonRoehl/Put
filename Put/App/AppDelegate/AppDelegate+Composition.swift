@@ -104,13 +104,13 @@ extension AppDelegate {
         }
         self.syncSettingsModel = syncModel
         overlayStore.onStoreMutated = { [weak self] in
-            self?.syncSettingsModel?.refreshNow()
+            self?.syncSettingsModel?.requestRefresh()
         }
         monitor.onOutcome = { [weak self, weak overlayStore] outcome in
             switch outcome {
             case .captured, .coalesced:
                 overlayStore?.reloadRegisters()
-                self?.syncSettingsModel?.refreshNow()
+                self?.syncSettingsModel?.requestRefresh()
             default:
                 break
             }
@@ -159,7 +159,7 @@ extension AppDelegate {
             },
             onDataChange: { [weak self, weak overlayStore] in
                 overlayStore?.reloadRegisters()
-                self?.syncSettingsModel?.refreshNow()
+                self?.syncSettingsModel?.requestRefresh()
             }
         )
         self.generalSettingsModel = settingsModel

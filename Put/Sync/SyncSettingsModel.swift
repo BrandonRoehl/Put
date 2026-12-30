@@ -14,6 +14,13 @@ final class SyncSettingsModel {
     @ObservationIgnored private let onRemoteChange: () -> Void
     @ObservationIgnored private var storedEnabled = false
     @ObservationIgnored private var didRestore = false
+    @ObservationIgnored private var restoreTask: Task<Void, Never>?
+    @ObservationIgnored private var toggleGeneration = 0
+
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
+    @ObservationIgnored private var refreshNeedsTrailing = false
+    @ObservationIgnored private var refreshRequestVersion = 0
+    @ObservationIgnored private var refreshWaiters: [CheckedContinuation<Void, Never>] = []
 
     init(
         store: any PutStore,
@@ -30,63 +37,140 @@ final class SyncSettingsModel {
 
     /// Restores a persisted ON toggle once at launch, checking iCloud truthfully first.
     func restoreIfNeeded() async {
+        if let restoreTask {
+            await restoreTask.value
+            return
+        }
         guard !didRestore else { return }
         didRestore = true
         guard storedEnabled else { return }
-        await setEnabled(true)
+        let task = Task(priority: .utility) { @MainActor [weak self] in
+            guard let self else { return }
+            await self.setEnabled(true)
+        }
+        restoreTask = task
+        await task.value
+        restoreTask = nil
     }
 
     func setEnabled(_ enabled: Bool) async {
-        guard !isBusy else { return }
-        if !enabled {
+        guard enabled else {
+            toggleGeneration += 1
+            isBusy = false
+            cancelRefreshesForDisable()
             disable()
             return
         }
+        guard !isBusy else { return }
         guard !isEnabled else {
             await refresh()
             return
         }
         isBusy = true
-        defer { isBusy = false }
+        let generation = toggleGeneration
+        defer {
+            if generation == toggleGeneration { isBusy = false }
+        }
 
         let availability = await accountChecker.checkAvailability()
+        guard generation == toggleGeneration, !Task.isCancelled else { return }
         guard availability == .available else {
             fail(with: availability == .missingEntitlement ? .setupFailed : .iCloudUnavailable)
             return
         }
         do {
-            try controller.setEnabled(true)
+            try await controller.setEnabled(true)
+            guard generation == toggleGeneration, !Task.isCancelled else { return }
             try? store.setICloudSyncEnabled(true)
             storedEnabled = true
             isEnabled = true
             status = .on
             onRemoteChange()
+        } catch is CancellationError {
+            return
         } catch {
+            guard generation == toggleGeneration else { return }
             fail(with: .setupFailed)
         }
     }
 
+    /// Requests a coalesced refresh and awaits completion of all queued passes.
     func refresh() async {
         guard isEnabled, !isBusy else { return }
-        isBusy = true
-        defer { isBusy = false }
-        refreshNow()
+        requestRefresh()
+        await waitForRefresh()
     }
 
-    /// Synchronous refresh used after local store mutations while enabled.
-    func refreshNow() {
+    /// Requests a refresh without blocking; bursts coalesce into one trailing pass.
+    func requestRefresh() {
         guard isEnabled else { return }
-        do {
-            try controller.refreshFromStore()
-            status = .on
-            onRemoteChange()
-        } catch {
-            status = .setupFailed
+        refreshRequestVersion += 1
+        refreshNeedsTrailing = true
+        startRefreshLoopIfNeeded()
+    }
+
+    /// Awaits completion of the active and any trailing refresh pass.
+    func waitForRefresh() async {
+        guard refreshTask != nil else { return }
+        await withCheckedContinuation { continuation in
+            refreshWaiters.append(continuation)
         }
     }
 
+    private func startRefreshLoopIfNeeded() {
+        guard refreshTask == nil else { return }
+        refreshTask = Task(priority: .utility) { @MainActor [weak self] in
+            await self?.drainRefreshes()
+        }
+    }
+
+    private func drainRefreshes() async {
+        defer { finishRefreshLoop() }
+        while refreshNeedsTrailing, isEnabled {
+            refreshNeedsTrailing = false
+            let version = refreshRequestVersion
+            let isCurrent: @MainActor @Sendable () -> Bool = { [weak self] in
+                guard let self else { return false }
+                return self.isEnabled && self.refreshRequestVersion == version
+                    && !Task.isCancelled
+            }
+            do {
+                let outcome = try await controller.refreshFromStore(isCurrent: isCurrent)
+                if outcome == .completed, isCurrent() {
+                    status = .on
+                    onRemoteChange()
+                }
+            } catch is CancellationError {
+                continue
+            } catch {
+                guard isCurrent() else { continue }
+                status = .setupFailed
+            }
+        }
+    }
+
+    private func finishRefreshLoop() {
+        refreshTask = nil
+        if refreshNeedsTrailing, isEnabled {
+            startRefreshLoopIfNeeded()
+        } else {
+            if !isEnabled { refreshNeedsTrailing = false }
+            let waiters = refreshWaiters
+            refreshWaiters.removeAll()
+            for waiter in waiters {
+                waiter.resume()
+            }
+        }
+    }
+
+    private func cancelRefreshesForDisable() {
+        refreshRequestVersion += 1
+        refreshNeedsTrailing = false
+        refreshTask?.cancel()
+    }
+
     private func disable() {
-        try? controller.setEnabled(false)
+        controller.disable()
         try? store.setICloudSyncEnabled(false)
         storedEnabled = false
         isEnabled = false
@@ -94,7 +178,10 @@ final class SyncSettingsModel {
     }
 
     private func fail(with status: SyncStatus) {
-        try? controller.setEnabled(false)
+        refreshRequestVersion += 1
+        refreshNeedsTrailing = false
+        refreshTask?.cancel()
+        controller.disable()
         try? store.setICloudSyncEnabled(false)
         storedEnabled = false
         isEnabled = false

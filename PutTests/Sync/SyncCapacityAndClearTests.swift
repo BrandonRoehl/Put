@@ -35,9 +35,10 @@ struct SyncCapacityAndClearTests {
 
         let general = GeneralSettingsFixtures.makeModel(
             store: store,
-            onDataChange: { syncModel.refreshNow() }
+            onDataChange: { syncModel.requestRefresh() }
         )
         general.setHistoryCapacity(100)
+        await syncModel.waitForRefresh()
 
         #expect(try store.historyCapacity() == 100)
         let history = try store.clipboardHistoryRegisters()
@@ -78,7 +79,7 @@ struct SyncCapacityAndClearTests {
         remote.historyCapacity = 100
         remote.historyCapacityUpdatedAt = Date().addingTimeInterval(3_600)
         transport.remoteSnapshot = remote
-        model.refreshNow()
+        await model.refresh()
 
         let history = try store.clipboardHistoryRegisters()
         #expect(history.count == 100)
@@ -125,7 +126,7 @@ struct SyncCapacityAndClearTests {
 
         try store.setSetting("2", forKey: HistoryCapacity.settingKey)
         _ = try store.trimClipboardHistory()
-        model.refreshNow()
+        await model.refresh()
 
         #expect(try store.register(id: old.id) == nil)
         #expect(try store.register(id: keep.id) != nil)
@@ -136,7 +137,7 @@ struct SyncCapacityAndClearTests {
 
         try store.setSetting("1", forKey: HistoryCapacity.settingKey)
         _ = try store.trimClipboardHistory()
-        model.refreshNow()
+        await model.refresh()
         #expect(try store.register(id: localOnly.id) != nil)
         #expect(try store.register(id: keep.id) == nil)
         #expect(!transport.remoteSnapshot.registers.contains { $0.id == keep.id })
@@ -161,9 +162,10 @@ struct SyncCapacityAndClearTests {
 
         let general = GeneralSettingsFixtures.makeModel(
             store: store,
-            onDataChange: { syncModel.refreshNow() }
+            onDataChange: { syncModel.requestRefresh() }
         )
         #expect(general.clearClipboardHistory() == 2)
+        await syncModel.waitForRefresh()
 
         #expect(try store.clipboardHistoryRegisters().isEmpty)
         #expect(try store.putboard(id: StorageFixtures.customBoardID) != nil)

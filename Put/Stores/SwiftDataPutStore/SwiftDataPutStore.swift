@@ -127,19 +127,18 @@ final class SwiftDataPutStore: PutStore {
 
     // MARK: - Projection source
 
+    func canonicalProjectionSource() throws -> CanonicalProjectionSource {
+        CanonicalProjectionSource(
+            putboards: try putboards(),
+            registers: try registers(),
+            historyCapacity: try historyCapacity(),
+            historyCapacityUpdatedAt: try fetchSetting(key: HistoryCapacity.settingKey)?.updatedAt
+        )
+    }
+
     func projectionSnapshot() throws -> ProjectionSnapshot {
-        let boards = try putboards()
-        let registers = try registers()
-            .filter(\.isProjectionEligible)
-            .map { ProjectedRegisterSnapshot(canonical: $0) }
-            .sorted { StorageSnapshotSorting.projectedRegisters($0, $1) }
-        let capacity = try historyCapacity()
-        let capacityUpdatedAt = try fetchSetting(key: HistoryCapacity.settingKey)?.updatedAt
-        return ProjectionSnapshot(
-            putboards: boards,
-            registers: registers,
-            historyCapacity: capacity,
-            historyCapacityUpdatedAt: capacityUpdatedAt
+        ProjectionSnapshotConversion.convertSynchronously(
+            try canonicalProjectionSource()
         )
     }
 }

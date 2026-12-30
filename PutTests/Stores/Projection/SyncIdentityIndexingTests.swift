@@ -6,7 +6,7 @@ import Testing
 struct SyncIdentityIndexingTests {
     private let base = StorageFixtures.timestamp
 
-    @Test func duplicateRemoteRegisterIdentityIsRejectedBeforeMutationOrUpload() throws {
+    @Test func duplicateRemoteRegisterIdentityIsRejectedBeforeMutationOrUpload() async throws {
         let store = try StorageFixtures.makeStore()
         try StorageFixtures.seed(store)
         let original = try store.registers()
@@ -30,8 +30,8 @@ struct SyncIdentityIndexingTests {
         let transport = SyncTestTransport(remoteSnapshot: remote)
         let controller = SyncProjectionController(store: store) { transport }
 
-        #expect(throws: ProjectionSyncError.duplicateRegisterIdentity(duplicateID)) {
-            try controller.setEnabled(true)
+        await #expect(throws: ProjectionSyncError.duplicateRegisterIdentity(duplicateID)) {
+            try await controller.setEnabled(true)
         }
         #expect(!controller.isEnabled)
         #expect(transport.stopCount == 1)
@@ -39,7 +39,7 @@ struct SyncIdentityIndexingTests {
         #expect(try store.registers() == original)
     }
 
-    @Test func duplicateRemotePutboardIdentityIsRejectedBeforeMutationOrUpload() throws {
+    @Test func duplicateRemotePutboardIdentityIsRejectedBeforeMutationOrUpload() async throws {
         let store = try StorageFixtures.makeStore()
         try StorageFixtures.seed(store)
         let original = try store.registers()
@@ -61,8 +61,8 @@ struct SyncIdentityIndexingTests {
         let transport = SyncTestTransport(remoteSnapshot: remote)
         let controller = SyncProjectionController(store: store) { transport }
 
-        #expect(throws: ProjectionSyncError.duplicatePutboardIdentity(duplicateID)) {
-            try controller.setEnabled(true)
+        await #expect(throws: ProjectionSyncError.duplicatePutboardIdentity(duplicateID)) {
+            try await controller.setEnabled(true)
         }
         #expect(!controller.isEnabled)
         #expect(transport.stopCount == 1)
@@ -70,7 +70,7 @@ struct SyncIdentityIndexingTests {
         #expect(try store.registers() == original)
     }
 
-    @Test func indexedMergePreservesLocalRemoteAndDeletionDecisions() throws {
+    @Test func indexedMergePreservesLocalRemoteAndDeletionDecisions() async throws {
         let store = try StorageFixtures.makeStore()
         try store.savePutboard(.clipboardHistory(updatedAt: base))
         let transport = SyncTestTransport()
@@ -98,7 +98,7 @@ struct SyncIdentityIndexingTests {
                 )
             )
         }
-        try controller.setEnabled(true)
+        try await controller.setEnabled(true)
         let baselineRemote = try #require(transport.uploads.last)
         let updates = [localNewerID, remoteNewerID, unchangedID, localDeletedID, remoteDeletedID]
         for id in updates {
@@ -169,7 +169,7 @@ struct SyncIdentityIndexingTests {
         )
         transport.remoteSnapshot = remote
 
-        try controller.refreshFromStore()
+        try await controller.refreshFromStore()
 
         #expect(try store.register(id: localNewerID)?.updatedAt == base.addingTimeInterval(20))
         #expect(try store.register(id: remoteNewerID)?.text == "remote newer")
