@@ -34,6 +34,12 @@
     <key>SUAllowsPackageUpdates</key>
     <false/>
     <key>SUEnableAutomaticChecks</key>
+    <true/>
+    <key>SUScheduledCheckInterval</key>
+    <integer>86400</integer>
+    <key>SUScheduledImpatientCheckInterval</key>
+    <integer>2678400</integer>
+    <key>SUAutomaticallyUpdate</key>
     <false/>
 #endif
 #ifdef PUT_SPARKLE_DEBUG_CONFIG
@@ -44,6 +50,10 @@
     <key>SUEnableSystemProfiling</key>
     <false/>
     <key>SUAllowsPackageUpdates</key>
+    <false/>
+    <key>SUEnableAutomaticChecks</key>
+    <false/>
+    <key>SUAutomaticallyUpdate</key>
     <false/>
 #endif
 </dict>

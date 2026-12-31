@@ -73,6 +73,11 @@ struct UpdateEntitlementsTests {
         #expect(sharedPlist.contains("SURequireFeedBundleIdentifier"))
         #expect(sharedPlist.contains("PUT_SPARKLE_DEBUG_CONFIG"))
         #expect(sharedPlist.contains("SUDefaultsDomain"))
+        #expect(sharedPlist.contains("<key>SUScheduledCheckInterval</key>"))
+        #expect(sharedPlist.contains("<integer>86400</integer>"))
+        #expect(sharedPlist.contains("<key>SUScheduledImpatientCheckInterval</key>"))
+        #expect(sharedPlist.contains("<integer>2678400</integer>"))
+        #expect(sharedPlist.contains("<key>SUAutomaticallyUpdate</key>"))
 
         let script = try String(
             contentsOf: Self.repositoryRoot.appendingPathComponent(

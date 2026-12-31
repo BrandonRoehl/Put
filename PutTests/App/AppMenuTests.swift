@@ -53,6 +53,7 @@ struct AppMenuTests {
         #expect(adapter.checkCount == 1)
         #expect(events == ["menuAction", "check"])
 
+        adapter.emit(.didFinishUpdateCheck(noUpdate: false, failed: false))
         adapter.setCanCheck(false)
         let rebuilt = controller.makeMenu()
         let rebuiltIndex = try #require(rebuilt.items.firstIndex { $0.title == "Check for Updates…" })
@@ -73,16 +74,28 @@ struct AppMenuTests {
         menu.performActionForItem(at: checkIndex)
         menu.performActionForItem(at: checkIndex)
         #expect(adapter.startCount == 1)
+        #expect(adapter.checkCount == 1)
+        let checkingMenu = controller.makeMenu()
+        let checking = try #require(checkingMenu.items.first { $0.title == "Checking for Updates…" })
+        #expect(!checking.isEnabled)
+
+        adapter.emit(.didFinishUpdateCheck(noUpdate: false, failed: false))
+        let rebuilt = controller.makeMenu()
+        let rebuiltCheck = try #require(rebuilt.items.first { $0.title == "Check for Updates…" })
+        #expect(rebuiltCheck.isEnabled)
+        let rebuiltIndex = try #require(rebuilt.items.firstIndex { $0.title == "Check for Updates…" })
+        rebuilt.performActionForItem(at: rebuiltIndex)
         #expect(adapter.checkCount == 2)
 
         adapter.setCanCheck(false)
-        let rebuilt = controller.makeMenu()
-        let rebuiltCheck = try #require(rebuilt.items.first { $0.title == "Check for Updates…" })
-        #expect(!rebuiltCheck.isEnabled)
+        adapter.emit(.didFinishUpdateCheck(noUpdate: false, failed: false))
+        let disabledMenu = controller.makeMenu()
+        let disabledCheck = try #require(disabledMenu.items.first { $0.title == "Check for Updates…" })
+        #expect(!disabledCheck.isEnabled)
 
         adapter.setCanCheck(true)
-        let rebuiltAgain = controller.makeMenu()
-        let enabledCheck = try #require(rebuiltAgain.items.first { $0.title == "Check for Updates…" })
+        let enabledMenu = controller.makeMenu()
+        let enabledCheck = try #require(enabledMenu.items.first { $0.title == "Check for Updates…" })
         #expect(enabledCheck.isEnabled)
     }
 
@@ -93,6 +106,39 @@ struct AppMenuTests {
         let check = try #require(menu.items.first { $0.title == "Check for Updates…" })
         #expect(!check.isEnabled)
         #expect(check.toolTip == "Updates are inactive in development builds.")
+    }
+
+    @Test func buildingMenusNeverStartsCheckAndOfferShowsUpdateTitle() throws {
+        let adapter = FakeUpdateAdapter(canCheckForUpdates: true)
+        let updateController = UpdateController(adapter: adapter)
+        updateController.start()
+        let controller = AppMenuController(updateController: updateController)
+
+        _ = controller.makeMenu()
+        _ = controller.makeMenu()
+        #expect(adapter.checkCount == 0)
+
+        let offered = UpdateOffer(
+            displayVersion: "1.3.0",
+            buildVersion: "43",
+            stage: .notDownloaded,
+            userInitiated: false
+        )
+        adapter.emit(.willHandleUpdate(offered, handleShowingUpdate: false))
+        let menu = controller.makeMenu()
+        let item = try #require(menu.items.first { $0.title == "Update to 1.3.0…" })
+        #expect(item.isEnabled)
+
+        let installing = UpdateOffer(
+            displayVersion: "1.3.0",
+            buildVersion: "43",
+            stage: .installing,
+            userInitiated: false
+        )
+        adapter.emit(.willHandleUpdate(installing, handleShowingUpdate: false))
+        let restartMenu = controller.makeMenu()
+        let restart = try #require(restartMenu.items.first { $0.title == "Restart to Update to 1.3.0…" })
+        #expect(restart.isEnabled)
     }
 
     @Test func aboutHelpAndQuitAreEnabled() throws {

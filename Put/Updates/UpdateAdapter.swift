@@ -9,6 +9,7 @@ protocol UpdateAdapting: AnyObject {
     var sessionInProgress: Bool { get }
     var lastUpdateCheckDate: Date? { get }
     var onStateChange: (() -> Void)? { get set }
+    var onEvent: ((UpdateAdapterEvent) -> Void)? { get set }
     func start()
     func checkForUpdates()
     func tearDown()
@@ -16,12 +17,16 @@ protocol UpdateAdapting: AnyObject {
 
 /// Links and embeds Sparkle only in the Direct build via its standard updater controller.
 @MainActor
-final class SparkleUpdaterAdapter: NSObject, UpdateAdapting, SPUUpdaterDelegate {
+final class SparkleUpdaterAdapter: NSObject, UpdateAdapting, SPUUpdaterDelegate,
+    SPUStandardUserDriverDelegate
+{
     var onStateChange: (() -> Void)?
+    var onEvent: ((UpdateAdapterEvent) -> Void)?
     private let testFeedURL: URL?
     private var controller: SPUStandardUpdaterController?
     private var canCheckObservation: NSKeyValueObservation?
     private var hasStarted = false
+    private var lastOffer: UpdateOffer?
 
     init(testFeedURL: URL? = nil) {
         self.testFeedURL = testFeedURL
@@ -47,7 +52,7 @@ final class SparkleUpdaterAdapter: NSObject, UpdateAdapting, SPUUpdaterDelegate 
         let controller = SPUStandardUpdaterController(
             startingUpdater: false,
             updaterDelegate: self,
-            userDriverDelegate: nil
+            userDriverDelegate: self
         )
         self.controller = controller
         controller.updater.clearFeedURLFromUserDefaults()
@@ -72,11 +77,151 @@ final class SparkleUpdaterAdapter: NSObject, UpdateAdapting, SPUUpdaterDelegate 
         canCheckObservation?.invalidate()
         canCheckObservation = nil
         controller = nil
+        lastOffer = nil
+        onEvent = nil
         onStateChange = nil
     }
 
     func feedURLString(for updater: SPUUpdater) -> String? {
         testFeedURL?.absoluteString
+    }
+
+    // MARK: - SPUStandardUserDriverDelegate
+
+    var supportsGentleScheduledUpdateReminders: Bool {
+        true
+    }
+
+    /// Put owns ordinary scheduled offers even near launch so it can keep them quiet.
+    func standardUserDriverShouldHandleShowingScheduledUpdate(
+        _ update: SUAppcastItem,
+        andInImmediateFocus immediateFocus: Bool
+    ) -> Bool {
+        false
+    }
+
+    func standardUserDriverWillHandleShowingUpdate(
+        _ handleShowingUpdate: Bool,
+        forUpdate update: SUAppcastItem,
+        state: SPUUserUpdateState
+    ) {
+        let offer = makeOffer(from: update, state: state)
+        lastOffer = offer
+        onEvent?(.willHandleUpdate(offer, handleShowingUpdate: handleShowingUpdate))
+        onStateChange?()
+    }
+
+    func standardUserDriverDidReceiveUserAttention(forUpdate update: SUAppcastItem) {
+        let offer =
+            lastOffer?.buildVersion == update.versionString
+            ? lastOffer!
+            : UpdateOffer(
+                displayVersion: update.displayVersionString,
+                buildVersion: update.versionString,
+                stage: .notDownloaded,
+                userInitiated: false
+            )
+        onEvent?(.didReceiveUserAttention(offer))
+    }
+
+    func standardUserDriverWillFinishUpdateSession() {
+        onEvent?(.willFinishSession)
+        onStateChange?()
+    }
+
+    // MARK: - SPUUpdaterDelegate
+
+    func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+        let offer = UpdateOffer(
+            displayVersion: item.displayVersionString,
+            buildVersion: item.versionString,
+            stage: .notDownloaded,
+            userInitiated: false
+        )
+        if lastOffer?.buildVersion != offer.buildVersion {
+            lastOffer = offer
+        }
+        onStateChange?()
+    }
+
+    func updaterDidNotFindUpdate(_ updater: SPUUpdater, error: Error) {
+        onEvent?(.didNotFindUpdate)
+        onStateChange?()
+    }
+
+    func updaterDidNotFindUpdate(_ updater: SPUUpdater) {
+        onEvent?(.didNotFindUpdate)
+        onStateChange?()
+    }
+
+    func updater(
+        _ updater: SPUUpdater,
+        userDidMake choice: SPUUserUpdateChoice,
+        forUpdate item: SUAppcastItem,
+        state: SPUUserUpdateState
+    ) {
+        let offer = makeOffer(from: item, state: state)
+        let mapped: UpdateUserChoice
+        switch choice {
+        case .install:
+            mapped = .install
+        case .dismiss:
+            mapped = .dismiss
+        case .skip:
+            mapped = .skip
+        @unknown default:
+            mapped = .dismiss
+        }
+        onEvent?(.userDidMakeChoice(mapped, offer))
+        onStateChange?()
+    }
+
+    func updater(_ updater: SPUUpdater, didAbortWithError error: Error) {
+        onEvent?(.didFinishUpdateCheck(noUpdate: false, failed: true))
+        onStateChange?()
+    }
+
+    func updater(
+        _ updater: SPUUpdater,
+        didFinishUpdateCycleFor updateCheck: SPUUpdateCheck,
+        error: Error?
+    ) {
+        let nsError = error as NSError?
+        let failed: Bool
+        if let nsError, nsError.domain == SUSparkleErrorDomain {
+            let code = Int(nsError.code)
+            failed =
+                code != Int(SUError.noUpdateError.rawValue)
+                && code != Int(SUError.installationCanceledError.rawValue)
+                && code != Int(SUError.installationAuthorizeLaterError.rawValue)
+        } else {
+            failed = false
+        }
+        onEvent?(.didFinishUpdateCheck(noUpdate: false, failed: failed))
+        onStateChange?()
+    }
+
+    private func makeOffer(
+        from item: SUAppcastItem,
+        state: SPUUserUpdateState
+    ) -> UpdateOffer {
+        let stage: UpdateOfferStage
+        switch state.stage {
+        case .downloaded:
+            stage = .downloaded
+        case .installing:
+            stage = .installing
+        case .notDownloaded:
+            stage = .notDownloaded
+        @unknown default:
+            stage = .notDownloaded
+        }
+        return UpdateOffer(
+            displayVersion: item.displayVersionString,
+            buildVersion: item.versionString,
+            stage: stage,
+            userInitiated: state.userInitiated
+        )
     }
 }
 #endif

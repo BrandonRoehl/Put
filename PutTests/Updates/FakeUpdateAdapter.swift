@@ -9,6 +9,7 @@ final class FakeUpdateAdapter: UpdateAdapting {
     var sessionInProgress: Bool
     var lastUpdateCheckDate: Date?
     var onStateChange: (() -> Void)?
+    var onEvent: ((UpdateAdapterEvent) -> Void)?
     var startCount = 0
     var checkCount = 0
     var tearDownCount = 0
@@ -40,5 +41,20 @@ final class FakeUpdateAdapter: UpdateAdapting {
     func setCanCheck(_ canCheck: Bool) {
         canCheckForUpdates = canCheck
         onStateChange?()
+    }
+
+    func setState(
+        canCheck: Bool? = nil,
+        sessionInProgress: Bool? = nil,
+        lastUpdateCheckDate: Date? = nil
+    ) {
+        if let canCheck { canCheckForUpdates = canCheck }
+        if let sessionInProgress { self.sessionInProgress = sessionInProgress }
+        if let lastUpdateCheckDate { self.lastUpdateCheckDate = lastUpdateCheckDate }
+        onStateChange?()
+    }
+
+    func emit(_ event: UpdateAdapterEvent) {
+        onEvent?(event)
     }
 }

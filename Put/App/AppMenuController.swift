@@ -58,7 +58,7 @@ final class AppMenuController: NSObject {
                     keyEquivalent: ""
                 )
                 checkForUpdates.target = self
-                checkForUpdates.isEnabled = updateController.canCheck
+                checkForUpdates.isEnabled = updateController.canPerformPrimaryAction
                 if !updateController.isAvailable {
                     checkForUpdates.toolTip = updateController.unavailableReason
                 }
@@ -110,7 +110,7 @@ final class AppMenuController: NSObject {
 
     #if PUT_SPARKLE_SUPPORTED
         @objc private func checkForUpdates(_ sender: Any?) {
-            guard let updateController, updateController.canCheck else { return }
+            guard let updateController, updateController.canPerformPrimaryAction else { return }
             onMenuAction?()
             updateController.checkForUpdates()
         }
