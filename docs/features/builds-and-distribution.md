@@ -16,6 +16,13 @@ The distribution mode is controlled by the App Sandbox build setting; Direct Pas
 - When unsupported: General still shows the Enable Direct Paste row and its normal subtitle, but the row is greyed out, disabled, and completely unwired. Put never calls Accessibility APIs in this build, and every commit takes the clipboard-only path.
 - Disabling Direct Paste in the Direct build keeps copy-only commits available; it does not change distribution or update support. The retired Copy-Only experiment was a separate target, not a runtime paste mode.
 
+## Direct updates dependency
+
+- Only the **Put** target links and embeds Sparkle 2.11.2 via Swift Package Manager. `PUT_SPARKLE_SUPPORTED` is defined only for Put in both configurations; Put MAS contains no Sparkle dependency, updater keys, helpers, menu action or update UI.
+- `Config/Put-Info.plist` is shared and preprocessed. Direct Release-only Sparkle keys are injected with `PUT_SPARKLE_PRODUCTION_CONFIG`; Direct Debug-only isolated test configuration uses `PUT_SPARKLE_DEBUG_CONFIG`. Put MAS preprocesses to the shared drag declarations with no SU keys.
+- Direct Release requires `SUFeedURL` (the verified Pages appcast URL), production `SUPublicEDKey`, `SUVerifyUpdateBeforeExtraction`, `SURequireSignedFeed` and `SURequireFeedBundleIdentifier`; profiling and package updates stay off. `Scripts/validate-sparkle-config.sh` rejects missing, placeholder or malformed production values during archive.
+- Debug startup is inactive by default with a disabled menu item and a reason. An isolated local test run requires `PUT_SPARKLE_TEST_FEED_URL` (HTTPS loopback only), `PUT_SPARKLE_TEST_PUBLIC_KEY` matching the Debug test key, isolated `SUDefaultsDomain` defaults and `--ui-testing`/hosted tests bypass `PUT_SPARKLE_SUPPORTED` startup. Never use production keys for fixtures.
+
 ## Project constraints
 
 - Target platform: macOS only; drop the template's iOS/visionOS platform settings.

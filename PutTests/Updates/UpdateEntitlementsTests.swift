@@ -1,0 +1,98 @@
+import Foundation
+import Testing
+
+@testable import Put
+
+struct UpdateEntitlementsTests {
+    private static var repositoryRoot: URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+    }
+
+    private static func targetBlock(named name: String, in project: String) throws -> String {
+        let marker = "\"name\": \"\(name)\",\n      \"id\": \""
+        let start = try #require(project.range(of: marker)?.lowerBound)
+        let remainder = project[start...]
+        if let end = remainder.range(of: "\n    }, {")?.lowerBound {
+            return String(remainder[..<end])
+        }
+        return String(remainder)
+    }
+
+    @Test func sparklePackageAndProductLinkOnlyToDirectTarget() throws {
+        let project = try String(
+            contentsOf: Self.repositoryRoot.appendingPathComponent("Put.xcodeproj/project.xcproj"),
+            encoding: .utf8
+        )
+        #expect(project.contains("\"repository\": \"https://github.com/sparkle-project/Sparkle\""))
+        #expect(project.contains("\"version\": \"2.11.2\""))
+        #expect(project.contains("\"product-name\": \"Sparkle\""))
+
+        let direct = try Self.targetBlock(named: "Put", in: project)
+        let macAppStore = try Self.targetBlock(named: "Put MAS", in: project)
+        #expect(direct.contains("\"PUT_SPARKLE_SUPPORTED\": \"YES\""))
+        #expect(direct.contains("PUT_SPARKLE_SUPPORTED"))
+        #expect(!macAppStore.contains("Sparkle"))
+        #expect(!macAppStore.contains("PUT_SPARKLE_SUPPORTED"))
+        #expect(!macAppStore.contains("SUFeedURL"))
+        #expect(!macAppStore.contains("SUPublicEDKey"))
+    }
+
+    @Test func productionSparkleKeysOnlyAppearInDirectReleaseSettings() throws {
+        let project = try String(
+            contentsOf: Self.repositoryRoot.appendingPathComponent("Put.xcodeproj/project.xcproj"),
+            encoding: .utf8
+        )
+        let direct = try Self.targetBlock(named: "Put", in: project)
+        #expect(direct.contains("\"INFOPLIST_PREPROCESS\": \"YES\""))
+        #expect(
+            direct.contains(
+                "\"INFOPLIST_PREPROCESSOR_DEFINITIONS[config=Release]\": \"PUT_SPARKLE_PRODUCTION_CONFIG=1\""
+            )
+        )
+        #expect(
+            direct.contains(
+                "\"INFOPLIST_PREPROCESSOR_DEFINITIONS[config=Debug]\": \"PUT_SPARKLE_DEBUG_CONFIG=1\""
+            )
+        )
+        #expect(!direct.contains("INFOPLIST_KEY_SU"))
+        #expect(direct.contains("Validate Sparkle Release Configuration"))
+
+        let sharedPlist = try String(
+            contentsOf: Self.repositoryRoot.appendingPathComponent("Config/Put-Info.plist"),
+            encoding: .utf8
+        )
+        #expect(sharedPlist.contains("UTExportedTypeDeclarations"))
+        #expect(sharedPlist.contains("PUT_SPARKLE_PRODUCTION_CONFIG"))
+        #expect(sharedPlist.contains("https:&#47;&#47;brandonroehl.github.io/Put/appcast.xml"))
+        #expect(sharedPlist.contains("REPLACE_WITH_SPARKLE_ED25519_PUBLIC_KEY"))
+        #expect(sharedPlist.contains("SUVerifyUpdateBeforeExtraction"))
+        #expect(sharedPlist.contains("SURequireSignedFeed"))
+        #expect(sharedPlist.contains("SURequireFeedBundleIdentifier"))
+        #expect(sharedPlist.contains("PUT_SPARKLE_DEBUG_CONFIG"))
+        #expect(sharedPlist.contains("SUDefaultsDomain"))
+
+        let script = try String(
+            contentsOf: Self.repositoryRoot.appendingPathComponent(
+                "Scripts/validate-sparkle-config.sh"
+            ),
+            encoding: .utf8
+        )
+        #expect(script.contains("PUT_SPARKLE_PRODUCTION_CONFIG"))
+        #expect(script.contains("REPLACE_WITH_SPARKLE_ED25519_PUBLIC_KEY"))
+    }
+
+    @Test func packageResolutionPinsSparkle2112() throws {
+        let resolved = try String(
+            contentsOf: Self.repositoryRoot.appendingPathComponent(
+                "Put.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+            ),
+            encoding: .utf8
+        )
+        #expect(resolved.contains("\"identity\" : \"sparkle\""))
+        #expect(resolved.contains("\"version\" : \"2.11.2\""))
+        #expect(resolved.contains("\"revision\" : \"436ee087635f9632a2337e3f8ad0d91a6daeff65\""))
+    }
+}

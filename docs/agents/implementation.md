@@ -30,6 +30,8 @@ xcodebuild -project Put.xcodeproj -scheme 'Put MAS' -configuration Debug -destin
 xcodebuild -project Put.xcodeproj -scheme Put -configuration Debug -destination 'platform=macOS' test
 ```
 
+Inspect each finished bundle's processed `Info.plist`, executable load commands, embedded frameworks and helper services. Only the Direct build may contain Sparkle linkage, Sparkle resources or SU updater keys; Put MAS must remain free of them.
+
 For any work named in step 3, complete the applicable deterministic race, cancellation, executor, and bounded-work checks in `docs/agents/concurrency-and-loading.md`. Use large fixtures to prove bounded fetch shape and memory/work through observable counts; wall-clock timing alone does not satisfy verification.
 
 Also perform the ticket's manual macOS checks that cannot be covered by unit tests, including overlay focus/dismissal, global-hotkey scope, Accessibility, login launch, pasteboard privacy, and real iCloud behavior as applicable. For concurrency and loading changes, include the relevant fast-scroll, overlapping-commit, Direct Paste dismissal/reopening, large-capture, missing-file, and Sync-burst scenarios. Use the Xcode MCP for builds/tests when available; open the workspace first for approval.

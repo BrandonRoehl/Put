@@ -16,6 +16,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var shortcutsSettingsModel: ShortcutsSettingsModel?
     var syncSettingsModel: SyncSettingsModel?
     var mcpSettingsModel: MCPSettingsModel?
+    #if PUT_SPARKLE_SUPPORTED
+        var updateController: UpdateController?
+    #endif
     let settingsSceneModel = SettingsSceneModel()
     private lazy var settingsSceneOpener = SettingsSceneOpener()
 
@@ -27,6 +30,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pasteboardAccessController?.stop()
         clipboardMonitor?.stop()
         mcpSettingsModel?.stopForTermination()
+        #if PUT_SPARKLE_SUPPORTED
+            updateController?.tearDown()
+        #endif
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {

@@ -15,6 +15,7 @@ Presented from the status-item right-click and the overlay's ellipsis button:
 
 - Preferences… (⌘,): activates Put and opens the Settings window in front (General by default), restoring an existing Settings window if needed. In the app-shell ticket (#2) this item is visible but disabled; the General settings ticket (#10) enables and wires it.
 - About Put: standard About panel (app symbol, name Put, version/build, copyright).
+- Check for Updates…: Direct builds only, directly below About Put. Enabled state and action are set explicitly from the live update controller; unavailable or busy states rebuild the menu on demand. It dismisses the overlay with `onMenuAction` before presenting Sparkle's standard UI. Put MAS never includes the action.
 - Help ▸: "Put Help" opens `https://github.com/BrandonRoehl/Put#readme` in the default browser.
 - Quit Put (⌘Q).
 

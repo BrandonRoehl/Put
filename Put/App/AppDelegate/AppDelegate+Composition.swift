@@ -79,9 +79,18 @@ extension AppDelegate {
             NSLog("Put: failed to sweep image exports: \(error)")
         }
 
-        let menuController = AppMenuController { [weak self] in
-            self?.showSettings()
-        }
+        #if PUT_SPARKLE_SUPPORTED
+            let updateController = UpdateComposition.makeController()
+            self.updateController = updateController
+            let menuController = AppMenuController(updateController: updateController) {
+                [weak self] in
+                self?.showSettings()
+            }
+        #else
+            let menuController = AppMenuController { [weak self] in
+                self?.showSettings()
+            }
+        #endif
         self.menuController = menuController
 
         let pasteboard = SystemPasteboardAdapter()
@@ -293,6 +302,9 @@ extension AppDelegate {
 
         accessController.start()
         monitor.start()
+        #if PUT_SPARKLE_SUPPORTED
+            self.updateController?.start()
+        #endif
 
         if launchReason == .manual {
             overlayController.present(preferClipboardHistory: true)

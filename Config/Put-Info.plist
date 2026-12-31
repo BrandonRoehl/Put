@@ -18,5 +18,33 @@
             </array>
         </dict>
     </array>
+#ifdef PUT_SPARKLE_PRODUCTION_CONFIG
+    <key>SUFeedURL</key>
+    <string>https:&#47;&#47;brandonroehl.github.io/Put/appcast.xml</string>
+    <key>SUPublicEDKey</key>
+    <string>REPLACE_WITH_SPARKLE_ED25519_PUBLIC_KEY</string>
+    <key>SUVerifyUpdateBeforeExtraction</key>
+    <true/>
+    <key>SURequireSignedFeed</key>
+    <true/>
+    <key>SURequireFeedBundleIdentifier</key>
+    <true/>
+    <key>SUEnableSystemProfiling</key>
+    <false/>
+    <key>SUAllowsPackageUpdates</key>
+    <false/>
+    <key>SUEnableAutomaticChecks</key>
+    <false/>
+#endif
+#ifdef PUT_SPARKLE_DEBUG_CONFIG
+    <key>SUPublicEDKey</key>
+    <string>svAuDucTtMvGthE3p3pum5P0FS4E4v7I6XXxBHVXu98=</string>
+    <key>SUDefaultsDomain</key>
+    <string>com.brandonroehl.Put.SparkleTestDefaults</string>
+    <key>SUEnableSystemProfiling</key>
+    <false/>
+    <key>SUAllowsPackageUpdates</key>
+    <false/>
+#endif
 </dict>
 </plist>

@@ -4,12 +4,26 @@ import AppKit
 final class AppMenuController: NSObject {
     static let helpURL = URL(string: "https://github.com/BrandonRoehl/Put#readme")!
     private let onOpenSettings: () -> Void
+    #if PUT_SPARKLE_SUPPORTED
+        private let updateController: UpdateController?
+    #endif
     var onMenuAction: (() -> Void)?
 
-    init(onOpenSettings: @escaping () -> Void = {}) {
-        self.onOpenSettings = onOpenSettings
-        super.init()
-    }
+    #if PUT_SPARKLE_SUPPORTED
+        init(
+            updateController: UpdateController? = nil,
+            onOpenSettings: @escaping () -> Void = {}
+        ) {
+            self.updateController = updateController
+            self.onOpenSettings = onOpenSettings
+            super.init()
+        }
+    #else
+        init(onOpenSettings: @escaping () -> Void = {}) {
+            self.onOpenSettings = onOpenSettings
+            super.init()
+        }
+    #endif
 
     func makeMenu() -> NSMenu {
         let menu = NSMenu(title: "Put")
@@ -35,6 +49,22 @@ final class AppMenuController: NSObject {
         about.target = self
         about.isEnabled = true
         menu.addItem(about)
+
+        #if PUT_SPARKLE_SUPPORTED
+            if let updateController {
+                let checkForUpdates = NSMenuItem(
+                    title: updateController.menuTitle,
+                    action: #selector(checkForUpdates(_:)),
+                    keyEquivalent: ""
+                )
+                checkForUpdates.target = self
+                checkForUpdates.isEnabled = updateController.canCheck
+                if !updateController.isAvailable {
+                    checkForUpdates.toolTip = updateController.unavailableReason
+                }
+                menu.addItem(checkForUpdates)
+            }
+        #endif
 
         menu.addItem(.separator())
 
@@ -77,6 +107,14 @@ final class AppMenuController: NSObject {
         onMenuAction?()
         onOpenSettings()
     }
+
+    #if PUT_SPARKLE_SUPPORTED
+        @objc private func checkForUpdates(_ sender: Any?) {
+            guard let updateController, updateController.canCheck else { return }
+            onMenuAction?()
+            updateController.checkForUpdates()
+        }
+    #endif
 
     @objc private func showAbout(_ sender: Any?) {
         onMenuAction?()
