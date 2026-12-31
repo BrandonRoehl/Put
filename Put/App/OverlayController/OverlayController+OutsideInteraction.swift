@@ -6,6 +6,7 @@ extension OverlayController {
     /// Put's own windows while the global monitor does not see them.
     func handleOutsideMouseDown(_ mouseDown: OverlayMouseDown) {
         if isOpen {
+            guard !store.isAuthenticatingRegisterBin else { return }
             hidePanel()
             pendingOutsideDismissal = mouseDown
             installOutsideGestureMonitors()

@@ -206,6 +206,7 @@ extension OverlayController {
     }
 
     func removeDismissMonitors() {
+        awaitingAuthenticationReturn = false
         if let globalMouseMonitor {
             NSEvent.removeMonitor(globalMouseMonitor)
             self.globalMouseMonitor = nil
@@ -235,8 +236,19 @@ extension OverlayController {
     }
 
     func handleApplicationActivation(processIdentifier: pid_t) {
-        guard processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
         guard isOpen else { return }
+        // LocalAuthentication can reply before macOS restores the app behind
+        // our nonactivating panel. Only that return belongs to the prompt.
+        if awaitingAuthenticationReturn, processIdentifier == presentationApplicationPID {
+            awaitingAuthenticationReturn = false
+            panel?.makeKey()
+            return
+        }
+        guard processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
+        if store.isAuthenticatingRegisterBin {
+            awaitingAuthenticationReturn = true
+            return
+        }
         hidePanel()
         clearOutsideInteraction()
     }

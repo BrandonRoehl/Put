@@ -112,6 +112,11 @@ extension OverlayStore {
         return "Unlock “\(name)” to view its Registers."
     }
 
+    // The system prompt can activate another process and receive global mouse clicks.
+    var isAuthenticatingRegisterBin: Bool {
+        pendingUnlockTask?.isCancelled == false
+    }
+
     func beginUnlock(of id: UUID) {
         let availability = unlockProvider.availability()
         guard availability.isAvailable else {
@@ -134,6 +139,7 @@ extension OverlayStore {
             else {
                 return
             }
+            self.pendingUnlockTask = nil
             self.completeUnlock(of: id, outcome: outcome, generation: generation)
         }
         pendingUnlockTask = task

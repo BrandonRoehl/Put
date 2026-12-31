@@ -51,6 +51,8 @@ final class OverlayController: NSObject {
     var outsideGestureLocalMonitor: Any?
     var pendingOutsideDismissal: OverlayMouseDown?
     var observesAppActivation = false
+    var presentationApplicationPID: pid_t?
+    var awaitingAuthenticationReturn = false
     var previousApplication: NSRunningApplication?
     let previousAppTargetProvider: (NSRunningApplication?) -> PreviousAppTarget?
     private(set) var pendingCommitTask: Task<Void, Never>?
@@ -141,7 +143,9 @@ final class OverlayController: NSObject {
     func present(preferClipboardHistory: Bool = false) {
         directPaste.cancelPendingCommit()
         clearOutsideInteraction()
-        if let frontmost = NSWorkspace.shared.frontmostApplication,
+        let frontmost = NSWorkspace.shared.frontmostApplication
+        presentationApplicationPID = frontmost?.processIdentifier
+        if let frontmost,
             frontmost.processIdentifier != ProcessInfo.processInfo.processIdentifier
         {
             previousApplication = frontmost

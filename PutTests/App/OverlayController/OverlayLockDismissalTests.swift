@@ -16,7 +16,7 @@ struct OverlayLockDismissalTests {
     private let base = CaptureTestSupport.baseTime
     private let historyID = RegisterBinIdentifiers.clipboardHistory
 
-    private func makeFixture() throws -> (
+    private func makeFixture(provider: FakeRegisterBinUnlockProvider) throws -> (
         store: SwiftDataPutStore,
         overlay: OverlayStore,
         controller: OverlayController,
@@ -46,8 +46,6 @@ struct OverlayLockDismissalTests {
         try store.setLockedRegisterBinIDs([board.id])
         try store.setLastViewedRegisterBinID(board.id)
 
-        let provider = FakeRegisterBinUnlockProvider()
-        provider.immediateOutcome = .unlocked
         let overlay = OverlayStore(
             store: store,
             loader: SwiftDataRegisterLoader(container: store.container),
@@ -70,9 +68,106 @@ struct OverlayLockDismissalTests {
         OverlayMouseDown(timestamp: 10, location: CGPoint(x: 240, y: 100))
     }
 
+    @Test(arguments: [true, false])
+    func returningToOriginalAppKeepsUnlockedBinUsable(returnsBeforeReply: Bool) async throws {
+        let provider = FakeRegisterBinUnlockProvider()
+        let (_, overlay, controller, boardID) = try makeFixture(provider: provider)
+        defer { controller.dismiss() }
+        controller.present()
+        let originalPID = ProcessInfo.processInfo.processIdentifier &+ 2
+        controller.presentationApplicationPID = originalPID
+        overlay.selectRegisterBin(id: boardID)
+        await provider.waitForRequest()
+
+        let otherPID = ProcessInfo.processInfo.processIdentifier &+ 1
+        controller.handleApplicationActivation(processIdentifier: otherPID)
+        #expect(controller.isOpen)
+        #expect(!overlay.isRegisterBinAccessible(boardID))
+
+        if returnsBeforeReply {
+            controller.handleApplicationActivation(processIdentifier: originalPID)
+        }
+        provider.respond(.unlocked)
+        await overlay.waitForPendingUnlock()
+        if !returnsBeforeReply {
+            controller.handleApplicationActivation(processIdentifier: originalPID)
+        }
+        await overlay.loadVisibleRegistersForTesting()
+        #expect(overlay.selectedRegister?.text == "Secret register")
+        #expect(controller.isOpen)
+        #expect(overlay.activeRegisterBinID == boardID)
+        #expect(overlay.isRegisterBinSessionUnlocked(boardID))
+
+        controller.handleApplicationActivation(processIdentifier: otherPID)
+        #expect(!controller.isOpen)
+        #expect(!overlay.isRegisterBinAccessible(boardID))
+    }
+
+    @Test func switchingToAnotherAppInsteadOfReturningRelocksBin() async throws {
+        let provider = FakeRegisterBinUnlockProvider()
+        let (_, overlay, controller, boardID) = try makeFixture(provider: provider)
+        defer { controller.dismiss() }
+        controller.present()
+        let pid = ProcessInfo.processInfo.processIdentifier
+        controller.presentationApplicationPID = pid &+ 1
+        overlay.selectRegisterBin(id: boardID)
+        await provider.waitForRequest()
+        controller.handleApplicationActivation(processIdentifier: pid &+ 2)
+        provider.respond(.unlocked)
+        await overlay.waitForPendingUnlock()
+        #expect(overlay.isRegisterBinSessionUnlocked(boardID))
+
+        controller.handleApplicationActivation(processIdentifier: pid &+ 3)
+        #expect(!controller.isOpen)
+        #expect(!overlay.isRegisterBinAccessible(boardID))
+    }
+
+    @Test(arguments: [RegisterBinUnlockOutcome.cancelled, .failed("Denied"), .unavailable("Unavailable")])
+    func promptClickKeepsOverlayOpenAndBinLocked(outcome: RegisterBinUnlockOutcome) async throws {
+        let provider = FakeRegisterBinUnlockProvider()
+        let (_, overlay, controller, boardID) = try makeFixture(provider: provider)
+        defer { controller.dismiss() }
+        controller.present()
+        overlay.selectRegisterBin(id: boardID)
+        await provider.waitForRequest()
+
+        controller.handleOutsideMouseDown(mouseDown())
+        #expect(controller.isOpen)
+        provider.respond(outcome)
+        await overlay.waitForPendingUnlock()
+        #expect(controller.isOpen)
+        #expect(overlay.activeRegisterBinID == historyID)
+        #expect(!overlay.isRegisterBinAccessible(boardID))
+
+        controller.handleOutsideMouseDown(mouseDown())
+        #expect(!controller.isOpen)
+    }
+
+    @Test func explicitDismissalDuringAuthenticationRestoresOutsideDismissalOnReopen() async throws {
+        let provider = FakeRegisterBinUnlockProvider()
+        provider.ignoresCancellation = true
+        let (_, overlay, controller, boardID) = try makeFixture(provider: provider)
+        defer { controller.dismiss() }
+        controller.present()
+        overlay.selectRegisterBin(id: boardID)
+        await provider.waitForRequest()
+
+        controller.handleEscape()
+        #expect(!controller.isOpen)
+        controller.present()
+        controller.handleOutsideMouseDown(mouseDown())
+        #expect(!controller.isOpen)
+
+        provider.respond(.unlocked)
+        await overlay.waitForPendingUnlock()
+        #expect(!overlay.isRegisterBinAccessible(boardID))
+    }
+
     @Test func everyOverlayDismissalPathClearsSessionUnlocksAndRelocks() async throws {
         for path in DismissalPath.allCases {
-            let fixture = try makeFixture()
+            let provider = FakeRegisterBinUnlockProvider()
+            provider.immediateOutcome = .unlocked
+            let fixture = try makeFixture(provider: provider)
             let (store, overlay, controller, boardID) = fixture
             defer { controller.dismiss() }
 
