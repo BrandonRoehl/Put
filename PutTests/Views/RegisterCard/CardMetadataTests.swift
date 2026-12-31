@@ -329,12 +329,12 @@ struct CardMetadataTests {
         )
         let missing = RegisterCardMetadata.make(
             for: file,
-            plainTextModifierGlyph: "⇧",
+            plainTextModifierGlyph: "character.text.justify",
             missingFileNames: ["gone.pdf"]
         )
         #expect(missing.kindLabel == "Missing File")
         #expect(missing.symbolName == "questionmark.text.page")
-        #expect(missing.plainTextModifierGlyph == "⇧")
+        #expect(missing.plainTextModifierGlyph == "character.text.justify")
         #expect(missing.footerText == "1 file")
     }
 }

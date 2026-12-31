@@ -383,7 +383,7 @@ final class OverlayStore {
 
     var activePlainTextGlyph: String? {
         guard !alwaysPastePlainText, isPlainTextModifierHeld else { return nil }
-        return "A"
+        return "character.text.justify"
     }
 
     var emptyState: RegisterBinEmptyState? {

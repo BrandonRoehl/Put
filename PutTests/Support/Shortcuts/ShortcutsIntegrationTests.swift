@@ -91,7 +91,7 @@ struct ShortcutsIntegrationTests {
         #expect(Set(registrar.activeBindings.keys) == [1, 2, 3])
         #expect(overlay.isPlainTextModifierHeld)
         #expect(overlay.isQuickPasteModifierHeld)
-        #expect(overlay.activePlainTextGlyph == "A")
+        #expect(overlay.activePlainTextGlyph == "character.text.justify")
         #expect(overlay.quickPasteBadge(for: 1) == "⌘1")
 
         await controller.commit(register)?.value
@@ -115,7 +115,7 @@ struct ShortcutsIntegrationTests {
         flags = [.control, .option]
         await overlay.presentForTesting()
         overlay.updateModifierFlags(flags)
-        #expect(overlay.activePlainTextGlyph == "A")
+        #expect(overlay.activePlainTextGlyph == "character.text.justify")
         #expect(overlay.quickPasteBadge(for: 1) == "⌥1")
         controller.handleQuickPaste(slot: 1)
         await overlay.waitForPendingRegisterAction()

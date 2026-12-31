@@ -175,8 +175,8 @@ struct RegisterCardView: View {
                 }
                 Spacer(minLength: 0)
                 if let plainTextModifierGlyph, metadata.kind != .text {
-                    Text(plainTextModifierGlyph)
-                        .font(.system(.subheadline, design: .monospaced, weight: .semibold))
+                    Image(systemName: plainTextModifierGlyph)
+                        .font(.subheadline.weight(.semibold))
                         .accessibilityHidden(true)
                 }
             }

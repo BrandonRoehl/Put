@@ -38,7 +38,7 @@ The **Register Bin overlay** is the borderless panel opened by Activate Put, the
 - Footer:
   - Left: Quick Paste badge (`⌘1`…`⌘9`) on the first nine cards, visible only while the Quick Paste modifier is held.
   - Center: `N characters` for single-item text/rich text/link (grapheme count of the plain projection), `1 file`/`N files` for files (zips count as files), `1 image`/`N images` for images, `N items` for other multi-item snapshots.
-  - Right: monospaced `A` visible only while the Plain Text Mode modifier is held; hidden on Text Registers and when Always paste as Plain Text is on, otherwise empty.
+  - Right: SF Symbol `character.text.justify` visible only while the Plain Text Mode modifier is held; hidden on Text Registers and when Always paste as Plain Text is on, otherwise empty.
   - Modifier hints update live for currently held modifiers even while another app stays frontmost, including modifiers already held when the overlay opens; they appear and disappear immediately.
 - Selection: first card selected on open. Exactly one Register is focused for Enter, Quick Paste/preview targeting, and the distinct focus emphasis; every selected Register shows the selection treatment.
   - Plain click selects and focuses only the clicked card. Double-click commits the clicked card.
