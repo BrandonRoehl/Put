@@ -23,9 +23,38 @@ plist_value() {
     /usr/libexec/PlistBuddy -c "Print :$1" "$expanded_plist" 2>/dev/null || true
 }
 
+xcconfig_value() {
+    awk -F ' = ' -v key="$1" '
+        /^[[:space:]]*\/\// { next }
+        $1 ~ "^[[:space:]]*" key "[[:space:]]*$" {
+            value = $2
+            sub(/^[[:space:]]+/, "", value)
+            sub(/[[:space:]]+$/, "", value)
+            print value
+            exit
+        }
+    ' "${SRCROOT:-.}/Config/Put.xcconfig"
+}
+
+resolve_build_setting() {
+    value="$1"
+    case "$value" in
+        '$('*')')
+            setting="${value#\$(}"
+            setting="${setting%)}"
+            value="$(printenv "$setting" 2>/dev/null || true)"
+            if [ -z "$value" ]; then
+                value="$(xcconfig_value "$setting")"
+            fi
+            ;;
+    esac
+    printf '%s' "$value"
+}
+
 expected_feed="https://brandonroehl.github.io/Put/appcast.xml"
 feed="$(plist_value SUFeedURL)"
-key="$(plist_value SUPublicEDKey)"
+key="$(resolve_build_setting "$(plist_value SUPublicEDKey)")"
+expected_key="$(xcconfig_value SPARKLE_PRODUCTION_PUBLIC_ED_KEY)"
 
 if [ "$feed" != "$expected_feed" ]; then
     echo "error: SUFeedURL must be exactly $expected_feed for direct releases (got '${feed:-<missing>}')." >&2
@@ -33,11 +62,16 @@ if [ "$feed" != "$expected_feed" ]; then
 fi
 
 case "$key" in
-    ""|REPLACE_WITH_SPARKLE_ED25519_PUBLIC_KEY|*PLACEHOLDER*|*REPLACE*)
+    ""|REPLACE_WITH_SPARKLE_ED25519_PUBLIC_KEY|*PLACEHOLDER*|*REPLACE*|'$('*')')
         echo "error: SUPublicEDKey is missing or still a placeholder. Provision the production Sparkle public key before archiving." >&2
         exit 1
         ;;
 esac
+
+if [ -z "$expected_key" ] || [ "$key" != "$expected_key" ]; then
+    echo "error: SUPublicEDKey must resolve to SPARKLE_PRODUCTION_PUBLIC_ED_KEY from Config/Put.xcconfig." >&2
+    exit 1
+fi
 
 decoded_length="$(printf '%s' "$key" | /usr/bin/base64 -D 2>/dev/null | wc -c | tr -d ' ')"
 if [ "$decoded_length" != "32" ]; then

@@ -64,10 +64,18 @@ struct UpdateEntitlementsTests {
             contentsOf: Self.repositoryRoot.appendingPathComponent("Config/Put-Info.plist"),
             encoding: .utf8
         )
+        let xcconfig = try String(
+            contentsOf: Self.repositoryRoot.appendingPathComponent("Config/Put.xcconfig"),
+            encoding: .utf8
+        )
+        #expect(xcconfig.contains("SPARKLE_PRODUCTION_PUBLIC_ED_KEY = RDdb6jKivR41mPdtxGpjJ2EjoVSOXiLP/g+OJyIlNj4="))
+        #expect(xcconfig.contains("SPARKLE_DEV_PUBLIC_ED_KEY = svAuDucTtMvGthE3p3pum5P0FS4E4v7I6XXxBHVXu98="))
         #expect(sharedPlist.contains("UTExportedTypeDeclarations"))
         #expect(sharedPlist.contains("PUT_SPARKLE_PRODUCTION_CONFIG"))
         #expect(sharedPlist.contains("https:&#47;&#47;brandonroehl.github.io/Put/appcast.xml"))
-        #expect(sharedPlist.contains("RDdb6jKivR41mPdtxGpjJ2EjoVSOXiLP/g+OJyIlNj4="))
+        #expect(sharedPlist.contains("<string>$(SPARKLE_PRODUCTION_PUBLIC_ED_KEY)</string>"))
+        #expect(sharedPlist.contains("<string>$(SPARKLE_DEV_PUBLIC_ED_KEY)</string>"))
+        #expect(!sharedPlist.contains("RDdb6jKivR41mPdtxGpjJ2EjoVSOXiLP/g+OJyIlNj4="))
         #expect(sharedPlist.contains("SUVerifyUpdateBeforeExtraction"))
         #expect(sharedPlist.contains("SURequireSignedFeed"))
         #expect(sharedPlist.contains("SURequireFeedBundleIdentifier"))
@@ -86,7 +94,9 @@ struct UpdateEntitlementsTests {
             encoding: .utf8
         )
         #expect(script.contains("PUT_SPARKLE_PRODUCTION_CONFIG"))
-        #expect(script.contains("RDdb6jKivR41mPdtxGpjJ2EjoVSOXiLP/g+OJyIlNj4="))
+        #expect(script.contains("SPARKLE_PRODUCTION_PUBLIC_ED_KEY"))
+        #expect(script.contains("Config/Put.xcconfig"))
+        #expect(!script.contains("RDdb6jKivR41mPdtxGpjJ2EjoVSOXiLP/g+OJyIlNj4="))
     }
 
     @Test func updatesTabAndViewAreGatedByDirectCompileCondition() throws {

@@ -8,7 +8,7 @@ Reference guides: [release-direct.md](release-direct.md), [release-rehearsal.md]
 
 - [ ] Confirm a macOS 27 toolchain is available on the release Mac (Xcode 27 + macOS 27 SDK).
 - [ ] Create the production Sparkle Ed25519 key **once** with the pinned 2.11.2 `generate_keys --account ed25519` tool. Keep the private key in the login keychain plus an independent encrypted backup.
-- [ ] Confirm the production public key in the `PUT_SPARKLE_PRODUCTION_CONFIG` block of `Config/Put-Info.plist` matches the keychain key and commit it. Do not commit the private key.
+- [ ] Confirm `SPARKLE_PRODUCTION_PUBLIC_ED_KEY` in `Config/Put.xcconfig` (referenced by `Config/Put-Info.plist`) matches the keychain key and commit it. Do not commit the private key.
 - [ ] Confirm `Scripts/validate-sparkle-config.sh` accepts the real key and still rejects placeholders/missing values.
 - [ ] Configure Xcode Accounts on the release Mac with the Developer ID Application identity and the team Apple ID for notarization. No custom provisioning profile or `notarytool` keychain profile should be needed.
 - [ ] Configure GitHub Pages to publish from **GitHub Actions**; confirm the real project URL/capitalization/redirects match `https://brandonroehl.github.io/Put/appcast.xml`.

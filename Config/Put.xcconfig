@@ -16,6 +16,12 @@ DEVELOPMENT_TEAM = V7JGZY6Z4Z
 MARKETING_VERSION = 0.0.1
 CURRENT_PROJECT_VERSION = 1
 
+// Sparkle Ed25519 public keys. Public keys are not secrets; the matching private
+// keys stay in the login keychain. Release embeds the production key. Debug uses
+// the isolated development/test key so fixtures never trust production keys.
+SPARKLE_PRODUCTION_PUBLIC_ED_KEY = RDdb6jKivR41mPdtxGpjJ2EjoVSOXiLP/g+OJyIlNj4=
+SPARKLE_DEV_PUBLIC_ED_KEY = svAuDucTtMvGthE3p3pum5P0FS4E4v7I6XXxBHVXu98=
+
 MACOSX_DEPLOYMENT_TARGET = 27.0
 ENABLE_HARDENED_RUNTIME = YES
 

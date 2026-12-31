@@ -37,7 +37,7 @@
     /// Resolves production release configuration or an explicit, isolated Debug test feed.
     enum UpdateStartupResolver {
         static let productionFeedString = "https://brandonroehl.github.io/Put/appcast.xml"
-        static let productionPublicKeyPlaceholder = "RDdb6jKivR41mPdtxGpjJ2EjoVSOXiLP/g+OJyIlNj4="
+        static let productionPublicKeyPlaceholder = "REPLACE_WITH_SPARKLE_ED25519_PUBLIC_KEY"
         static let testFeedEnvironmentKey = "PUT_SPARKLE_TEST_FEED_URL"
         static let testKeyEnvironmentKey = "PUT_SPARKLE_TEST_PUBLIC_KEY"
         static let hostedTestReason = "Updates are unavailable while running tests."
