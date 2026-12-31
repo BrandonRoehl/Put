@@ -2,7 +2,7 @@
 
 ## Starting a ticket
 
-1. Read the parent spec #1, the ticket, its comments, and every referenced feature/ADR document.
+1. Read the ticket's parent spec, original spec #1, the ticket, its comments, and every referenced feature/ADR document. For [#87](https://github.com/BrandonRoehl/Put/issues/87) and its sub-issues, follow [Direct updates](../features/direct-updates.md) where it supersedes #1.
 2. Read `GLOSSARY.md` and every ADR in `docs/adr/` that touches the area you are changing.
 3. For Register loading, capture, commit, Direct Paste, file preparation, Sync, polling, or lazy-layout work, read `docs/agents/concurrency-and-loading.md`. Every changed asynchronous operation needs explicit executor ownership, cancellation behavior, and deterministic stale-work tests.
 4. Confirm the native blocker count is zero with `gh api repos/BrandonRoehl/Put/issues/<n> --jq .issue_dependencies_summary.blocked_by`.

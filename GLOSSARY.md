@@ -95,3 +95,13 @@ _Avoid_: Unsynced clip, local clip
 **Direct Paste**:
 An optional action that inserts a **Register** into the previous app by simulating a paste. It requires Accessibility permission and is unavailable in the Mac App Store build.
 _Avoid_: Auto-paste
+
+### Distribution
+
+**Direct build**:
+The edition of Put distributed outside the Mac App Store. It supports **Direct Paste** and updates from within Put.
+_Avoid_: Non-MAS version, Direct Paste build
+
+**Mac App Store build**:
+The edition of Put updated through the Mac App Store. Committing a **Register** copies it to the clipboard for manual pasting.
+_Avoid_: Copy-Only build

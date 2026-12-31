@@ -1,5 +1,7 @@
 # Builds and distribution
 
+The matrix below describes the build before [#88](https://github.com/BrandonRoehl/Put/issues/88). For the approved two-build matrix and release workflow, follow [Direct updates](direct-updates.md) and [spec #87](https://github.com/BrandonRoehl/Put/issues/87).
+
 Put is a macOS-only app with two distribution modes and an independent Direct Paste feature flag.
 
 ## Build matrix
@@ -27,4 +29,4 @@ The distribution mode is controlled by the App Sandbox build setting; Direct Pas
 
 ## Out of scope
 
-- iPhone/iPad/visionOS builds, Updater/Sparkle, notarization scripts, TestFlight workflows.
+- iPhone/iPad/visionOS builds and TestFlight workflows.

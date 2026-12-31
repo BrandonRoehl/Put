@@ -16,6 +16,6 @@ This prevents stale Register commits and stale pastes into a previous app while 
 - Action generations begin before pasteboard writes, activation, completion callbacks, or other side effects that can synchronously dismiss the overlay.
 - A task returned after its action was invalidated is cancelled immediately. A stale action never emits a timeout toast merely because it was cancelled.
 - Selected actions validate the current Register identity and selection; every action validates presentation, visibility, and generation as applicable before commit or paste.
-- Direct Paste retains its build-flag, Accessibility, previous-app activation, and MainActor keystroke-posting rules from ADR-0001.
+- Direct Paste retains the build flag and Accessibility requirements of ADR-0011, previous-app activation and MainActor keystroke posting.
 - Snapshot-only action reads and off-MainActor planning preserve this lifecycle rather than creating a second asynchronous path.
 - Tests use gated loaders, file checks, planners, and activation waiters to prove dismissal, replacement, reopening, and overlapping-action behavior deterministically.
