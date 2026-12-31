@@ -67,7 +67,7 @@ struct UpdateEntitlementsTests {
         #expect(sharedPlist.contains("UTExportedTypeDeclarations"))
         #expect(sharedPlist.contains("PUT_SPARKLE_PRODUCTION_CONFIG"))
         #expect(sharedPlist.contains("https:&#47;&#47;brandonroehl.github.io/Put/appcast.xml"))
-        #expect(sharedPlist.contains("REPLACE_WITH_SPARKLE_ED25519_PUBLIC_KEY"))
+        #expect(sharedPlist.contains("RDdb6jKivR41mPdtxGpjJ2EjoVSOXiLP/g+OJyIlNj4="))
         #expect(sharedPlist.contains("SUVerifyUpdateBeforeExtraction"))
         #expect(sharedPlist.contains("SURequireSignedFeed"))
         #expect(sharedPlist.contains("SURequireFeedBundleIdentifier"))
