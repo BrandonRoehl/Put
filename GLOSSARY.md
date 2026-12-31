@@ -71,7 +71,7 @@ A mouse-down outside the **Register Bin overlay**'s panel and its popovers (**Re
 _Avoid_: Click-outside, background click
 
 **Modifier hint**:
-A transient footer indication on a **Register** card shown while its modifier is held and the **Register Bin overlay** is open: the Quick Paste badge on the first nine cards and the Plain Text Mode modifier glyph on every card.
+A transient footer indication on a **Register** card shown while its modifier is held and the **Register Bin overlay** is open: the Quick Paste badge on the first nine cards and the Plain Text Mode `A` badge on cards where Plain Text Mode has an effect.
 _Avoid_: Shortcut hint, key badge
 
 **Source app**:

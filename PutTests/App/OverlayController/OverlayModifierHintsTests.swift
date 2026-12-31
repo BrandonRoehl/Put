@@ -55,7 +55,7 @@ struct OverlayModifierHintsTests {
         flags = [.command, .shift]
         await waitFor { overlay.isPlainTextModifierHeld }
         #expect(overlay.isQuickPasteModifierHeld)
-        #expect(overlay.activePlainTextGlyph == "⇧")
+        #expect(overlay.activePlainTextGlyph == "A")
         #expect(clock.sleeps.allSatisfy { $0 == .milliseconds(16) })
 
         controller.dismiss()

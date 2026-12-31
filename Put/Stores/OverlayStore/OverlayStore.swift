@@ -382,7 +382,8 @@ final class OverlayStore {
     }
 
     var activePlainTextGlyph: String? {
-        isPlainTextModifierHeld ? plainTextModifier.displayGlyph : nil
+        guard !alwaysPastePlainText, isPlainTextModifierHeld else { return nil }
+        return "A"
     }
 
     var emptyState: RegisterBinEmptyState? {

@@ -20,7 +20,7 @@
 
 - Quick Paste and Plain Text Mode both offer ⌘ Command, ⇧ Shift, ⌥ Option, ⌃ Control.
 - Choosing the same modifier for both is rejected inline (the previous selection is kept) so modifier+digit cannot be ambiguous.
-- Quick Paste helper badges (⌘1…⌘9) and the footer Plain Text Mode glyph reflect the currently configured modifiers and appear only while their modifier is held.
+- Quick Paste helper badges (⌘1…⌘9) reflect the configured Quick Paste modifier. The footer Plain Text Mode `A` hint appears only while the configured Plain Text Mode modifier is held, except on Text Registers and when Always paste as Plain Text is on.
 
 ## Registration and storage
 

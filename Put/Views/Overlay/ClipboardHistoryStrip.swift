@@ -46,6 +46,8 @@ struct ClipboardHistoryStrip: View {
                 .padding(.vertical, OverlayLayout.registerStripVerticalPadding)
                 .background(RegisterStripWheelMonitor())
             }
+            // Let the overlay's rounded boundary clip card shadows instead of the strip.
+            .scrollClipDisabled()
             .scrollPosition($scrollPosition)
             .onScrollGeometryChange(for: StripScrollMetrics.self) { geometry in
                 StripScrollMetrics(

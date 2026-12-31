@@ -298,13 +298,18 @@ struct QuickPasteTests {
         overlay.updateModifierFlags([.command, .shift])
         #expect(overlay.isQuickPasteModifierHeld)
         #expect(overlay.isPlainTextModifierHeld)
-        #expect(overlay.activePlainTextGlyph == "⇧")
+        #expect(overlay.activePlainTextGlyph == "A")
         #expect(overlay.quickPasteBadge(for: 2) == "⌘2")
+
+        overlay.alwaysPastePlainText = true
+        #expect(overlay.activePlainTextGlyph == nil)
+        overlay.alwaysPastePlainText = false
+        #expect(overlay.activePlainTextGlyph == "A")
 
         overlay.quickPasteModifier = .option
         overlay.updateModifierFlags([.option, .shift])
         #expect(overlay.quickPasteBadge(for: 3) == "⌥3")
-        #expect(overlay.activePlainTextGlyph == "⇧")
+        #expect(overlay.activePlainTextGlyph == "A")
         #expect(overlay.selectedRegisterID == overlay.visibleRegisters.first?.id)
 
         overlay.updateModifierFlags([])
@@ -333,7 +338,7 @@ struct QuickPasteTests {
         )
         #expect(metadata.footerText == "4 characters")
         #expect(metadata.quickPasteBadge == "⌘1")
-        #expect(metadata.plainTextModifierGlyph == "⇧")
+        #expect(metadata.plainTextModifierGlyph == nil)
         #expect(metadata.accessibilityLabel == "Text, 4 characters, Notes")
 
         let plain = RegisterCardMetadata.make(for: register)

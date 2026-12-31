@@ -127,7 +127,7 @@ nonisolated struct RegisterCardMetadata: Equatable, Sendable {
             footerText: footerText,
             items: items,
             quickPasteBadge: quickPasteBadge,
-            plainTextModifierGlyph: plainTextModifierGlyph,
+            plainTextModifierGlyph: kind == .text ? nil : plainTextModifierGlyph,
             plainProjectionCharacterCount: characterCount,
             accessibilityLabel: accessibilityLabel,
             isMultiItem: isMultiItem,
