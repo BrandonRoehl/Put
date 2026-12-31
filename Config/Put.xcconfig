@@ -13,8 +13,8 @@
 PRODUCT_BUNDLE_IDENTIFIER = com.brandonroehl.Put
 DEVELOPMENT_TEAM = V7JGZY6Z4Z
 
-MARKETING_VERSION = 0.0.1
-CURRENT_PROJECT_VERSION = 1
+MARKETING_VERSION = 0.0.2
+CURRENT_PROJECT_VERSION = 2
 
 // Sparkle Ed25519 public keys. Public keys are not secrets; the matching private
 // keys stay in the login keychain. Release embeds the production key. Debug uses
