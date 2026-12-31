@@ -2,3 +2,6 @@
 *.xcuserdatad
 */xcuserdata/*
 /Config/Local.xcconfig
+
+__pycache__/
+*.pyc
