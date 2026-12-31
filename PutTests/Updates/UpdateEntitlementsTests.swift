@@ -112,6 +112,56 @@ struct UpdateEntitlementsTests {
         #expect(updatesView.contains("Automatically check for updates"))
         #expect(updatesView.contains("Automatically download and install updates"))
         #expect(updatesView.contains("lastCheckText"))
+        #expect(updatesView.contains("UpdateNotificationPresentation.remindersTitle"))
+        #expect(updatesView.contains("openNotificationSettingsTitle"))
+        #expect(updatesView.contains("updateRemindersEnabled"))
+    }
+
+    @Test func localNotificationCodeIsDirectOnlyAndKeepsPushEntitlement() throws {
+        let root = Self.repositoryRoot
+        for path in [
+            "Put/Updates/UpdateNotifications.swift",
+            "Put/Updates/SystemUpdateNotificationService.swift",
+        ] {
+            let source = try String(
+                contentsOf: root.appendingPathComponent(path),
+                encoding: .utf8
+            )
+            #expect(source.hasPrefix("#if PUT_SPARKLE_SUPPORTED"))
+        }
+        let service = try String(
+            contentsOf: root.appendingPathComponent(
+                "Put/Updates/SystemUpdateNotificationService.swift"
+            ),
+            encoding: .utf8
+        )
+        #expect(service.contains("UNUserNotificationCenter"))
+        #expect(service.contains("[.banner, .list]"))
+        #expect(service.contains("requestAuthorization"))
+
+        let appDelegate = try String(
+            contentsOf: root.appendingPathComponent("Put/App/AppDelegate/AppDelegate.swift"),
+            encoding: .utf8
+        )
+        #expect(appDelegate.contains("updateController?.handleAppActivation()"))
+        #expect(appDelegate.contains("updateController?.handleInteractiveUse()"))
+        let composition = try String(
+            contentsOf: root.appendingPathComponent(
+                "Put/App/AppDelegate/AppDelegate+Composition.swift"
+            ),
+            encoding: .utf8
+        )
+        #expect(composition.contains("launchReason == .manual"))
+        #expect(composition.contains("handleInteractiveUse()"))
+
+        let entitlements = try Data(
+            contentsOf: root.appendingPathComponent("Config/Put.entitlements")
+        )
+        let plist = try #require(
+            try PropertyListSerialization.propertyList(from: entitlements, format: nil)
+                as? [String: Any]
+        )
+        #expect(plist["com.apple.developer.aps-environment"] as? String == "development")
     }
 
     @Test func packageResolutionPinsSparkle2112() throws {

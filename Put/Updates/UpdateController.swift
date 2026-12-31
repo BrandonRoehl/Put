@@ -81,8 +81,26 @@ enum UpdatePresentation {
 @MainActor
 @Observable
 final class UpdateController {
+    private struct NotificationCandidate {
+        let buildVersion: String
+        let identifier: String
+        let request: UpdateNotificationRequest?
+    }
+
     @ObservationIgnored private var adapter: (any UpdateAdapting)?
     @ObservationIgnored private var didStart = false
+    @ObservationIgnored private var notificationService: (any UpdateNotificationServicing)?
+    @ObservationIgnored private let notificationLedger: UpdateNotificationLedger
+    @ObservationIgnored private let notificationDefaults: UserDefaults
+    @ObservationIgnored private var notificationWorkTail: Task<Void, Never>?
+    @ObservationIgnored private var notificationWorkVersion = 0
+    @ObservationIgnored private var notificationGeneration = 0
+    @ObservationIgnored private var requestOwners: [String: Int] = [:]
+    @ObservationIgnored private var teardownGeneration = 0
+    @ObservationIgnored private var pendingNotificationClickBuild: String?
+    @ObservationIgnored private var didRequestNotificationAuthorization = false
+    @ObservationIgnored private var isTornDown = false
+
     let unavailableReason: String?
     let installedVersion: UpdateInstalledVersion
     private(set) var canCheckForUpdates: Bool
@@ -97,13 +115,20 @@ final class UpdateController {
     private(set) var updateCheckInterval: TimeInterval
     private(set) var automaticallyDownloadsUpdates: Bool
     private(set) var allowsAutomaticUpdates: Bool
+    private(set) var updateRemindersEnabled: Bool
+    private(set) var notificationAuthorization: UpdateNotificationAuthorization = .notDetermined
 
     init(
         adapter: any UpdateAdapting,
-        installedVersion: UpdateInstalledVersion = .current()
+        installedVersion: UpdateInstalledVersion = .current(),
+        notificationService: (any UpdateNotificationServicing)? = nil,
+        defaults: UserDefaults = .standard
     ) {
         self.adapter = adapter
         self.installedVersion = installedVersion
+        self.notificationService = notificationService
+        self.notificationDefaults = defaults
+        self.notificationLedger = UpdateNotificationLedger(defaults: defaults)
         self.unavailableReason = nil
         self.canCheckForUpdates = adapter.canCheckForUpdates
         self.sessionInProgress = adapter.sessionInProgress
@@ -113,20 +138,32 @@ final class UpdateController {
         self.updateCheckInterval = adapter.updateCheckInterval
         self.automaticallyDownloadsUpdates = adapter.automaticallyDownloadsUpdates
         self.allowsAutomaticUpdates = adapter.allowsAutomaticUpdates
+        self.updateRemindersEnabled =
+            (defaults.object(
+                forKey: UpdateNotificationPresentation.remindersEnabledDefaultsKey
+            ) as? Bool) ?? true
         adapter.onStateChange = { [weak self] in
             self?.refresh()
         }
         adapter.onEvent = { [weak self] event in
             self?.handle(event)
         }
+        notificationService?.installDelegate { [weak self] identifier in
+            self?.handleNotificationClick(identifier: identifier)
+        }
     }
 
     init(
         unavailableReason: String,
-        installedVersion: UpdateInstalledVersion = .current()
+        installedVersion: UpdateInstalledVersion = .current(),
+        notificationService: (any UpdateNotificationServicing)? = nil,
+        defaults: UserDefaults = .standard
     ) {
         self.adapter = nil
         self.installedVersion = installedVersion
+        self.notificationService = notificationService
+        self.notificationDefaults = defaults
+        self.notificationLedger = UpdateNotificationLedger(defaults: defaults)
         self.unavailableReason = unavailableReason
         self.canCheckForUpdates = false
         self.sessionInProgress = false
@@ -136,6 +173,13 @@ final class UpdateController {
         self.updateCheckInterval = UpdatePresentation.defaultInterval
         self.automaticallyDownloadsUpdates = false
         self.allowsAutomaticUpdates = false
+        self.updateRemindersEnabled =
+            (defaults.object(
+                forKey: UpdateNotificationPresentation.remindersEnabledDefaultsKey
+            ) as? Bool) ?? true
+        notificationService?.installDelegate { [weak self] identifier in
+            self?.handleNotificationClick(identifier: identifier)
+        }
     }
 
     var isAvailable: Bool {
@@ -219,6 +263,11 @@ final class UpdateController {
         didStart = true
         adapter.start()
         refresh()
+        reconcileNotifications()
+        if let pending = pendingNotificationClickBuild {
+            pendingNotificationClickBuild = nil
+            processNotificationClick(build: pending)
+        }
     }
 
     /// Revalidates Sparkle's current permission before invoking the primary action.
@@ -243,6 +292,11 @@ final class UpdateController {
             adapter.automaticallyDownloadsUpdates = false
         }
         refresh()
+        if enabled {
+            requestNotificationAuthorizationIfNeeded()
+        } else {
+            reconcileNotifications(invalidateAll: true)
+        }
     }
 
     func setUpdateCheckInterval(_ interval: TimeInterval) {
@@ -258,9 +312,62 @@ final class UpdateController {
         }
         adapter.automaticallyDownloadsUpdates = enabled
         refresh()
+        reconcileNotifications()
+    }
+
+    func setUpdateRemindersEnabled(_ enabled: Bool) {
+        updateRemindersEnabled = enabled
+        notificationDefaults.set(
+            enabled,
+            forKey: UpdateNotificationPresentation.remindersEnabledDefaultsKey
+        )
+        if enabled {
+            requestNotificationAuthorizationIfNeeded()
+            reconcileNotifications()
+        } else {
+            reconcileNotifications(invalidateAll: true)
+        }
+    }
+
+    /// Refreshes authorization on app activation without prompting.
+    func handleAppActivation() {
+        guard let service = notificationService, !isTornDown else { return }
+        let teardown = teardownGeneration
+        enqueueNotificationWork { [weak self] in
+            let authorization = await service.authorizationStatus()
+            guard let self, teardown == self.teardownGeneration, !self.isTornDown else {
+                return
+            }
+            self.notificationAuthorization = authorization
+            self.reconcileNotifications(invalidateAll: authorization != .authorized)
+        }
+    }
+
+    /// First interactive launch or interactive reopen: request authorization only while undetermined.
+    func handleInteractiveUse() {
+        guard isAvailable, automaticallyChecksForUpdates, updateRemindersEnabled else { return }
+        requestNotificationAuthorizationIfNeeded()
+    }
+
+    func openNotificationSettings() {
+        notificationService?.openNotificationSettings()
+    }
+
+    /// Routes a notification click through the live controller without toggling the overlay.
+    func handleNotificationClick(identifier: String) {
+        guard let build = UpdateNotificationPresentation.build(fromIdentifier: identifier) else {
+            return
+        }
+        guard didStart else {
+            pendingNotificationClickBuild = build
+            return
+        }
+        processNotificationClick(build: build)
     }
 
     func refresh() {
+        let previousChecks = automaticallyChecksForUpdates
+        let previousDownloads = automaticallyDownloadsUpdates
         canCheckForUpdates = adapter?.canCheckForUpdates ?? false
         sessionInProgress = adapter?.sessionInProgress ?? false
         lastUpdateCheckDate = adapter?.lastUpdateCheckDate
@@ -273,15 +380,75 @@ final class UpdateController {
             isChecking = false
             offer = nil
         }
+        if adapter != nil,
+            previousChecks != automaticallyChecksForUpdates
+                || previousDownloads != automaticallyDownloadsUpdates
+        {
+            reconcileNotifications(invalidateAll: !automaticallyChecksForUpdates)
+        }
     }
 
     func tearDown() {
+        teardownGeneration += 1
+        isTornDown = true
+        notificationGeneration += 1
         adapter?.tearDown()
         adapter = nil
+        notificationService = nil
         didStart = false
         offer = nil
         isChecking = false
+        pendingNotificationClickBuild = nil
         refresh()
+    }
+
+    /// Test seam awaiting all serialized notification work queued so far.
+    func waitForNotificationWork() async {
+        while true {
+            let version = notificationWorkVersion
+            let tail = notificationWorkTail
+            await tail?.value
+            if version == notificationWorkVersion {
+                return
+            }
+        }
+    }
+
+    private func requestNotificationAuthorizationIfNeeded() {
+        guard let service = notificationService, !isTornDown else { return }
+        guard isAvailable, automaticallyChecksForUpdates, updateRemindersEnabled else {
+            reconcileNotifications(invalidateAll: !updateRemindersEnabled)
+            return
+        }
+        guard !didRequestNotificationAuthorization else { return }
+        didRequestNotificationAuthorization = true
+        let teardown = teardownGeneration
+        enqueueNotificationWork { [weak self] in
+            let current = await service.authorizationStatus()
+            guard let self, teardown == self.teardownGeneration, !self.isTornDown else {
+                return
+            }
+            if current == .notDetermined {
+                let result = await service.requestAuthorization()
+                guard teardown == self.teardownGeneration, !self.isTornDown else {
+                    return
+                }
+                self.notificationAuthorization = result
+            } else {
+                self.notificationAuthorization = current
+            }
+            self.reconcileNotifications(invalidateAll: self.notificationAuthorization != .authorized)
+        }
+    }
+
+    private func processNotificationClick(build: String) {
+        removeNotifications(forBuild: build)
+        let currentOfferMatches = offer?.buildVersion == build
+        if canPerformPrimaryAction {
+            checkForUpdates()
+        } else if !currentOfferMatches && offer != nil && !canCheckForUpdates {
+            refresh()
+        }
     }
 
     private func handle(_ event: UpdateAdapterEvent) {
@@ -292,16 +459,19 @@ final class UpdateController {
             isUpToDate = false
             lastCheckFailed = false
             skippedDisplayVersion = nil
+            reconcileNotifications()
         case .didNotFindUpdate:
             offer = nil
             isChecking = false
             isUpToDate = true
             lastCheckFailed = false
             skippedDisplayVersion = nil
+            reconcileNotifications(invalidateAll: true)
         case .didFinishUpdateCheck(let noUpdate, let failed):
             if noUpdate {
                 offer = nil
                 isUpToDate = true
+                reconcileNotifications(invalidateAll: true)
             }
             if failed {
                 isUpToDate = false
@@ -320,23 +490,173 @@ final class UpdateController {
                 skippedDisplayVersion = updatedOffer.displayVersion
                 isUpToDate = false
                 lastCheckFailed = false
+                reconcileNotifications(invalidateAll: true)
             case .install:
                 if offer?.buildVersion == updatedOffer.buildVersion {
                     offer = nil
                 }
                 isUpToDate = false
                 lastCheckFailed = false
+                reconcileNotifications(invalidateAll: true)
             case .dismiss:
                 if offer?.buildVersion == updatedOffer.buildVersion {
                     offer = updatedOffer
                 }
+                reconcileNotifications()
             }
-        case .didReceiveUserAttention:
-            break
+        case .didReceiveUserAttention(let notifiedOffer):
+            removeNotifications(forBuild: notifiedOffer.buildVersion)
         case .willFinishSession:
             isChecking = false
         }
         refresh()
+    }
+
+    private func notificationCandidate() -> NotificationCandidate? {
+        guard let offer, !offer.userInitiated else { return nil }
+        guard updateRemindersEnabled, automaticallyChecksForUpdates else { return nil }
+        let identifier = UpdateNotificationPresentation.identifier(forBuild: offer.buildVersion)
+        let request: UpdateNotificationRequest?
+        if effectiveAutomaticallyDownloadsUpdates && !offer.isReadyToRestart {
+            request = nil
+        } else {
+            request = UpdateNotificationPresentation.request(for: offer)
+        }
+        return NotificationCandidate(
+            buildVersion: offer.buildVersion,
+            identifier: identifier,
+            request: request
+        )
+    }
+
+    private func wantsNotification(forBuild build: String) -> Bool {
+        notificationCandidate()?.buildVersion == build
+    }
+
+    private func reconcileNotifications(invalidateAll: Bool = false) {
+        guard notificationService != nil, !isTornDown else { return }
+        notificationGeneration += 1
+        let generation = notificationGeneration
+        let candidate = notificationCandidate()
+        let hasOffer = offer != nil
+        enqueueNotificationWork { [weak self] in
+            await self?.performReconcile(
+                generation: generation,
+                candidate: candidate,
+                hasOffer: hasOffer,
+                invalidateAll: invalidateAll
+            )
+        }
+    }
+
+    private func performReconcile(
+        generation: Int,
+        candidate: NotificationCandidate?,
+        hasOffer: Bool,
+        invalidateAll: Bool
+    ) async {
+        guard let service = notificationService, !isTornDown else { return }
+        let authorization = await service.authorizationStatus()
+        guard generation == notificationGeneration, !isTornDown else { return }
+        notificationAuthorization = authorization
+
+        let effectiveCandidate = authorization == .authorized ? candidate : nil
+        let desiredID = effectiveCandidate?.identifier
+        let pending = await service.pendingIdentifiers()
+        guard generation == notificationGeneration, !isTornDown else { return }
+        let delivered = await service.deliveredIdentifiers()
+        guard generation == notificationGeneration, !isTornDown else { return }
+
+        let existingPutIDs = Set(
+            (pending + delivered).filter {
+                $0.hasPrefix(UpdateNotificationPresentation.identifierPrefix)
+            }
+        )
+        let idsToRemove: Set<String>
+        if invalidateAll || authorization != .authorized {
+            idsToRemove = existingPutIDs
+        } else if let desiredID {
+            idsToRemove = existingPutIDs.subtracting([desiredID])
+        } else if hasOffer {
+            idsToRemove = existingPutIDs
+        } else {
+            let installedBuild = Int(installedVersion.buildVersion)
+            idsToRemove = Set(
+                existingPutIDs.filter { identifier in
+                    guard let build = UpdateNotificationPresentation.build(
+                        fromIdentifier: identifier
+                    ),
+                        let buildNumber = Int(build),
+                        let installedBuild
+                    else {
+                        return false
+                    }
+                    return buildNumber <= installedBuild
+                }
+            )
+        }
+
+        if !idsToRemove.isEmpty {
+            let list = Array(idsToRemove)
+            await service.removePending(identifiers: list)
+            guard generation == notificationGeneration, !isTornDown else { return }
+            await service.removeDelivered(identifiers: list)
+            guard generation == notificationGeneration, !isTornDown else { return }
+        }
+
+        guard let desired = effectiveCandidate, let request = desired.request else { return }
+        guard !notificationLedger.notifiedBuilds().contains(desired.buildVersion) else {
+            return
+        }
+
+        requestOwners[desired.identifier] = generation
+        do {
+            try await service.add(request)
+        } catch {
+            requestOwners[desired.identifier] = nil
+            return
+        }
+        notificationLedger.markNotified(build: desired.buildVersion)
+
+        // Revalidate after every await, including a successful submission.
+        let latestAuthorization = await service.authorizationStatus()
+        if generation == notificationGeneration, !isTornDown {
+            notificationAuthorization = latestAuthorization
+        }
+        let stillWanted =
+            generation == notificationGeneration
+            && !isTornDown
+            && latestAuthorization == .authorized
+            && wantsNotification(forBuild: desired.buildVersion)
+        if !stillWanted, requestOwners[desired.identifier] == generation {
+            await service.removePending(identifiers: [desired.identifier])
+            await service.removeDelivered(identifiers: [desired.identifier])
+            requestOwners[desired.identifier] = nil
+        }
+    }
+
+    private func removeNotifications(forBuild build: String) {
+        guard notificationService != nil, !isTornDown else { return }
+        let identifier = UpdateNotificationPresentation.identifier(forBuild: build)
+        enqueueNotificationWork { [weak self] in
+            guard let self, !self.isTornDown, let service = self.notificationService else {
+                return
+            }
+            await service.removePending(identifiers: [identifier])
+            await service.removeDelivered(identifiers: [identifier])
+        }
+    }
+
+    private func enqueueNotificationWork(
+        _ work: @escaping @MainActor () async -> Void
+    ) {
+        notificationWorkVersion += 1
+        let previous = notificationWorkTail
+        let task = Task { @MainActor in
+            await previous?.value
+            await work()
+        }
+        notificationWorkTail = task
     }
 }
 #endif

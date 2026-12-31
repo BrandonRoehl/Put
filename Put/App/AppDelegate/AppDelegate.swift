@@ -38,12 +38,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidBecomeActive(_ notification: Notification) {
         syncSettingsModel?.requestRefresh()
         captureRulesModel?.refreshIcons()
+        #if PUT_SPARKLE_SUPPORTED
+            updateController?.handleAppActivation()
+        #endif
     }
 
     func applicationShouldHandleReopen(
         _ sender: NSApplication,
         hasVisibleWindows flag: Bool
     ) -> Bool {
+        #if PUT_SPARKLE_SUPPORTED
+            updateController?.handleInteractiveUse()
+        #endif
         overlayController?.handleReopen()
         return false
     }

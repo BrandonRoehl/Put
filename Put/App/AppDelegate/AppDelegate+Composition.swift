@@ -315,6 +315,9 @@ extension AppDelegate {
         monitor.start()
         #if PUT_SPARKLE_SUPPORTED
             self.updateController?.start()
+            if launchReason == .manual {
+                self.updateController?.handleInteractiveUse()
+            }
         #endif
 
         if launchReason == .manual {

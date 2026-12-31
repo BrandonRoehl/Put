@@ -19,9 +19,15 @@ enum UpdateComposition {
         case .inactive(let reason):
             return UpdateController(unavailableReason: reason)
         case .active(.applicationInfoPlist):
-            return UpdateController(adapter: SparkleUpdaterAdapter())
+            return UpdateController(
+                adapter: SparkleUpdaterAdapter(),
+                notificationService: isHostedTest ? nil : SystemUpdateNotificationService()
+            )
         case .active(.testFeed(let url)):
-            return UpdateController(adapter: SparkleUpdaterAdapter(testFeedURL: url))
+            return UpdateController(
+                adapter: SparkleUpdaterAdapter(testFeedURL: url),
+                notificationService: isHostedTest ? nil : SystemUpdateNotificationService()
+            )
         }
     }
 }

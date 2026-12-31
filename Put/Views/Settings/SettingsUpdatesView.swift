@@ -84,6 +84,36 @@ struct SettingsUpdatesView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+
+            Section {
+                Toggle(
+                    UpdateNotificationPresentation.remindersTitle,
+                    isOn: Binding(
+                        get: { model.updateRemindersEnabled },
+                        set: { model.setUpdateRemindersEnabled($0) }
+                    )
+                )
+                .toggleStyle(.checkbox)
+                .disabled(!model.isAvailable || !model.automaticallyChecksForUpdates)
+
+                if model.notificationAuthorization == .denied {
+                    LabeledContent(
+                        UpdateNotificationPresentation.notificationsDisabledMessage
+                    ) {
+                        Button(UpdateNotificationPresentation.openNotificationSettingsTitle) {
+                            model.openNotificationSettings()
+                        }
+                    }
+                }
+            } header: {
+                Text("Notifications")
+            } footer: {
+                Text(
+                    "Put sends one local notification per new update found by scheduled checks. Declining notifications never removes update actions from the menu or this tab."
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
         .onAppear {
