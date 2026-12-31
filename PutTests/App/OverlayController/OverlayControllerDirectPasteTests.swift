@@ -27,8 +27,36 @@ struct OverlayControllerDirectPasteTests {
             menuController: AppMenuController(),
             commitExecutor: harness.commitExecutor,
             directPaste: harness.coordinator,
-            previousAppTargetProvider: { _ in targets.next() }
+            frontmostTarget: { targets.next() }
         )
+    }
+
+    @Test(arguments: [true, false])
+    func commitUsesCurrentDestinationOrCopiesWhenNoneExists(hasTarget: Bool) async throws {
+        let harness = try DirectPasteHarness()
+        harness.accessibility.trusted = true
+        harness.previousApp.frontmost = true
+        let original = FakePreviousApp()
+        var current: PreviousAppTarget? = PreviousAppTarget(original)
+        let controller = OverlayController(
+            store: OverlayStore(loader: LocalRegisterLoader()),
+            menuController: AppMenuController(),
+            commitExecutor: harness.commitExecutor,
+            directPaste: harness.coordinator,
+            frontmostTarget: { current }
+        )
+        controller.present()
+        defer { controller.dismiss() }
+        current = hasTarget ? PreviousAppTarget(harness.previousApp) : nil
+        let register = try DirectPasteFixture.register()
+        let task = try #require(controller.commit(register))
+        await task.value
+
+        #expect(original.activateCalls == 0)
+        #expect(harness.pasteboard.writtenSnapshots == [.plainText("Clip")])
+        #expect(harness.previousApp.activateCalls == (hasTarget ? 1 : 0))
+        #expect(harness.poster.postCount == (hasTarget ? 1 : 0))
+        if !hasTarget { #expect(harness.presenter.specs == [.copyOnly]) }
     }
 
     @Test func dismissDuringActivationWaitPreventsPasteAndTimeoutToast() async throws {

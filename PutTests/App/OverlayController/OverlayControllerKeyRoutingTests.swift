@@ -70,6 +70,7 @@ struct OverlayControllerKeyRoutingTests {
     private func keyEvent(
         keyCode: UInt16,
         characters: String = "",
+        windowNumber: Int = 0,
         modifiers: NSEvent.ModifierFlags = []
     ) throws -> NSEvent {
         try #require(
@@ -78,7 +79,7 @@ struct OverlayControllerKeyRoutingTests {
                 location: .zero,
                 modifierFlags: modifiers,
                 timestamp: 0,
-                windowNumber: 0,
+                windowNumber: windowNumber,
                 context: nil,
                 characters: characters,
                 charactersIgnoringModifiers: characters,
@@ -86,6 +87,38 @@ struct OverlayControllerKeyRoutingTests {
                 keyCode: keyCode
             )
         )
+    }
+
+    @Test func anotherPutWindowKeepsItsKeysAndSuspendsQuickPaste() throws {
+        let registrar = FakeHotKeyRegistrar()
+        let controller = OverlayController(
+            store: OverlayStore(loader: LocalRegisterLoader()),
+            menuController: AppMenuController(),
+            commitExecutor: CommitExecutor(
+                pasteboard: FakePasteboard(), toastPresenter: FakeToastPresenter(), recordOwnWrite: { _ in }
+            ),
+            quickPasteRegistrar: registrar
+        )
+        controller.present()
+        defer { controller.dismiss() }
+        let panel = try #require(controller.panel)
+        let settings = NSPanel(
+            contentRect: NSRect(x: 100, y: 400, width: 200, height: 100),
+            styleMask: [.titled, .nonactivatingPanel], backing: .buffered, defer: false
+        )
+        defer { settings.orderOut(nil) }
+        settings.makeKeyAndOrderFront(nil)
+        #expect(registrar.actions.isEmpty)
+        for code: UInt16 in [51, 36, 53, 49, 124] {
+            let event = try keyEvent(keyCode: code, windowNumber: settings.windowNumber)
+            #expect(controller.handleLocalKeyDown(event) === event)
+        }
+        #expect(controller.isOpen)
+        panel.makeKeyAndOrderFront(nil)
+        #expect(registrar.actions.count == 10)
+        registrar.fire(id: GlobalHotKeyID.dismissOverlay)
+        #expect(!controller.isOpen)
+        #expect(registrar.actions.isEmpty)
     }
 
     @Test func focusedSearchPassesTextEditingKeysToFieldWithoutDeletingOrCommitting() async throws {

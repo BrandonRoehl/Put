@@ -35,7 +35,9 @@ extension AppDelegate {
             store: store,
             loader: SwiftDataRegisterLoader(container: store.container)
         )
-        let menuController = AppMenuController()
+        let menuController = AppMenuController { [weak self] in self?.showSettings() }
+        let hotKeys = GlobalHotKeyCenter()
+        hotKeyCenter = hotKeys
         let toastController = ToastController()
         let executor = CommitExecutor(
             pasteboard: SystemPasteboardAdapter(),
@@ -45,8 +47,14 @@ extension AppDelegate {
         let controller = OverlayController(
             store: overlayStore,
             menuController: menuController,
-            commitExecutor: executor
+            commitExecutor: executor,
+            quickPasteRegistrar: hotKeys
         )
+        if ProcessInfo.processInfo.arguments.contains("--ui-testing-activate") {
+            hotKeys.register(binding: .activatePutDefault, id: GlobalHotKeyID.activatePut) {
+                [weak controller] in controller?.toggle()
+            }
+        }
         self.overlayStore = overlayStore
         self.menuController = menuController
         self.toastController = toastController
@@ -215,18 +223,13 @@ extension AppDelegate {
             quickPasteRegistrar: hotKeyCenter
         )
         self.overlayController = overlayController
-        let dismissOverlay: () -> Void = { [weak overlayController] in
-            overlayController?.dismiss()
-        }
-        menuController.onMenuAction = dismissOverlay
         overlayStore.onCommit = { [weak overlayController] register in
             overlayController?.commit(register, canCommitValidated: true)
         }
 
         let statusItemController = StatusItemController(
             menuController: menuController,
-            isVisible: (try? store.showMenuBarIcon()) ?? GeneralSettingDefaults.showMenuBarIcon,
-            onDismissOverlay: dismissOverlay
+            isVisible: (try? store.showMenuBarIcon()) ?? GeneralSettingDefaults.showMenuBarIcon
         ) { [weak overlayController] in
             overlayController?.handleStatusItemClick()
         }

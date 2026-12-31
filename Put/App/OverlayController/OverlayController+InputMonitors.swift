@@ -2,15 +2,6 @@ import AppKit
 import Carbon
 import Foundation
 
-/// What an in-app mouse-down hit while the overlay is open.
-enum OverlayMouseDownTarget: Equatable {
-    case previewPopover
-    case filterPopover
-    case sheet
-    case panel
-    case outside
-}
-
 extension OverlayController {
     func installDismissMonitors() {
         removeDismissMonitors()
@@ -35,8 +26,7 @@ extension OverlayController {
             case .leftMouseDown, .rightMouseDown, .otherMouseDown:
                 self.handleLocalMouseDown(
                     windowNumber: event.window?.windowNumber,
-                    modifierFlags: event.modifierFlags,
-                    mouseDown: OverlayMouseDown(event)
+                    modifierFlags: event.modifierFlags
                 )
                 return event
             case .keyUp:
@@ -48,20 +38,69 @@ extension OverlayController {
                 return event
             }
         }
-        NSWorkspace.shared.notificationCenter.addObserver(
+        NotificationCenter.default.addObserver(
             self,
-            selector: #selector(activeApplicationDidChange(_:)),
-            name: NSWorkspace.didActivateApplicationNotification,
+            selector: #selector(keyWindowDidChange(_:)),
+            name: NSWindow.didBecomeKeyNotification,
             object: nil
         )
-        observesAppActivation = true
+        for name in [NSMenu.didBeginTrackingNotification, NSMenu.didEndTrackingNotification] {
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(menuTrackingChanged(_:)), name: name, object: nil
+            )
+        }
+        store.onAuthenticationChange = { [weak self] in self?.refreshOverlayHotKeys() }
+    }
+
+    private func ownsKeyboardInput(in window: NSWindow) -> Bool {
+        window === panel || store.isPreviewPopoverWindowNumber(window.windowNumber)
+            || store.isFilterPopoverWindowNumber(window.windowNumber)
+    }
+
+    var acceptsOverlayShortcuts: Bool {
+        guard isOpen, let window = NSApp.keyWindow else { return true }
+        return ownsKeyboardInput(in: window)
+    }
+
+    @objc private func keyWindowDidChange(_ notification: Notification) {
+        refreshOverlayHotKeys()
+    }
+
+    @objc private func menuTrackingChanged(_ notification: Notification) {
+        menuTrackingDepth = max(0, menuTrackingDepth + (notification.name == NSMenu.didBeginTrackingNotification ? 1 : -1))
+        refreshOverlayHotKeys()
+    }
+
+    private var overlayHotKeysEnabled: Bool {
+        isOpen && acceptsOverlayShortcuts && !store.isAuthenticatingRegisterBin
+            && panel?.attachedSheet == nil && menuTrackingDepth == 0
+    }
+
+    func refreshOverlayHotKeys() {
+        let enabled = overlayHotKeysEnabled
+        quickPasteHotKeys?.update(isOpen: enabled, modifier: quickPasteModifier)
+        // The nonactivating panel can stay visible while another app receives keys.
+        guard enabled else {
+            overlayHotKeyRegistrar?.unregister(id: GlobalHotKeyID.dismissOverlay)
+            return
+        }
+        overlayHotKeyRegistrar?.register(
+            binding: HotKeyBinding(keyCode: UInt32(kVK_Escape), modifiers: 0),
+            id: GlobalHotKeyID.dismissOverlay
+        ) { [weak self] in
+            guard let self, self.overlayHotKeysEnabled else { return }
+            self.handleEscape()
+        }
     }
 
     func handleLocalKeyDown(_ event: NSEvent) -> NSEvent? {
-        store.updateModifierFlags(event.modifierFlags)
-        if let panel, event.window?.sheetParent === panel {
+        guard !store.isAuthenticatingRegisterBin else { return event }
+        if let window = event.window ?? (isOpen ? NSApp.keyWindow : nil),
+            !ownsKeyboardInput(in: window)
+        {
             return event
         }
+        store.updateModifierFlags(event.modifierFlags)
         if store.isEditingRegisterBinName {
             if event.keyCode == 53 {
                 store.cancelRename()
@@ -138,39 +177,11 @@ extension OverlayController {
         }
     }
 
-    func mouseDownTarget(forWindowNumber windowNumber: Int?) -> OverlayMouseDownTarget {
-        guard let windowNumber else { return .outside }
-        if store.isPreviewPopoverWindowNumber(windowNumber) {
-            return .previewPopover
-        }
-        if store.isFilterPopoverWindowNumber(windowNumber) {
-            return .filterPopover
-        }
-        if let panel {
-            if windowNumber == panel.attachedSheet?.windowNumber {
-                return .sheet
-            }
-            if windowNumber == panel.windowNumber {
-                return .panel
-            }
-        }
-        return .outside
-    }
-
-    func handleLocalMouseDown(
-        windowNumber: Int?,
-        modifierFlags: NSEvent.ModifierFlags,
-        mouseDown: OverlayMouseDown
-    ) {
+    func handleLocalMouseDown(windowNumber: Int?, modifierFlags: NSEvent.ModifierFlags) {
+        // Local events belong to Put, including Settings, sheets and menus.
+        guard let panel, windowNumber == panel.windowNumber else { return }
         store.updateModifierFlags(modifierFlags)
-        switch mouseDownTarget(forWindowNumber: windowNumber) {
-        case .previewPopover, .filterPopover, .sheet:
-            break
-        case .panel:
-            store.dismissPreview()
-        case .outside:
-            handleOutsideMouseDown(mouseDown)
-        }
+        store.dismissPreview()
     }
 
     /// Polls the current modifier state while open; Put stays inactive behind the
@@ -206,7 +217,6 @@ extension OverlayController {
     }
 
     func removeDismissMonitors() {
-        awaitingAuthenticationReturn = false
         if let globalMouseMonitor {
             NSEvent.removeMonitor(globalMouseMonitor)
             self.globalMouseMonitor = nil
@@ -215,41 +225,13 @@ extension OverlayController {
             NSEvent.removeMonitor(localKeyMonitor)
             self.localKeyMonitor = nil
         }
-        if observesAppActivation {
-            NSWorkspace.shared.notificationCenter.removeObserver(
-                self,
-                name: NSWorkspace.didActivateApplicationNotification,
-                object: nil
-            )
-            observesAppActivation = false
+        store.onAuthenticationChange = nil
+        menuTrackingDepth = 0
+        for name in [
+            NSWindow.didBecomeKeyNotification, NSMenu.didBeginTrackingNotification,
+            NSMenu.didEndTrackingNotification,
+        ] {
+            NotificationCenter.default.removeObserver(self, name: name, object: nil)
         }
-    }
-
-    @objc private func activeApplicationDidChange(_ notification: Notification) {
-        guard
-            let application = notification.userInfo?[NSWorkspace.applicationUserInfoKey]
-                as? NSRunningApplication
-        else {
-            return
-        }
-        handleApplicationActivation(processIdentifier: application.processIdentifier)
-    }
-
-    func handleApplicationActivation(processIdentifier: pid_t) {
-        guard isOpen else { return }
-        // LocalAuthentication can reply before macOS restores the app behind
-        // our nonactivating panel. Only that return belongs to the prompt.
-        if awaitingAuthenticationReturn, processIdentifier == presentationApplicationPID {
-            awaitingAuthenticationReturn = false
-            panel?.makeKey()
-            return
-        }
-        guard processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
-        if store.isAuthenticatingRegisterBin {
-            awaitingAuthenticationReturn = true
-            return
-        }
-        hidePanel()
-        clearOutsideInteraction()
     }
 }

@@ -2,8 +2,8 @@ import AppKit
 import Foundation
 
 extension OverlayController {
-    /// Handles mouse-down events outside the overlay panel, including clicks in
-    /// Put's own windows while the global monitor does not see them.
+    /// Only the global monitor dismisses an open overlay. Local follow-up
+    /// events track the same gesture after dismissal to avoid reopening Put.
     func handleOutsideMouseDown(_ mouseDown: OverlayMouseDown) {
         if isOpen {
             guard !store.isAuthenticatingRegisterBin else { return }

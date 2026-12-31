@@ -103,6 +103,9 @@ final class OverlayStore {
     var pendingUnlockTask: Task<Void, Never>?
 
     @ObservationIgnored
+    var onAuthenticationChange: (() -> Void)?
+
+    @ObservationIgnored
     var unlockActionGeneration = 0
 
     @ObservationIgnored

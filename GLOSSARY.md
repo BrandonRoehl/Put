@@ -67,7 +67,7 @@ The action that opens the **Register Bin overlay** when closed and closes it whe
 _Avoid_: App visibility, show/hide window
 
 **Outside interaction**:
-A mouse-down outside the **Register Bin overlay**'s panel and its popovers (**Register preview** and **Register Bin filter**) while the overlay is open. Any outside interaction dismisses the overlay; keyboard input, hovering, and scrolling do not. A drag initiated outside begins with an outside interaction; a drag initiated inside the overlay does not.
+A mouse-down outside Put and all its windows while the **Register Bin overlay** is open, including the start of a drag or a click in an already active app. It dismisses the overlay, while switching apps by keyboard, changing focus, hovering, scrolling, and interacting with Put’s authentication prompt leave it open.
 _Avoid_: Click-outside, background click
 
 **Modifier hint**:
@@ -93,7 +93,7 @@ _Avoid_: Unsynced clip, local clip
 ### Pasting
 
 **Direct Paste**:
-An optional action that inserts a **Register** into the previous app by simulating a paste. It requires Accessibility permission and is unavailable in the Mac App Store build.
+An optional action that inserts a **Register** by simulating a paste in the app the user is working in, including an app they switch to while the **Register Bin overlay** is open. Without a suitable external app, Put copies the **Register** for manual pasting. Direct Paste requires Accessibility permission and is unavailable in the Mac App Store build.
 _Avoid_: Auto-paste
 
 ### Distribution

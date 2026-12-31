@@ -59,7 +59,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func showSettings() {
-        overlayController?.dismiss()
+        dismissOverlayForSettings()
         settingsSceneOpener.open()
+    }
+
+    func dismissOverlayForSettings() {
+        if overlayController?.isOpen == true {
+            overlayController?.dismiss()
+        }
     }
 }

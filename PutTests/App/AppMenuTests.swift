@@ -38,20 +38,19 @@ struct AppMenuTests {
         #expect(check.keyEquivalent.isEmpty)
     }
 
-    @Test func checkForUpdatesCallsMenuActionBeforePresentingAndCanBeCanceled() throws {
+    @Test func checkForUpdatesRespectsAvailability() throws {
         let adapter = FakeUpdateAdapter(canCheckForUpdates: true)
         let updateController = UpdateController(adapter: adapter)
         updateController.start()
         var events: [String] = []
         let controller = AppMenuController(updateController: updateController) {}
-        controller.onMenuAction = { events.append("menuAction") }
         adapter.onCheck = { events.append("check") }
         let menu = controller.makeMenu()
         let checkIndex = try #require(menu.items.firstIndex { $0.title == "Check for Updates…" })
 
         menu.performActionForItem(at: checkIndex)
         #expect(adapter.checkCount == 1)
-        #expect(events == ["menuAction", "check"])
+        #expect(events == ["check"])
 
         adapter.emit(.didFinishUpdateCheck(noUpdate: false, failed: false))
         adapter.setCanCheck(false)
@@ -60,7 +59,7 @@ struct AppMenuTests {
         #expect(!rebuilt.items[rebuiltIndex].isEnabled)
         rebuilt.performActionForItem(at: rebuiltIndex)
         #expect(adapter.checkCount == 1)
-        #expect(events == ["menuAction", "check"])
+        #expect(events == ["check"])
     }
 
     @Test func repeatedMenuActivationDoesNotCreateAnotherControllerAndTracksLiveState() throws {

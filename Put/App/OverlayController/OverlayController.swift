@@ -27,6 +27,8 @@ final class OverlayController: NSObject {
     let directPaste: DirectPasteCoordinator
     let accessController: PasteboardAccessController?
     let screenSharingVisibility: ScreenSharingVisibilityController
+    let overlayHotKeyRegistrar: (any HotKeyRegistering)?
+    var menuTrackingDepth = 0
     var quickPasteHotKeys: QuickPasteHotKeyManager?
     var plainTextModifier: PlainTextModifier {
         didSet {
@@ -38,7 +40,7 @@ final class OverlayController: NSObject {
         didSet {
             store.quickPasteModifier = quickPasteModifier
             store.updateModifierFlags(modifierFlagsProvider())
-            quickPasteHotKeys?.modifierDidChange(to: quickPasteModifier, isOpen: isOpen)
+            refreshOverlayHotKeys()
         }
     }
     var modifierFlagsProvider: () -> NSEvent.ModifierFlags
@@ -50,11 +52,7 @@ final class OverlayController: NSObject {
     var outsideGestureGlobalMonitor: Any?
     var outsideGestureLocalMonitor: Any?
     var pendingOutsideDismissal: OverlayMouseDown?
-    var observesAppActivation = false
-    var presentationApplicationPID: pid_t?
-    var awaitingAuthenticationReturn = false
-    var previousApplication: NSRunningApplication?
-    let previousAppTargetProvider: (NSRunningApplication?) -> PreviousAppTarget?
+    let frontmostTarget: () -> PreviousAppTarget?
     private(set) var pendingCommitTask: Task<Void, Never>?
 
     init(
@@ -73,10 +71,15 @@ final class OverlayController: NSObject {
         quickPasteRegistrar: (any HotKeyRegistering)? = nil,
         now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
         modifierPoller: ModifierFlagsPoller? = nil,
-        previousAppTargetProvider: @escaping (NSRunningApplication?) -> PreviousAppTarget? = {
-            $0.map { PreviousAppTarget(RunningApplicationPreviousApp($0)) }
+        frontmostTarget: @escaping () -> PreviousAppTarget? = {
+            guard let app = NSWorkspace.shared.frontmostApplication,
+                app.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+                app.activationPolicy == .regular, !app.isTerminated
+            else { return nil }
+            return PreviousAppTarget(RunningApplicationPreviousApp(app))
         }
     ) {
+        self.overlayHotKeyRegistrar = quickPasteRegistrar
         self.store = store
         self.menuController = menuController
         self.directPaste =
@@ -88,7 +91,7 @@ final class OverlayController: NSObject {
         self.modifierFlagsProvider = modifierFlagsProvider
         self.modifierPoller = modifierPoller ?? ModifierFlagsPoller()
         self.now = now
-        self.previousAppTargetProvider = previousAppTargetProvider
+        self.frontmostTarget = frontmostTarget
         super.init()
         store.plainTextModifier = plainTextModifier
         store.quickPasteModifier = quickPasteModifier
@@ -127,6 +130,7 @@ final class OverlayController: NSObject {
     }
 
     func showNextRegisterBin() {
+        guard acceptsOverlayShortcuts, !store.isAuthenticatingRegisterBin else { return }
         if !isOpen {
             present()
         }
@@ -134,6 +138,7 @@ final class OverlayController: NSObject {
     }
 
     func showPreviousRegisterBin() {
+        guard acceptsOverlayShortcuts, !store.isAuthenticatingRegisterBin else { return }
         if !isOpen {
             present()
         }
@@ -143,13 +148,6 @@ final class OverlayController: NSObject {
     func present(preferClipboardHistory: Bool = false) {
         directPaste.cancelPendingCommit()
         clearOutsideInteraction()
-        let frontmost = NSWorkspace.shared.frontmostApplication
-        presentationApplicationPID = frontmost?.processIdentifier
-        if let frontmost,
-            frontmost.processIdentifier != ProcessInfo.processInfo.processIdentifier
-        {
-            previousApplication = frontmost
-        }
         accessController?.refresh()
         store.markPresented(preferClipboardHistory: preferClipboardHistory)
         store.updateModifierFlags(modifierFlagsProvider())
@@ -167,7 +165,7 @@ final class OverlayController: NSObject {
         panel.setFrame(startFrame, display: false)
         panel.alphaValue = 0
         panel.makeKeyAndOrderFront(nil)
-        quickPasteHotKeys?.overlayDidOpen(modifier: quickPasteModifier)
+        refreshOverlayHotKeys()
 
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.18
@@ -193,6 +191,7 @@ final class OverlayController: NSObject {
 
     private func hidePanelContent() {
         stopModifierPolling()
+        overlayHotKeyRegistrar?.unregister(id: GlobalHotKeyID.dismissOverlay)
         quickPasteHotKeys?.overlayDidClose()
         removeDismissMonitors()
         panel?.orderOut(nil)
@@ -221,7 +220,7 @@ final class OverlayController: NSObject {
     }
 
     func handleQuickPaste(slot: Int) {
-        guard store.isPresented else { return }
+        guard store.isPresented, acceptsOverlayShortcuts, !store.isAuthenticatingRegisterBin else { return }
         let flags = modifierFlagsProvider()
         store.updateModifierFlags(flags)
         store.quickPaste(slot: slot)
@@ -238,7 +237,8 @@ final class OverlayController: NSObject {
         let flags = modifierFlagsProvider()
         store.updateModifierFlags(flags)
         let plainTextOnly = store.alwaysPastePlainText || plainTextModifier.isHeld(in: flags)
-        let previousApp = previousAppTargetProvider(previousApplication)
+        // Resolve at commit so a keyboard app switch changes the destination.
+        let previousApp = store.isAuthenticatingRegisterBin ? nil : frontmostTarget()
         let task = directPaste.commit(
             register,
             plainTextOnly: plainTextOnly,

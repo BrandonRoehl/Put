@@ -16,14 +16,14 @@ shortcuts below are Put’s global keyboard shortcuts.
 
 ## Direct Paste (supported builds, permission granted)
 
-- Hide the overlay, reactivate the previous app, and write the chosen payload to the general pasteboard.
+- Use the frontmost regular external app at commit time, including after Command-Tab. If Put is frontmost, authentication is in progress, or there is no suitable app, use the copy-only path. Write the payload, hide the overlay and activate the destination when available.
 - Wait up to 2 seconds for the previous app to become frontmost before synthesizing ⌘V. If activation fails or times out, do not post the keystroke; leave the payload on the pasteboard and show the copy-only toast.
 - After a successful synthesized paste, Put leaves the chosen payload on the system pasteboard so a subsequent ⌘V repeats it and ignores its own pasteboard write by exact change count so no new Register is created.
 - Empty/supported-only rules apply as in capture.
 
 ## Copy-only path (Direct Paste unavailable, disabled, denied, or activation failed)
 
-- Write the chosen payload to the general pasteboard, close the overlay, reactivate the previous app; the user presses ⌘V.
+- Write the chosen payload to the general pasteboard, close the overlay and reactivate the destination when available. The user presses ⌘V.
 - Show a transient Liquid Glass toast on the active screen: top-center just below the menu bar, sentence-case "Snippet put on system clipboard" with a `⌘V` keycap hint beneath it.
 - Toast timing: fade in 0.15 s, hold 2.0 s, fade out 0.3 s. Click-through, never takes focus; a new commit replaces/restarts the same toast; VoiceOver announces it.
 - This path never requires Accessibility in unsupported builds.

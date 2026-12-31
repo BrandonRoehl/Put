@@ -41,6 +41,7 @@ enum GlobalHotKeyID {
     static let activatePut: UInt32 = 1
     static let showNextRegisterBin: UInt32 = 2
     static let showPreviousRegisterBin: UInt32 = 3
+    static let dismissOverlay: UInt32 = 4
     static let quickPasteBase: UInt32 = 100
 
     static func quickPaste(slot: Int) -> UInt32 {

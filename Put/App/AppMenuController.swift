@@ -7,7 +7,6 @@ final class AppMenuController: NSObject {
     #if PUT_SPARKLE_SUPPORTED
         private let updateController: UpdateController?
     #endif
-    var onMenuAction: (() -> Void)?
 
     #if PUT_SPARKLE_SUPPORTED
         init(
@@ -104,20 +103,17 @@ final class AppMenuController: NSObject {
     }
 
     @objc func openPreferences(_ sender: Any?) {
-        onMenuAction?()
         onOpenSettings()
     }
 
     #if PUT_SPARKLE_SUPPORTED
         @objc private func checkForUpdates(_ sender: Any?) {
             guard let updateController, updateController.canPerformPrimaryAction else { return }
-            onMenuAction?()
             updateController.checkForUpdates()
         }
     #endif
 
     @objc private func showAbout(_ sender: Any?) {
-        onMenuAction?()
         NSApp.activate()
         var options: [NSApplication.AboutPanelOptionKey: Any] = [
             .applicationName: "Put"
@@ -136,7 +132,6 @@ final class AppMenuController: NSObject {
     }
 
     @objc private func openHelp(_ sender: Any?) {
-        onMenuAction?()
         NSWorkspace.shared.open(Self.helpURL)
     }
 

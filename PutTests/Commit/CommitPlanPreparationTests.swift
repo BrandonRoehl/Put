@@ -388,7 +388,7 @@ struct CommitPlanPreparationTests {
             menuController: AppMenuController(),
             commitExecutor: harness.commitExecutor,
             directPaste: harness.coordinator,
-            previousAppTargetProvider: { _ in PreviousAppTarget(harness.previousApp) }
+            frontmostTarget: { PreviousAppTarget(harness.previousApp) }
         )
         defer { controller.dismiss() }
         let register = try DirectPasteFixture.register()

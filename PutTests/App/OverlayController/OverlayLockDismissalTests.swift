@@ -9,7 +9,6 @@ struct OverlayLockDismissalTests {
         case markDismissed
         case escape
         case outsideInteraction
-        case appDeactivation
         case commit
     }
 
@@ -68,56 +67,26 @@ struct OverlayLockDismissalTests {
         OverlayMouseDown(timestamp: 10, location: CGPoint(x: 240, y: 100))
     }
 
-    @Test(arguments: [true, false])
-    func returningToOriginalAppKeepsUnlockedBinUsable(returnsBeforeReply: Bool) async throws {
+    @Test func authenticationClicksKeepBinUsableUntilNextOutsideClick() async throws {
         let provider = FakeRegisterBinUnlockProvider()
         let (_, overlay, controller, boardID) = try makeFixture(provider: provider)
         defer { controller.dismiss() }
         controller.present()
-        let originalPID = ProcessInfo.processInfo.processIdentifier &+ 2
-        controller.presentationApplicationPID = originalPID
         overlay.selectRegisterBin(id: boardID)
         await provider.waitForRequest()
 
-        let otherPID = ProcessInfo.processInfo.processIdentifier &+ 1
-        controller.handleApplicationActivation(processIdentifier: otherPID)
+        controller.handleOutsideMouseDown(mouseDown())
         #expect(controller.isOpen)
         #expect(!overlay.isRegisterBinAccessible(boardID))
-
-        if returnsBeforeReply {
-            controller.handleApplicationActivation(processIdentifier: originalPID)
-        }
         provider.respond(.unlocked)
         await overlay.waitForPendingUnlock()
-        if !returnsBeforeReply {
-            controller.handleApplicationActivation(processIdentifier: originalPID)
-        }
         await overlay.loadVisibleRegistersForTesting()
         #expect(overlay.selectedRegister?.text == "Secret register")
         #expect(controller.isOpen)
         #expect(overlay.activeRegisterBinID == boardID)
         #expect(overlay.isRegisterBinSessionUnlocked(boardID))
 
-        controller.handleApplicationActivation(processIdentifier: otherPID)
-        #expect(!controller.isOpen)
-        #expect(!overlay.isRegisterBinAccessible(boardID))
-    }
-
-    @Test func switchingToAnotherAppInsteadOfReturningRelocksBin() async throws {
-        let provider = FakeRegisterBinUnlockProvider()
-        let (_, overlay, controller, boardID) = try makeFixture(provider: provider)
-        defer { controller.dismiss() }
-        controller.present()
-        let pid = ProcessInfo.processInfo.processIdentifier
-        controller.presentationApplicationPID = pid &+ 1
-        overlay.selectRegisterBin(id: boardID)
-        await provider.waitForRequest()
-        controller.handleApplicationActivation(processIdentifier: pid &+ 2)
-        provider.respond(.unlocked)
-        await overlay.waitForPendingUnlock()
-        #expect(overlay.isRegisterBinSessionUnlocked(boardID))
-
-        controller.handleApplicationActivation(processIdentifier: pid &+ 3)
+        controller.handleOutsideMouseDown(mouseDown())
         #expect(!controller.isOpen)
         #expect(!overlay.isRegisterBinAccessible(boardID))
     }
@@ -188,10 +157,6 @@ struct OverlayLockDismissalTests {
                 controller.handleEscape()
             case .outsideInteraction:
                 controller.handleOutsideMouseDown(mouseDown())
-            case .appDeactivation:
-                controller.handleApplicationActivation(
-                    processIdentifier: ProcessInfo.processInfo.processIdentifier &+ 1
-                )
             case .commit:
                 let register = try #require(overlay.selectedRegister)
                 #expect(controller.commit(register) != nil)

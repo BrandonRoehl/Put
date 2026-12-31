@@ -319,14 +319,9 @@ struct OverlayPreviewTests {
 
         let popoverNumber = 424242
         overlay.setPreviewPopoverWindowNumber(popoverNumber)
-        #expect(
-            controller.mouseDownTarget(forWindowNumber: popoverNumber)
-                == .previewPopover
-        )
         controller.handleLocalMouseDown(
             windowNumber: popoverNumber,
-            modifierFlags: [],
-            mouseDown: mouseDown()
+            modifierFlags: []
         )
         #expect(overlay.isPreviewPresented)
         #expect(controller.isOpen)
@@ -343,14 +338,9 @@ struct OverlayPreviewTests {
 
         let popoverNumber = 424243
         overlay.setFilterPopoverWindowNumber(popoverNumber)
-        #expect(
-            controller.mouseDownTarget(forWindowNumber: popoverNumber)
-                == .filterPopover
-        )
         controller.handleLocalMouseDown(
             windowNumber: popoverNumber,
-            modifierFlags: [],
-            mouseDown: mouseDown()
+            modifierFlags: []
         )
         #expect(controller.isOpen)
         #expect(overlay.isSearchExpanded)
@@ -370,24 +360,22 @@ struct OverlayPreviewTests {
         #expect(overlay.isPreviewPresented)
 
         let panelNumber = try #require(controller.panel?.windowNumber)
-        #expect(controller.mouseDownTarget(forWindowNumber: panelNumber) == .panel)
         controller.handleLocalMouseDown(
             windowNumber: panelNumber,
-            modifierFlags: [],
-            mouseDown: mouseDown()
+            modifierFlags: []
         )
         #expect(!overlay.isPreviewPresented)
         #expect(controller.isOpen)
 
-        let externalNumber = panelNumber + 1
-        #expect(
-            controller.mouseDownTarget(forWindowNumber: externalNumber) == .outside
-        )
+        let otherPutWindow = panelNumber + 1
         controller.handleLocalMouseDown(
-            windowNumber: externalNumber,
-            modifierFlags: [],
-            mouseDown: mouseDown(at: 10.2)
+            windowNumber: otherPutWindow,
+            modifierFlags: []
         )
+        #expect(controller.isOpen)
+        controller.handleLocalMouseDown(windowNumber: nil, modifierFlags: [])
+        #expect(controller.isOpen)
+        controller.handleOutsideMouseDown(mouseDown(at: 10.2))
         #expect(!controller.isOpen)
     }
 
@@ -408,8 +396,7 @@ struct OverlayPreviewTests {
         let panelNumber = try #require(controller.panel?.windowNumber)
         controller.handleLocalMouseDown(
             windowNumber: panelNumber,
-            modifierFlags: [],
-            mouseDown: mouseDown()
+            modifierFlags: []
         )
         #expect(!overlay.isPreviewPresented)
         overlay.commit(registerID: beta.id)

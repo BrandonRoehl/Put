@@ -7,6 +7,7 @@ struct PutApp: App {
     var body: some Scene {
         Settings {
             SettingsSceneView(model: appDelegate.settingsSceneModel)
+                .onAppear { appDelegate.dismissOverlayForSettings() }
         }
     }
 }

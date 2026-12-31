@@ -178,12 +178,16 @@ struct ShortcutsIntegrationTests {
 
         let boardIDs = overlay.registerBins.map(\.id)
         #expect(boardIDs.count == 3)
+        // Other tests can change the process-wide key window during each await.
+        controller.panel?.makeKey()
         registrar.fire(id: GlobalHotKeyID.showNextRegisterBin)
         await overlay.waitForPendingSummaryLoad()
         #expect(overlay.activeRegisterBinID == boardIDs[1])
+        controller.panel?.makeKey()
         registrar.fire(id: GlobalHotKeyID.showNextRegisterBin)
         await overlay.waitForPendingSummaryLoad()
         #expect(overlay.activeRegisterBinID == boardIDs[2])
+        controller.panel?.makeKey()
         registrar.fire(id: GlobalHotKeyID.showPreviousRegisterBin)
         await overlay.waitForPendingSummaryLoad()
         #expect(overlay.activeRegisterBinID == boardIDs[1])

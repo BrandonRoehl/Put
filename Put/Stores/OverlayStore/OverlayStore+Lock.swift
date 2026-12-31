@@ -140,9 +140,11 @@ extension OverlayStore {
                 return
             }
             self.pendingUnlockTask = nil
+            self.onAuthenticationChange?()
             self.completeUnlock(of: id, outcome: outcome, generation: generation)
         }
         pendingUnlockTask = task
+        onAuthenticationChange?()
     }
 
     private func completeUnlock(
@@ -203,7 +205,9 @@ extension OverlayStore {
 
     func invalidatePendingUnlockAction() {
         unlockActionGeneration += 1
+        guard isAuthenticatingRegisterBin else { return }
         pendingUnlockTask?.cancel()
+        onAuthenticationChange?()
     }
 
     /// Test seam: waits for the most recently started unlock action.
