@@ -4,7 +4,7 @@
 // below. Because the include comes last, any values defined there win.
 //
 // To override locally, copy Local.xcconfig.example to Local.xcconfig and edit
-// the bundle identifier and/or development team.
+// the bundle identifier, development team, and/or display name.
 //
 // Distribution mode (App Sandbox) and Direct Paste support are set per target
 // in the project so the Put (Direct) and Put MAS schemes can share the Debug
@@ -26,6 +26,7 @@ ENABLE_HARDENED_RUNTIME = YES
 CODE_SIGNING_ALLOWED[config=Debug] = NO
 CODE_SIGNING_REQUIRED[config=Debug] = NO
 
+INFOPLIST_KEY_CFBundleDisplayName = Put
 INFOPLIST_KEY_LSUIElement = YES
 INFOPLIST_KEY_NSHumanReadableCopyright = Copyright © 2026 Brandon Roehl. All rights reserved.
 

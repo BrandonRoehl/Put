@@ -6,3 +6,7 @@
 
 PRODUCT_BUNDLE_IDENTIFIER = com.yourname.put
 DEVELOPMENT_TEAM = YOURTEAMID
+
+// Optional: override the app's display name, for example to install a local
+// build alongside the regular app.
+// INFOPLIST_KEY_CFBundleDisplayName = Put Dev
