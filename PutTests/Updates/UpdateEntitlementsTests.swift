@@ -86,7 +86,7 @@ struct UpdateEntitlementsTests {
             encoding: .utf8
         )
         #expect(script.contains("PUT_SPARKLE_PRODUCTION_CONFIG"))
-        #expect(script.contains("REPLACE_WITH_SPARKLE_ED25519_PUBLIC_KEY"))
+        #expect(script.contains("RDdb6jKivR41mPdtxGpjJ2EjoVSOXiLP/g+OJyIlNj4="))
     }
 
     @Test func updatesTabAndViewAreGatedByDirectCompileCondition() throws {
