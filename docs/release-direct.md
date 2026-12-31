@@ -40,3 +40,39 @@ The signed pass:
 5. Writes `<zip>.metadata` and prints the version, build, source SHA, toolchain/SDK, byte length and SHA-256. The ZIP is never stapled or re-signed after creation.
 
 If any check fails, no releasable artifact is reported. Missing signing credentials, notarization acceptance, or real Gatekeeper assessment cannot be fabricated; record them as open manual/rehearsal checks until run on a Mac with the maintainer's distribution credentials (#97).
+
+## Signed stable appcast (#94)
+
+`Scripts/generate_signed_appcast.py` uses the pinned Sparkle 2.11.2 tools (`generate_appcast` and `sign_update`) to turn one final `Put-<version>-<build>.zip` plus reviewed Markdown into a verified signed feed candidate. It never deploys or touches Pages.
+
+### One-time maintainer key setup
+
+1. Locate the matching Sparkle tools under the resolved 2.11.2 artifact (`.../SourcePackages/artifacts/sparkle/Sparkle/bin`) or pass `--sparkle-tools`.
+2. Create the production Ed25519 key once with the pinned `generate_keys --account <production-account>` (or pass an explicitly provisioned key file). Never generate a fresh production key per release.
+3. Distribute the printed public key as `SUPublicEDKey` in the Direct Release config/artifact (replace the archive-rejected placeholder) and keep the private key in protected CI secrets with at least one independent encrypted backup. Rehearse restore and rotation separately. `generate_signed_appcast.py` accepts the key through the keychain account, `SPARKLE_ED_KEY_FILE`, or `SPARKLE_ED_KEY` stdin/file env without printing it; it refuses to generate keys itself.
+4. Run from a clean checkout. The archive's embedded `SUPublicEDKey` is the trust anchor: a mismatched signing key fails enclosure and feed verification.
+
+### Usage
+
+```sh
+SPARKLE_ED_KEY_FILE=/protected/path/ed-key \
+python3 Scripts/generate_signed_appcast.py \
+  --tag v1.3.0 --version 1.3.0 --build 43 \
+  --zip Put-1.3.0-43.zip --notes Put-1.3.0-43.md \
+  --existing-feed previous/appcast.xml \
+  --output candidate/appcast.xml \
+  --high-water-file candidate/history.json \
+  --sparkle-tools /path/to/Sparkle/bin
+```
+
+Rules enforced offline:
+
+- Strict stable `vMAJOR.MINOR.PATCH` tag matching the marketing version, with a positive increasing integer build above published, high-water and withdrawn builds. Reused or withdrawn builds are rejected.
+- Final ZIP is top-level `Put.app` only with matching bundle ID, marketing version, build, actual minimum OS and required production Sparkle keys (`SUFeedURL`, `SUPublicEDKey`, `SUVerifyUpdateBeforeExtraction`, `SURequireSignedFeed`, `SURequireFeedBundleIdentifier`, no JavaScript). Enclosure must be a full `.zip` at the immutable absolute HTTPS GitHub Release URL, with exact length and Ed25519 signature verified against the embedded public key.
+- Nonempty versioned Markdown whose basename matches the archive; the same text is embedded (escaped/CDATA) and verified; `<script`/`javascript:` are rejected.
+- Existing appcast history is parsed strictly: malformed XML, deltas, beta/custom channels, duplicate builds and insecure URLs are rejected. Existing item blocks and original URLs are preserved while the new item is added; feed `sparkle:bundleIdentifier` is required.
+- The final feed is re-signed after every transformation; its Sparkle signature block is verified against the embedded public key, content length, XML validity, URL constraints and old/new item preservation. No JavaScript or delta content is allowed.
+
+The command only writes local candidate bytes and optional high-water JSON; publication is a separate trusted step (#95/#96). `generate_appcast`/`sign_update` use the pinned 2.11.2 client semantics; Sparkle verifies EdDSA feeds and updates against the embedded key (no expiring DSA key is used). Rotation requires publishing a new app build with the new public key (or Sparkle's documented key rotation flow) and rehearsing verification before withdrawing the old key. Expiry applies only to legacy DSA keys, not Ed25519.
+
+Fixture verification performed: first release from empty history, second increasing release preserving original URLs, signed enclosure + feed verification against the test public key, and rejection of reused builds. Real pinned-client N→N+1 discovery and live deployment remain signed rehearsal checks (#97).
