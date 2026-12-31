@@ -22,7 +22,7 @@
     <key>SUFeedURL</key>
     <string>https:&#47;&#47;brandonroehl.github.io/Put/appcast.xml</string>
     <key>SUPublicEDKey</key>
-    <string>REPLACE_WITH_SPARKLE_ED25519_PUBLIC_KEY</string>
+    <string>RDdb6jKivR41mPdtxGpjJ2EjoVSOXiLP/g+OJyIlNj4=</string>
     <key>SUVerifyUpdateBeforeExtraction</key>
     <true/>
     <key>SURequireSignedFeed</key>
