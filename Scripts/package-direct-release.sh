@@ -256,7 +256,7 @@ ditto -x -k "$FINAL_ZIP" "$VERIFY_DIR"
 verify_signed_app "$VERIFY_DIR/Put.app"
 xcrun stapler validate "$VERIFY_DIR/Put.app"
 
-BYTE_LENGTH="$(stat -f '%z' "$FINAL_ZIP")"
+BYTE_LENGTH="$(/usr/bin/stat -f '%z' "$FINAL_ZIP")"
 SHA256="$(shasum -a 256 "$FINAL_ZIP" | awk '{print $1}')"
 PUBLIC_KEY="$(plutil -extract SUPublicEDKey raw -o - "$APP/Contents/Info.plist")"
 cat > "$OUTPUT_DIR/$ARTIFACT_NAME.metadata" <<META
