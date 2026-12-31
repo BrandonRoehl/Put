@@ -60,19 +60,21 @@ Options: `--pages-dir <dir>`, `--output-dir <dir>`, `--notes <path>`, `--tag <vM
 
 1. Create the stable GitHub Release for the tag and upload the ZIP, metadata and appcast (the release notes can be the reviewed Markdown file):
    ```sh
-   gh release create "v<version>" \
-     "build/direct-release/Put-<version>-<build>.zip" \
-     "build/direct-release/Put-<version>-<build>.zip.metadata" \
+   VERSION="0.0.1" BUILD="1" \
+   gh release create "v$VERSION" \
+     "build/direct-release/Put-${VERSION}-${BUILD}.zip" \
+     "build/direct-release/Put-${VERSION}-${BUILD}.zip.metadata" \
      "../PutPages/appcast.xml" \
-     --title "Put <version>" --notes-file "release-notes/<version>.md"
+     --title "Put ${VERSION}" --notes-file "release-notes/${VERSION}.md"
    ```
 2. Verify the public asset against the signed feed before promoting the feed:
    ```sh
-   curl -fL -o /tmp/Put-<version>-<build>.zip \
-     "https://github.com/BrandonRoehl/Put/releases/download/v<version>/Put-<version>-<build>.zip"
+   VERSION="0.0.1" BUILD="1" \
+   curl -fL -o /tmp/Put-${VERSION}-${BUILD}.zip \
+     "https://github.com/BrandonRoehl/Put/releases/download/v${VERSION}/Put-${VERSION}-${BUILD}.zip"
    public_key="$(awk -F= '$1=="public_key" {print $2}' "build/direct-release/Put-<version>-<build>.zip.metadata")"
    python3 Scripts/verify_public_asset.py \
-     --appcast ../PutPages/appcast.xml --zip /tmp/Put-<version>-<build>.zip \
+     --appcast ../PutPages/appcast.xml --zip /tmp/Put-${VERSION}-${BUILD}.zip \
      --build "<build>" --public-key "$public_key"
    ```
 3. Commit and push the updated feed in the `gh-pages` checkout:
