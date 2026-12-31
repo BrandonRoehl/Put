@@ -208,7 +208,7 @@ struct OverlaySearchFilterTests {
         #expect(overlay.searchFilters.registerBinIDs == [boardA.id])
         #expect(overlay.selectedSearchRegisterBinCount == 1)
 
-        overlay.collapseSearch()
+        overlay.resetSearchFilters()
         #expect(overlay.searchFilters.registerBinIDs == [historyID])
         #expect(overlay.selectedSearchRegisterBins.map(\.id) == [historyID])
         #expect(!overlay.hasActiveSearchFilters)
@@ -726,7 +726,9 @@ struct OverlaySearchFilterTests {
 
         // Reset restores the active RegisterBin default and clears every other group.
         await overlay.updateSearchForTesting("alpha")
-        overlay.collapseSearch()
+        overlay.resetSearchFilters()
+        #expect(overlay.isSearchExpanded)
+        #expect(overlay.searchQuery == "alpha")
         #expect(overlay.searchFilters == SearchFilters(activeRegisterBinID: historyID))
         #expect(!overlay.hasActiveSearchFilters)
         #expect(overlay.activeSearchFilterCount == 0)

@@ -573,6 +573,10 @@ final class OverlayStore {
         setSearchDateFilter(filter)
     }
 
+    func resetSearchFilters() {
+        updateSearchFilters(SearchFilters(registerBinIDs: defaultSearchRegisterBinIDs()))
+    }
+
     func setSearchFieldFocused(_ focused: Bool) {
         isSearchFieldFocused = focused
     }

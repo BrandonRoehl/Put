@@ -209,7 +209,7 @@ struct PutUITests {
         #expect(!app.buttons["UI Test Bin"].exists)
     }
 
-    @Test func sourceAppFilterWorksWithoutTextAndBothResetButtonsExitSearch() throws {
+    @Test func clearingSearchTextAndResettingFiltersAreIndependent() throws {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing", "--ui-testing-drag"]
         app.launch()
@@ -243,20 +243,28 @@ struct PutUITests {
         try #require(alpha.waitForExistence(timeout: 5))
         #expect(!beta.exists)
 
-        app.buttons["Clear and close search"].click()
-        try #require(search.waitForExistence(timeout: 5))
-        try #require(beta.waitForExistence(timeout: 5))
+        let clear = app.buttons["Clear search"]
+        #expect(!clear.exists)
+        field.typeText("z")
+        try #require(alpha.waitForNonExistence(timeout: 5))
+        clear.click()
+        try #require(alpha.waitForExistence(timeout: 5))
+        #expect(!beta.exists)
+        #expect(!clear.exists)
 
-        search.click()
+        field.click()
         field.typeText("z")
         filters.click()
-        let reset = app.buttons["Reset and close search"]
+        let reset = app.buttons["Reset search filters"]
         try #require(reset.waitForExistence(timeout: 5))
-        try #require(reset.isEnabled)
         reset.click()
-        #expect(search.waitForExistence(timeout: 5))
-        #expect(alpha.waitForExistence(timeout: 5))
-        #expect(beta.exists)
+        #expect(!reset.isEnabled)
+        filters.click()
+        #expect(field.value as? String == "z")
+        clear.click()
+        #expect(beta.waitForExistence(timeout: 5))
+        #expect(alpha.exists)
+        #expect(field.exists)
     }
 
     @Test func cancellingRegisterBinDeletionKeepsBinAndOverlayOpen() throws {

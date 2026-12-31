@@ -45,11 +45,11 @@ struct SearchFilterPopoverView: View {
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 Button("Reset") {
-                    store.collapseSearch()
+                    store.resetSearchFilters()
                 }
-                .disabled(!store.hasSearchCriteria)
-                .accessibilityLabel("Reset and close search")
-                .help("Clear search text and filters and close search")
+                .disabled(!store.hasActiveSearchFilters)
+                .accessibilityLabel("Reset search filters")
+                .help("Reset to the active Bin and clear filters")
             }
         }
         .padding(12)

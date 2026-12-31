@@ -169,9 +169,9 @@ struct OverlayTopBar: View {
             .onSubmit {
                 isSearchFocused = true
             }
-            if store.hasSearchCriteria {
+            if !searchQuery.isEmpty {
                 Button {
-                    store.collapseSearch()
+                    searchQuery = ""
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 12))
@@ -179,8 +179,8 @@ struct OverlayTopBar: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(PressFeedbackButtonStyle(reduceMotion: reduceMotion))
-                .accessibilityLabel("Clear and close search")
-                .help("Clear and close search")
+                .accessibilityLabel("Clear search")
+                .help("Clear search")
             }
         }
         .frame(width: 136)
