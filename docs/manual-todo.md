@@ -6,25 +6,18 @@ Reference guides: [release-direct.md](release-direct.md), [release-rehearsal.md]
 
 ## 1. One-time maintainer and GitHub setup
 
-- [ ] Confirm a macOS 27 toolchain is available (Xcode 27 + macOS 27 SDK). If GitHub Actions has no compatible runner, use an isolated Mac or provision a runner before enabling tagged releases.
-- [ ] Create the production Sparkle Ed25519 key **once** with the pinned 2.11.2 `generate_keys` tool. Keep the private key in protected secrets + an independent encrypted backup.
-- [ ] Replace `REPLACE_WITH_SPARKLE_ED25519_PUBLIC_KEY` in the `PUT_SPARKLE_PRODUCTION_CONFIG` block of `Config/Put-Info.plist` with the production public key, then commit. Do not commit the private key.
+- [ ] Confirm a macOS 27 toolchain is available on the release Mac (Xcode 27 + macOS 27 SDK).
+- [ ] Create the production Sparkle Ed25519 key **once** with the pinned 2.11.2 `generate_keys --account ed25519` tool. Keep the private key in the login keychain plus an independent encrypted backup.
+- [ ] Confirm the production public key in the `PUT_SPARKLE_PRODUCTION_CONFIG` block of `Config/Put-Info.plist` matches the keychain key and commit it. Do not commit the private key.
 - [ ] Confirm `Scripts/validate-sparkle-config.sh` accepts the real key and still rejects placeholders/missing values.
-- [ ] Prepare/test the Developer ID Application certificate, distribution provisioning profile (with existing CloudKit/APNs capabilities), and `notarytool` keychain profile using disposable rehearsal material first.
+- [ ] Configure Xcode Accounts on the release Mac with the Developer ID Application identity and the team Apple ID for notarization. No custom provisioning profile or `notarytool` keychain profile should be needed.
 - [ ] Configure GitHub Pages to publish from **GitHub Actions**; confirm the real project URL/capitalization/redirects match `https://brandonroehl.github.io/Put/appcast.xml`.
-- [ ] Bootstrap the isolated feed branch if not already done:
+- [ ] Bootstrap the isolated feed branch if not already done and check out a `gh-pages` working copy at `../PutPages` (or pass `--pages-dir`):
   ```sh
   Scripts/bootstrap_gh_pages.sh --confirm
   git push origin gh-pages
   ```
-- [ ] Create/restrict GitHub environments `release` and `github-pages` to authorized refs/tags.
-- [ ] Add protected `release` environment secrets:
-  - `PUT_PROVISIONING_PROFILE_SPECIFIER`
-  - `PUT_NOTARY_PROFILE`
-  - `PUT_CERTIFICATE_P12_BASE64`
-  - `PUT_CERTIFICATE_PASSWORD`
-  - `PUT_KEYCHAIN_PASSWORD`
-  - `SPARKLE_ED_KEY`
+- [ ] Restrict the GitHub `github-pages` environment used by the deploy-only Pages workflow. No release secrets or `release` environment are needed.
 - [ ] Create reviewed release notes at `release-notes/<version>.md` (for example `release-notes/1.3.0.md`) when preparing a release.
 
 ## 2. Packaging and feed checks
@@ -34,8 +27,8 @@ Reference guides: [release-direct.md](release-direct.md), [release-rehearsal.md]
   Scripts/package-direct-release.sh --dry-run
   ```
   Expected: unsigned archive validates, `DRY RUN COMPLETE`, no ZIP/release artifact.
-- [ ] Run a signed packaging rehearsal with **disposable** Developer ID/cert/profile/notary credentials into an isolated output dir. Verify Developer ID signature, Hardened Runtime, no `get-task-allow`, no App Sandbox, production APNs, CloudKit/iCloud container, embedded distribution profile, stapled ticket, Gatekeeper pass, byte length and SHA-256.
-- [ ] Generate/verify a signed local feed with `Scripts/generate_signed_appcast.py` using a disposable key matching the rehearsal app. Verify enclosure and feed signatures and preserved previous URLs.
+- [ ] Run a signed packaging rehearsal with an isolated rehearsal team/Xcode account and disposable Sparkle key into an isolated output dir. Verify Developer ID signature, Hardened Runtime, no `get-task-allow`, no App Sandbox, production APNs, CloudKit/iCloud container, embedded distribution profile, stapled ticket, Gatekeeper pass, byte length and SHA-256.
+- [ ] Generate/verify a signed local feed with `Scripts/release-direct.sh` (or `Scripts/generate_signed_appcast.py`) using the disposable key in the login keychain matching the rehearsal app. Verify enclosure and feed signatures and preserved previous URLs.
 - [ ] Exercise the actual pinned Sparkle client doing N→N+1 discovery from that local feed; verify quiet behavior/focus and that the offered version/build match the feed.
 - [ ] Inspect finished Direct and MAS bundles independently:
   - Direct: Sparkle framework/helpers embedded, load command, `SUFeedURL`/`SUPublicEDKey`/security keys, Developer ID, Hardened Runtime, CloudKit/APNs.
@@ -80,12 +73,12 @@ Reference guides: [release-direct.md](release-direct.md), [release-rehearsal.md]
 - [ ] Verify quiet scheduled discovery at login, first interactive authorization, denial, one notification per build, actionable/stale clicks, foreground presentation, no focus theft.
 - [ ] Exercise both normal-quit installation and voluntary restart, including installer authorization denial/cancellation.
 - [ ] Exercise withdrawal, recovery after partial publication (public ZIP without feed), stale/concurrent promotion rejection, and a newer forward fix; record limitations of already cached offers.
-- [ ] Run a real tagged release on an isolated rehearsal remote/environment (not production): verify tag validation, protected environments, public asset re-download/length/SHA/signature, Pages deploy, live byte verification and `pages-state` recording.
+- [ ] Run a real release with `Scripts/release-direct.sh` on an isolated rehearsal remote/feed (not production): verify packaging, appcast update, public asset re-download/length/SHA/signature, manual Pages deployment, live byte verification and `pages-state` recording.
 - [ ] Document first-user bootstrap for older non-Sparkle Direct installs via verified manual download from Releases.
 - [ ] Post **redacted** evidence in #97, distinguish rehearsal from live production deployment, leave any unavailable-credential/hardware checks explicit, then close #97 only when all required manual checks pass.
 
 ## 6. Production release (maintainer-controlled, after rehearsal passes)
 
 - [ ] Review clean `main`, create stable increasing tag `vMAJOR.MINOR.PATCH` matching `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`, with reviewed `release-notes/<version>.md`.
-- [ ] Publish only through the protected release workflow; verify public ZIP, signed feed promotion, live Pages bytes and notification that no test feed/keys reached production.
+- [ ] On the release Mac, run `Scripts/release-direct.sh` (default appcast checkout `../PutPages`), then manually publish the GitHub Release, verify the public ZIP against the signed feed, commit/push the `gh-pages` snapshot, dispatch `.github/workflows/pages.yml` with its `snapshot_commit`, and verify live Pages bytes and that no test feed/keys reached production.
 - [ ] Support withdrawal via known-good signed snapshot/corrected feed without deleting ZIPs or lowering the high-water build; ship a higher build forward fix for installed users.

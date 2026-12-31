@@ -1,5 +1,7 @@
 # Publish a signed stable feed on GitHub Pages
 
+> Superseded in part by [ADR-0014](0014-manual-on-device-direct-releases.md): releases are built, signed and notarized manually on the maintainer's device instead of a tag-triggered GitHub Actions workflow. The immutable GitHub Release and signed Pages feed invariants below still apply.
+
 Existing installations depend on a durable feed URL and signing identity. Publish immutable, versioned ZIPs through GitHub Releases and serve the signed appcast at the verified HTTPS project Pages URL, expected to be https://brandonroehl.github.io/Put/appcast.xml. Keep the deployable feed history on gh-pages and explicitly deploy the validated snapshot with GitHub Actions because workflow token pushes alone do not trigger branch-based Pages builds.
 
 ## Consequences

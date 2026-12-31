@@ -4,18 +4,18 @@ This is the reusable maintainer runbook for the required real signed rehearsal. 
 
 ## Prerequisites (manual, outside the repository)
 
-- Disposable Apple Developer team/certificate (Developer ID Application), distribution provisioning profile for CloudKit/APNs, notarization keychain profile, and a temporary or disposable Sparkle Ed25519 key with matching `SUPublicEDKey` replacement in the rehearsal artifact/feed. Never reuse production keys for fixtures and never commit/print secrets.
-- Isolated Mac (or disposable VM/test account) with macOS 27, Xcode 27, a writable Applications location, and network access to an isolated HTTPS feed (or test Pages deployment). Do not point production users at test feeds.
-- Protected GitHub `release` and `github-pages` environments, isolated rehearsal tag/notes, Pages configured for GitHub Actions, and `gh-pages`/`release-state` history branches as needed.
+- Disposable Apple Developer team/certificate (Developer ID Application) configured in Xcode Accounts for automatic signing and notarization, plus a temporary or disposable Sparkle Ed25519 key in the login keychain with matching `SUPublicEDKey` replacement in the rehearsal artifact/feed. Never reuse production keys for fixtures and never commit/print secrets.
+- Isolated Mac (or disposable VM/test account) with macOS 27, Xcode 27 Accounts configured, a writable Applications location, an isolated `gh-pages` working directory (default `../PutPages`), and network access to an isolated HTTPS feed (or test Pages deployment). Do not point production users at test feeds.
+- GitHub `github-pages` environment for the deploy-only Pages workflow, isolated rehearsal tag/notes, Pages configured for GitHub Actions, and `gh-pages`/`release-state` history branches as needed.
 - Disposable Registers, custom Register Bins, lock/settings data seeded before upgrade.
 
 ## 1. Two increasing signed, notarized, stapled builds
 
 1. Check out a clean reviewed main revision. Record `git rev-parse HEAD`, `xcodebuild -version`, SDK version and `swift --version`.
-2. Create isolated rehearsal notes `release-notes/<version>.md`; run `Scripts/package-direct-release.sh --dry-run` first, then signed with isolated credentials/env and an isolated output dir. Confirm Developer ID signature, Hardened Runtime, no `get-task-allow`, no App Sandbox, production APNs, CloudKit container, ticket stapled and Gatekeeper pass.
-3. Generate/verify the candidate feed with `Scripts/generate_signed_appcast.py` using an isolated signing key that matches the rehearsal app's `SUPublicEDKey`. Confirm byte length, SHA-256, enclosure/feed signatures and preserved history.
+2. Create isolated rehearsal notes `release-notes/<version>.md`; run `Scripts/package-direct-release.sh --dry-run` first, then signed with the isolated Xcode Accounts setup and an isolated output dir. Confirm Developer ID signature, Hardened Runtime, no `get-task-allow`, no App Sandbox, production APNs, CloudKit container, ticket stapled and Gatekeeper pass.
+3. Generate/verify the candidate feed with `Scripts/release-direct.sh --pages-dir <isolated gh-pages checkout>` using the isolated keychain key that matches the rehearsal app's `SUPublicEDKey`. Confirm byte length, SHA-256, enclosure/feed signatures, preserved history and appcast installation. To generate the candidate alone instead, run `Scripts/generate_signed_appcast.py` with the same keychain account.
 4. Install the older signed app into a writable Applications directory. Seed disposable Registers, custom Register Bins and settings. Verify marketing version and integer build shown in About/Updates before upgrade.
-5. Release the newer increasing build through the protected release workflow (or equivalent documented commands) on isolated feed/keys. Keep ZIPs immutable; never overwrite assets or reuse builds.
+5. Publish the newer increasing build manually to an isolated release/feed: upload the ZIP/metadata, verify the public asset, commit/push the isolated gh-pages snapshot and dispatch the deploy-only Pages workflow. Keep ZIPs immutable; never overwrite assets or reuse builds.
 6. Update through the app (manual action and normal-quit installation). Verify marketing version, build and all seeded data after relaunch; check Registers/Register Bins/order/lock/settings retention.
 
 ## 2. Manual update and notification matrix

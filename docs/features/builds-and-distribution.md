@@ -1,6 +1,6 @@
 # Builds and distribution
 
-Put is a macOS-only app with two distribution builds. The approved two-build matrix and release workflow live in [Direct updates](direct-updates.md) and [spec #87](https://github.com/BrandonRoehl/Put/issues/87), with [ADR-0011](../adr/0011-direct-and-mac-app-store-distribution.md) through [ADR-0013](../adr/0013-signed-direct-releases-on-github-pages.md). Direct Paste support is an independent feature flag, not a distribution channel.
+Put is a macOS-only app with two distribution builds. The approved two-build matrix and release process live in [Direct updates](direct-updates.md) and [spec #87](https://github.com/BrandonRoehl/Put/issues/87), with [ADR-0011](../adr/0011-direct-and-mac-app-store-distribution.md) through [ADR-0014](../adr/0014-manual-on-device-direct-releases.md). Direct releases are built, signed and notarized manually on the maintainer's Mac with Xcode Accounts and the keychain Sparkle key; see [release-direct.md](../release-direct.md). Direct Paste support is an independent feature flag, not a distribution channel.
 
 ## Build matrix
 

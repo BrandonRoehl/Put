@@ -117,15 +117,7 @@ def find_sparkle_bin(explicit: str | None) -> Path:
 
 
 def key_args():
-    """Return (arguments, stdin_bytes) without generating or logging private keys."""
-    key_file = os.environ.get("SPARKLE_ED_KEY_FILE")
-    if key_file:
-        if not Path(key_file).is_file():
-            fail("SPARKLE_ED_KEY_FILE does not exist")
-        return ["--ed-key-file", key_file], None
-    key_secret = os.environ.get("SPARKLE_ED_KEY")
-    if key_secret:
-        return ["--ed-key-file", "-"], key_secret.encode("utf-8")
+    """Return Sparkle key arguments using the key stored in the login keychain."""
     return ["--account", os.environ.get("SPARKLE_ED_ACCOUNT", "ed25519")], None
 
 
@@ -305,8 +297,8 @@ def main() -> int:
         fail(f"missing archive: {args.zip}")
     if not args.notes.is_file():
         fail(f"missing release notes: {args.notes}")
-    if args.notes.stem != args.zip.stem:
-        fail("release notes Markdown filename must match the archive basename")
+    if args.notes.stem not in (args.zip.stem, args.version):
+        fail("release notes Markdown filename must match the version or archive basename")
     notes_text = validate_notes(args.notes.read_bytes())
 
     high_water = {"highest_build": 0, "withdrawn_builds": []}

@@ -1,6 +1,6 @@
 # Direct release tooling
 
-This runbook covers packaging and publishing Direct builds per [ADR-0013](adr/0013-signed-direct-releases-on-github-pages.md) and the [Direct updates guide](features/direct-updates.md).
+This runbook covers packaging and publishing Direct builds per [ADR-0013](adr/0013-signed-direct-releases-on-github-pages.md), [ADR-0014](adr/0014-manual-on-device-direct-releases.md) and the [Direct updates guide](features/direct-updates.md). Releases are built, signed and notarized manually on the maintainer's Mac using Xcode's existing Accounts and signing, plus the Sparkle private key stored in the login keychain.
 
 ## Packaging a notarized Direct release (#93)
 
@@ -8,8 +8,9 @@ This runbook covers packaging and publishing Direct builds per [ADR-0013](adr/00
 
 - Xcode 27 toolchain and macOS 27 SDK.
 - A clean working tree; the source revision is recorded with the artifact.
-- Marketing version in `MAJOR.MINOR.PATCH` form (currently `1.0.0`) and a positive integer build.
+- Marketing version in `MAJOR.MINOR.PATCH` form and a positive integer build.
 - Bundle identifier `com.brandonroehl.Put`, team `V7JGZY6Z4Z`, minimum macOS `27.0`, and expected architectures (`PUT_ARCHS`, default `arm64`).
+- A Developer ID Application identity and Apple ID account configured in Xcode Accounts on this Mac for signing and notarization.
 
 ### Credential-free dry run
 
@@ -21,25 +22,73 @@ The dry run builds and archives unsigned Put Release into a private temporary di
 
 ### Signed pass
 
-Required environment:
-
-- `PUT_PROVISIONING_PROFILE_SPECIFIER`: Developer ID distribution profile supporting the app's existing CloudKit capabilities.
-- `PUT_NOTARY_PROFILE`: `notarytool` keychain profile created with `xcrun notarytool store-credentials`.
-- `PUT_SIGNING_IDENTITY` is expected to resolve from the login/CI keychain as `Developer ID Application`.
-- For CI temporary keychains: `PUT_CERTIFICATE_P12`, `PUT_CERTIFICATE_PASSWORD`, and `PUT_KEYCHAIN_PASSWORD`. The script creates a private temporary keychain, imports the certificate, unlocks only for the run, and deletes the keychain and temporary files on every exit via a trap. Never echo these values, pass them on command lines in logs, or attach them to issues/artifacts.
+No provisioning-profile, certificate, keychain-password, or notary-profile environment variables are required. Configure the Developer ID Application signing identity and the team's Apple ID in Xcode Accounts on the device before running:
 
 ```sh
 Scripts/package-direct-release.sh --output-dir build/direct-release
 ```
 
 The signed pass:
-1. Archives and exports Developer ID Application with Hardened Runtime, timestamp and the distribution profile.
-2. Rejects development signing, `get-task-allow`, App Sandbox drift, wrong identity/version/team/architecture/minimum OS, missing profile, non-production APNs, or missing CloudKit/iCloud container entitlements.
-3. Verifies nested signatures/symlinks, submits a temporary `ditto` ZIP to `notarytool --wait`, requires `Accepted`, staples and validates `Put.app`, and only then creates `Put-<version>-<build>.zip` with `ditto -c -k --sequesterRsrc --keepParent`.
-4. Extracts the final ZIP into a clean location and re-verifies top-level `Put.app`, codesign integrity, Gatekeeper assessment, staple ticket, identity, effective entitlements, shared plist content and embedded production profile.
-5. Writes `<zip>.metadata` and prints the version, build, source SHA, toolchain/SDK, byte length and SHA-256. The ZIP is never stapled or re-signed after creation.
+1. Archives Put Release with the project's automatic signing and exports Developer ID Application with `destination=upload`, which sends the archive to Apple's notarization service through the configured Xcode account.
+2. Waits for `xcodebuild -exportNotarizedApp` to export the accepted, stapled app (polling for up to `PUT_NOTARY_TIMEOUT` seconds, default 3600).
+3. Rejects development signing, `get-task-allow`, App Sandbox drift, wrong identity/version/team/architecture/minimum OS, missing embedded distribution profile, non-production APNs, or missing CloudKit/iCloud container entitlements.
+4. Verifies nested signatures/symlinks, validates the staple, and only then creates `Put-<version>-<build>.zip` with `ditto -c -k --sequesterRsrc --keepParent`.
+5. Extracts the final ZIP into a clean location and re-verifies top-level `Put.app`, codesign integrity, Gatekeeper assessment, staple ticket, identity, effective entitlements, shared plist content and embedded production profile.
+6. Writes `<zip>.metadata` and prints the version, build, source SHA, toolchain/SDK, byte length and SHA-256. The ZIP is never stapled or re-signed after creation.
 
-If any check fails, no releasable artifact is reported. Missing signing credentials, notarization acceptance, or real Gatekeeper assessment cannot be fabricated; record them as open manual/rehearsal checks until run on a Mac with the maintainer's distribution credentials (#97).
+If any check fails, no releasable artifact is reported. Missing Xcode account/signing configuration or real notarization acceptance cannot be fabricated; record them as open manual/rehearsal checks until run on a Mac with the maintainer's credentials (#97).
+
+## One-command release and appcast update
+
+`Scripts/release-direct.sh` packages the Direct build, signs and notarizes it with the same Xcode account flow, generates the signed Sparkle appcast with the key from the login keychain, and updates `appcast.xml` in the `gh-pages` checkout. Its default Pages directory is `../PutPages` relative to this repository; override it with `--pages-dir`.
+
+Prerequisites:
+- A clean checkout, reviewed release notes at `release-notes/<version>.md`, and `Config/Put.xcconfig` containing the intended marketing version and increasing integer build.
+- The Xcode account/signing/notarization setup from the packaging section.
+- The production Sparkle Ed25519 key in the login keychain under account `ed25519` (override with `SPARKLE_ED_ACCOUNT`).
+- A `gh-pages` working copy at `../PutPages` (or pass `--pages-dir`); it may start with only the bootstrap `index.html`.
+
+```sh
+Scripts/release-direct.sh
+```
+
+Options: `--pages-dir <dir>`, `--output-dir <dir>`, `--notes <path>`, `--tag <vMAJOR.MINOR.PATCH>`, `--sparkle-tools <dir>`, `--high-water-file <path>`, `--withdrawn-builds <csv>`, and `--dry-run` (delegates to the package dry run and stops). The script reads the version/build from `Config/Put.xcconfig`, writes artifacts to `build/direct-release` by default, resolves the pinned Sparkle tools if needed, and atomically installs the verified `appcast.xml` only after all feed/enclosure checks pass.
+
+`Scripts/release-direct.sh` does not create the GitHub Release, commit or push `gh-pages`, or deploy Pages. After it succeeds, complete the manual publish steps below.
+
+## Manual publish steps
+
+1. Create the stable GitHub Release for the tag and upload the ZIP, metadata and appcast (the release notes can be the reviewed Markdown file):
+   ```sh
+   gh release create "v<version>" \
+     "build/direct-release/Put-<version>-<build>.zip" \
+     "build/direct-release/Put-<version>-<build>.zip.metadata" \
+     "../PutPages/appcast.xml" \
+     --title "Put <version>" --notes-file "release-notes/<version>.md"
+   ```
+2. Verify the public asset against the signed feed before promoting the feed:
+   ```sh
+   curl -fL -o /tmp/Put-<version>-<build>.zip \
+     "https://github.com/BrandonRoehl/Put/releases/download/v<version>/Put-<version>-<build>.zip"
+   public_key="$(awk -F= '$1=="public_key" {print $2}' "build/direct-release/Put-<version>-<build>.zip.metadata")"
+   python3 Scripts/verify_public_asset.py \
+     --appcast ../PutPages/appcast.xml --zip /tmp/Put-<version>-<build>.zip \
+     --build "<build>" --public-key "$public_key"
+   ```
+3. Commit and push the updated feed in the `gh-pages` checkout:
+   ```sh
+   git -C ../PutPages add appcast.xml
+   git -C ../PutPages commit -m "Publish Put <version> build <build>"
+   git -C ../PutPages push origin gh-pages
+   ```
+4. Deploy the exact verified snapshot through the deploy-only Pages workflow:
+   ```sh
+   snapshot_commit="$(git -C ../PutPages rev-parse HEAD)"
+   gh workflow run pages.yml -f snapshot_commit="$snapshot_commit"
+   ```
+   `.github/workflows/pages.yml` verifies the snapshot contains only safe public resources, uploads that exact directory, deploys through the `github-pages` environment, verifies the live HTTPS bytes, and records the deployment on `pages-state`.
+
+Withdrawal and recovery remain manual: redeploy a known-good `gh-pages` snapshot commit through `pages.yml`, or generate and publish a corrected signed feed without deleting ZIPs or lowering the high-water build. Already installed copies require a forward higher-build release.
 
 ## Signed stable appcast (#94)
 
@@ -48,17 +97,16 @@ If any check fails, no releasable artifact is reported. Missing signing credenti
 ### One-time maintainer key setup
 
 1. Locate the matching Sparkle tools under the resolved 2.11.2 artifact (`.../SourcePackages/artifacts/sparkle/Sparkle/bin`) or pass `--sparkle-tools`.
-2. Create the production Ed25519 key once with the pinned `generate_keys --account <production-account>` (or pass an explicitly provisioned key file). Never generate a fresh production key per release.
-3. Distribute the printed public key as `SUPublicEDKey` in the Direct Release config/artifact (replace the archive-rejected placeholder) and keep the private key in protected CI secrets with at least one independent encrypted backup. Rehearse restore and rotation separately. `generate_signed_appcast.py` accepts the key through the keychain account, `SPARKLE_ED_KEY_FILE`, or `SPARKLE_ED_KEY` stdin/file env without printing it; it refuses to generate keys itself.
+2. Create the production Ed25519 key once with the pinned `generate_keys --account ed25519` and keep it in the login keychain. Never generate a fresh production key per release. Back up the key independently and rehearse restore and rotation separately.
+3. Distribute the printed public key as `SUPublicEDKey` in the Direct Release config/artifact and keep the private key only in the login keychain. `generate_signed_appcast.py` reads the key through the Sparkle keychain account (`ed25519` by default, `SPARKLE_ED_ACCOUNT` to override) and refuses to generate keys itself.
 4. Run from a clean checkout. The archive's embedded `SUPublicEDKey` is the trust anchor: a mismatched signing key fails enclosure and feed verification.
 
 ### Usage
 
 ```sh
-SPARKLE_ED_KEY_FILE=/protected/path/ed-key \
 python3 Scripts/generate_signed_appcast.py \
   --tag v0.0.1 --version 0.0.1 --build 1 \
-  --zip Put-0.0.1-1.zip --notes Put-0.0.1-1.md \
+  --zip Put-0.0.1-1.zip --notes release-notes/0.0.1.md \
   --existing-feed previous/appcast.xml \
   --output candidate/appcast.xml \
   --high-water-file candidate/history.json \
@@ -69,44 +117,29 @@ Rules enforced offline:
 
 - Strict stable `vMAJOR.MINOR.PATCH` tag matching the marketing version, with a positive increasing integer build above published, high-water and withdrawn builds. Reused or withdrawn builds are rejected.
 - Final ZIP is top-level `Put.app` only with matching bundle ID, marketing version, build, actual minimum OS and required production Sparkle keys (`SUFeedURL`, `SUPublicEDKey`, `SUVerifyUpdateBeforeExtraction`, `SURequireSignedFeed`, `SURequireFeedBundleIdentifier`, no JavaScript). Enclosure must be a full `.zip` at the immutable absolute HTTPS GitHub Release URL, with exact length and Ed25519 signature verified against the embedded public key.
-- Nonempty versioned Markdown whose basename matches the archive; the same text is embedded (escaped/CDATA) and verified; `<script`/`javascript:` are rejected.
+- Nonempty versioned Markdown whose filename matches the version or archive basename; the same text is embedded (escaped/CDATA) and verified; `<script`/`javascript:` are rejected.
 - Existing appcast history is parsed strictly: malformed XML, deltas, beta/custom channels, duplicate builds and insecure URLs are rejected. Existing item blocks and original URLs are preserved while the new item is added; feed `sparkle:bundleIdentifier` is required.
 - The final feed is re-signed after every transformation; its Sparkle signature block is verified against the embedded public key, content length, XML validity, URL constraints and old/new item preservation. No JavaScript or delta content is allowed.
 
-The command only writes local candidate bytes and optional high-water JSON; publication is a separate trusted step (#95/#96). `generate_appcast`/`sign_update` use the pinned 2.11.2 client semantics; Sparkle verifies EdDSA feeds and updates against the embedded key (no expiring DSA key is used). Rotation requires publishing a new app build with the new public key (or Sparkle's documented key rotation flow) and rehearsing verification before withdrawing the old key. Expiry applies only to legacy DSA keys, not Ed25519.
-
-Fixture verification performed: first release from empty history, second increasing release preserving original URLs, signed enclosure + feed verification against the test public key, and rejection of reused builds. Real pinned-client N→N+1 discovery and live deployment remain signed rehearsal checks (#97).
+The command only writes local candidate bytes and optional high-water JSON; `Scripts/release-direct.sh` installs the candidate into the `gh-pages` checkout. `generate_appcast`/`sign_update` use the pinned 2.11.2 client semantics; Sparkle verifies EdDSA feeds and updates against the embedded key (no expiring DSA key is used). Rotation requires publishing a new app build with the new public key (or Sparkle's documented key rotation flow) and rehearsing verification before withdrawing the old key. Expiry applies only to legacy DSA keys, not Ed25519.
 
 ## GitHub Pages feed publishing (#95)
 
 GitHub Pages must be configured to publish with **GitHub Actions** (not branch builds). Confirm the actual project HTTPS URL/capitalization/redirects against `SUFeedURL` (`https://brandonroehl.github.io/Put/appcast.xml`) before embedding it in a shipped app.
 
-Bootstrap an isolated orphan `gh-pages` branch without copying source:
+Bootstrap an isolated orphan `gh-pages` branch without copying source (or use the existing `../PutPages` checkout):
 
 ```sh
 Scripts/bootstrap_gh_pages.sh --confirm
 git push origin gh-pages
 ```
 
-The bootstrap branch contains only a harmless `index.html` linking to GitHub Releases; it never advertises a fictitious update or a placeholder appcast.
+The bootstrap branch contains only a harmless `index.html` linking to GitHub Releases; it never advertises a fictitious update or a placeholder appcast. The `gh-pages` working copy holds only `appcast.xml` and/or `index.html`; the release script updates `appcast.xml` there.
 
-`.github/workflows/pages.yml` accepts an explicit verified `gh-pages` snapshot commit, verifies that the snapshot directory contains only safe public resources (`appcast.xml` and/or bootstrap `index.html`, regular files, no JavaScript, signed HTTPS appcast), uploads that exact directory as the Pages artifact with no transformations, and deploys through the protected `github-pages` environment using `actions/deploy-pages`. Jobs use least-permission scopes (`pages: write` and `id-token: write` only in deployment), pinned action commits, and a non-canceling `pages-publish` concurrency lock. Content branch scripts are never executed; tooling comes from the trusted workflow revision.
+`.github/workflows/pages.yml` is the deploy-only workflow. It accepts an explicit verified `gh-pages` snapshot commit, verifies that the snapshot directory contains only safe public resources (`appcast.xml` and/or bootstrap `index.html`, regular files, no JavaScript, signed HTTPS appcast), uploads that exact directory as the Pages artifact with no transformations, and deploys through the `github-pages` environment using `actions/deploy-pages`. Jobs use least-permission scopes (`pages: write` and `id-token: write` only in deployment), pinned action commits, and a non-canceling `pages-publish` concurrency lock. Content branch scripts are never executed; tooling comes from the trusted workflow revision.
 
 After deployment, `Scripts/verify_live_feed.py` compares the live HTTPS bytes against the exact snapshot with bounded exponential retries for CDN delay; persistent mismatch fails visibly. The last verified deployment (`verified_sha256`, `snapshot_commit`, run id/time) is recorded on a separate orphan `pages-state` branch so it is tracked independently of `gh-pages` HEAD. Recover from a bad response by rerunning the workflow with the last known-good `snapshot_commit` from `pages-state` (or redeploying the previous gh-pages commit). A first-deployment upload failure or mismatch can be retried after fixing Pages/environment configuration; no snapshot is fabricated.
 
-## Protected tagged release automation (#96)
+## Manual release policy
 
-`.github/workflows/release-direct.yml` runs for stable `vMAJOR.MINOR.PATCH` tag pushes (or explicit `workflow_dispatch` with `tag`), serialized with `concurrency: direct-release` and `cancel-in-progress: false`. Configure a protected GitHub **release** environment for signing/contents-write jobs and the **github-pages** environment for deployment; restrict them to authorized refs/tags. Required secrets live only in the protected release environment:
-
-- `PUT_PROVISIONING_PROFILE_SPECIFIER`
-- `PUT_NOTARY_PROFILE`
-- `PUT_CERTIFICATE_P12_BASE64`, `PUT_CERTIFICATE_PASSWORD`, `PUT_KEYCHAIN_PASSWORD`
-- `SPARKLE_ED_KEY` (piped to Sparkle tools via stdin/key file, never embedded in source or logs)
-
-Release convention: reviewed notes live at `release-notes/<version>.md` (for example `release-notes/1.3.0.md`) with the same text used for GitHub Release notes and the signed embedded appcast notes. Create tags only on reviewed main commits; the workflow validates tag syntax, main ancestry, matching marketing version, stable notes, and increasing build against existing feed, tags and `release-state` high-water/withdrawn history before secrets are used.
-
-Jobs are split for least privilege: `validate` (read), `build-test` (macOS 27 toolchain check, both Debug/Release schemes, full Put suite and Direct/MAS Sparkle-isolation inspection), `package` (protected `release` environment signs/notarizes and generates the verified candidate feed), `publish` (contents-write: draft release with final ZIP/metadata/feed, stable release publication, anonymous public asset re-download with length/SHA-256/signature verification before gh-pages fast-forward promotion using expected prior revision, and `release-state` history update), then reusable `pages.yml` deployment. Ordinary duplicate runs fail if a release already exists.
-
-Recovery: dispatch the workflow with `recover: true` and the existing tag. It never rebuilds/replaces immutable release assets; it re-verifies the existing public ZIP/metadata/feed signature/length/SHA-256 and resumes only a missing feed promotion (or no-ops when the build is already live). Withdrawal: deploy a known-good previous signed snapshot, or generate and publish a corrected feed without deleting ZIPs or reducing the high-water mark; already installed copies require a forward higher-build release. A failed promotion may leave the public Release without a feed entry; rerun recovery after fixing the issue.
-
-Rehearsals must use isolated keys/feeds/environments and never attach secrets. Missing macOS 27 runner provisioning, signing/notarization credentials, protected Pages settings, and real signed upgrade evidence remain open until exercised on maintainer infrastructure (#97).
+Per [ADR-0014](adr/0014-manual-on-device-direct-releases.md), `.github/workflows/release-direct.yml` is removed: GitHub does not build, sign, package, publish or recover releases, and no release environment secrets are required. Releases are cut manually on the device with `Scripts/release-direct.sh`. Keep tags on reviewed main commits, bump `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`, and add `release-notes/<version>.md`; the release script and generator enforce matching versions, increasing builds, reviewed notes and existing feed history. Rehearse with isolated keys/feeds before production; never attach secrets to issues or artifacts.

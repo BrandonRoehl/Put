@@ -1,6 +1,7 @@
 #!/bin/bash
 # Reproducible Direct release packaging. --dry-run validates and archives unsigned
-# without producing a releasable artifact; signed mode notarizes, staples and verifies.
+# without producing a releasable artifact; signed mode uses Xcode automatic signing
+# and the Xcode Accounts notarization flow, then staples and verifies the app.
 set -euo pipefail
 
 DRY_RUN=0
@@ -60,23 +61,14 @@ chmod 700 "$WORK_DIR"
 CLEAN_SOURCE="$WORK_DIR/source"
 DERIVED_DATA="$WORK_DIR/DerivedData"
 ARCHIVE_PATH="$WORK_DIR/Put.xcarchive"
-EXPORT_PATH="$WORK_DIR/export"
-TMP_KEYCHAIN=""
-ORIGINAL_KEYCHAINS=""
+NOTARIZED_PATH="$WORK_DIR/notarized"
 
 cleanup() {
-    if [ -n "$TMP_KEYCHAIN" ]; then
-        security delete-keychain "$TMP_KEYCHAIN" >/dev/null 2>&1 || true
-    fi
-    if [ -n "$ORIGINAL_KEYCHAINS" ]; then
-        # shellcheck disable=SC2086
-        security list-keychains -d user -s $ORIGINAL_KEYCHAINS >/dev/null 2>&1 || true
-    fi
     rm -rf "$WORK_DIR"
 }
 trap cleanup EXIT
 
-mkdir -p "$CLEAN_SOURCE" "$EXPORT_PATH"
+mkdir -p "$CLEAN_SOURCE"
 git archive --format=tar "$SOURCE_SHA" | tar -x -C "$CLEAN_SOURCE"
 [ ! -e "$CLEAN_SOURCE/Config/Local.xcconfig" ] || fail "gitignored Local.xcconfig leaked into clean source"
 [ ! -e "$CLEAN_SOURCE/build" ] || fail "stale build output leaked into clean source"
@@ -140,59 +132,61 @@ if [ "$DRY_RUN" -eq 1 ]; then
     exit 0
 fi
 
-PROFILE_SPECIFIER="${PUT_PROVISIONING_PROFILE_SPECIFIER:-}"
-NOTARY_PROFILE="${PUT_NOTARY_PROFILE:-}"
-[ -n "$PROFILE_SPECIFIER" ] || fail "PUT_PROVISIONING_PROFILE_SPECIFIER is required for signed packaging"
-[ -n "$NOTARY_PROFILE" ] || fail "PUT_NOTARY_PROFILE is required for signed packaging"
-
-if [ -n "${PUT_CERTIFICATE_P12:-}" ]; then
-    [ -n "${PUT_CERTIFICATE_PASSWORD:-}" ] || fail "PUT_CERTIFICATE_PASSWORD is required with PUT_CERTIFICATE_P12"
-    [ -n "${PUT_KEYCHAIN_PASSWORD:-}" ] || fail "PUT_KEYCHAIN_PASSWORD is required with PUT_CERTIFICATE_P12"
-    TMP_KEYCHAIN="$WORK_DIR/build.keychain-db"
-    ORIGINAL_KEYCHAINS="$(security list-keychains -d user | tr -d '"' | tr '\n' ' ')"
-    security create-keychain -p "$PUT_KEYCHAIN_PASSWORD" "$TMP_KEYCHAIN"
-    security set-keychain-settings -lut 21600 "$TMP_KEYCHAIN"
-    security unlock-keychain -p "$PUT_KEYCHAIN_PASSWORD" "$TMP_KEYCHAIN"
-    security import "$PUT_CERTIFICATE_P12" -P "$PUT_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$TMP_KEYCHAIN"
-    security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$PUT_KEYCHAIN_PASSWORD" "$TMP_KEYCHAIN" >/dev/null
-    security list-keychains -d user -s "$TMP_KEYCHAIN" $ORIGINAL_KEYCHAINS
-fi
-
-note "Archiving Direct Release from clean source $SOURCE_SHA"
+note "Archiving Direct Release with Xcode automatic signing from clean source $SOURCE_SHA"
 xcodebuild -project "$CLEAN_SOURCE/Put.xcodeproj" -scheme Put -configuration Release \
     -destination 'platform=macOS' -derivedDataPath "$DERIVED_DATA" \
     -archivePath "$ARCHIVE_PATH" \
-    CODE_SIGN_STYLE=Manual \
-    CODE_SIGN_IDENTITY="Developer ID Application" \
-    DEVELOPMENT_TEAM="$TEAM_ID" \
-    PROVISIONING_PROFILE_SPECIFIER="$PROFILE_SPECIFIER" \
-    OTHER_CODE_SIGN_FLAGS="--timestamp" \
+    -allowProvisioningUpdates \
     archive >/dev/null
 
-EXPORT_PLIST="$WORK_DIR/ExportOptions.plist"
+EXPORT_PLIST="$WORK_DIR/ExportOptions-upload.plist"
 cat > "$EXPORT_PLIST" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
     <key>method</key><string>developer-id</string>
-    <key>signingStyle</key><string>manual</string>
-    <key>signingCertificate</key><string>Developer ID Application</string>
+    <key>signingStyle</key><string>automatic</string>
     <key>teamID</key><string>${TEAM_ID}</string>
-    <key>destination</key><string>export</string>
-    <key>provisioningProfiles</key>
-    <dict>
-        <key>${BUNDLE_ID}</key><string>${PROFILE_SPECIFIER}</string>
-    </dict>
+    <key>destination</key><string>upload</string>
 </dict>
 </plist>
 PLIST
 
-note "Exporting Developer ID signed Put.app"
-xcodebuild -exportArchive -archivePath "$ARCHIVE_PATH" -exportPath "$EXPORT_PATH" \
-    -exportOptionsPlist "$EXPORT_PLIST" >/dev/null
-APP="$EXPORT_PATH/Put.app"
-[ -d "$APP" ] || fail "export did not produce Put.app"
+UPLOAD_PATH="$WORK_DIR/upload"
+mkdir -p "$UPLOAD_PATH"
+UPLOAD_LOG="$WORK_DIR/export-upload.log"
+note "Signing with Developer ID and uploading to Apple notarization via Xcode Accounts"
+if ! xcodebuild -exportArchive -archivePath "$ARCHIVE_PATH" -exportPath "$UPLOAD_PATH" \
+    -exportOptionsPlist "$EXPORT_PLIST" -allowProvisioningUpdates >"$UPLOAD_LOG" 2>&1; then
+    cat "$UPLOAD_LOG" >&2
+    fail "Xcode Developer ID export/notarization upload failed"
+fi
+
+NOTARY_TIMEOUT="${PUT_NOTARY_TIMEOUT:-3600}"
+NOTARY_LOG="$WORK_DIR/notarization.log"
+NOTARY_DEADLINE=$((SECONDS + NOTARY_TIMEOUT))
+note "Waiting for Apple notarization to finish (timeout: ${NOTARY_TIMEOUT}s)"
+while :; do
+    rm -rf "$NOTARIZED_PATH"
+    if xcodebuild -exportNotarizedApp -archivePath "$ARCHIVE_PATH" -exportPath "$NOTARIZED_PATH" >"$NOTARY_LOG" 2>&1; then
+        break
+    fi
+    if ! grep -qiE 'processing|in progress|not yet|waiting|not ready' "$NOTARY_LOG"; then
+        cat "$NOTARY_LOG" >&2
+        fail "Xcode notarized app export failed"
+    fi
+    if [ "$SECONDS" -ge "$NOTARY_DEADLINE" ]; then
+        cat "$NOTARY_LOG" >&2
+        fail "timed out waiting for Apple notarization after ${NOTARY_TIMEOUT}s"
+    fi
+    sleep 30
+done
+APP="$NOTARIZED_PATH/Put.app"
+[ -d "$APP" ] || fail "Xcode notarized export did not produce Put.app"
+xcrun stapler validate "$APP" 2>/dev/null || xcrun stapler staple "$APP"
+xcrun stapler validate "$APP"
+codesign --verify --deep --strict --verbose=2 "$APP" 2>/dev/null || fail "codesign verification failed after notarization export"
 
 verify_signed_app() {
     local app="$1"
@@ -251,20 +245,8 @@ verify_signed_app() {
 
 verify_signed_app "$APP"
 
-note "Submitting temporary notarization archive"
-TEMP_ZIP="$WORK_DIR/Put-notarization.zip"
-(cd "$EXPORT_PATH" && ditto -c -k --sequesterRsrc --keepParent Put.app "$TEMP_ZIP")
-NOTARY_LOG="$WORK_DIR/notarytool.plist"
-xcrun notarytool submit "$TEMP_ZIP" --keychain-profile "$NOTARY_PROFILE" --wait --output-format plist > "$NOTARY_LOG"
-NOTARY_STATUS="$(plutil -extract status raw -o - "$NOTARY_LOG" 2>/dev/null || true)"
-[ "$NOTARY_STATUS" = "Accepted" ] || fail "notarization did not succeed (status: ${NOTARY_STATUS:-unknown})"
-
-xcrun stapler staple "$APP"
-xcrun stapler validate "$APP"
-codesign --verify --deep --strict --verbose=2 "$APP" 2>/dev/null || fail "codesign verification failed after stapling"
-
 note "Creating final distribution ZIP (never stapled or re-signed)"
-(cd "$EXPORT_PATH" && ditto -c -k --sequesterRsrc --keepParent Put.app "$FINAL_ZIP")
+(cd "$NOTARIZED_PATH" && ditto -c -k --sequesterRsrc --keepParent Put.app "$FINAL_ZIP")
 
 VERIFY_DIR="$WORK_DIR/extracted"
 mkdir -p "$VERIFY_DIR"

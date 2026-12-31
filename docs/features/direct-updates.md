@@ -2,7 +2,7 @@
 
 [Parent spec #87](https://github.com/BrandonRoehl/Put/issues/87) defines the approved target behavior. The numbered issues track delivery. This guide supersedes the Updater exclusion in the original distribution scope. The repository ships only the two builds in the matrix below: Put (Direct) and Put MAS.
 
-Read [distribution](../adr/0011-direct-and-mac-app-store-distribution.md), [reminders](../adr/0012-sparkle-and-gentle-update-reminders.md) and [release trust](../adr/0013-signed-direct-releases-on-github-pages.md). Preserve [local settings](../adr/0005-local-first-swiftdata-with-cloudkit-sync-split.md), [actor ownership](../adr/0006-structured-concurrency-and-actor-ownership.md) and [commit behavior](../adr/0007-single-flight-register-commits-and-direct-paste.md).
+Read [distribution](../adr/0011-direct-and-mac-app-store-distribution.md), [reminders](../adr/0012-sparkle-and-gentle-update-reminders.md), [release trust](../adr/0013-signed-direct-releases-on-github-pages.md) and [manual on-device releases](../adr/0014-manual-on-device-direct-releases.md). Preserve [local settings](../adr/0005-local-first-swiftdata-with-cloudkit-sync-split.md), [actor ownership](../adr/0006-structured-concurrency-and-actor-ownership.md) and [commit behavior](../adr/0007-single-flight-register-commits-and-direct-paste.md).
 
 ## Implementation order
 
@@ -89,18 +89,18 @@ Request alert access when undetermined during interactive use. Refresh system au
 
 1. Review a clean main revision, a stable tag such as v1.3.0, matching MARKETING_VERSION, increasing integer CURRENT_PROJECT_VERSION such as 43, and human-authored versioned Markdown. Reject reused or withdrawn builds. Keep a high-water mark independent of the currently served entries.
 2. Verify a compatible macOS 27 toolchain. Run both builds and Put tests. Check the production bundle ID, team, architecture, deployment target and signed entitlements. Account for the shared development APNs setting during distribution export.
-3. Archive Direct Release, export with Developer ID, notarize a temporary ZIP, wait for acceptance, staple the app and validate. Package the final Put-1.3.0-43.zip with `ditto -c -k --sequesterRsrc --keepParent`. Extract and verify the app and nested signatures. Record length and SHA-256. From here onward use identical bytes.
-4. Use the pinned [Sparkle tools](https://sparkle-project.org/documentation/publishing/) to sign the archive and final feed. Require SUPublicEDKey, SUVerifyUpdateBeforeExtraction, SURequireSignedFeed and SURequireFeedBundleIdentifier with the real bundle identifier. Preserve old enclosure URLs, embed escaped notes, disable deltas, and sign after all edits. Test key mismatch, expiry and rotation behavior against the pinned client. Keep production private keys in protected secrets with independent recovery copies.
-5. Publish a verified draft as a stable Release. Fetch the public ZIP anonymously and verify bytes and signature. Only then promote the signed feed. Expected URL is `https://brandonroehl.github.io/Put/appcast.xml`. Confirm actual Pages origin and redirects before embedding it in a shipped client.
-6. Store public feed history on gh-pages. Upload the exact verified snapshot and use [explicit Pages deployment](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site). A workflow token push alone cannot trigger branch publishing. Check live bytes with bounded retries. Track the verified deployment separately from branch HEAD.
+3. Build, sign and notarize on the maintainer's Mac with Xcode automatic signing and Xcode Accounts: archive Direct Release, export Developer ID with `destination=upload`, wait for `xcodebuild -exportNotarizedApp`, staple and validate the app. Package the final Put-1.3.0-43.zip with `ditto -c -k --sequesterRsrc --keepParent`. Extract and verify the app and nested signatures. Record length and SHA-256. From here onward use identical bytes. No custom provisioning profiles or CI credential environment variables are used.
+4. Use the pinned [Sparkle tools](https://sparkle-project.org/documentation/publishing/) via `Scripts/release-direct.sh` or `Scripts/generate_signed_appcast.py` to sign the archive and final feed, reading the production key from the login keychain. Require SUPublicEDKey, SUVerifyUpdateBeforeExtraction, SURequireSignedFeed and SURequireFeedBundleIdentifier with the real bundle identifier. Preserve old enclosure URLs, embed escaped notes, disable deltas, and sign after all edits. Test key mismatch, expiry and rotation behavior against the pinned client. Keep production private keys only in the login keychain with an independent encrypted recovery copy.
+5. Publish a verified stable GitHub Release manually with the ZIP, metadata and reviewed notes. Fetch the public ZIP anonymously and verify bytes and signature. Only then promote the signed feed updated in the `../PutPages` checkout. Expected URL is `https://brandonroehl.github.io/Put/appcast.xml`. Confirm actual Pages origin and redirects before embedding it in a shipped client.
+6. Store public feed history on gh-pages and commit/push the updated appcast to the gh-pages branch. Dispatch `.github/workflows/pages.yml` manually with the verified snapshot commit to use [explicit Pages deployment](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site). A workflow token push alone cannot trigger branch publishing. Check live bytes with bounded retries. Track the verified deployment separately from branch HEAD.
 
 ## Failure and recovery checks
 
 | Failure | Required result |
 | --- | --- |
-| No credentials, wrong profile, mismatched tag, bad signature or failed notarization | Stop before production promotion. Keep credentials out of artifacts and logs |
+| Missing Xcode account/signing, mismatched tag, bad signature or failed notarization | Stop before production promotion. Keep credentials out of artifacts and logs |
 | ZIP public, feed promotion interrupted | Retain old feed. Reverify the existing immutable asset and resume only missing steps |
-| Concurrent or delayed release | Serialize, re-read history and reject stale promotion |
+| Concurrent or delayed release | Serialize manually, re-read history and reject stale promotion |
 | Bad Pages response | Fail visibly and restore verified bytes if a previous deployment exists. Never seed a fake first release |
 | Defective release | Withdraw from feed while preserving history and ZIP. Ship a higher build for installed users |
 | No prior Sparkle client | Document manual bootstrap via the verified Direct download |
