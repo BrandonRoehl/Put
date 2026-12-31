@@ -1,0 +1,102 @@
+name: Deploy Pages feed
+
+on:
+  workflow_dispatch:
+    inputs:
+      snapshot_commit:
+        description: gh-pages commit containing the verified public snapshot
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      snapshot_commit:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-publish
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    outputs:
+      feed_sha256: ${{ steps.verify.outputs.feed_sha256 }}
+    steps:
+      - name: Checkout trusted workflow tooling
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          path: tools
+          persist-credentials: false
+      - name: Checkout public snapshot content
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ inputs.snapshot_commit }}
+          path: snapshot
+          persist-credentials: false
+      - name: Remove content repository metadata
+        run: rm -rf snapshot/.git
+      - name: Verify public snapshot bytes
+        id: verify
+        run: python3 tools/Scripts/verify_pages_snapshot.py snapshot --require-appcast --github-output "$GITHUB_OUTPUT"
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
+        with:
+          path: snapshot
+
+  deploy:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    steps:
+      - name: Checkout trusted workflow tooling
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          path: tools
+          persist-credentials: false
+      - name: Checkout expected public snapshot
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ inputs.snapshot_commit }}
+          path: snapshot
+          persist-credentials: false
+      - name: Deploy exact snapshot artifact
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+      - name: Verify live HTTPS bytes with bounded retries
+        run: python3 tools/Scripts/verify_live_feed.py --url "${{ steps.deployment.outputs.page_url }}appcast.xml" --expected snapshot/appcast.xml
+      - name: Record last verified deployment separately from gh-pages HEAD
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          state_dir="$(mktemp -d)"
+          git clone --quiet --no-checkout "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$state_dir/repo"
+          cd "$state_dir/repo"
+          if git fetch --quiet origin pages-state 2>/dev/null; then
+            git checkout --quiet -B pages-state origin/pages-state
+          else
+            git checkout --quiet --orphan pages-state
+          fi
+          git rm -rf --quiet . >/dev/null 2>&1 || true
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cat > pages-state.json <<JSON
+          {"verified_sha256":"${{ needs.verify.outputs.feed_sha256 }}","snapshot_commit":"${{ inputs.snapshot_commit }}","source_sha":"${{ github.sha }}","run_id":"${{ github.run_id }}","verified_at":"$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
+          JSON
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pages-state.json
+          git commit --quiet -m "Record verified Pages deployment ${{ inputs.snapshot_commit }}"
+          git push --quiet origin pages-state

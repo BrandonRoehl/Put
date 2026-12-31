@@ -276,6 +276,7 @@ xcrun stapler validate "$VERIFY_DIR/Put.app"
 
 BYTE_LENGTH="$(stat -f '%z' "$FINAL_ZIP")"
 SHA256="$(shasum -a 256 "$FINAL_ZIP" | awk '{print $1}')"
+PUBLIC_KEY="$(plutil -extract SUPublicEDKey raw -o - "$APP/Contents/Info.plist")"
 cat > "$OUTPUT_DIR/$ARTIFACT_NAME.metadata" <<META
 version=${RESOLVED_VERSION}
 build=${RESOLVED_BUILD}
@@ -283,6 +284,7 @@ source_sha=${SOURCE_SHA}
 artifact=${ARTIFACT_NAME}
 byte_length=${BYTE_LENGTH}
 sha256=${SHA256}
+public_key=${PUBLIC_KEY}
 toolchain=${TOOLCHAIN_VERSION}
 sdk=${SDK_VERSION}
 META

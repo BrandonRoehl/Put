@@ -76,3 +76,37 @@ Rules enforced offline:
 The command only writes local candidate bytes and optional high-water JSON; publication is a separate trusted step (#95/#96). `generate_appcast`/`sign_update` use the pinned 2.11.2 client semantics; Sparkle verifies EdDSA feeds and updates against the embedded key (no expiring DSA key is used). Rotation requires publishing a new app build with the new public key (or Sparkle's documented key rotation flow) and rehearsing verification before withdrawing the old key. Expiry applies only to legacy DSA keys, not Ed25519.
 
 Fixture verification performed: first release from empty history, second increasing release preserving original URLs, signed enclosure + feed verification against the test public key, and rejection of reused builds. Real pinned-client N→N+1 discovery and live deployment remain signed rehearsal checks (#97).
+
+## GitHub Pages feed publishing (#95)
+
+GitHub Pages must be configured to publish with **GitHub Actions** (not branch builds). Confirm the actual project HTTPS URL/capitalization/redirects against `SUFeedURL` (`https://brandonroehl.github.io/Put/appcast.xml`) before embedding it in a shipped app.
+
+Bootstrap an isolated orphan `gh-pages` branch without copying source:
+
+```sh
+Scripts/bootstrap_gh_pages.sh --confirm
+git push origin gh-pages
+```
+
+The bootstrap branch contains only a harmless `index.html` linking to GitHub Releases; it never advertises a fictitious update or a placeholder appcast.
+
+`.github/workflows/pages.yml` accepts an explicit verified `gh-pages` snapshot commit, verifies that the snapshot directory contains only safe public resources (`appcast.xml` and/or bootstrap `index.html`, regular files, no JavaScript, signed HTTPS appcast), uploads that exact directory as the Pages artifact with no transformations, and deploys through the protected `github-pages` environment using `actions/deploy-pages`. Jobs use least-permission scopes (`pages: write` and `id-token: write` only in deployment), pinned action commits, and a non-canceling `pages-publish` concurrency lock. Content branch scripts are never executed; tooling comes from the trusted workflow revision.
+
+After deployment, `Scripts/verify_live_feed.py` compares the live HTTPS bytes against the exact snapshot with bounded exponential retries for CDN delay; persistent mismatch fails visibly. The last verified deployment (`verified_sha256`, `snapshot_commit`, run id/time) is recorded on a separate orphan `pages-state` branch so it is tracked independently of `gh-pages` HEAD. Recover from a bad response by rerunning the workflow with the last known-good `snapshot_commit` from `pages-state` (or redeploying the previous gh-pages commit). A first-deployment upload failure or mismatch can be retried after fixing Pages/environment configuration; no snapshot is fabricated.
+
+## Protected tagged release automation (#96)
+
+`.github/workflows/release-direct.yml` runs for stable `vMAJOR.MINOR.PATCH` tag pushes (or explicit `workflow_dispatch` with `tag`), serialized with `concurrency: direct-release` and `cancel-in-progress: false`. Configure a protected GitHub **release** environment for signing/contents-write jobs and the **github-pages** environment for deployment; restrict them to authorized refs/tags. Required secrets live only in the protected release environment:
+
+- `PUT_PROVISIONING_PROFILE_SPECIFIER`
+- `PUT_NOTARY_PROFILE`
+- `PUT_CERTIFICATE_P12_BASE64`, `PUT_CERTIFICATE_PASSWORD`, `PUT_KEYCHAIN_PASSWORD`
+- `SPARKLE_ED_KEY` (piped to Sparkle tools via stdin/key file, never embedded in source or logs)
+
+Release convention: reviewed notes live at `release-notes/<version>.md` (for example `release-notes/1.3.0.md`) with the same text used for GitHub Release notes and the signed embedded appcast notes. Create tags only on reviewed main commits; the workflow validates tag syntax, main ancestry, matching marketing version, stable notes, and increasing build against existing feed, tags and `release-state` high-water/withdrawn history before secrets are used.
+
+Jobs are split for least privilege: `validate` (read), `build-test` (macOS 27 toolchain check, both Debug/Release schemes, full Put suite and Direct/MAS Sparkle-isolation inspection), `package` (protected `release` environment signs/notarizes and generates the verified candidate feed), `publish` (contents-write: draft release with final ZIP/metadata/feed, stable release publication, anonymous public asset re-download with length/SHA-256/signature verification before gh-pages fast-forward promotion using expected prior revision, and `release-state` history update), then reusable `pages.yml` deployment. Ordinary duplicate runs fail if a release already exists.
+
+Recovery: dispatch the workflow with `recover: true` and the existing tag. It never rebuilds/replaces immutable release assets; it re-verifies the existing public ZIP/metadata/feed signature/length/SHA-256 and resumes only a missing feed promotion (or no-ops when the build is already live). Withdrawal: deploy a known-good previous signed snapshot, or generate and publish a corrected feed without deleting ZIPs or reducing the high-water mark; already installed copies require a forward higher-build release. A failed promotion may leave the public Release without a feed entry; rerun recovery after fixing the issue.
+
+Rehearsals must use isolated keys/feeds/environments and never attach secrets. Missing macOS 27 runner provisioning, signing/notarization credentials, protected Pages settings, and real signed upgrade evidence remain open until exercised on maintainer infrastructure (#97).
