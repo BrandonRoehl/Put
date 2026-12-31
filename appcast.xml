@@ -1,0 +1,34 @@
+<?xml version="1.0" standalone="yes"?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>Put</title>
+        <sparkle:bundleIdentifier>com.brandonroehl.Put</sparkle:bundleIdentifier>
+        <item>
+            <title>0.0.1</title>
+            <pubDate>Thu, 31 Dec 2026 16:36:57 -0600</pubDate>
+            <link>https://github.com/BrandonRoehl/Put</link>
+            <sparkle:version>1</sparkle:version>
+            <sparkle:shortVersionString>0.0.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[# Put 0.0.1
+
+- Captures clipboard snapshots as Registers: plain text, rich text, links, images, and files, with Source app tracking
+- Clipboard History with configurable capacity and consecutive duplicate coalescing
+- Custom Register Bins with colors, search-scoped bin filters, drag and drop, and device-local locking (Touch ID or Mac login password)
+- Keyboard-first borderless overlay with Register Bin tabs, multi-select, live Search, filters, and full Register preview
+- Direct Paste into the active app, Plain Text Mode, and Quick Paste shortcuts for the first nine Registers
+- Global hotkey and menu-bar controls to toggle the overlay and access Put actions
+- iCloud Sync for text Registers, with images and files kept local-only
+- Capture rules for excluding apps
+- App Intents, Shortcuts.app, and Siri actions (open, get latest, search, create, and move Registers)
+- Built-in MCP server for external tools
+- Direct build updates with Sparkle and gentle update reminders
+- Separate Direct and Mac App Store builds, with Settings for General, Shortcuts, Rules, Sync, MCP, and Updates
+]]></description>
+            <enclosure url="https://github.com/BrandonRoehl/Put/releases/download/v0.0.1/Put-0.0.1-1.zip" length="3769786" type="application/octet-stream" sparkle:edSignature="s3teRc7x4yzUQa7hU10ZZcJzCXflFef46GxPkNbk5n6LeaaeMjbpkFcBqNL+h1HhlGhdcaJYI72rztVQzwFuBA=="/>
+        </item>
+    </channel>
+</rss><!-- sparkle-signatures:
+edSignature: VL5QaYTz24jbEDhHSFcP03q8cQ3U/obz6J1NgGDpnN97JR5HxerpF+OOjxKNqoTulKueIc2a+LJKS59keUyVCA==
+length: 2098
+-->
