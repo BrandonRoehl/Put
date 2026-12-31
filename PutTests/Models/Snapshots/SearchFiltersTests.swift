@@ -558,10 +558,10 @@ struct SearchFiltersTests {
             )
         )
 
-        // Empty query ignores every filter group.
+        // Empty query still applies the active filter groups.
         #expect(filters.matches(matching, query: "", now: now, calendar: calendar))
         #expect(
-            filters.matches(
+            !filters.matches(
                 register(kind: .image, text: "anything", captureTime: nil),
                 query: "",
                 now: now,
@@ -569,7 +569,7 @@ struct SearchFiltersTests {
             )
         )
         #expect(
-            register(kind: .image, text: "anything", captureTime: nil).matchesSearch(
+            !register(kind: .image, text: "anything", captureTime: nil).matchesSearch(
                 "",
                 filters: filters,
                 now: now,

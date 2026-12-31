@@ -434,14 +434,13 @@ nonisolated struct SearchFilters: Equatable, Sendable {
     }
 
     /// Search predicate combining the canonical query match with all active
-    /// filter groups. An empty query ignores filters so normal browsing is unchanged.
+    /// filter groups. An empty query matches any text while still applying filters.
     func matches(
         _ register: RegisterSnapshot,
         query: String,
         now: Date = Date(),
         calendar: Calendar = .current
     ) -> Bool {
-        guard !query.isEmpty else { return true }
         return register.matchesSearch(query)
             && matches(register, now: now, calendar: calendar)
     }
@@ -456,7 +455,7 @@ nonisolated extension RegisterSnapshot {
     }
 
     /// Search predicate combining query matching with all filter groups.
-    /// An empty query ignores filters and matches every Register.
+    /// An empty query applies only the active filter groups.
     func matchesSearch(
         _ query: String,
         filters: SearchFilters,

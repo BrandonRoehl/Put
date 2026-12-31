@@ -185,7 +185,7 @@ extension AppDelegate {
         monitor.onOutcome = { [weak overlayStore] outcome in
             switch outcome {
             case .captured, .coalesced:
-                overlayStore?.reloadRegisters()
+                overlayStore?.reloadRegisters(preservingPreview: true)
                 services.refreshSyncProjection()
             default:
                 break

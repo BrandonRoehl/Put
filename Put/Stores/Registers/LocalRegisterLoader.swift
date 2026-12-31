@@ -115,7 +115,7 @@ actor LocalRegisterLoader: RegisterLoading {
                 entryTime: snapshot.entryTime
             )
         }
-        guard !query.isEmpty else {
+        guard !query.isEmpty || filters?.hasAdditionalFilters == true else {
             return RegisterSummaryList(active: active, visible: active)
         }
         try Task.checkCancellation()

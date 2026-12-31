@@ -164,13 +164,14 @@ struct OverlayTopBar: View {
             .font(.system(size: 13))
             .foregroundStyle(.primary)
             .tint(.primary)
+            .accessibilityLabel("Search Registers")
             .focused($isSearchFocused)
             .onSubmit {
                 isSearchFocused = true
             }
-            if !searchQuery.isEmpty {
+            if store.hasSearchCriteria {
                 Button {
-                    searchQuery = ""
+                    store.collapseSearch()
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 12))
@@ -178,8 +179,8 @@ struct OverlayTopBar: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(PressFeedbackButtonStyle(reduceMotion: reduceMotion))
-                .accessibilityLabel("Clear search")
-                .help("Clear search")
+                .accessibilityLabel("Clear and close search")
+                .help("Clear and close search")
             }
         }
         .frame(width: 136)
@@ -200,7 +201,6 @@ struct OverlayTopBar: View {
         .onAppear {
             focusSearchField()
         }
-        .accessibilityLabel("Search Registers")
     }
 
     private func focusSearchField() {

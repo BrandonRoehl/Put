@@ -96,7 +96,7 @@ struct OverlaySearchFilterTests {
         )
     }
 
-    @Test func defaultScopeEmptyQueryIgnoreResetAndMultiSelectionBehavior() async throws {
+    @Test func registerBinScopeAppliesWithoutTextAndResetsOnExit() async throws {
         let store = try makeStore()
         let boardA = try store.createRegisterBin(name: "A", color: .blue, at: base)
         let boardB = try store.createRegisterBin(name: "B", color: .green, at: base)
@@ -160,17 +160,24 @@ struct OverlaySearchFilterTests {
         let emptyQueryScrollToken = overlay.scrollToStartToken
         await overlay.updateSearchForTesting("")
         #expect(overlay.searchQuery.isEmpty)
-        #expect(overlay.visibleRegisters.map(\.id) == [history.id])
-        #expect(overlay.selectedRegisterID == history.id)
+        #expect(overlay.visibleRegisters.map(\.id) == [a.id, b.id])
+        #expect(overlay.selectedRegisterID == a.id)
         #expect(overlay.scrollToStartToken > emptyQueryScrollToken)
         #expect(overlay.searchFilters.registerBinIDs == [boardA.id, boardB.id])
+        #expect(overlay.searchResultsSpanMultipleRegisterBins)
+
+        overlay.toggleSearchRegisterBin(id: boardB.id)
+        await overlay.loadVisibleRegistersForTesting()
+        #expect(overlay.visibleRegisters.map(\.id) == [a.id])
         #expect(!overlay.searchResultsSpanMultipleRegisterBins)
 
         await overlay.updateSearchForTesting("alpha")
-        #expect(overlay.visibleRegisters.map(\.id) == [a.id, b.id])
+        #expect(overlay.visibleRegisters.map(\.id) == [a.id])
         #expect(overlay.selectedRegisterID == a.id)
 
-        overlay.resetSearchFilters()
+        overlay.collapseSearch()
+        #expect(!overlay.isSearchExpanded)
+        #expect(overlay.searchQuery.isEmpty)
         #expect(overlay.searchFilters == SearchFilters(activeRegisterBinID: historyID))
         #expect(!overlay.hasActiveSearchFilters)
         await overlay.loadVisibleRegistersForTesting()
@@ -201,7 +208,7 @@ struct OverlaySearchFilterTests {
         #expect(overlay.searchFilters.registerBinIDs == [boardA.id])
         #expect(overlay.selectedSearchRegisterBinCount == 1)
 
-        overlay.resetSearchFilters()
+        overlay.collapseSearch()
         #expect(overlay.searchFilters.registerBinIDs == [historyID])
         #expect(overlay.selectedSearchRegisterBins.map(\.id) == [historyID])
         #expect(!overlay.hasActiveSearchFilters)
@@ -719,7 +726,7 @@ struct OverlaySearchFilterTests {
 
         // Reset restores the active RegisterBin default and clears every other group.
         await overlay.updateSearchForTesting("alpha")
-        overlay.resetSearchFilters()
+        overlay.collapseSearch()
         #expect(overlay.searchFilters == SearchFilters(activeRegisterBinID: historyID))
         #expect(!overlay.hasActiveSearchFilters)
         #expect(overlay.activeSearchFilterCount == 0)
@@ -735,7 +742,7 @@ struct OverlaySearchFilterTests {
         #expect(overlay.visibleRegisters.map(\.id) == [aImage.id, aRecent.id])
     }
 
-    @Test func emptyQueryIgnoresNewFiltersAndShowsActiveRegisterBinNormalList() async throws {
+    @Test func fieldFiltersApplyWithoutTextAndExitRestoresUnfilteredSelection() async throws {
         let store = try makeStore()
         let boardA = try store.createRegisterBin(name: "A", color: .blue, at: base)
         let calendar = filterCalendar()
@@ -784,35 +791,46 @@ struct OverlaySearchFilterTests {
         await overlay.loadVisibleRegistersForTesting()
         #expect(overlay.searchSourceAppOptions.map(\.displayName) == ["Notes", "Safari"])
 
-        // Filters applied with an empty query affect selection/scroll but not the active list.
+        let safari = try #require(overlay.searchSourceAppOptions.first { $0.displayName == "Safari" })
         let scrollBefore = overlay.scrollToStartToken
-        overlay.toggleSearchKind(.image)
+        overlay.toggleSearchSourceApp(safari.id)
+        await overlay.loadVisibleRegistersForTesting()
+        #expect(overlay.visibleRegisters.map(\.id) == [hLink.id])
+        #expect(overlay.scrollToStartToken > scrollBefore)
+
+        overlay.toggleSearchSourceApp(safari.id)
         overlay.setSearchDateFilter(.today)
+        await overlay.loadVisibleRegistersForTesting()
+        #expect(overlay.visibleRegisters.map(\.id) == [hText.id, hLink.id])
+
+        overlay.toggleSearchKind(.link)
         overlay.toggleSearchRegisterBin(id: boardA.id)
+        await overlay.loadVisibleRegistersForTesting()
         #expect(overlay.hasActiveSearchFilters)
         #expect(overlay.activeSearchFilterCount == 3)
-        #expect(overlay.visibleRegisters.map(\.id) == [hText.id, hLink.id, hOld.id])
-        #expect(overlay.selectedRegisterID == hText.id)
-        #expect(overlay.scrollToStartToken > scrollBefore)
-        #expect(!overlay.searchResultsSpanMultipleRegisterBins)
+        #expect(overlay.visibleRegisters.map(\.id) == [hLink.id, a.id])
+        #expect(overlay.selectedRegisterID == hLink.id)
+        #expect(overlay.searchResultsSpanMultipleRegisterBins)
 
-        // Query makes the active filters take effect.
         await overlay.updateSearchForTesting("alpha")
+        #expect(overlay.visibleRegisters.map(\.id) == [a.id])
+
+        await overlay.updateSearchForTesting("")
+        #expect(overlay.isSearchExpanded)
+        #expect(overlay.visibleRegisters.map(\.id) == [hLink.id, a.id])
+
+        overlay.toggleSearchKind(.link)
+        overlay.toggleSearchKind(.image)
+        await overlay.loadVisibleRegistersForTesting()
         #expect(overlay.visibleRegisters.isEmpty)
         #expect(overlay.emptyState == .noSearchResults)
+        #expect(overlay.selectedRegisterID == nil)
 
-        // Clearing query ignores filters again and shows the active normal list.
-        await overlay.updateSearchForTesting("")
-        #expect(overlay.visibleRegisters.map(\.id) == [hText.id, hLink.id, hOld.id])
-        #expect(overlay.selectedRegisterID == hText.id)
-        #expect(overlay.searchFilters.kinds == [.image])
-        #expect(overlay.searchFilters.dateFilter == .today)
-        #expect(overlay.searchFilters.registerBinIDs == [historyID, boardA.id])
-
-        overlay.resetSearchFilters()
+        overlay.collapseSearch()
         #expect(overlay.searchFilters == SearchFilters(activeRegisterBinID: historyID))
+        await overlay.loadVisibleRegistersForTesting()
         #expect(overlay.visibleRegisters.map(\.id) == [hText.id, hLink.id, hOld.id])
-        #expect(a.id != hOld.id)
+        #expect(overlay.selectedRegisterID == hLink.id)
     }
 
     @Test func newFilterGroupsResetOnCollapseEscapeBoardSwitchAndDismiss() async throws {
@@ -1214,7 +1232,7 @@ struct OverlaySearchFilterTests {
         #expect(!overlay.visibleRegisters.contains { $0.id == b.id })
     }
 
-    @Test func relockingDuringInFlightSearchRejectsStaleResult() async throws {
+    @Test func relockingDuringInFlightFilterOnlySearchRejectsStaleResult() async throws {
         let store = try makeStore()
         let locked = try store.createRegisterBin(name: "Locked", color: .red, at: base)
         let other = try store.createRegisterBin(name: "Other", color: .blue, at: base)
@@ -1236,16 +1254,13 @@ struct OverlaySearchFilterTests {
             registerBinID: locked.id,
             entryTime: base.addingTimeInterval(30)
         )
-        let gate = RegisterGenerationGate(holding: [4])
+        let gate = RegisterGenerationGate(holding: [5])
         let loader = FakeRegisterLoader(
             active: [historySummary],
             summariesByRegisterBin: [
                 historyID: [historySummary],
                 other.id: [otherSummary],
                 locked.id: [secretSummary],
-            ],
-            searchResults: [
-                "needle": [secretSummary, historySummary, otherSummary]
             ],
             summaryGate: gate
         )
@@ -1267,15 +1282,15 @@ struct OverlaySearchFilterTests {
         #expect(overlay.isRegisterBinSessionUnlocked(locked.id))
 
         overlay.toggleSearch()
-        overlay.toggleSearchRegisterBin(id: locked.id)
         overlay.toggleSearchRegisterBin(id: other.id)
-        overlay.searchQuery = "needle"
-        await gate.waitUntilHeld(4)
+        await overlay.waitForPendingSummaryLoad()
+        overlay.toggleSearchRegisterBin(id: locked.id)
+        await gate.waitUntilHeld(5)
 
         #expect(overlay.lockRegisterBin(id: locked.id))
-        await gate.waitUntilCancelled(4)
+        await gate.waitUntilCancelled(5)
         await overlay.waitForPendingSummaryLoad()
-        await gate.release(4)
+        await gate.release(5)
         for _ in 0..<8 {
             await Task.yield()
         }
@@ -1293,6 +1308,6 @@ struct OverlaySearchFilterTests {
                 [historyID, other.id],
             ]
         )
-        #expect(await loader.summaryCancellationStates[4] == true)
+        #expect(await loader.summaryCancellationStates[5] == true)
     }
 }

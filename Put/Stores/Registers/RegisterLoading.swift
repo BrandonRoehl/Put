@@ -59,7 +59,7 @@ nonisolated protocol RegisterLoading: Sendable {
         matching query: String
     ) async throws -> RegisterSummaryList
     /// Storage-driven filtered Search over the selected accessible RegisterBin
-    /// scope. An empty query ignores filter groups and returns the normal list.
+    /// scope. An empty query applies the filter groups without text matching.
     /// Cached identities must belong to this exact ordered scope and revision.
     func summaries(
         onRegisterBins ids: [UUID], matching query: String, filters: SearchFilters,

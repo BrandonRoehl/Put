@@ -504,7 +504,7 @@ struct SwiftDataRegisterLoaderRegisterBinSearchTests {
         #expect(!combined.visible.contains { $0.id == bMissingCapture.id })
         #expect(!combined.visible.contains { $0.id == bOutOfScope.id })
 
-        // Combined query mismatch returns no results; empty query ignores all filters.
+        // An empty query removes the text constraint and keeps every field filter.
         let noMatch = try await loader.summaries(
             onRegisterBins: combinedScope,
             matching: "not-present",
@@ -521,7 +521,7 @@ struct SwiftDataRegisterLoaderRegisterBinSearchTests {
             calendar: calendar
         )
         #expect(emptyQuery.active.count == 6)
-        #expect(emptyQuery.visible == emptyQuery.active)
+        #expect(emptyQuery.visible == combined.visible)
 
         // Both midnight boundaries are correct in storage-driven search too.
         var boundaryFilters = SearchFilters(registerBinIDs: [historyID])
@@ -619,6 +619,19 @@ struct SwiftDataRegisterLoaderRegisterBinSearchTests {
             return false
         }
         #expect(afterSecondQuery.count == 4)
+
+        let filtersOnly = try await loader.summaries(
+            onRegisterBins: scope,
+            matching: "",
+            filters: filters,
+            now: now,
+            calendar: calendar,
+            cachedActive: first.active
+        )
+        #expect(filtersOnly == first)
+        let filterOnlyFetches = fetches.observations.filter { $0.purpose == .summaries(query: "") }
+        #expect(filterOnlyFetches.count == 1)
+        #expect(filterOnlyFetches.first?.properties == summaryFetches.last?.properties)
 
         // Source app options read only Source app columns once and deduplicate.
         let options = try await loader.sourceApps(onRegisterBins: scope)

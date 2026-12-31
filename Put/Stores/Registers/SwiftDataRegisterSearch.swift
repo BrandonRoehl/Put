@@ -48,18 +48,16 @@ actor SwiftDataRegisterSearch {
             purpose: .summaries(query: query),
             matching: nil
         )
-        guard !query.isEmpty else {
+        guard !query.isEmpty || filters?.hasAdditionalFilters == true else {
             return RegisterSummaryList(active: active, visible: active)
         }
         try Task.checkCancellation()
-        // Matching runs as one storage predicate over the selected RegisterBins,
-        // the single derived searchable-text projection, and active filter
-        // groups; only lightweight identities return, never full searchable
-        // text or payloads.
+        // Fetch lightweight rows in scope, adding the searchable-text predicate
+        // only when there is text to match.
         let visible = try fetchOrderedSummaries(
             onRegisterBins: registerBinIDs,
             purpose: .summaries(query: query),
-            matching: query,
+            matching: query.isEmpty ? nil : query,
             filters: filters,
             now: now,
             calendar: calendar

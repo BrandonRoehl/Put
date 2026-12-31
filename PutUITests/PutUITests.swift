@@ -150,6 +150,56 @@ struct PutUITests {
         #expect(!app.buttons["UI Test Bin"].exists)
     }
 
+    @Test func sourceAppFilterWorksWithoutTextAndBothResetButtonsExitSearch() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing", "--ui-testing-drag"]
+        app.launch()
+        defer { app.terminate() }
+
+        let alpha = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS %@", "Drag Alpha")
+        ).firstMatch
+        let beta = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS %@", "Drag Beta")
+        ).firstMatch
+        let search = app.buttons["Search"]
+        let field = app.textFields["Search Registers"]
+        let filters = app.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH %@", "Search filters")
+        ).firstMatch
+        let sourceApp = app.checkBoxes["Drag Alpha"]
+        try #require(beta.waitForExistence(timeout: 10))
+        search.click()
+        filters.click()
+        try #require(sourceApp.waitForExistence(timeout: 5))
+        sourceApp.click()
+        try #require(beta.waitForNonExistence(timeout: 5))
+        #expect(alpha.exists)
+
+        filters.click()
+        field.click()
+        field.typeText("z")
+        try #require(alpha.waitForNonExistence(timeout: 5))
+        field.typeKey(.delete, modifierFlags: [])
+        try #require(alpha.waitForExistence(timeout: 5))
+        #expect(!beta.exists)
+
+        app.buttons["Clear and close search"].click()
+        try #require(search.waitForExistence(timeout: 5))
+        try #require(beta.waitForExistence(timeout: 5))
+
+        search.click()
+        field.typeText("z")
+        filters.click()
+        let reset = app.buttons["Reset and close search"]
+        try #require(reset.waitForExistence(timeout: 5))
+        try #require(reset.isEnabled)
+        reset.click()
+        #expect(search.waitForExistence(timeout: 5))
+        #expect(alpha.waitForExistence(timeout: 5))
+        #expect(beta.exists)
+    }
+
     @Test func cancellingRegisterBinDeletionKeepsBinAndOverlayOpen() throws {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing"]

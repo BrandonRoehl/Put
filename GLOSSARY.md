@@ -43,11 +43,11 @@ The borderless panel opened by Activate Put that shows the Register Bin tab bar 
 _Avoid_: Paste window, clipboard window, popup
 
 **Search**:
-The live filter over **Registers** in the active **Register Bin**, optionally scoped through the **Register Bin filter** to selected accessible Register Bins and narrowed by **Register kind**, **Source app**, and capture-date filters. Search changes which Registers are shown; stored Registers remain unchanged. Query or filter changes select the first visible Register (collapsing any multi-selection to that focused Register) and scroll to the start; exiting restores the unsearched view.
+The live filter over **Registers** in the active **Register Bin**, optionally scoped through the **Register Bin filter** to selected accessible Register Bins and narrowed by **Register kind**, **Source app**, and capture-date filters. Filters apply with or without query text. Search changes which Registers are shown; stored Registers remain unchanged. Query or filter changes select the first visible Register (collapsing any multi-selection to that focused Register) and scroll to the start; exiting restores the unsearched view.
 _Avoid_: Filter mode, query state
 
 **Register Bin filter**:
-The session-scoped multi-select control in overlay **Search** that chooses which accessible Register Bins are searched. It defaults to the active Register Bin, always keeps at least one Register Bin selected, and resets with Search; with an empty query it never changes the active Register Bin's normal Register list.
+The session-scoped multi-select control in overlay **Search** that chooses which accessible Register Bins are searched. It defaults to the active Register Bin, always keeps at least one Register Bin selected, and resets with Search.
 _Avoid_: Board filter, scope picker
 
 **Selected Registers**:

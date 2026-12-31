@@ -84,7 +84,17 @@ extension OverlayController {
         }
         let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
         if event.keyCode == UInt16(kVK_ANSI_C), flags == .command {
-            if store.isPreviewPopoverWindow(event.window) { return event }
+            if store.isPreviewPresented {
+                // The nonactivating panel can receive the shortcut while the selection
+                // belongs to the popover. Send Copy to the popover's responder chain.
+                if let windowNumber = store.previewPopoverWindowNumber,
+                    let window = NSApp.window(withWindowNumber: windowNumber),
+                    window.firstResponder?.tryToPerform(#selector(NSText.copy(_:)), with: nil) == true
+                {
+                    return nil
+                }
+                return event
+            }
             store.dismissPreview()
             store.commitSelected()
             return nil

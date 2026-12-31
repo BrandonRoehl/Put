@@ -118,7 +118,7 @@ final class OverlayStore {
     private var searchSessionDidMutate = false
 
     @ObservationIgnored
-    private var previewPopoverWindowNumber: Int?
+    private(set) var previewPopoverWindowNumber: Int?
 
     @ObservationIgnored
     private var filterPopoverWindowNumber: Int?
@@ -296,6 +296,10 @@ final class OverlayStore {
         set { updateSearchQuery(newValue) }
     }
 
+    var hasSearchCriteria: Bool {
+        !search.query.isEmpty || hasActiveSearchFilters
+    }
+
     /// Registers in the active RegisterBin currently loaded for the visible viewport.
     var registers: [RegisterSnapshot] {
         activeRegisterSummaries.compactMap { loadedRegisters[$0.id]?.snapshot }
@@ -369,11 +373,6 @@ final class OverlayStore {
         previewPopoverWindowNumber == windowNumber
     }
 
-    func isPreviewPopoverWindow(_ window: NSWindow?) -> Bool {
-        guard let window else { return false }
-        return isPreviewPopoverWindowNumber(window.windowNumber)
-    }
-
     func setFilterPopoverWindowNumber(_ windowNumber: Int?) {
         filterPopoverWindowNumber = windowNumber
     }
@@ -390,7 +389,7 @@ final class OverlayStore {
         if isLoadingSummaries && activeRegisterSummaries.isEmpty {
             return nil
         }
-        if !search.query.isEmpty && visibleRegisterSummaries.isEmpty {
+        if hasSearchCriteria && visibleRegisterSummaries.isEmpty {
             return .noSearchResults
         }
         guard activeRegisterSummaries.isEmpty else { return nil }
@@ -482,9 +481,7 @@ final class OverlayStore {
         let defaultFilters = SearchFilters(registerBinIDs: defaultSearchRegisterBinIDs())
         if searchFilters != defaultFilters {
             search.filters = defaultFilters
-            if !search.query.isEmpty {
-                scheduleLazySummaryLoad(completion: .selectFirstVisibleAndScrollToStart)
-            }
+            scheduleLazySummaryLoad(completion: .selectFirstVisibleAndScrollToStart)
         }
         scheduleSearchSourceAppsLoad()
     }
@@ -496,10 +493,7 @@ final class OverlayStore {
         selection.collapseToFocus()
         filterPopoverWindowNumber = nil
         let previousSelection = searchSelectionBeforeSearch
-        let shouldReload =
-            searchSessionDidMutate
-            || !search.query.isEmpty
-            || !searchFilters.isDefault(activeRegisterBinID: activeRegisterBinID)
+        let shouldReload = searchSessionDidMutate || hasSearchCriteria
         search.reset(in: searchScope)
         searchSelectionBeforeSearch = nil
         searchSessionDidMutate = false
@@ -515,9 +509,7 @@ final class OverlayStore {
         guard newValue != search.query else { return }
         dismissPreview()
         selection.collapseToFocus()
-        if search.query.isEmpty && !newValue.isEmpty
-            && searchFilters.isDefault(activeRegisterBinID: activeRegisterBinID)
-        {
+        if !hasSearchCriteria && !newValue.isEmpty {
             searchSelectionBeforeSearch = selectedRegisterID
         }
         search.query = newValue
@@ -577,11 +569,6 @@ final class OverlayStore {
         setSearchDateFilter(filter)
     }
 
-    func resetSearchFilters() {
-        let updated = SearchFilters(registerBinIDs: defaultSearchRegisterBinIDs())
-        updateSearchFilters(updated)
-    }
-
     func setSearchFieldFocused(_ focused: Bool) {
         isSearchFieldFocused = focused
     }
@@ -608,7 +595,7 @@ final class OverlayStore {
     }
 
     /// Reloads the active RegisterBin while keeping selection when it still exists.
-    func reloadRegisters() {
+    func reloadRegisters(preservingPreview: Bool = false) {
         // Capture and Sync also notify us while closed. Opening always reloads.
         guard isPresented else { return }
         search.invalidate()
@@ -625,7 +612,8 @@ final class OverlayStore {
                 previousSelection: previousSelection,
                 previousSelectedIDs: previousSelectedIDs,
                 previousActiveIndex: previousIndex,
-                queryWasNonEmpty: !search.query.isEmpty
+                hadSearchCriteria: hasSearchCriteria,
+                preservingPreview: preservingPreview
             )
         )
     }
@@ -889,7 +877,8 @@ final class OverlayStore {
             previousSelection: UUID?,
             previousSelectedIDs: Set<UUID>,
             previousActiveIndex: Int?,
-            queryWasNonEmpty: Bool
+            hadSearchCriteria: Bool,
+            preservingPreview: Bool
         )
         case restoreSelection(previousIndex: Int?, selectionRemoved: Bool)
     }
@@ -915,12 +904,26 @@ final class OverlayStore {
     ) async {
         isLoadingSummaries = false
         let list = result ?? RegisterSummaryList(active: [], visible: [])
+        let previousPreviewSummary: RegisterSummary?
+        if case .reload(_, _, _, _, true) = completion, let previewRegisterID {
+            previousPreviewSummary = visibleRegisterSummaries.first { $0.id == previewRegisterID }
+        } else {
+            previousPreviewSummary = nil
+        }
         activeRegisterSummaries = list.active
         visibleRegisterSummaries = list.visible
         registerDataGeneration += 1
         viewportLoadGeneration += 1
         cancelAllViewportRequests()
-        loadedRegisters = [:]
+        // Keep the popover's anchor loaded while a clipboard capture updates other Registers.
+        if let summary = previousPreviewSummary,
+            visibleRegisterSummaries[preparedRegisterIndexRange].contains(summary),
+            let loaded = loadedRegisters[summary.id]
+        {
+            loadedRegisters = [summary.id: loaded]
+        } else {
+            loadedRegisters = [:]
+        }
 
         switch completion {
         case .selectFirstVisible:
@@ -949,13 +952,14 @@ final class OverlayStore {
             let previousSelection,
             let previousSelectedIDs,
             let previousActiveIndex,
-            let queryWasNonEmpty
+            let hadSearchCriteria,
+            _
         ):
             reconcileSelectionAfterReload(
                 previousSelection: previousSelection,
                 previousSelectedIDs: previousSelectedIDs,
                 previousActiveIndex: previousActiveIndex,
-                queryWasNonEmpty: queryWasNonEmpty
+                hadSearchCriteria: hadSearchCriteria
             )
         case .restoreSelection(let previousIndex, let selectionRemoved):
             restoreSelection(afterMutatingAt: previousIndex, selectionRemoved: selectionRemoved)
@@ -1077,9 +1081,7 @@ final class OverlayStore {
         guard next != searchFilters else { return }
         let previousScope = sourceAppScopeRegisterBinIDs()
         dismissPreview()
-        if search.query.isEmpty
-            && searchFilters.isDefault(activeRegisterBinID: activeRegisterBinID)
-        {
+        if !hasSearchCriteria {
             searchSelectionBeforeSearch = selectedRegisterID
         }
         search.filters = next
@@ -1087,12 +1089,7 @@ final class OverlayStore {
         if sourceAppScopeRegisterBinIDs() != previousScope, isSearchExpanded {
             scheduleSearchSourceAppsLoad()
         }
-        if !search.query.isEmpty {
-            scheduleLazySummaryLoad(completion: .selectFirstVisibleAndScrollToStart)
-        } else {
-            setSelectedRegisterID(visibleRegisterSummaries.first?.id)
-            scrollToStartToken += 1
-        }
+        scheduleLazySummaryLoad(completion: .selectFirstVisibleAndScrollToStart)
     }
 
     /// Re-queries the shared accessible-RegisterBin seam after lock/session state
@@ -1107,8 +1104,9 @@ final class OverlayStore {
         search.invalidate()
         let next = search.normalized(searchFilters, in: searchScope)
         guard next != searchFilters || reloadWhenScopeUnchanged else { return }
+        let hadSearchCriteria = hasSearchCriteria
         search.filters = next
-        if isPresented, !search.query.isEmpty {
+        if isPresented, hadSearchCriteria || hasSearchCriteria {
             scheduleLazySummaryLoad(completion: .selectFirstVisibleAndScrollToStart)
         }
         if isSearchExpanded { scheduleSearchSourceAppsLoad() }
@@ -1173,7 +1171,7 @@ final class OverlayStore {
         previousSelection: UUID?,
         previousSelectedIDs: Set<UUID>,
         previousActiveIndex: Int?,
-        queryWasNonEmpty: Bool
+        hadSearchCriteria: Bool
     ) {
         let activeIDs = activeRegisterSummaries.map(\.id)
         let activeSet = Set(activeIDs)
@@ -1189,7 +1187,7 @@ final class OverlayStore {
             return
         }
         let fallbackID: UUID?
-        if previousSelection != nil && queryWasNonEmpty {
+        if previousSelection != nil && hadSearchCriteria {
             fallbackID = neighborID(around: previousActiveIndex, activeIDs: activeIDs)
         } else {
             fallbackID = visibleRegisterSummaries.first?.id

@@ -36,8 +36,10 @@ Single-Register Bin summary rows are sorted with the same Register Bin order as
 unsearched summaries: newest `entryTime` first, then `id.uuidString` ascending
 as the stable tie-breaker. Multi-Register Bin results sort by `entryTime`
 descending, then the selected Register Bins' order, then stable `id.uuidString`
-ascending. An empty query always shows the active Register Bin's normal list and
-ignores every filter group. Filter groups do not alter ordering.
+ascending. An empty query applies the selected Register Bin scope and active
+filter groups without a searchable-text predicate. With the default scope and
+no active filter groups, it shows the active Register Bin's normal list.
+Filter groups do not alter ordering.
 
 Cancellation is checked before each storage fetch, after each fetch, and
 between lightweight row collection and sorting so an obsolete query, filter,
@@ -64,7 +66,8 @@ per scope load; ordinary query keystrokes reuse those choices.
 - Query or filter replacement cancels obsolete loader work, and generation plus
   scope checks in the overlay reject late completions before they can replace
   results, selection, or scroll state.
-- Legacy rows continue to migrate through the #63 bounded batched backfill and
-  completion marker before any searched summary is returned.
+- Searches with query text wait for the #63 bounded batched backfill and
+  completion marker. Filter-only searches read existing summary fields while
+  backfill runs independently.
 - `ProjectionSchema` and local-only eligibility are unchanged; derived search
   text remains canonical-local only.

@@ -39,7 +39,9 @@ final class OverlaySearch {
         }
 
         func results(for query: String, filters: SearchFilters) -> [UUID] {
-            if query.isEmpty { return accessible.contains(active) ? [active] : [] }
+            if query.isEmpty, filters.isDefault(activeRegisterBinID: active) {
+                return accessible.contains(active) ? [active] : []
+            }
             return selected(filters.registerBinIDs)
         }
     }
@@ -79,12 +81,13 @@ final class OverlaySearch {
         let active = cached?.scope == scope ? cached?.rows : nil
         let date = now()
         summariesTask = Task { [weak self, loader, query, filters, calendar] in
+            guard !Task.isCancelled else { return }
             let list = try? await loader.summaries(
                 onRegisterBins: scope, matching: query, filters: filters,
                 now: date, calendar: calendar, cachedActive: active
             )
             guard let self, !Task.isCancelled, request == generation,
-                query == self.query, query.isEmpty || filters == self.filters,
+                query == self.query, filters == self.filters,
                 currentScope() == scope
             else { return }
             if version == revision, let list { cached = (scope, list.active) }
