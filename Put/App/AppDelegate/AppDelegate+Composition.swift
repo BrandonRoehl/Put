@@ -292,13 +292,24 @@ extension AppDelegate {
             }
         )
         self.mcpSettingsModel = mcpModel
-        settingsSceneModel.content = SettingsSceneContent(
-            generalModel: settingsModel,
-            shortcutsModel: shortcutsModel,
-            rulesModel: rulesModel,
-            syncModel: syncModel,
-            mcpModel: mcpModel
-        )
+        #if PUT_SPARKLE_SUPPORTED
+            settingsSceneModel.content = SettingsSceneContent(
+                generalModel: settingsModel,
+                shortcutsModel: shortcutsModel,
+                rulesModel: rulesModel,
+                syncModel: syncModel,
+                mcpModel: mcpModel,
+                updateController: updateController
+            )
+        #else
+            settingsSceneModel.content = SettingsSceneContent(
+                generalModel: settingsModel,
+                shortcutsModel: shortcutsModel,
+                rulesModel: rulesModel,
+                syncModel: syncModel,
+                mcpModel: mcpModel
+            )
+        #endif
 
         accessController.start()
         monitor.start()

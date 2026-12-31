@@ -173,6 +173,111 @@ struct UpdateControllerTests {
         #expect(controller.canPerformPrimaryAction)
     }
 
+    @Test func installedVersionAndTruthfulStatusNeverClaimCurrentBeforeSuccess() {
+        let adapter = FakeUpdateAdapter(canCheckForUpdates: true)
+        let controller = UpdateController(
+            adapter: adapter,
+            installedVersion: UpdateInstalledVersion(displayVersion: "1.2.0", buildVersion: "42")
+        )
+        controller.start()
+
+        #expect(controller.installedVersion.displayVersion == "1.2.0")
+        #expect(controller.installedVersion.buildVersion == "42")
+        #expect(controller.statusText == "Updates have not been checked yet.")
+        #expect(!controller.statusText.localizedCaseInsensitiveContains("up to date"))
+        #expect(controller.lastCheckText == "Never")
+
+        controller.checkForUpdates()
+        adapter.emit(.didFinishUpdateCheck(noUpdate: false, failed: true))
+        #expect(controller.statusText.contains("failed"))
+        #expect(!controller.isUpToDate)
+        #expect(!controller.statusText.localizedCaseInsensitiveContains("up to date"))
+
+        adapter.emit(.didNotFindUpdate)
+        #expect(controller.statusText == "Put is up to date.")
+        #expect(controller.isUpToDate)
+
+        let offered = offer("1.3.0", build: "43")
+        adapter.emit(.willHandleUpdate(offered, handleShowingUpdate: false))
+        #expect(controller.statusText == "Update 1.3.0 is available.")
+        #expect(!controller.isUpToDate)
+
+        adapter.emit(.userDidMakeChoice(.skip, offered))
+        #expect(controller.statusText == "Update 1.3.0 was skipped.")
+        #expect(!controller.isUpToDate)
+    }
+
+    @Test func lastCheckTextUsesLocalizedDateFromSparkle() {
+        let adapter = FakeUpdateAdapter(canCheckForUpdates: true)
+        let controller = UpdateController(adapter: adapter)
+        let date = Date(timeIntervalSince1970: 1_800_000_000)
+        adapter.setState(lastUpdateCheckDate: date)
+        #expect(controller.lastUpdateCheckDate == date)
+        #expect(controller.lastCheckText == date.formatted(date: .abbreviated, time: .shortened))
+    }
+
+    @Test func preferencesBindToSparkleAndRespectDisabledScheduling() {
+        let adapter = FakeUpdateAdapter()
+        let controller = UpdateController(adapter: adapter)
+        controller.start()
+
+        #expect(controller.automaticallyChecksForUpdates)
+        #expect(controller.updateCheckInterval == 86400)
+        #expect(controller.automaticallyDownloadsUpdates == false)
+        #expect(controller.allowsAutomaticUpdates)
+        #expect(UpdateCheckFrequency.allCases.map(\.seconds) == [
+            3600, 86400, 604800, 2592000,
+        ])
+
+        controller.setUpdateCheckInterval(UpdateCheckFrequency.weekly.seconds)
+        #expect(adapter.updateCheckInterval == 604800)
+        #expect(controller.updateCheckInterval == 604800)
+
+        controller.setAutomaticallyDownloadsUpdates(true)
+        #expect(adapter.automaticallyDownloadsUpdates)
+        #expect(controller.effectiveAutomaticallyDownloadsUpdates)
+
+        controller.setAutomaticallyChecksForUpdates(false)
+        #expect(!adapter.automaticallyChecksForUpdates)
+        #expect(!adapter.automaticallyDownloadsUpdates)
+        #expect(controller.updateCheckInterval == 604800)
+        #expect(controller.allowsAutomaticUpdates == false)
+        #expect(!controller.effectiveAutomaticallyDownloadsUpdates)
+        #expect(controller.canPerformPrimaryAction)
+
+        controller.setAutomaticallyDownloadsUpdates(true)
+        #expect(!adapter.automaticallyDownloadsUpdates)
+
+        controller.setAutomaticallyChecksForUpdates(true)
+        #expect(adapter.automaticallyChecksForUpdates)
+        #expect(controller.updateCheckInterval == 604800)
+        #expect(!controller.automaticallyDownloadsUpdates)
+        #expect(controller.effectiveAutomaticallyDownloadsUpdates == false)
+
+        adapter.simulateSparklePreferenceChange(
+            checks: true,
+            interval: UpdateCheckFrequency.hourly.seconds,
+            downloads: true
+        )
+        #expect(controller.updateCheckInterval == 3600)
+        #expect(controller.automaticallyDownloadsUpdates)
+        #expect(controller.effectiveAutomaticallyDownloadsUpdates)
+    }
+
+    @Test func authorizationDenialIsNotReportedAsFailedCheck() {
+        let adapter = FakeUpdateAdapter(canCheckForUpdates: true)
+        let controller = UpdateController(adapter: adapter)
+        controller.start()
+        let offered = offer("1.3.0", build: "43", stage: .installing)
+
+        adapter.emit(.willHandleUpdate(offered, handleShowingUpdate: false))
+        adapter.emit(.userDidMakeChoice(.install, offered))
+        adapter.emit(.didFinishUpdateCheck(noUpdate: false, failed: false))
+        #expect(!controller.lastCheckFailed)
+        #expect(controller.statusText != "The last update check failed. Check your connection and try again.")
+        #expect(controller.canPerformPrimaryAction)
+    }
+
     @Test func inactiveControllerExplainsReasonAndNeverChecks() {
         let controller = UpdateController(unavailableReason: "Disabled for development")
         controller.start()

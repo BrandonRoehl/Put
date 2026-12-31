@@ -434,8 +434,13 @@ struct GeneralSettingsModelTests {
     @Test func settingsTabsAndSyncPresentationMatchSpec() {
         #expect(
             SettingsTab.allCases.map(\.title)
-                == ["General", "Shortcuts", "Rules", "Sync", "MCP"]
+                == ["General", "Shortcuts", "Rules", "Sync", "MCP", "Updates"]
         )
+        #expect(SettingsTab.updates.rawValue == "updates")
+        #expect(SettingsTab.resolve(rawValue: "updates") == .updates)
+        #expect(SettingsTab.resolve(rawValue: "mcp") == .mcp)
+        #expect(SettingsTab.resolve(rawValue: "retired-tab") == .general)
+        #expect(UpdatePresentation.releaseHistoryURL.absoluteString == "https://github.com/BrandonRoehl/Put/releases")
         #expect(SettingsTab.allCases.allSatisfy { !$0.symbolName.isEmpty })
         #expect(SyncSettingsPresentation.title == "Enable iCloud Sync")
         #expect(SyncSettingsPresentation.statusTitle == "Status")

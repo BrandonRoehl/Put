@@ -45,13 +45,24 @@ enum SettingsPreview {
     static func scene() -> SettingsSceneModel {
         let store = store()
         let model = SettingsSceneModel()
-        model.content = SettingsSceneContent(
-            generalModel: general(store: store),
-            shortcutsModel: shortcuts(store: store),
-            rulesModel: rules(store: store),
-            syncModel: sync(store: store),
-            mcpModel: mcp(store: store)
-        )
+        #if PUT_SPARKLE_SUPPORTED
+            model.content = SettingsSceneContent(
+                generalModel: general(store: store),
+                shortcutsModel: shortcuts(store: store),
+                rulesModel: rules(store: store),
+                syncModel: sync(store: store),
+                mcpModel: mcp(store: store),
+                updateController: UpdateController(unavailableReason: "Preview updates")
+            )
+        #else
+            model.content = SettingsSceneContent(
+                generalModel: general(store: store),
+                shortcutsModel: shortcuts(store: store),
+                rulesModel: rules(store: store),
+                syncModel: sync(store: store),
+                mcpModel: mcp(store: store)
+            )
+        #endif
         return model
     }
 

@@ -89,6 +89,31 @@ struct UpdateEntitlementsTests {
         #expect(script.contains("REPLACE_WITH_SPARKLE_ED25519_PUBLIC_KEY"))
     }
 
+    @Test func updatesTabAndViewAreGatedByDirectCompileCondition() throws {
+        let root = Self.repositoryRoot
+        let tab = try String(
+            contentsOf: root.appendingPathComponent("Put/Settings/Scene/SettingsTab.swift"),
+            encoding: .utf8
+        )
+        #expect(tab.contains("#if PUT_SPARKLE_SUPPORTED"))
+        #expect(tab.contains("case updates"))
+        let sceneView = try String(
+            contentsOf: root.appendingPathComponent("Put/Views/Settings/SettingsSceneView.swift"),
+            encoding: .utf8
+        )
+        #expect(sceneView.contains("#if PUT_SPARKLE_SUPPORTED"))
+        #expect(sceneView.contains("SettingsUpdatesView"))
+        let updatesView = try String(
+            contentsOf: root.appendingPathComponent("Put/Views/Settings/SettingsUpdatesView.swift"),
+            encoding: .utf8
+        )
+        #expect(updatesView.hasPrefix("#if PUT_SPARKLE_SUPPORTED"))
+        #expect(updatesView.contains("View Release History"))
+        #expect(updatesView.contains("Automatically check for updates"))
+        #expect(updatesView.contains("Automatically download and install updates"))
+        #expect(updatesView.contains("lastCheckText"))
+    }
+
     @Test func packageResolutionPinsSparkle2112() throws {
         let resolved = try String(
             contentsOf: Self.repositoryRoot.appendingPathComponent(

@@ -1,14 +1,21 @@
 import Foundation
 
-/// The five Settings tabs; titles and symbols label the native Settings tabs.
+/// The native Settings tabs; titles and symbols label the native Settings tabs.
 enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
     case general
     case shortcuts
     case rules
     case sync
     case mcp
+    #if PUT_SPARKLE_SUPPORTED
+        case updates
+    #endif
 
     var id: String { rawValue }
+
+    static func resolve(rawValue: String) -> SettingsTab {
+        SettingsTab(rawValue: rawValue) ?? .general
+    }
 
     var title: String {
         switch self {
@@ -17,6 +24,9 @@ enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
         case .rules: "Rules"
         case .sync: "Sync"
         case .mcp: "MCP"
+        #if PUT_SPARKLE_SUPPORTED
+            case .updates: "Updates"
+        #endif
         }
     }
 
@@ -27,6 +37,9 @@ enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
         case .rules: "checklist"
         case .sync: "icloud"
         case .mcp: "network"
+        #if PUT_SPARKLE_SUPPORTED
+            case .updates: "arrow.triangle.2.circlepath"
+        #endif
         }
     }
 }

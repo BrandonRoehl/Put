@@ -29,7 +29,9 @@ struct MCPEntitlementsTests {
         #expect(SettingsTab.mcp.symbolName == "network")
         #expect(
             SettingsTab.allCases.map(\.title) == [
-                "General", "Shortcuts", "Rules", "Sync", "MCP",
+                "General", "Shortcuts", "Rules", "Sync", "MCP", "Updates",
             ])
+        #expect(SettingsTab.updates.title == "Updates")
+        #expect(!SettingsTab.updates.symbolName.isEmpty)
     }
 }

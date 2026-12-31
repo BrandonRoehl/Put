@@ -1,14 +1,25 @@
 import AppKit
 import SwiftUI
 
-/// Content of the native SwiftUI Settings scene with the five settings tabs.
+/// Content of the native SwiftUI Settings scene with the settings tabs.
 struct SettingsSceneView: View {
     let model: SettingsSceneModel
-    @AppStorage("SettingsSelectedTab") private var selectedTab: SettingsTab = .general
+    @AppStorage("SettingsSelectedTab") private var selectedTabRaw = SettingsTab.general.rawValue
+
+    private var selectedTab: SettingsTab {
+        SettingsTab.resolve(rawValue: selectedTabRaw)
+    }
+
+    private var selectedTabBinding: Binding<SettingsTab> {
+        Binding(
+            get: { selectedTab },
+            set: { selectedTabRaw = $0.rawValue }
+        )
+    }
 
     var body: some View {
         if let content = model.content {
-            TabView(selection: $selectedTab) {
+            TabView(selection: selectedTabBinding) {
                 tab(.general) {
                     SettingsGeneralView(model: content.generalModel)
                 }
@@ -24,6 +35,11 @@ struct SettingsSceneView: View {
                 tab(.mcp) {
                     SettingsMCPView(model: content.mcpModel)
                 }
+                #if PUT_SPARKLE_SUPPORTED
+                    tab(.updates) {
+                        SettingsUpdatesView(model: content.updateController)
+                    }
+                #endif
             }
             .frame(
                 minWidth: SettingsWindowMetrics.minWidth,
