@@ -57,12 +57,12 @@ If any check fails, no releasable artifact is reported. Missing signing credenti
 ```sh
 SPARKLE_ED_KEY_FILE=/protected/path/ed-key \
 python3 Scripts/generate_signed_appcast.py \
-  --tag v1.3.0 --version 1.3.0 --build 43 \
-  --zip Put-1.3.0-43.zip --notes Put-1.3.0-43.md \
+  --tag v0.0.1 --version 0.0.1 --build 1 \
+  --zip Put-0.0.1-1.zip --notes Put-0.0.1-1.md \
   --existing-feed previous/appcast.xml \
   --output candidate/appcast.xml \
   --high-water-file candidate/history.json \
-  --sparkle-tools /path/to/Sparkle/bin
+  --sparkle-tools ~/workspace/Sparkle/bin
 ```
 
 Rules enforced offline:
