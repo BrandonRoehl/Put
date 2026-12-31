@@ -1,5 +1,11 @@
 # CloudKit projection storage spike (#14)
 
+> **Historical evidence (pre-#88, recorded 2026-12-30).** The three-target references
+> below describe the repository state when this spike was validated. The current
+> distribution matrix has two builds, **Put** (Direct) and **Put MAS**, per
+> [ADR-0011](../adr/0011-direct-and-mac-app-store-distribution.md) and
+> [Direct updates](../features/direct-updates.md).
+
 ## Outcome
 
 The production-seam storage architecture from ADR-0005 is implemented and covered by

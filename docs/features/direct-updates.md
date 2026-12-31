@@ -1,6 +1,6 @@
 # Direct updates
 
-[Parent spec #87](https://github.com/BrandonRoehl/Put/issues/87) defines the approved target behavior. The numbered issues track delivery. This guide supersedes the Updater exclusion in the original distribution scope. Until the cleanup lands, the repository still has a third build.
+[Parent spec #87](https://github.com/BrandonRoehl/Put/issues/87) defines the approved target behavior. The numbered issues track delivery. This guide supersedes the Updater exclusion in the original distribution scope. The repository ships only the two builds in the matrix below: Put (Direct) and Put MAS.
 
 Read [distribution](../adr/0011-direct-and-mac-app-store-distribution.md), [reminders](../adr/0012-sparkle-and-gentle-update-reminders.md) and [release trust](../adr/0013-signed-direct-releases-on-github-pages.md). Preserve [local settings](../adr/0005-local-first-swiftdata-with-cloudkit-sync-split.md), [actor ownership](../adr/0006-structured-concurrency-and-actor-ownership.md) and [commit behavior](../adr/0007-single-flight-register-commits-and-direct-paste.md).
 

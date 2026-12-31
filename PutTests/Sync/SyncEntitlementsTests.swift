@@ -10,6 +10,16 @@ struct SyncEntitlementsTests {
             .deletingLastPathComponent()
     }
 
+    private static func targetBlock(named name: String, in project: String) throws -> String {
+        let marker = "\"name\": \"\(name)\",\n      \"id\": \""
+        let start = try #require(project.range(of: marker)?.lowerBound)
+        let remainder = project[start...]
+        if let end = remainder.range(of: "\n    }, {")?.lowerBound {
+            return String(remainder[..<end])
+        }
+        return String(remainder)
+    }
+
     @Test func cloudKitEntitlementRequiresCloudKitServiceAndContainer() {
         let container = PutStoreConfiguration.cloudKitContainerIdentifier
         #expect(
@@ -49,7 +59,7 @@ struct SyncEntitlementsTests {
         )
     }
 
-    @Test func entitlementsFileConfiguresCloudKitAndNetworkForAllTargets() throws {
+    @Test func entitlementsFileConfiguresCloudKitNetworkAndPushForBothTargets() throws {
         let root = Self.repositoryRoot
         let entitlementsURL = root.appendingPathComponent("Config/Put.entitlements")
         let data = try Data(contentsOf: entitlementsURL)
@@ -63,7 +73,12 @@ struct SyncEntitlementsTests {
         )
         #expect(containers.contains(PutStoreConfiguration.cloudKitContainerIdentifier))
         #expect(plist["com.apple.security.network.client"] as? Bool == true)
+        #expect(plist["com.apple.security.network.server"] as? Bool == true)
+        #expect(plist["com.apple.developer.aps-environment"] as? String == "development")
+    }
 
+    @Test func projectShipsOnlyDirectAndMacAppStoreTargets() throws {
+        let root = Self.repositoryRoot
         let project = try String(
             contentsOf: root.appendingPathComponent("Put.xcodeproj/project.xcproj"),
             encoding: .utf8
@@ -72,10 +87,38 @@ struct SyncEntitlementsTests {
             project.components(
                 separatedBy: "\"CODE_SIGN_ENTITLEMENTS\": \"Config/Put.entitlements\""
             ).count - 1
-        #expect(occurrences == 3)
+        #expect(occurrences == 2)
         #expect(project.contains("\"path\": \"Put.entitlements\""))
-        for name in ["\"name\": \"Put\"", "\"name\": \"Put Copy-Only\"", "\"name\": \"Put MAS\""] {
+        #expect(project.contains("\"target-membership\": [ \"Put\", \"Put MAS\" ]"))
+        for name in ["\"name\": \"Put\"", "\"name\": \"Put MAS\""] {
             #expect(project.contains(name))
         }
+        #expect(!project.contains("Put Copy-Only"))
+        #expect(!project.contains("000000000000000100000001"))
+        #expect(project.contains("\"name\": \"PutTests\""))
+        #expect(project.contains("\"name\": \"PutUITests\""))
+        #expect(project.contains("\"id\": \"000000000000000100000000\""))
+        #expect(project.contains("\"id\": \"000000000000000100000002\""))
+
+        let direct = try Self.targetBlock(named: "Put", in: project)
+        #expect(direct.contains("\"ENABLE_APP_SANDBOX\": \"NO\""))
+        #expect(direct.contains("\"ENABLE_HARDENED_RUNTIME\": \"YES\""))
+        #expect(direct.contains("\"PUT_DIRECT_PASTE_SUPPORTED\": \"YES\""))
+        #expect(
+            direct.contains(
+                "\"SWIFT_ACTIVE_COMPILATION_CONDITIONS\": \"$(inherited) PUT_DIRECT_PASTE_SUPPORTED\""
+            )
+        )
+
+        let macAppStore = try Self.targetBlock(named: "Put MAS", in: project)
+        #expect(macAppStore.contains("\"ENABLE_APP_SANDBOX\": \"YES\""))
+        #expect(macAppStore.contains("\"ENABLE_HARDENED_RUNTIME\": \"YES\""))
+        #expect(macAppStore.contains("\"PUT_DIRECT_PASTE_SUPPORTED\": \"NO\""))
+        #expect(!macAppStore.contains("SWIFT_ACTIVE_COMPILATION_CONDITIONS"))
+
+        let schemes = try FileManager.default.contentsOfDirectory(
+            atPath: root.appendingPathComponent("Put.xcodeproj/xcshareddata/xcschemes").path
+        )
+        #expect(Set(schemes) == ["Put.xcscheme", "Put MAS.xcscheme"])
     }
 }

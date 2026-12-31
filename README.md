@@ -40,4 +40,4 @@ ordering/error rules, and manual Shortcuts.app and Siri verification steps.
 
 ## Building
 
-Put is a macOS-only menu-bar agent built with three schemes: `Put` (Direct), `Put Copy-Only`, and `Put MAS` (Mac App Store). See [docs/agents/implementation.md](docs/agents/implementation.md) for verification commands and `Config/Local.xcconfig.example` for local bundle identifier and team overrides.
+Put is a macOS-only menu-bar agent built with two schemes: `Put` (Direct) and `Put MAS` (Mac App Store). See [docs/features/builds-and-distribution.md](docs/features/builds-and-distribution.md), [Direct updates](docs/features/direct-updates.md) and [spec #87](https://github.com/BrandonRoehl/Put/issues/87) for the two-build matrix and release workflow. Verification commands live in [docs/agents/implementation.md](docs/agents/implementation.md), and [Config/Local.xcconfig.example](Config/Local.xcconfig.example) documents local bundle identifier and team overrides.

@@ -45,8 +45,8 @@ container and sees the same data as the overlay.
   into the Register parameter.
 
 All six intents appear in Shortcuts.app with readable titles, descriptions,
-parameter summaries, and result display names. They work in Direct, Copy-Only,
-and Mac App Store builds because they never use Accessibility or Direct Paste.
+parameter summaries, and result display names. They work in Direct and Mac App Store
+builds because they never use Accessibility or Direct Paste.
 
 ## App Shortcuts and example phrases
 
@@ -242,4 +242,4 @@ background preparation. Verify the system surfaces manually on macOS:
     save attempts do not refresh or save partial data.
 14. Invoke the App Shortcut phrases via Siri (“Open Put”, “Get latest register
     from Put”) and confirm Siri runs them without additional setup.
-15. Build and test the `Put`, `Put Copy-Only`, and `Put MAS` schemes.
+15. Build and test the `Put` and `Put MAS` schemes.

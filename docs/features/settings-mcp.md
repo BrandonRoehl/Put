@@ -184,4 +184,4 @@ Manual check with a real MCP client (for example MCP Inspector, Claude, or Codex
 7. Disable the server in Settings and confirm client requests fail with connection refused.
 8. Re-enable, click **Regenerate Token**, and confirm the old token receives `401` while the new token succeeds.
 9. Lock a Register Bin and confirm it and its Registers are absent from `list_register_bins`, `search_registers`, `get_register`, and `list_recent_registers`, and rejected as `move_register` source/target; confirm `create_register_bin` still works. Unlock it and confirm the tools include it again.
-10. Verify all three schemes (`Put`, `Put Copy-Only`, `Put MAS`) build and the test suite passes. Launch the MAS build locally and confirm loopback requests work with the sandbox network-server entitlement.
+10. Verify both schemes (`Put`, `Put MAS`) build and the test suite passes. Launch the MAS build locally and confirm loopback requests work with the sandbox network-server entitlement.

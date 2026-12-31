@@ -7,8 +7,8 @@
 // the bundle identifier and/or development team.
 //
 // Distribution mode (App Sandbox) and Direct Paste support are set per target
-// in the project so the Put, Put Copy-Only, and Put MAS schemes can share the
-// Debug and Release build configurations.
+// in the project so the Put (Direct) and Put MAS schemes can share the Debug
+// and Release build configurations.
 
 PRODUCT_BUNDLE_IDENTIFIER = com.brandonroehl.Put
 DEVELOPMENT_TEAM = V7JGZY6Z4Z

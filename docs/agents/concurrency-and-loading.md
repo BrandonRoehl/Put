@@ -106,4 +106,4 @@ The completion bar is exhaustive: every changed asynchronous operation has expli
 - Treat an output-only test as proof that decoding ran off MainActor.
 - Require a performance timing threshold on shared CI hardware. Profile manually after deterministic correctness and bounded-work tests pass.
 
-After focused tests, run the full Put test suite and the three documented scheme builds. Manually exercise fast scrolling, overlapping commits, Direct Paste dismissal/reopening, large captures, missing files, and Sync bursts when those paths change.
+After focused tests, run the full Put test suite and both documented scheme builds. Manually exercise fast scrolling, overlapping commits, Direct Paste dismissal/reopening, large captures, missing files, and Sync bursts when those paths change.

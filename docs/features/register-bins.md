@@ -45,7 +45,7 @@ Run these checks on a Mac with Touch ID (and again with password fallback only, 
 9. Drag a locked tab onto another tab and drop another tab onto the locked tab; confirm tab reordering still works without authentication.
 10. Unlock the Register Bin for the session; confirm Rename, Change Color, Move to Register Bin (now listing the Register Bin), dropping Registers onto the tab, and Delete all work. Confirm Delete shows the existing confirmation, moves the Register Bin's Registers back to Clipboard History, and removes the Register Bin's lock entry.
 11. Unlock a locked Register Bin, switch to another Register Bin so it remains session-unlocked but non-active, then choose Lock Register Bin on it from its tab menu; confirm its context menu immediately returns to Unlock Register Bin… only and it is no longer session-unlocked while the active Register Bin and selection stay unchanged.
-12. Run the sandboxed **Put MAS** build and verify the LocalAuthentication prompt presents without new entitlements, plus the **Put** and **Put Copy-Only** builds and full test suite. All three schemes must build and pass the ticket's tests.
+12. Run the sandboxed **Put MAS** build and verify the LocalAuthentication prompt presents without new entitlements, plus the **Put** build and full test suite. Both schemes must build and pass the ticket's tests.
 
 ## Delete and clear
 

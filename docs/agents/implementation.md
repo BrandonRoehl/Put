@@ -26,7 +26,6 @@ After #2 establishes the schemes and test target, run the relevant commands from
 
 ```sh
 xcodebuild -project Put.xcodeproj -scheme Put -configuration Debug -destination 'platform=macOS' build
-xcodebuild -project Put.xcodeproj -scheme 'Put Copy-Only' -configuration Debug -destination 'platform=macOS' build
 xcodebuild -project Put.xcodeproj -scheme 'Put MAS' -configuration Debug -destination 'platform=macOS' build
 xcodebuild -project Put.xcodeproj -scheme Put -configuration Debug -destination 'platform=macOS' test
 ```

@@ -29,12 +29,12 @@
 - Enabling creates or reloads the CloudKit projection and uploads all existing sync-eligible local Register Bins, Registers, and history capacity.
 - Disabling stops CloudKit transport while keeping all canonical local data. Local changes continue to be recorded for projection the next time sync is enabled.
 - If iCloud is unavailable or signed out during setup, revert the toggle to OFF and show the inline unavailable state. Canonical local data is unaffected.
-- Sync runs in Direct, Copy-Only, and Mac App Store builds; CloudKit entitlements/container are validated by the spike and completed in the sync ticket.
+- Sync runs in Direct and Mac App Store builds; CloudKit entitlements/container are validated by the spike and completed in the sync ticket.
 - Toggling applies immediately to the projection and refreshes the UI without replacing or discarding the canonical local store.
 
 ## Implementation state
 
 - The Sync tab has an active Enable iCloud Sync checkbox (default OFF) and automatic status text limited to Off, On, iCloud unavailable, or CloudKit container/setup failure.
 - The toggle persists device-locally; only history capacity is projected.
-- CloudKit entitlements/container are configured for Direct, Copy-Only, and Mac App Store builds; enrolled provisioning and real two-Mac verification remain human manual steps documented in `docs/spikes/cloudkit-projection-spike.md`.
+- CloudKit entitlements/container are configured for Direct and Mac App Store builds; enrolled provisioning and real two-Mac verification remain human manual steps documented in `docs/spikes/cloudkit-projection-spike.md`.
 - Before each projection upload, a device-local baseline reconciles remote projection additions/updates/deletions into canonical storage without replacing canonical or local-only data. Canonical local changes refresh the projection on mutations, and refresh runs when the app becomes active or the Sync tab opens.
