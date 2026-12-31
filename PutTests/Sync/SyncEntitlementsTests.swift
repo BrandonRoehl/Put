@@ -106,7 +106,12 @@ struct SyncEntitlementsTests {
         #expect(direct.contains("\"PUT_DIRECT_PASTE_SUPPORTED\": \"YES\""))
         #expect(
             direct.contains(
-                "\"SWIFT_ACTIVE_COMPILATION_CONDITIONS\": \"$(inherited) PUT_DIRECT_PASTE_SUPPORTED\""
+                "\"SWIFT_ACTIVE_COMPILATION_CONDITIONS[config=Debug]\": \"$(inherited) DEBUG PUT_DIRECT_PASTE_SUPPORTED PUT_SPARKLE_SUPPORTED\""
+            )
+        )
+        #expect(
+            direct.contains(
+                "\"SWIFT_ACTIVE_COMPILATION_CONDITIONS[config=Release]\": \"$(inherited) PUT_DIRECT_PASTE_SUPPORTED PUT_SPARKLE_SUPPORTED\""
             )
         )
 
@@ -115,6 +120,7 @@ struct SyncEntitlementsTests {
         #expect(macAppStore.contains("\"ENABLE_HARDENED_RUNTIME\": \"YES\""))
         #expect(macAppStore.contains("\"PUT_DIRECT_PASTE_SUPPORTED\": \"NO\""))
         #expect(!macAppStore.contains("SWIFT_ACTIVE_COMPILATION_CONDITIONS"))
+        #expect(!macAppStore.contains("PUT_SPARKLE_SUPPORTED"))
 
         let schemes = try FileManager.default.contentsOfDirectory(
             atPath: root.appendingPathComponent("Put.xcodeproj/xcshareddata/xcschemes").path
