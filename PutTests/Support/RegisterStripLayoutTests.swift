@@ -55,6 +55,26 @@ struct RegisterStripLayoutTests {
         )
     }
 
+    @Test func focusScrollPreservesBothInsetsWithMinimalMovement() {
+        // With a 500-point viewport, the second card fits within the inset
+        // at offsets 18 through 246.
+        for (index, offset, expected) in [
+            (0, CGFloat(20), CGFloat(0)),
+            (1, 0, 18),
+            (1, 100, 100),
+            (1, 260, 246),
+            (2, 18, 264)
+        ] {
+            #expect(
+                RegisterStripViewport.offsetRevealingCard(
+                    at: index,
+                    contentOffsetX: offset,
+                    viewportWidth: 500
+                ) == expected
+            )
+        }
+    }
+
     @Test func layoutMetricsMatchCardSizing() {
         #expect(OverlayLayout.registerCardWidth == 232)
         #expect(OverlayLayout.registerCardSpacing == 14)

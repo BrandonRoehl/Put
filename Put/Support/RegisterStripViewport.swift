@@ -27,6 +27,19 @@ nonisolated enum RegisterStripViewport {
         return start..<(end + 1)
     }
 
+    /// Moves the viewport only far enough to reveal the card with its edge padding.
+    static func offsetRevealingCard(
+        at index: Int,
+        contentOffsetX: CGFloat,
+        viewportWidth: CGFloat
+    ) -> CGFloat {
+        let cardWidth = OverlayLayout.registerCardWidth
+        let padding = OverlayLayout.registerStripHorizontalPadding
+        let leadingOffset = CGFloat(index) * (cardWidth + OverlayLayout.registerCardSpacing)
+        let trailingOffset = leadingOffset + cardWidth + 2 * padding - viewportWidth
+        return min(max(contentOffsetX, trailingOffset, 0), leadingOffset)
+    }
+
     /// Expands the visible Register indices by bounded adjacent overscan and
     /// clamps the result to the active list. Empty visible or input ranges stay
     /// empty.

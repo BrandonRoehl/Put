@@ -14,6 +14,7 @@ private final class StripMetricsBox {
 struct ClipboardHistoryStrip: View {
     let store: OverlayStore
 
+    @State private var scrollPosition = ScrollPosition()
     @State private var metrics = StripMetricsBox()
     @State private var visibleRange: Range<Int> = 0..<0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -24,63 +25,62 @@ struct ClipboardHistoryStrip: View {
                 forStripHeight: geometry.size.height
             )
             let summaries = store.visibleRegisterSummaries
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: OverlayLayout.registerCardSpacing) {
-                        ForEach(summaries, id: \.id) { summary in
-                            Group {
-                                if let loaded = store.loadedRegister(for: summary.id) {
-                                    card(for: loaded, height: cardHeight)
-                                } else {
-                                    RegisterCardPlaceholderView()
-                                        .frame(
-                                            width: OverlayLayout.registerCardWidth,
-                                            height: cardHeight
-                                        )
-                                }
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: OverlayLayout.registerCardSpacing) {
+                    ForEach(summaries, id: \.id) { summary in
+                        Group {
+                            if let loaded = store.loadedRegister(for: summary.id) {
+                                card(for: loaded, height: cardHeight)
+                            } else {
+                                RegisterCardPlaceholderView()
+                                    .frame(
+                                        width: OverlayLayout.registerCardWidth,
+                                        height: cardHeight
+                                    )
                             }
-                            .id(summary.id)
                         }
+                        .id(summary.id)
                     }
-                    .padding(.horizontal, OverlayLayout.registerStripHorizontalPadding)
-                    .padding(.vertical, OverlayLayout.registerStripVerticalPadding)
-                    .background(RegisterStripWheelMonitor())
                 }
-                .onScrollGeometryChange(for: StripScrollMetrics.self) { geometry in
-                    StripScrollMetrics(
-                        offsetX: geometry.contentOffset.x,
-                        viewportWidth: geometry.containerSize.width
-                    )
-                } action: { _, newValue in
-                    metrics.value = newValue
-                    updateVisibleRange(registerCount: store.visibleRegisterSummaries.count)
-                }
-                .onAppear {
-                    metrics.value = StripScrollMetrics(
-                        offsetX: 0,
-                        viewportWidth: geometry.size.width
-                    )
-                    updateVisibleRange(registerCount: store.visibleRegisterSummaries.count)
-                    scrollToStart(proxy)
-                }
-                .onChange(of: store.visibleRegisterSummaries.count) { _, newCount in
-                    updateVisibleRange(registerCount: newCount)
-                }
-                .task(id: visibleRange) {
-                    await store.setVisibleRange(visibleRange)
-                }
-                .onChange(of: store.scrollToStartToken) { _, _ in
-                    metrics.value.offsetX = 0
-                    updateVisibleRange(registerCount: store.visibleRegisterSummaries.count)
-                    scrollToStart(proxy)
-                }
-                .onChange(of: store.scrollToSelectionToken) { _, _ in
-                    scrollToSelection(proxy)
-                }
-                .onChange(of: store.selectedRegisterID) { _, newID in
-                    guard let newID else { return }
-                    scrollTo(newID, proxy: proxy)
-                }
+                .padding(.horizontal, OverlayLayout.registerStripHorizontalPadding)
+                .padding(.vertical, OverlayLayout.registerStripVerticalPadding)
+                .background(RegisterStripWheelMonitor())
+            }
+            .scrollPosition($scrollPosition)
+            .onScrollGeometryChange(for: StripScrollMetrics.self) { geometry in
+                StripScrollMetrics(
+                    offsetX: geometry.contentOffset.x,
+                    viewportWidth: geometry.containerSize.width
+                )
+            } action: { _, newValue in
+                metrics.value = newValue
+                updateVisibleRange(registerCount: store.visibleRegisterSummaries.count)
+            }
+            .onAppear {
+                metrics.value = StripScrollMetrics(
+                    offsetX: 0,
+                    viewportWidth: geometry.size.width
+                )
+                updateVisibleRange(registerCount: store.visibleRegisterSummaries.count)
+                scrollToStart()
+            }
+            .onChange(of: store.visibleRegisterSummaries.count) { _, newCount in
+                updateVisibleRange(registerCount: newCount)
+            }
+            .task(id: visibleRange) {
+                await store.setVisibleRange(visibleRange)
+            }
+            .onChange(of: store.scrollToStartToken) { _, _ in
+                metrics.value.offsetX = 0
+                updateVisibleRange(registerCount: store.visibleRegisterSummaries.count)
+                scrollToStart()
+            }
+            .onChange(of: store.scrollToSelectionToken) { _, _ in
+                scrollToSelection()
+            }
+            .onChange(of: store.selectedRegisterID) { _, newID in
+                guard let newID else { return }
+                scrollTo(newID)
             }
         }
     }
@@ -96,29 +96,43 @@ struct ClipboardHistoryStrip: View {
         }
     }
 
-    private func scrollToStart(_ proxy: ScrollViewProxy) {
-        if let firstID = store.visibleRegisterSummaries.first?.id {
-            proxy.scrollTo(firstID, anchor: .leading)
-        }
+    private func scrollToStart() {
+        scrollPosition.scrollTo(x: 0)
     }
 
-    private func scrollToSelection(_ proxy: ScrollViewProxy) {
+    private func scrollToSelection() {
         guard let selectedID = store.selectedRegisterID else {
-            scrollToStart(proxy)
+            scrollToStart()
             return
         }
-        scrollTo(selectedID, proxy: proxy)
+        scrollTo(selectedID)
     }
 
-    private func scrollTo(_ id: UUID, proxy: ScrollViewProxy) {
-        let anchor: UnitPoint =
-            id == store.visibleRegisterSummaries.first?.id ? .leading : .center
-        if reduceMotion {
-            proxy.scrollTo(id, anchor: anchor)
-        } else {
-            withAnimation(.easeOut(duration: 0.18)) {
-                proxy.scrollTo(id, anchor: anchor)
-            }
+    private func scrollTo(_ id: UUID) {
+        guard let index = store.visibleRegisterSummaries.firstIndex(where: { $0.id == id }),
+            metrics.value.viewportWidth > 0
+        else { return }
+
+        let offset = metrics.value.offsetX
+        let target = RegisterStripViewport.offsetRevealingCard(
+            at: index,
+            contentOffsetX: offset,
+            viewportWidth: metrics.value.viewportWidth
+        )
+
+        // A previous animation can still be headed away from the newly focused card.
+        if target == offset {
+            guard let pendingOffset = scrollPosition.x,
+                pendingOffset != RegisterStripViewport.offsetRevealingCard(
+                    at: index,
+                    contentOffsetX: pendingOffset,
+                    viewportWidth: metrics.value.viewportWidth
+                )
+            else { return }
+        }
+
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
+            scrollPosition.scrollTo(x: target)
         }
     }
 
