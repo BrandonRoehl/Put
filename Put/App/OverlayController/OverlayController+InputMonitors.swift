@@ -67,7 +67,8 @@ extension OverlayController {
     }
 
     @objc private func menuTrackingChanged(_ notification: Notification) {
-        menuTrackingDepth = max(0, menuTrackingDepth + (notification.name == NSMenu.didBeginTrackingNotification ? 1 : -1))
+        let change = notification.name == NSMenu.didBeginTrackingNotification ? 1 : -1
+        menuTrackingDepth = max(0, menuTrackingDepth + change)
         refreshOverlayHotKeys()
     }
 
@@ -77,6 +78,7 @@ extension OverlayController {
     }
 
     func refreshOverlayHotKeys() {
+        guard isOpen else { return }
         let enabled = overlayHotKeysEnabled
         quickPasteHotKeys?.update(isOpen: enabled, modifier: quickPasteModifier)
         // The nonactivating panel can stay visible while another app receives keys.

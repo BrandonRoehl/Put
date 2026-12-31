@@ -15,7 +15,10 @@ struct OverlayLockDismissalTests {
     private let base = CaptureTestSupport.baseTime
     private let historyID = RegisterBinIdentifiers.clipboardHistory
 
-    private func makeFixture(provider: FakeRegisterBinUnlockProvider) throws -> (
+    private func makeFixture(
+        provider: FakeRegisterBinUnlockProvider,
+        registrar: FakeHotKeyRegistrar? = nil
+    ) throws -> (
         store: SwiftDataPutStore,
         overlay: OverlayStore,
         controller: OverlayController,
@@ -58,13 +61,38 @@ struct OverlayLockDismissalTests {
         let controller = OverlayController(
             store: overlay,
             menuController: AppMenuController(),
-            commitExecutor: executor
+            commitExecutor: executor,
+            quickPasteRegistrar: registrar
         )
         return (store, overlay, controller, board.id)
     }
 
     private func mouseDown() -> OverlayMouseDown {
         OverlayMouseDown(timestamp: 10, location: CGPoint(x: 240, y: 100))
+    }
+
+    @Test func escapeBelongsToAuthenticationUntilThePromptCloses() async throws {
+        let provider = FakeRegisterBinUnlockProvider()
+        let registrar = FakeHotKeyRegistrar()
+        let (_, overlay, controller, boardID) = try makeFixture(
+            provider: provider, registrar: registrar
+        )
+        defer { controller.dismiss() }
+        controller.present()
+        let escape = GlobalHotKeyID.dismissOverlay
+        #expect(registrar.actions[escape] != nil)
+
+        overlay.selectRegisterBin(id: boardID)
+        await provider.waitForRequest()
+        #expect(registrar.actions[escape] == nil)
+        provider.respond(.cancelled)
+        await overlay.waitForPendingUnlock()
+
+        controller.panel?.makeKey()
+        #expect(controller.isOpen)
+        registrar.fire(id: escape)
+        #expect(!controller.isOpen)
+        #expect(registrar.actions[escape] == nil)
     }
 
     @Test func authenticationClicksKeepBinUsableUntilNextOutsideClick() async throws {

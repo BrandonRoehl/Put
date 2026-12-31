@@ -1,20 +1,20 @@
 name: Release Direct build
 
-on:
-  push:
-    tags:
-      - 'v*.*.*'
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: Protected stable tag to release (vMAJOR.MINOR.PATCH)
-        required: true
-        type: string
-      recover:
-        description: Resume missing promotion for an already published immutable release
-        required: false
-        default: false
-        type: boolean
+# on:
+#   push:
+#     tags:
+#       - 'v*.*.*'
+#   workflow_dispatch:
+#     inputs:
+#       tag:
+#         description: Protected stable tag to release (vMAJOR.MINOR.PATCH)
+#         required: true
+#         type: string
+#       recover:
+#         description: Resume missing promotion for an already published immutable release
+#         required: false
+#         default: false
+#         type: boolean
 
 permissions:
   contents: read
