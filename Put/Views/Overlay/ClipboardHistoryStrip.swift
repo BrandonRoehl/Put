@@ -53,7 +53,9 @@ struct ClipboardHistoryStrip: View {
                 [RegisterSummary],
                 [UUID: LoadedRegister],
                 offsetX: CGFloat,
-                searchQuery: String
+                searchQuery: String,
+                selectedIDs: Set<UUID>,
+                focusedID: UUID?
             )
             case empty(RegisterBinEmptyState)
         }
@@ -222,9 +224,9 @@ struct ClipboardHistoryStrip: View {
             await store.setVisibleRange(visibleRange)
         }
         .onChange(of: store.scrollToStartToken) { _, _ in
-            metrics.value.offsetX = 0
-            showsLeadingEdgeShadow = false
-            updateVisibleRange(registerCount: store.visibleRegisterSummaries.count)
+            updateVisibleRangeForStart(
+                registerCount: store.visibleRegisterSummaries.count
+            )
             scrollToStart()
         }
         .onChange(of: store.scrollToSelectionToken) { _, _ in
@@ -246,14 +248,21 @@ struct ClipboardHistoryStrip: View {
         case .empty(let state):
             EmptyRegisterBinStateView(state: state)
                 .frame(width: geometry.size.width, height: geometry.size.height)
-        case .cards(let summaries, let loaded, let offsetX, let query):
+        case .cards(
+            let summaries,
+            let loaded,
+            let offsetX,
+            let query,
+            let selectedIDs,
+            let focusedID
+        ):
             HStack(spacing: OverlayLayout.registerCardSpacing) {
                 ForEach(summaries, id: \.id) { summary in
                     if let item = loaded[summary.id] {
                         RegisterCardView(
                             presentation: item.presentation,
-                            isSelected: false,
-                            isFocused: false,
+                            isSelected: selectedIDs.contains(summary.id),
+                            isFocused: focusedID == summary.id,
                             searchHighlightQuery: query,
                             onTap: { _ in }
                         )
@@ -308,14 +317,18 @@ struct ClipboardHistoryStrip: View {
             outgoing = nil
             outgoingOpacity = 1
         }
-        switch target {
-        case .cards(let summaries):
-            displayedEmptyState = nil
-            displayedSummaries = summaries
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.26)) {
+            switch target {
+            case .cards(let summaries):
+                displayedEmptyState = nil
+                displayedSummaries = summaries
+            case .empty(let state):
+                displayedSummaries = []
+                displayedEmptyState = state
+            }
+        }
+        if case .cards = target {
             revealSelectionToken += 1
-        case .empty(let state):
-            displayedSummaries = []
-            displayedEmptyState = state
         }
         hasDisplayedContent = true
         guard !reduceMotion, let outgoing else { return }
@@ -349,7 +362,9 @@ struct ClipboardHistoryStrip: View {
                 displayedSummaries,
                 loaded,
                 offsetX: metrics.value.offsetX,
-                searchQuery: store.searchQuery
+                searchQuery: store.searchQuery,
+                selectedIDs: store.selectedRegisterIDs,
+                focusedID: store.selectedRegisterID
             )
         )
     }
@@ -377,6 +392,20 @@ struct ClipboardHistoryStrip: View {
         }
     }
 
+    private func updateVisibleRangeForStart(registerCount: Int) {
+        var newRange = RegisterStripViewport.visibleRange(
+            contentOffsetX: 0,
+            viewportWidth: metrics.value.viewportWidth,
+            registerCount: registerCount
+        )
+        if newRange.isEmpty, registerCount > 0 {
+            newRange = 0..<1
+        }
+        if newRange != visibleRange {
+            visibleRange = newRange
+        }
+    }
+
     private func updateVisibleRange(registerCount: Int) {
         var newRange = RegisterStripViewport.visibleRange(
             contentOffsetX: metrics.value.offsetX,
@@ -397,7 +426,7 @@ struct ClipboardHistoryStrip: View {
         if reduceMotion || !animated {
             scrollPosition.scrollTo(x: 0)
         } else {
-            withAnimation(.easeOut(duration: 0.18)) {
+            withAnimation(.easeInOut(duration: 0.26)) {
                 scrollPosition.scrollTo(x: 0)
             }
         }
@@ -436,7 +465,7 @@ struct ClipboardHistoryStrip: View {
             else { return }
         }
 
-        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.24)) {
             scrollPosition.scrollTo(x: target)
         }
     }
