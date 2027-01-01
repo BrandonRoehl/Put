@@ -4,6 +4,24 @@
         <title>Put</title>
         <sparkle:bundleIdentifier>com.brandonroehl.Put</sparkle:bundleIdentifier>
         <item>
+            <title>0.0.2</title>
+            <pubDate>Fri, 01 Jan 2027 16:34:32 -0600</pubDate>
+            <link>https://github.com/BrandonRoehl/Put</link>
+            <sparkle:version>2</sparkle:version>
+            <sparkle:shortVersionString>0.0.2</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[# Put 0.0.2
+
+- Search by typing directly in the Register Bin overlay. Add filters with inline chips and autocomplete, and see matching text highlighted in previews.
+- Refine Search across Register Bins with clearer filter counts, smoother transitions, and improved keyboard focus.
+- Copy the Focused Register with Command-C for manual pasting. Enter and double-click continue to follow the Direct Paste setting.
+- Rename the built-in Clipboard History Register Bin from its menu.
+- Improve scrolling and preview responsiveness, especially for long Registers and large Register Bins.
+- Make Direct update reminders and repeated update actions more reliable.
+]]></description>
+            <enclosure url="https://github.com/BrandonRoehl/Put/releases/download/v0.0.2/Put-0.0.2-2.zip" length="3898688" type="application/octet-stream" sparkle:edSignature="6Ac1Lpd2XQWNcTlzJszeyLgGQQDpIx5Xsj/WQKblJ9yP2eqGPUwvaxRMegdwKWL95NPK2k7X0U1mfEITJBB7DQ=="/>
+        </item>
+        <item>
             <title>0.0.1</title>
             <pubDate>Thu, 31 Dec 2026 16:36:57 -0600</pubDate>
             <link>https://github.com/BrandonRoehl/Put</link>
@@ -29,6 +47,6 @@
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: VL5QaYTz24jbEDhHSFcP03q8cQ3U/obz6J1NgGDpnN97JR5HxerpF+OOjxKNqoTulKueIc2a+LJKS59keUyVCA==
-length: 2098
+edSignature: l06nOHZvLhCnzfEEAt29lyg156Y3vQpZ4kRQDyq5Y5sp84cC5qs9+k1RnjiBUcZgTlkqne6M+CBGbipkqmvHDg==
+length: 3491
 -->
