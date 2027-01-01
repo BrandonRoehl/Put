@@ -7,6 +7,9 @@ struct SearchFilterChipView: View {
     let store: OverlayStore
     let onRemove: () -> Void
 
+    @State private var isRemoveHovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         HStack(spacing: 4) {
             icon
@@ -21,17 +24,28 @@ struct SearchFilterChipView: View {
             Button(action: onRemove) {
                 Image(systemName: "xmark")
                     .font(.system(size: 8, weight: .bold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 12, height: 12)
-                    .contentShape(Rectangle())
+                    .foregroundStyle(isRemoveHovered ? .primary : .secondary)
+                    .frame(width: 16, height: 16)
+                    .background(
+                        Color.primary.opacity(isRemoveHovered ? 0.12 : 0),
+                        in: Circle()
+                    )
+                    .contentShape(Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressFeedbackButtonStyle(reduceMotion: reduceMotion))
+            .onHover { hovering in
+                isRemoveHovered = hovering
+            }
+            .animation(
+                reduceMotion ? nil : .easeOut(duration: 0.1),
+                value: isRemoveHovered
+            )
             .accessibilityLabel("Remove filter")
             .accessibilityValue(chip.name)
             .help("Remove \(chip.name) filter")
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 3)
+        .padding(.horizontal, 4)
+        .padding(.vertical, 2)
         .background(Color.accentColor.opacity(0.22), in: Capsule())
         .accessibilityElement(children: .contain)
     }
@@ -68,7 +82,10 @@ struct SearchFilterSuggestionListView: View {
     let suggestions: [SearchFilterSuggestion]
     let highlightedIndex: Int
     let store: OverlayStore
+    let onHighlight: (Int) -> Void
     let onPick: (SearchFilterSuggestion) -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -77,6 +94,9 @@ struct SearchFilterSuggestionListView: View {
                 suggestion in
                 row(suggestion, isHighlighted: index == highlightedIndex)
                     .contentShape(Rectangle())
+                    .onHover { hovering in
+                        if hovering { onHighlight(index) }
+                    }
                     .onTapGesture {
                         onPick(suggestion)
                     }
@@ -85,18 +105,13 @@ struct SearchFilterSuggestionListView: View {
                     .accessibilityAddTraits(index == highlightedIndex ? .isSelected : [])
             }
         }
-        .padding(4)
+        .padding(6)
         .frame(width: 248, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
-        .background(
-            .regularMaterial,
-            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+        .animation(
+            reduceMotion ? nil : .easeOut(duration: 0.14),
+            value: suggestions
         )
-        .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
-        }
-        .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
     }
 
     private func row(
@@ -119,6 +134,10 @@ struct SearchFilterSuggestionListView: View {
         .background(
             Color.accentColor.opacity(isHighlighted ? 0.22 : 0),
             in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+        )
+        .animation(
+            reduceMotion ? nil : .easeOut(duration: 0.1),
+            value: isHighlighted
         )
     }
 

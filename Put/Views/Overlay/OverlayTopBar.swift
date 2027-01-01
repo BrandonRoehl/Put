@@ -11,6 +11,9 @@ struct OverlayTopBar: View {
     @State private var highlightedSuggestionIndex = 0
     @State private var isFilterPopoverPresented = false
     @State private var isSearchFocused = false
+    @State private var isFilterButtonHovered = false
+    @State private var isFocusSearchHovered = false
+    @State private var isClearHovered = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -34,6 +37,7 @@ struct OverlayTopBar: View {
             }
             .padding(.trailing, 14)
         }
+        .offset(y: OverlayLayout.topBarContentOffset)
         .frame(height: OverlayLayout.topBarHeight)
         .padding(.horizontal, 14)
         .alert(
@@ -82,9 +86,21 @@ struct OverlayTopBar: View {
             store.setSearchFieldFocused(focused || isFilterPopoverPresented)
         }
         .onChange(of: isFilterPopoverPresented) { _, presented in
+            store.setFilterPopoverPresented(presented)
             store.setSearchFieldFocused(isSearchFocused || presented)
         }
+        .onChange(of: store.filterPopoverDismissToken) { _, _ in
+            isFilterPopoverPresented = false
+        }
+        .onChange(of: suggestionListPresented) { _, presented in
+            store.setSuggestionListPresented(presented)
+        }
+        .onChange(of: store.suggestionListDismissToken) { _, _ in
+            dismissSuggestionList()
+        }
         .onAppear {
+            store.setFilterPopoverPresented(isFilterPopoverPresented)
+            store.setSuggestionListPresented(suggestionListPresented)
             if store.isSearchExpanded {
                 focusSearchField()
             }
@@ -109,20 +125,6 @@ struct OverlayTopBar: View {
             } else {
                 searchButton
                     .transition(.opacity)
-            }
-        }
-        .overlay(alignment: .topLeading) {
-            if store.isSearchExpanded, !activeSuggestions.isEmpty {
-                SearchFilterSuggestionListView(
-                    suggestions: activeSuggestions,
-                    highlightedIndex: highlightedSuggestionIndex,
-                    store: store,
-                    onPick: { suggestion in
-                        commit(suggestion)
-                    }
-                )
-                .offset(x: 0, y: 33)
-                .transition(.opacity)
             }
         }
         .animation(
@@ -158,6 +160,34 @@ struct OverlayTopBar: View {
         return store.searchFilterSuggestions(prefix: word.value, limit: 3)
     }
 
+    private var suggestionListPresented: Bool {
+        store.isSearchExpanded && !activeSuggestions.isEmpty
+    }
+
+    private var suggestionPopoverBinding: Binding<Bool> {
+        Binding(
+            get: { suggestionListPresented },
+            set: { presented in
+                if !presented, store.isSearchExpanded, !activeSuggestions.isEmpty {
+                    dismissSuggestionList()
+                }
+            }
+        )
+    }
+
+    private func dismissSuggestionList() {
+        isSuggestionListDismissed = true
+        highlightedSuggestionIndex = 0
+        if activeToken != nil {
+            store.updateSearchQuery(
+                SearchFilterTokenParser.queryText(
+                    in: searchText,
+                    activeToken: nil
+                )
+            )
+        }
+    }
+
     private var filterButton: some View {
         Button {
             isFilterPopoverPresented.toggle()
@@ -172,7 +202,11 @@ struct OverlayTopBar: View {
                 .foregroundStyle(.primary)
                 .frame(width: 28, height: 28)
                 .background(
-                    Color.primary.opacity(isFilterPopoverPresented ? 0.15 : 0),
+                    Color.primary.opacity(
+                        isFilterPopoverPresented
+                            ? 0.15
+                            : (isFilterButtonHovered ? 0.1 : 0)
+                    ),
                     in: Circle()
                 )
                 if store.hasActiveSearchFilters {
@@ -181,13 +215,25 @@ struct OverlayTopBar: View {
                         .foregroundStyle(.white)
                         .frame(minWidth: 13, minHeight: 13)
                         .background(Color.accentColor, in: Circle())
-                        .offset(x: 3, y: -2)
+                        .offset(x: 1, y: 0)
+                        .transition(.scale(scale: 0.5).combined(with: .opacity))
                         .accessibilityHidden(true)
                 }
             }
             .contentShape(Rectangle())
+            .animation(
+                reduceMotion ? nil : .easeOut(duration: 0.16),
+                value: store.activeSearchFilterCount
+            )
+            .animation(
+                reduceMotion ? nil : .easeOut(duration: 0.12),
+                value: isFilterButtonHovered
+            )
         }
         .buttonStyle(PressFeedbackButtonStyle(reduceMotion: reduceMotion))
+        .onHover { hovering in
+            isFilterButtonHovered = hovering
+        }
         .accessibilityLabel(
             store.hasActiveSearchFilters
                 ? "Search filters, active, \(store.activeSearchFilterCount) active"
@@ -234,9 +280,20 @@ struct OverlayTopBar: View {
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.secondary)
                         .frame(width: 28, height: 28)
+                        .background(
+                            Color.primary.opacity(isFocusSearchHovered ? 0.1 : 0),
+                            in: Circle()
+                        )
                         .contentShape(Circle())
                 }
                 .buttonStyle(PressFeedbackButtonStyle(reduceMotion: reduceMotion))
+                .onHover { hovering in
+                    isFocusSearchHovered = hovering
+                }
+                .animation(
+                    reduceMotion ? nil : .easeOut(duration: 0.12),
+                    value: isFocusSearchHovered
+                )
                 .accessibilityLabel("Focus search")
                 .help("Focus search")
                 .transition(.opacity.combined(with: .scale(scale: 0.7)))
@@ -251,6 +308,8 @@ struct OverlayTopBar: View {
 
     private var searchField: some View {
         let chips = store.searchFilterChips
+        let contentWidth = searchFieldContentWidth(chips: chips)
+        let overflows = searchFieldRawContentWidth(chips: chips) > 310
         return HStack(spacing: 0) {
             leadingSearchAccessory
             ScrollViewReader { proxy in
@@ -264,6 +323,11 @@ struct OverlayTopBar: View {
                                     store.removeSearchFilterValue(chip.value)
                                     focusSearchField()
                                 }
+                            )
+                            .transition(
+                                .opacity.combined(
+                                    with: .scale(scale: 0.85, anchor: .leading)
+                                )
                             )
                         }
                         SearchTokenTextField(
@@ -292,19 +356,11 @@ struct OverlayTopBar: View {
                                 return true
                             },
                             onEscape: {
-                                guard !activeSuggestions.isEmpty else {
-                                    return false
+                                if !activeSuggestions.isEmpty {
+                                    dismissSuggestionList()
+                                    return true
                                 }
-                                isSuggestionListDismissed = true
-                                highlightedSuggestionIndex = 0
-                                if activeToken != nil {
-                                    store.updateSearchQuery(
-                                        SearchFilterTokenParser.queryText(
-                                            in: searchText,
-                                            activeToken: nil
-                                        )
-                                    )
-                                }
+                                store.collapseSearch()
                                 return true
                             }
                         )
@@ -314,6 +370,9 @@ struct OverlayTopBar: View {
                         )
                         if !searchText.isEmpty {
                             clearSearchButton
+                                .transition(
+                                    .opacity.combined(with: .scale(scale: 0.6))
+                                )
                         }
                         Color.clear
                             .frame(width: 1, height: 1)
@@ -321,13 +380,18 @@ struct OverlayTopBar: View {
                     }
                     .padding(.trailing, 8)
                     .padding(.vertical, 5)
+                    .animation(
+                        reduceMotion ? nil : .easeOut(duration: 0.18),
+                        value: chips
+                    )
                 }
-                .frame(width: searchFieldContentWidth(chips: chips))
+                .frame(width: contentWidth)
+                .mask(chipEdgeMask(overflows: overflows))
                 .onChange(of: searchText) { _, _ in
-                    proxy.scrollTo("searchFieldEnd", anchor: .trailing)
+                    scrollSearchFieldToEnd(proxy: proxy)
                 }
                 .onChange(of: chips) { _, _ in
-                    proxy.scrollTo("searchFieldEnd", anchor: .trailing)
+                    scrollSearchFieldToEnd(proxy: proxy)
                 }
             }
         }
@@ -344,11 +408,60 @@ struct OverlayTopBar: View {
             value: isSearchFocused
         )
         .animation(
-            reduceMotion ? nil : .easeOut(duration: 0.16),
-            value: searchFieldContentWidth(chips: chips)
+            reduceMotion ? nil : .easeOut(duration: 0.18),
+            value: contentWidth
         )
+        .popover(
+            isPresented: suggestionPopoverBinding,
+            arrowEdge: .top
+        ) {
+            SearchFilterSuggestionListView(
+                suggestions: activeSuggestions,
+                highlightedIndex: highlightedSuggestionIndex,
+                store: store,
+                onHighlight: { index in
+                    highlightedSuggestionIndex = index
+                },
+                onPick: { suggestion in
+                    commit(suggestion)
+                }
+            )
+        }
         .onAppear {
             focusSearchField()
+        }
+    }
+
+    private func scrollSearchFieldToEnd(proxy: ScrollViewProxy) {
+        if reduceMotion {
+            proxy.scrollTo("searchFieldEnd", anchor: .trailing)
+        } else {
+            withAnimation(.easeOut(duration: 0.16)) {
+                proxy.scrollTo("searchFieldEnd", anchor: .trailing)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func chipEdgeMask(overflows: Bool) -> some View {
+        if overflows {
+            HStack(spacing: 0) {
+                LinearGradient(
+                    colors: [.clear, .black],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+                .frame(width: 14)
+                Rectangle().fill(Color.black)
+                LinearGradient(
+                    colors: [.black, .clear],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+                .frame(width: 14)
+            }
+        } else {
+            Rectangle().fill(Color.black)
         }
     }
 
@@ -359,11 +472,22 @@ struct OverlayTopBar: View {
             Image(systemName: "xmark.circle.fill")
                 .font(.system(size: 14, weight: .semibold))
                 .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(isClearHovered ? .primary : .secondary)
                 .frame(width: 18, height: 18)
+                .background(
+                    Color.primary.opacity(isClearHovered ? 0.1 : 0),
+                    in: Circle()
+                )
                 .contentShape(Circle())
         }
         .buttonStyle(PressFeedbackButtonStyle(reduceMotion: reduceMotion))
+        .onHover { hovering in
+            isClearHovered = hovering
+        }
+        .animation(
+            reduceMotion ? nil : .easeOut(duration: 0.1),
+            value: isClearHovered
+        )
         .accessibilityLabel("Clear search")
         .help("Clear search")
     }
@@ -376,19 +500,22 @@ struct OverlayTopBar: View {
     }
 
     private func searchFieldContentWidth(chips: [SearchFilterChip]) -> CGFloat {
+        min(max(searchFieldRawContentWidth(chips: chips), 92), 310)
+    }
+
+    private func searchFieldRawContentWidth(chips: [SearchFilterChip]) -> CGFloat {
         let chipFont = NSFont.systemFont(ofSize: 11, weight: .medium)
         let chipWidths = chips.reduce(CGFloat(0)) { sum, chip in
             let textWidth = (chip.name as NSString).size(
                 withAttributes: [.font: chipFont]
             ).width
-            return sum + min(textWidth, 110) + 40
+            return sum + min(textWidth, 110) + 44
         }
         let textWidth = searchTextWidth(hasChips: !chips.isEmpty)
         let clearWidth: CGFloat = searchText.isEmpty ? 0 : 18
         let childCount = chips.count + 2 + (searchText.isEmpty ? 0 : 1)
         let spacing = CGFloat(max(0, childCount - 1)) * 5
-        let content = chipWidths + textWidth + clearWidth + 1 + spacing + 8
-        return min(max(content, 92), 310)
+        return chipWidths + textWidth + clearWidth + 1 + spacing + 8
     }
 
     private func updateSearchText(_ newValue: String) {

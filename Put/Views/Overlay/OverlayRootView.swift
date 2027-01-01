@@ -47,13 +47,8 @@ struct OverlayRootView: View {
                     }
                 )
             }
-            if let emptyState = store.emptyState {
-                EmptyRegisterBinStateView(state: emptyState)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ClipboardHistoryStrip(store: store)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
+            ClipboardHistoryStrip(store: store)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }

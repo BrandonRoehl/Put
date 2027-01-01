@@ -23,12 +23,20 @@ final class OverlayStore {
     private(set) var isLoadingSummaries = false
     private var loadedRegisters: [UUID: LoadedRegister] = [:] {
         didSet {
+            rememberLoadedRegistersForDisplay()
             guard let previewed = previewRegisterID,
                 loadedRegisters[previewed] == nil
             else { return }
             dismissPreview()
         }
     }
+    /// Bounded cache of snapshots used to keep outgoing cards visible during a
+    /// Search, filter, or RegisterBin transition. Never expands viewport fetches.
+    @ObservationIgnored
+    private var displayLoadedRegisterCache: [UUID: LoadedRegister] = [:]
+    @ObservationIgnored
+    private var displayLoadedRegisterOrder: [UUID] = []
+    private static let displayLoadedRegisterCacheLimit = 24
     private(set) var selection = RegisterSelection.empty
     var selectedRegisterID: UUID? {
         selection.focusedID
@@ -50,7 +58,8 @@ final class OverlayStore {
             ordered.append(summary.id)
             seen.insert(summary.id)
         }
-        let remaining = selectedRegisterIDs
+        let remaining =
+            selectedRegisterIDs
             .subtracting(seen)
             .sorted { $0.uuidString < $1.uuidString }
         ordered.append(contentsOf: remaining)
@@ -127,6 +136,10 @@ final class OverlayStore {
 
     @ObservationIgnored
     private var filterPopoverWindowNumber: Int?
+    private(set) var isFilterPopoverPresented = false
+    private(set) var filterPopoverDismissToken = 0
+    private(set) var isSuggestionListPresented = false
+    private(set) var suggestionListDismissToken = 0
 
     @ObservationIgnored
     private var viewportLoadGeneration = 0
@@ -483,7 +496,8 @@ final class OverlayStore {
     var searchResultsSpanMultipleRegisterBins: Bool {
         var registerBinIDs = Set<UUID>()
         for summary in visibleRegisterSummaries {
-            if let id = summary.registerBinID ?? loadedRegisters[summary.id]?.snapshot.registerBinID {
+            if let id = summary.registerBinID ?? loadedRegisters[summary.id]?.snapshot.registerBinID
+            {
                 registerBinIDs.insert(id)
             }
         }
@@ -604,6 +618,50 @@ final class OverlayStore {
         filterPopoverWindowNumber == windowNumber
     }
 
+    func setFilterPopoverPresented(_ presented: Bool) {
+        isFilterPopoverPresented = presented
+    }
+
+    func dismissFilterPopover() {
+        isFilterPopoverPresented = false
+        filterPopoverDismissToken += 1
+    }
+
+    func setSuggestionListPresented(_ presented: Bool) {
+        isSuggestionListPresented = presented
+    }
+
+    func dismissSuggestionList() {
+        isSuggestionListPresented = false
+        suggestionListDismissToken += 1
+    }
+
+    /// Snapshot for an outgoing card during a content transition.
+    func displayedRegister(for id: UUID) -> LoadedRegister? {
+        loadedRegisters[id] ?? displayLoadedRegisterCache[id]
+    }
+
+    private func rememberLoadedRegistersForDisplay() {
+        for (id, loaded) in loadedRegisters {
+            if displayLoadedRegisterCache[id] == nil {
+                displayLoadedRegisterOrder.append(id)
+            }
+            displayLoadedRegisterCache[id] = loaded
+        }
+        while displayLoadedRegisterOrder.count > Self.displayLoadedRegisterCacheLimit {
+            displayLoadedRegisterOrder.removeFirst()
+        }
+        let retained = Set(displayLoadedRegisterOrder)
+        displayLoadedRegisterCache = displayLoadedRegisterCache.filter {
+            retained.contains($0.key) || loadedRegisters[$0.key] != nil
+        }
+    }
+
+    private func clearDisplayLoadedRegisterCache() {
+        displayLoadedRegisterCache = [:]
+        displayLoadedRegisterOrder = []
+    }
+
     var activePlainTextGlyph: String? {
         guard !alwaysPastePlainText, isPlainTextModifierHeld else { return nil }
         return "character.text.justify"
@@ -623,6 +681,9 @@ final class OverlayStore {
     func markPresented(preferClipboardHistory: Bool = false) {
         invalidatePendingUnlockAction()
         sessionUnlockedRegisterBinIDs.removeAll()
+        clearDisplayLoadedRegisterCache()
+        isFilterPopoverPresented = false
+        isSuggestionListPresented = false
         isPresented = true
         loadRegisterBins(enforceActiveAccessibility: false)
         if preferClipboardHistory {
@@ -660,6 +721,8 @@ final class OverlayStore {
         isSearchExpanded = false
         isSearchFieldFocused = false
         filterPopoverWindowNumber = nil
+        isFilterPopoverPresented = false
+        isSuggestionListPresented = false
         search.reset(in: searchScope)
         searchSelectionBeforeSearch = nil
         searchSessionDidMutate = false
@@ -735,7 +798,8 @@ final class OverlayStore {
         searchSessionDidMutate = false
         searchResetToken += 1
         if shouldReload {
-            scheduleLazySummaryLoad(completion: .restoreSearchSelection(previous: previousSelection))
+            scheduleLazySummaryLoad(
+                completion: .restoreSearchSelection(previous: previousSelection))
         } else {
             scrollToSelectionToken += 1
         }
@@ -1290,6 +1354,8 @@ final class OverlayStore {
     func resetBoardPresentation() {
         dismissPreview()
         filterPopoverWindowNumber = nil
+        isFilterPopoverPresented = false
+        isSuggestionListPresented = false
         search.reset(in: searchScope)
         searchSelectionBeforeSearch = nil
         searchSessionDidMutate = false

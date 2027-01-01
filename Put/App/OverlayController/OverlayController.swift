@@ -212,6 +212,14 @@ final class OverlayController: NSObject {
             store.cancelRename()
             return
         }
+        if store.isSuggestionListPresented {
+            store.dismissSuggestionList()
+            return
+        }
+        if store.isFilterPopoverPresented {
+            store.dismissFilterPopover()
+            return
+        }
         if store.isSearchExpanded || !store.searchQuery.isEmpty {
             store.collapseSearch()
             return
@@ -220,7 +228,9 @@ final class OverlayController: NSObject {
     }
 
     func handleQuickPaste(slot: Int) {
-        guard store.isPresented, acceptsOverlayShortcuts, !store.isAuthenticatingRegisterBin else { return }
+        guard store.isPresented, acceptsOverlayShortcuts, !store.isAuthenticatingRegisterBin else {
+            return
+        }
         let flags = modifierFlagsProvider()
         store.updateModifierFlags(flags)
         store.quickPaste(slot: slot)

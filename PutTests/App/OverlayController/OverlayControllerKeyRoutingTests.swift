@@ -95,7 +95,8 @@ struct OverlayControllerKeyRoutingTests {
             store: OverlayStore(loader: LocalRegisterLoader()),
             menuController: AppMenuController(),
             commitExecutor: CommitExecutor(
-                pasteboard: FakePasteboard(), toastPresenter: FakeToastPresenter(), recordOwnWrite: { _ in }
+                pasteboard: FakePasteboard(), toastPresenter: FakeToastPresenter(),
+                recordOwnWrite: { _ in }
             ),
             quickPasteRegistrar: registrar
         )
@@ -214,6 +215,47 @@ struct OverlayControllerKeyRoutingTests {
 
         #expect(controller.handleLocalKeyDown(escape) == nil)
         #expect(!overlay.isPresented)
+    }
+
+    @Test func escapeDismissesSuggestionListBeforeSearch() async throws {
+        let store = try makeStore()
+        _ = try saveText("Alpha", at: 2, in: store)
+        let overlay = makeOverlay(store: store)
+        await overlay.presentForTesting()
+        overlay.toggleSearch()
+        overlay.setSearchFieldFocused(true)
+        await overlay.updateSearchForTesting("a")
+        overlay.setSuggestionListPresented(true)
+        let controller = makeController(store: overlay)
+
+        let token = overlay.suggestionListDismissToken
+        let escape = try keyEvent(keyCode: 53, characters: "\u{1B}")
+        #expect(controller.handleLocalKeyDown(escape) == nil)
+        #expect(overlay.isSearchExpanded)
+        #expect(overlay.suggestionListDismissToken > token)
+        #expect(!overlay.isSuggestionListPresented)
+
+        #expect(controller.handleLocalKeyDown(escape) == nil)
+        await overlay.waitForPendingSummaryLoad()
+        #expect(!overlay.isSearchExpanded)
+    }
+
+    @Test func escapeDismissesFilterPopoverBeforeSearch() async throws {
+        let store = try makeStore()
+        _ = try saveText("Alpha", at: 2, in: store)
+        let overlay = makeOverlay(store: store)
+        await overlay.presentForTesting()
+        overlay.toggleSearch()
+        overlay.setSearchFieldFocused(true)
+        overlay.setFilterPopoverPresented(true)
+        let controller = makeController(store: overlay)
+
+        let token = overlay.filterPopoverDismissToken
+        let escape = try keyEvent(keyCode: 53, characters: "\u{1B}")
+        #expect(controller.handleLocalKeyDown(escape) == nil)
+        #expect(overlay.isSearchExpanded)
+        #expect(overlay.filterPopoverDismissToken > token)
+        #expect(!overlay.isFilterPopoverPresented)
     }
 
     @Test func expandingSearchImmediatelyRoutesEditingKeysToField() async throws {
