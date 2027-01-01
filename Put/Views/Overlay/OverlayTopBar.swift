@@ -83,15 +83,21 @@ struct OverlayTopBar: View {
     @ViewBuilder
     private var searchControls: some View {
         HStack(spacing: 6) {
-            searchButton
             if store.isSearchExpanded {
                 searchField
                     .transition(
-                        .opacity.combined(
-                            with: .scale(scale: 0.94, anchor: .leading)
+                        .asymmetric(
+                            insertion: .opacity.combined(
+                                with: .scale(scale: 0.2, anchor: .leading)
+                            ),
+                            removal: .opacity.combined(
+                                with: .scale(scale: 0.2, anchor: .leading)
+                            )
                         )
                     )
-                filterButton
+            } else {
+                searchButton
+                    .transition(.opacity)
             }
         }
         .overlay(alignment: .topLeading) {
@@ -104,12 +110,12 @@ struct OverlayTopBar: View {
                         commit(suggestion)
                     }
                 )
-                .offset(x: 34, y: 34)
+                .offset(x: 0, y: 33)
                 .transition(.opacity)
             }
         }
         .animation(
-            reduceMotion ? nil : .easeOut(duration: 0.16),
+            reduceMotion ? nil : .easeOut(duration: 0.18),
             value: store.isSearchExpanded
         )
         .zIndex(2)
@@ -202,92 +208,92 @@ struct OverlayTopBar: View {
 
     private var searchField: some View {
         let chips = store.searchFilterChips
-        return ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 5) {
-                    ForEach(chips) { chip in
-                        SearchFilterChipView(
-                            chip: chip,
-                            store: store,
-                            onRemove: {
-                                store.removeSearchFilterValue(chip.value)
-                                focusSearchField()
-                            }
-                        )
-                    }
-                    SearchTokenTextField(
-                        text: Binding(
-                            get: { searchText },
-                            set: { updateSearchText($0) }
-                        ),
-                        isFocused: $isSearchFocused,
-                        placeholder: "Search",
-                        fontSize: 13,
-                        onDeleteBackwardWhenEmpty: {
-                            guard let last = store.searchFilterChips.last else {
-                                return false
-                            }
-                            store.removeSearchFilterValue(last.value)
-                            return true
-                        },
-                        onMoveSuggestion: { delta in
-                            moveSuggestionSelection(by: delta)
-                        },
-                        onCommitSuggestion: {
-                            if commitHighlightedSuggestion() {
+        return HStack(spacing: 0) {
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 14, height: 14)
+                            .accessibilityHidden(true)
+                        ForEach(chips) { chip in
+                            SearchFilterChipView(
+                                chip: chip,
+                                store: store,
+                                onRemove: {
+                                    store.removeSearchFilterValue(chip.value)
+                                    focusSearchField()
+                                }
+                            )
+                        }
+                        SearchTokenTextField(
+                            text: Binding(
+                                get: { searchText },
+                                set: { updateSearchText($0) }
+                            ),
+                            isFocused: $isSearchFocused,
+                            placeholder: "Search",
+                            fontSize: 13,
+                            onDeleteBackwardWhenEmpty: {
+                                guard let last = store.searchFilterChips.last else {
+                                    return false
+                                }
+                                store.removeSearchFilterValue(last.value)
+                                return true
+                            },
+                            onMoveSuggestion: { delta in
+                                moveSuggestionSelection(by: delta)
+                            },
+                            onCommitSuggestion: {
+                                if commitHighlightedSuggestion() {
+                                    return true
+                                }
+                                endSearchFieldEditing()
+                                return true
+                            },
+                            onEscape: {
+                                guard !activeSuggestions.isEmpty else {
+                                    return false
+                                }
+                                isSuggestionListDismissed = true
+                                highlightedSuggestionIndex = 0
+                                if activeToken != nil {
+                                    store.updateSearchQuery(
+                                        SearchFilterTokenParser.queryText(
+                                            in: searchText,
+                                            activeToken: nil
+                                        )
+                                    )
+                                }
                                 return true
                             }
-                            endSearchFieldEditing()
-                            return true
-                        },
-                        onEscape: {
-                            guard !activeSuggestions.isEmpty else {
-                                return false
-                            }
-                            isSuggestionListDismissed = true
-                            highlightedSuggestionIndex = 0
-                            if activeToken != nil {
-                                store.updateSearchQuery(
-                                    SearchFilterTokenParser.queryText(
-                                        in: searchText,
-                                        activeToken: nil
-                                    )
-                                )
-                            }
-                            return true
+                        )
+                        .frame(
+                            width: searchTextWidth(hasChips: !chips.isEmpty),
+                            height: 18
+                        )
+                        if !searchText.isEmpty {
+                            clearSearchButton
                         }
-                    )
-                    .frame(
-                        width: searchTextWidth(hasChips: !chips.isEmpty),
-                        height: 18
-                    )
-                    if !searchText.isEmpty {
-                        Button {
-                            clearSearchInput()
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 12))
-                                .foregroundStyle(.secondary)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(PressFeedbackButtonStyle(reduceMotion: reduceMotion))
-                        .accessibilityLabel("Clear search")
-                        .help("Clear search")
+                        Color.clear
+                            .frame(width: 1, height: 1)
+                            .id("searchFieldEnd")
                     }
-                    Color.clear
-                        .frame(width: 1, height: 1)
-                        .id("searchFieldEnd")
+                    .padding(.leading, 9)
+                    .padding(.trailing, 4)
+                    .padding(.vertical, 5)
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
+                .frame(width: searchFieldContentWidth(chips: chips))
+                .onChange(of: searchText) { _, _ in
+                    proxy.scrollTo("searchFieldEnd", anchor: .trailing)
+                }
+                .onChange(of: chips) { _, _ in
+                    proxy.scrollTo("searchFieldEnd", anchor: .trailing)
+                }
             }
-            .frame(width: searchFieldWidth(chips: chips))
-            .onChange(of: searchText) { _, _ in
-                proxy.scrollTo("searchFieldEnd", anchor: .trailing)
-            }
-            .onChange(of: chips) { _, _ in
-                proxy.scrollTo("searchFieldEnd", anchor: .trailing)
-            }
+            filterButton
+                .padding(.trailing, 3)
         }
         .background(Color.primary.opacity(0.12), in: Capsule())
         .overlay {
@@ -303,11 +309,27 @@ struct OverlayTopBar: View {
         )
         .animation(
             reduceMotion ? nil : .easeOut(duration: 0.16),
-            value: searchFieldWidth(chips: chips)
+            value: searchFieldContentWidth(chips: chips)
         )
         .onAppear {
             focusSearchField()
         }
+    }
+
+    private var clearSearchButton: some View {
+        Button {
+            clearSearchInput()
+        } label: {
+            Image(systemName: "xmark.circle.fill")
+                .font(.system(size: 14, weight: .semibold))
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(.secondary)
+                .frame(width: 18, height: 18)
+                .contentShape(Circle())
+        }
+        .buttonStyle(PressFeedbackButtonStyle(reduceMotion: reduceMotion))
+        .accessibilityLabel("Clear search")
+        .help("Clear search")
     }
 
     private func searchTextWidth(hasChips: Bool) -> CGFloat {
@@ -317,7 +339,7 @@ struct OverlayTopBar: View {
         return min(max(measured + 10, minimum), 300)
     }
 
-    private func searchFieldWidth(chips: [SearchFilterChip]) -> CGFloat {
+    private func searchFieldContentWidth(chips: [SearchFilterChip]) -> CGFloat {
         let chipFont = NSFont.systemFont(ofSize: 11, weight: .medium)
         let chipWidths = chips.reduce(CGFloat(0)) { sum, chip in
             let textWidth = (chip.name as NSString).size(
@@ -325,11 +347,12 @@ struct OverlayTopBar: View {
             ).width
             return sum + min(textWidth, 110) + 40
         }
-        let spacing = chips.isEmpty ? 0 : CGFloat(chips.count) * 5
         let textWidth = searchTextWidth(hasChips: !chips.isEmpty)
-        let clearWidth: CGFloat = searchText.isEmpty ? 0 : 23
-        let content = chipWidths + spacing + textWidth + clearWidth + 20
-        return min(max(content, 96), 360)
+        let clearWidth: CGFloat = searchText.isEmpty ? 0 : 18
+        let childCount = 2 + chips.count + (searchText.isEmpty ? 0 : 1)
+        let spacing = CGFloat(max(0, childCount - 1)) * 5
+        let content = 14 + chipWidths + textWidth + clearWidth + spacing + 13
+        return min(max(content, 118), 340)
     }
 
     private func updateSearchText(_ newValue: String) {
