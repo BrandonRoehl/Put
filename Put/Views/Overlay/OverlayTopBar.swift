@@ -15,10 +15,16 @@ struct OverlayTopBar: View {
 
     var body: some View {
         ZStack {
-            RegisterBinTabStrip(store: store, leading: searchControls) { board in
+            RegisterBinTabStrip(store: store) { board in
                 pendingDeletion = board
             }
             .padding(.horizontal, 36)
+
+            HStack {
+                searchControls
+                Spacer()
+            }
+            .zIndex(2)
 
             HStack {
                 Spacer()

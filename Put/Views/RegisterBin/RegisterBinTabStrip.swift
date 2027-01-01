@@ -1,20 +1,10 @@
 import SwiftUI
 
-private struct LeadingWidthKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
-    }
-}
-
 /// Centered tab strip that scrolls horizontally with edge fades when overflowing.
-struct RegisterBinTabStrip<Leading: View>: View {
+struct RegisterBinTabStrip: View {
     let store: OverlayStore
-    let leading: Leading
     let onRequestDelete: (RegisterBinSnapshot) -> Void
 
-    @State private var leadingWidth: CGFloat = 0
     @State private var renameDraft = RegisterBinRenameDraft()
     @State private var focusLossCommitToken = 0
     @State private var isPlusHovered = false
@@ -27,11 +17,9 @@ struct RegisterBinTabStrip<Leading: View>: View {
 
     init(
         store: OverlayStore,
-        leading: Leading,
         onRequestDelete: @escaping (RegisterBinSnapshot) -> Void
     ) {
         self.store = store
-        self.leading = leading
         self.onRequestDelete = onRequestDelete
     }
 
@@ -41,25 +29,10 @@ struct RegisterBinTabStrip<Leading: View>: View {
                 registerBins: store.registerBins,
                 editingRegisterBinID: store.editingRegisterBinID,
                 lockedRegisterBinIDs: store.lockedRegisterBinIDs,
-                leadingWidth: leadingWidth,
+                leadingWidth: 0,
                 availableWidth: geometry.size.width
             )
             HStack(spacing: spacing) {
-                leading
-                    .zIndex(1)
-                    .background(
-                        GeometryReader { proxy in
-                            Color.clear.preference(
-                                key: LeadingWidthKey.self,
-                                value: proxy.size.width
-                            )
-                        }
-                    )
-                    .onPreferenceChange(LeadingWidthKey.self) { width in
-                        if leadingWidth != width {
-                            leadingWidth = width
-                        }
-                    }
                 if fits {
                     tabsRow
                 } else {
