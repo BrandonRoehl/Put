@@ -206,17 +206,45 @@ struct OverlayTopBar: View {
         }
     }
 
+    private var showsFilterInSearchField: Bool {
+        store.isSearchFieldFocused || store.hasActiveSearchFilters
+    }
+
+    private var leadingSearchAccessory: some View {
+        ZStack {
+            if showsFilterInSearchField {
+                filterButton
+                    .transition(.opacity.combined(with: .scale(scale: 0.7)))
+            } else {
+                Button {
+                    focusSearchField()
+                } label: {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(PressFeedbackButtonStyle(reduceMotion: reduceMotion))
+                .accessibilityLabel("Focus search")
+                .help("Focus search")
+                .transition(.opacity.combined(with: .scale(scale: 0.7)))
+            }
+        }
+        .frame(width: 28, height: 28)
+        .animation(
+            reduceMotion ? nil : .easeOut(duration: 0.16),
+            value: showsFilterInSearchField
+        )
+    }
+
     private var searchField: some View {
         let chips = store.searchFilterChips
         return HStack(spacing: 0) {
+            leadingSearchAccessory
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 5) {
-                        Image(systemName: "magnifyingglass")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 14, height: 14)
-                            .accessibilityHidden(true)
                         ForEach(chips) { chip in
                             SearchFilterChipView(
                                 chip: chip,
@@ -280,8 +308,7 @@ struct OverlayTopBar: View {
                             .frame(width: 1, height: 1)
                             .id("searchFieldEnd")
                     }
-                    .padding(.leading, 9)
-                    .padding(.trailing, 4)
+                    .padding(.trailing, 8)
                     .padding(.vertical, 5)
                 }
                 .frame(width: searchFieldContentWidth(chips: chips))
@@ -292,8 +319,6 @@ struct OverlayTopBar: View {
                     proxy.scrollTo("searchFieldEnd", anchor: .trailing)
                 }
             }
-            filterButton
-                .padding(.trailing, 3)
         }
         .background(Color.primary.opacity(0.12), in: Capsule())
         .overlay {
@@ -349,10 +374,10 @@ struct OverlayTopBar: View {
         }
         let textWidth = searchTextWidth(hasChips: !chips.isEmpty)
         let clearWidth: CGFloat = searchText.isEmpty ? 0 : 18
-        let childCount = 2 + chips.count + (searchText.isEmpty ? 0 : 1)
+        let childCount = chips.count + 2 + (searchText.isEmpty ? 0 : 1)
         let spacing = CGFloat(max(0, childCount - 1)) * 5
-        let content = 14 + chipWidths + textWidth + clearWidth + spacing + 13
-        return min(max(content, 118), 340)
+        let content = chipWidths + textWidth + clearWidth + 1 + spacing + 8
+        return min(max(content, 92), 310)
     }
 
     private func updateSearchText(_ newValue: String) {
