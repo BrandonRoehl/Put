@@ -24,6 +24,8 @@ struct OverlayTopBar: View {
                 searchControls
                 Spacer()
             }
+            // Match the first Register card's leading inset.
+            .padding(.leading, 6)
             .zIndex(2)
 
             HStack {
