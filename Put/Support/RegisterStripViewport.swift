@@ -27,6 +27,19 @@ nonisolated enum RegisterStripViewport {
         return start..<(end + 1)
     }
 
+    /// Inset-aware bounds used when the Register list changes size.
+    static func clampedContentOffset(
+        _ offset: CGFloat,
+        viewportWidth: CGFloat,
+        registerCount: Int
+    ) -> CGFloat {
+        guard registerCount > 0 else { return 0 }
+        let step = OverlayLayout.registerCardWidth + OverlayLayout.registerCardSpacing
+        let contentWidth = CGFloat(registerCount) * step - OverlayLayout.registerCardSpacing
+            + 2 * OverlayLayout.registerStripHorizontalPadding
+        return min(max(0, offset), max(0, contentWidth - viewportWidth))
+    }
+
     /// Moves the viewport only far enough to reveal the card with its edge padding.
     static func offsetRevealingCard(
         at index: Int,

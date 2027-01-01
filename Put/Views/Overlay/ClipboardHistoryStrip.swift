@@ -155,15 +155,14 @@ struct ClipboardHistoryStrip: View {
     }
 
     private func updateVisibleRange(registerCount: Int) {
-        var newRange = RegisterStripViewport.visibleRange(
-            contentOffsetX: metrics.value.offsetX,
-            viewportWidth: metrics.value.viewportWidth,
-            registerCount: registerCount
+        let width = metrics.value.viewportWidth
+        let offset = RegisterStripViewport.clampedContentOffset(
+            metrics.value.offsetX, viewportWidth: width, registerCount: registerCount
         )
-        if newRange.isEmpty, registerCount > 0 {
-            // Layout can briefly report the previous list's wider content offset.
-            newRange = 0..<1
-        }
+        let range = RegisterStripViewport.visibleRange(
+            contentOffsetX: offset, viewportWidth: width, registerCount: registerCount
+        )
+        let newRange = range.isEmpty && registerCount > 0 ? 0..<1 : range
         if newRange != visibleRange {
             visibleRange = newRange
         }
@@ -182,12 +181,9 @@ struct ClipboardHistoryStrip: View {
         guard width > 0 else { return }
 
         let count = store.visibleRegisterSummaries.count
-        let step = OverlayLayout.registerCardWidth + OverlayLayout.registerCardSpacing
-        let contentWidth = count > 0
-            ? CGFloat(count) * step - OverlayLayout.registerCardSpacing
-                + 2 * OverlayLayout.registerStripHorizontalPadding
-            : 0
-        let current = min(offset, max(0, contentWidth - width))
+        let current = RegisterStripViewport.clampedContentOffset(
+            offset, viewportWidth: width, registerCount: count
+        )
         let started = request.start != previous.start
         let revealed = request.reveal != previous.reveal
         let replaced = request.revision != previous.revision

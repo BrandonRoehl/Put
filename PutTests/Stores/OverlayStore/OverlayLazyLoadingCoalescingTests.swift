@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 
@@ -154,6 +155,14 @@ struct OverlayLazyLoadingCoalescingTests {
             }),
             batchGate: gate
         )
+        weak var outgoingIcon: NSImage?
+        do {
+            let icon = NSImage(size: NSSize(width: 1, height: 1))
+            var outgoing = loadedRegister(id: last, text: "Outgoing")
+            outgoing.presentation.sourceAppIcon = SendableSourceAppIcon(image: icon)
+            await loader.updateLoaded(outgoing)
+            outgoingIcon = icon
+        }
         let overlay = OverlayStore(loader: loader)
         overlay.markPresented()
         await overlay.waitForPendingSummaryLoad()
@@ -162,13 +171,15 @@ struct OverlayLazyLoadingCoalescingTests {
         await overlay.setVisibleRange(39..<40)
         #expect(overlay.displayedRegister(for: newest) == nil)
         #expect(overlay.displayedRegister(for: last) != nil)
+        await loader.updateLoaded(loadedRegister(id: last, text: "New"))
+        #expect(outgoingIcon != nil)
 
         overlay.searchQuery = "newest"
         await gate.waitUntilHeld(3)
         #expect(overlay.displayedRegister(for: last) != nil)
         #expect(overlay.displayedRegister(for: ids[38]) == nil)
         overlay.markDismissed()
-        #expect(ids.allSatisfy { overlay.displayedRegister(for: $0) == nil })
+        #expect(outgoingIcon == nil)
         await gate.waitUntilCancelled(3)
         await gate.release(3)
     }

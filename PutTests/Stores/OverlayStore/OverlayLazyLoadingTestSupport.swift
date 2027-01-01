@@ -226,10 +226,12 @@ actor FakeRegisterLoader: RegisterLoading {
         return ids.compactMap { id in
             guard let source = loaded[id] else { return nil }
             presentationBuilds += 1
-            return RegisterCardPresentationBuilder.make(
+            var result = RegisterCardPresentationBuilder.make(
                 register: source.snapshot,
                 missingReferences: source.presentation.missingReferences
             )
+            result.presentation.sourceAppIcon = source.presentation.sourceAppIcon
+            return result
         }
     }
 

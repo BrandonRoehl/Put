@@ -910,19 +910,11 @@ final class OverlayStore {
         // Capture and Sync also notify us while closed. Opening always reloads.
         guard isPresented else { return }
         search.invalidate()
-        let previousSelection = selectedRegisterID
-        let previousSelectedIDs = selectedRegisterIDs
-        let previousIndex = previousSelection.flatMap { id in
-            activeRegisterSummaries.firstIndex { $0.id == id }
-        }
         if isSearchExpanded {
             scheduleSearchSourceAppsLoad()
         }
         scheduleLazySummaryLoad(
             completion: .reload(
-                previousSelection: previousSelection,
-                previousSelectedIDs: previousSelectedIDs,
-                previousActiveIndex: previousIndex,
                 hadSearchCriteria: hasSearchCriteria,
                 preservingPreview: preservingPreview
             )
@@ -1218,13 +1210,7 @@ final class OverlayStore {
         case keepSelection
         case keepSelectionAndRevealSelection
         case restoreSearchSelection(previous: UUID?)
-        case reload(
-            previousSelection: UUID?,
-            previousSelectedIDs: Set<UUID>,
-            previousActiveIndex: Int?,
-            hadSearchCriteria: Bool,
-            preservingPreview: Bool
-        )
+        case reload(hadSearchCriteria: Bool, preservingPreview: Bool)
         case restoreSelection(previousIndex: Int?, selectionRemoved: Bool)
     }
 
@@ -1256,7 +1242,7 @@ final class OverlayStore {
         isLoadingSummaries = false
         let list = result ?? RegisterSummaryList(active: [], visible: [])
         let previousPreviewSummary: RegisterSummary?
-        if case .reload(_, _, _, _, true) = completion, let previewRegisterID {
+        if case .reload(_, true) = completion, let previewRegisterID {
             previousPreviewSummary = visibleRegisterSummaries.first { $0.id == previewRegisterID }
         } else {
             previousPreviewSummary = nil
@@ -1266,20 +1252,33 @@ final class OverlayStore {
         let generation = registerDataGeneration
         cancelAllViewportRequests()
 
-        let range = replacementVisibleRange(in: list.visible, completion: completion)
-        let visibleIDs = list.visible[range].map(\.id)
-        // A clipboard capture can refresh the list while a popover stays open.
+        var range = replacementVisibleRange(in: list.visible, completion: completion)
         var prepared: [UUID: LoadedRegister] = [:]
-        let preparedRange = RegisterStripViewport.preparedRange(for: range, registerCount: list.visible.count)
-        if let summary = previousPreviewSummary, list.visible[preparedRange].contains(summary),
-            let loaded = loadedRegister(for: summary.id)
-        {
-            prepared[summary.id] = loaded
-        }
-        let missingIDs = visibleIDs.filter { prepared[$0] == nil }
-        if !missingIDs.isEmpty {
-            isPreparingVisibleRegisters = true
-            retainDisplayedViewport()
+        var attemptedIDs: Set<UUID> = []
+
+        while true {
+            let preparedRange = RegisterStripViewport.preparedRange(
+                for: range, registerCount: list.visible.count
+            )
+            let preparedIDs = Set(list.visible[preparedRange].map(\.id))
+            prepared = prepared.filter { preparedIDs.contains($0.key) }
+            attemptedIDs.formIntersection(preparedIDs)
+            // A clipboard capture can refresh the list while a popover stays open.
+            if let summary = previousPreviewSummary, list.visible[preparedRange].contains(summary),
+                let loaded = loadedRegister(for: summary.id)
+            {
+                prepared[summary.id] = loaded
+            }
+            let missingIDs = list.visible[range].map(\.id).filter {
+                prepared[$0] == nil && !attemptedIDs.contains($0)
+            }
+            guard !missingIDs.isEmpty else { break }
+            attemptedIDs.formUnion(missingIDs)
+
+            if !isPreparingVisibleRegisters {
+                isPreparingVisibleRegisters = true
+                retainDisplayedViewport()
+            }
             let request = startViewportRequest(
                 ids: missingIDs, dataGeneration: generation, loader: loader
             )
@@ -1288,10 +1287,24 @@ final class OverlayStore {
                 summaryRegisterBinIDs(for: search.query) == scope
             else { return }
             if case .loaded(let loaded) = outcome {
-                for item in loaded where isRegisterAccessible(item.snapshot) {
+                let requestedIDs = Set(missingIDs)
+                for item in loaded where requestedIDs.contains(item.snapshot.id)
+                    && isRegisterAccessible(item.snapshot)
+                {
                     prepared[item.snapshot.id] = item
                 }
             }
+            range = replacementVisibleRange(in: list.visible, completion: completion)
+        }
+        let previousSelection = selectedRegisterID
+        let previousSelectedIDs = selectedRegisterIDs
+        let previousActiveIndex: Int?
+        if case .reload(let hadSearchCriteria, _) = completion, hadSearchCriteria,
+            let previousSelection
+        {
+            previousActiveIndex = activeRegisterSummaries.firstIndex { $0.id == previousSelection }
+        } else {
+            previousActiveIndex = nil
         }
         // One synchronous adoption keeps selection, drag, Quick Paste, and rendering on the
         // same revision. Failed or absent visible payloads use the existing placeholders.
@@ -1328,13 +1341,7 @@ final class OverlayStore {
                 selectOnly(visibleRegisterSummaries.first?.id)
             }
             scrollToSelectionToken += 1
-        case .reload(
-            let previousSelection,
-            let previousSelectedIDs,
-            let previousActiveIndex,
-            let hadSearchCriteria,
-            _
-        ):
+        case .reload(let hadSearchCriteria, _):
             reconcileSelectionAfterReload(
                 previousSelection: previousSelection,
                 previousSelectedIDs: previousSelectedIDs,
@@ -1345,7 +1352,7 @@ final class OverlayStore {
             restoreSelection(afterMutatingAt: previousIndex, selectionRemoved: selectionRemoved)
         }
 
-        await loadSnapshotsForVisibleRangeIfNeeded(skipping: Set(missingIDs))
+        await loadSnapshotsForVisibleRangeIfNeeded(skipping: attemptedIDs)
     }
 
     private func replacementVisibleRange(
@@ -1360,7 +1367,9 @@ final class OverlayStore {
             startsAtBeginning = false
         }
         if let geometry = viewportGeometry, geometry.width > 0 {
-            var offset = startsAtBeginning ? 0 : geometry.offset
+            var offset = startsAtBeginning ? 0 : RegisterStripViewport.clampedContentOffset(
+                geometry.offset, viewportWidth: geometry.width, registerCount: summaries.count
+            )
             if case .restoreSearchSelection(let previous) = completion,
                 let target = previous ?? selectedRegisterID,
                 let index = summaries.firstIndex(where: { $0.id == target })
