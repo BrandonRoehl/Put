@@ -71,8 +71,15 @@ struct SearchTokenTextField: NSViewRepresentable {
                     }
                 }
             }
-        } else {
+        } else if context.coordinator.hasRequestedFocus {
             context.coordinator.hasRequestedFocus = false
+            DispatchQueue.main.async { [weak nsView] in
+                guard let nsView, let window = nsView.window else { return }
+                guard window.firstResponder === nsView.currentEditor() else {
+                    return
+                }
+                window.makeFirstResponder(nil)
+            }
         }
     }
 

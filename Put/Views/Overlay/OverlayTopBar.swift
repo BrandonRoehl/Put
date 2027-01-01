@@ -234,7 +234,11 @@ struct OverlayTopBar: View {
                             moveSuggestionSelection(by: delta)
                         },
                         onCommitSuggestion: {
-                            commitHighlightedSuggestion()
+                            if commitHighlightedSuggestion() {
+                                return true
+                            }
+                            endSearchFieldEditing()
+                            return true
                         },
                         onEscape: {
                             guard !activeSuggestions.isEmpty else {
@@ -391,6 +395,11 @@ struct OverlayTopBar: View {
         Task {
             isSearchFocused = true
         }
+    }
+
+    private func endSearchFieldEditing() {
+        isSearchFocused = false
+        store.setSearchFieldFocused(false)
     }
 
     private var menuButton: some View {
