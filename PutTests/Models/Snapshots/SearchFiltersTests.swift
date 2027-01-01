@@ -224,7 +224,7 @@ struct SearchFiltersTests {
         #expect(filters.sourceAppFilterIDs.isEmpty)
         #expect(filters.dateFilter == .any)
         #expect(filters.isDefault(activeRegisterBinID: historyID))
-        #expect(filters.activeFilterGroupCount(activeRegisterBinID: historyID) == 0)
+        #expect(filters.activeFilterCount(activeRegisterBinID: historyID) == 0)
         #expect(!filters.hasKindFilters)
         #expect(!filters.hasSourceAppFilters)
         #expect(!filters.hasDateFilter)
@@ -238,7 +238,7 @@ struct SearchFiltersTests {
         filters.setDateFilter(.last7Days)
         #expect(!filters.isDefault(activeRegisterBinID: historyID))
         #expect(filters.hasAdditionalFilters)
-        #expect(filters.activeFilterGroupCount(activeRegisterBinID: historyID) == 4)
+        #expect(filters.activeFilterCount(activeRegisterBinID: historyID) == 5)
 
         filters.reset(activeRegisterBinID: historyID)
         #expect(filters == SearchFilters(activeRegisterBinID: historyID))
@@ -246,7 +246,7 @@ struct SearchFiltersTests {
         #expect(filters.sourceAppFilterIDs.isEmpty)
         #expect(filters.dateFilter == .any)
         #expect(filters.isDefault(activeRegisterBinID: historyID))
-        #expect(filters.activeFilterGroupCount(activeRegisterBinID: historyID) == 0)
+        #expect(filters.activeFilterCount(activeRegisterBinID: historyID) == 0)
     }
 
     @Test func kindsSupportMultiSelectAndEmptyMeansAllKinds() {
@@ -254,18 +254,34 @@ struct SearchFiltersTests {
         filters.toggleKind(.link)
         filters.toggleKind(.image)
         #expect(filters.kinds == [.link, .image])
-        #expect(filters.activeFilterGroupCount(activeRegisterBinID: historyID) == 1)
+        #expect(filters.activeFilterCount(activeRegisterBinID: historyID) == 2)
 
         filters.setKind(.link, selected: false)
         #expect(filters.kinds == [.image])
         filters.toggleKind(.image)
         #expect(filters.kinds.isEmpty)
-        #expect(filters.activeFilterGroupCount(activeRegisterBinID: historyID) == 0)
+        #expect(filters.activeFilterCount(activeRegisterBinID: historyID) == 0)
 
         filters.setKind(.richText, selected: true)
         filters.setKind(.files, selected: true)
         #expect(filters.kinds == [.richText, .files])
         #expect(Set(RegisterKind.allCases) == [.text, .richText, .link, .image, .files])
+    }
+
+    @Test func activeFilterCountCountsEverySelectedValueAcrossAllGroups() {
+        var filters = SearchFilters(activeRegisterBinID: historyID)
+        let boardB = UUID()
+        let boardC = UUID()
+        let safari = SourceAppFilterID(bundleID: "com.apple.Safari")
+        let notes = SourceAppFilterID(displayName: "Notes")
+        filters.setRegisterBin(boardB, selected: true)
+        filters.setRegisterBin(boardC, selected: true)
+        filters.setKind(.link, selected: true)
+        filters.setKind(.image, selected: true)
+        filters.setSourceApp(safari, selected: true)
+        filters.setSourceApp(notes, selected: true)
+        filters.setDateFilter(.today)
+        #expect(filters.activeFilterCount(activeRegisterBinID: historyID) == 8)
     }
 
     @Test func sourceAppFilterIDPrefersBundleIdentifierAndHasStableNameFallback() {
@@ -301,7 +317,7 @@ struct SearchFiltersTests {
         #expect(filters.sourceAppFilterIDs == [bundled])
         filters.setSourceApp(bundled, selected: false)
         #expect(filters.sourceAppFilterIDs.isEmpty)
-        #expect(filters.activeFilterGroupCount(activeRegisterBinID: historyID) == 0)
+        #expect(filters.activeFilterCount(activeRegisterBinID: historyID) == 0)
     }
 
     @Test func sourceAppOptionsDeduplicateFallbacksPreferNamesAndSortDeterministically() {

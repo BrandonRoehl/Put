@@ -83,9 +83,14 @@ struct RegisterBinStoreTests {
         #expect(recolored.colorName == RegisterBinPalette.green.rawValue)
 
         let historyRename = try #require(
-            try store.renameRegisterBin(id: historyID, to: "Nope", at: base)
+            try store.renameRegisterBin(id: historyID, to: "  Saved Things  ", at: base)
         )
-        #expect(historyRename.name == "Clipboard History")
+        #expect(historyRename.name == "Saved Things")
+        #expect(historyRename.isClipboardHistory)
+        let blankHistoryRename = try #require(
+            try store.renameRegisterBin(id: historyID, to: "   ", at: base)
+        )
+        #expect(blankHistoryRename.name == "Saved Things")
         let historyRecolor = try #require(
             try store.recolorRegisterBin(id: historyID, color: .pink, at: base)
         )

@@ -1,20 +1,12 @@
 import SwiftUI
 
-private struct LeadingWidthKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
-    }
-}
-
 /// Centered tab strip that scrolls horizontally with edge fades when overflowing.
-struct RegisterBinTabStrip<Leading: View>: View {
+struct RegisterBinTabStrip: View {
     let store: OverlayStore
-    let leading: Leading
+    let leadingInset: CGFloat
+    let trailingInset: CGFloat
     let onRequestDelete: (RegisterBinSnapshot) -> Void
 
-    @State private var leadingWidth: CGFloat = 0
     @State private var renameDraft = RegisterBinRenameDraft()
     @State private var focusLossCommitToken = 0
     @State private var isPlusHovered = false
@@ -27,39 +19,33 @@ struct RegisterBinTabStrip<Leading: View>: View {
 
     init(
         store: OverlayStore,
-        leading: Leading,
+        leadingInset: CGFloat,
+        trailingInset: CGFloat,
         onRequestDelete: @escaping (RegisterBinSnapshot) -> Void
     ) {
         self.store = store
-        self.leading = leading
+        self.leadingInset = leadingInset
+        self.trailingInset = trailingInset
         self.onRequestDelete = onRequestDelete
     }
 
     var body: some View {
         GeometryReader { geometry in
-            let fits = RegisterBinTabLayout.fits(
+            let fullWidth = geometry.size.width
+            let viewportWidth = max(0, fullWidth - leadingInset - trailingInset)
+            let fittingWidth = RegisterBinTabLayout.fittingWidth(
                 registerBins: store.registerBins,
                 editingRegisterBinID: store.editingRegisterBinID,
                 lockedRegisterBinIDs: store.lockedRegisterBinIDs,
-                leadingWidth: leadingWidth,
-                availableWidth: geometry.size.width
+                availableWidth: viewportWidth
             )
+            let rowWidth = fittingWidth ?? viewportWidth
+            // Prefer the center of the bar and move only far enough to clear the controls.
+            let centeredLeading = (fullWidth - rowWidth) / 2
+            let rowLeading = min(
+                max(centeredLeading, leadingInset), leadingInset + viewportWidth - rowWidth)
             HStack(spacing: spacing) {
-                leading
-                    .background(
-                        GeometryReader { proxy in
-                            Color.clear.preference(
-                                key: LeadingWidthKey.self,
-                                value: proxy.size.width
-                            )
-                        }
-                    )
-                    .onPreferenceChange(LeadingWidthKey.self) { width in
-                        if leadingWidth != width {
-                            leadingWidth = width
-                        }
-                    }
-                if fits {
+                if fittingWidth != nil {
                     tabsRow
                 } else {
                     scrollingTabs
@@ -67,12 +53,13 @@ struct RegisterBinTabStrip<Leading: View>: View {
                 }
                 plusButton
             }
-            .frame(
-                width: geometry.size.width,
-                height: geometry.size.height,
-                alignment: .center
-            )
+            .frame(width: rowWidth, height: geometry.size.height)
+            .position(x: rowLeading + rowWidth / 2, y: geometry.size.height / 2)
         }
+        .animation(
+            reduceMotion ? nil : .easeOut(duration: 0.18),
+            value: leadingInset
+        )
         .onChange(of: store.editingRegisterBinID, initial: true) { _, id in
             renameDraft.sync(
                 editingBoardID: id,
@@ -156,7 +143,8 @@ struct RegisterBinTabStrip<Leading: View>: View {
             width: RegisterBinTabLayout.tabWidth(
                 name: board.name,
                 isEditing: isEditing,
-                isLocked: isLocked
+                isLocked: isLocked,
+                showsColorChoices: board.isCustom
             )
         )
         .id(board.id)

@@ -5,6 +5,8 @@ struct RegisterPreviewItemView: View {
     let item: RegisterPreviewContentItem
     let fontScale: CGFloat
     let onLocate: ((Int) -> Void)?
+    var highlightQuery: String = ""
+    var highlightRevision: UUID? = nil
 
     private var fontSize: CGFloat {
         14 * fontScale
@@ -13,29 +15,37 @@ struct RegisterPreviewItemView: View {
     var body: some View {
         switch item {
         case .text(let text):
-            Text(text.isEmpty ? " " : text)
-                .font(.system(size: fontSize, design: .monospaced))
-                .foregroundStyle(Color.primary.opacity(0.86))
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            RegisterPreviewTextLine(
+                text: .plain(text.isEmpty ? " " : text),
+                fontSize: fontSize,
+                isMonospaced: true
+            )
         case .richText(let attributed, _):
-            Text(attributed)
-                .font(.system(size: fontSize))
-                .foregroundStyle(Color.primary.opacity(0.86))
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            RegisterPreviewTextLine(
+                text: .rich(attributed),
+                fontSize: fontSize,
+                isMonospaced: false
+            )
         case .link(let urlText):
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: "link")
                     .font(.system(size: 13 * fontScale, weight: .semibold))
                     .padding(.top, 2)
-                Text(urlText)
-                    .font(.system(size: fontSize, weight: .medium))
-                    .foregroundStyle(Color.primary.opacity(0.86))
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
+                Group {
+                    if let highlightRevision {
+                        RegisterSearchHighlightText(
+                            input: .plain(urlText),
+                            query: highlightQuery,
+                            revision: highlightRevision
+                        )
+                    } else {
+                        Text(verbatim: urlText)
+                    }
+                }
+                .font(.system(size: fontSize, weight: .medium))
+                .foregroundStyle(Color.primary.opacity(0.86))
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         case .image(let data):
@@ -47,9 +57,44 @@ struct RegisterPreviewItemView: View {
                 isMissing: isMissing,
                 missingReferenceIndex: missingReferenceIndex,
                 onLocate: onLocate,
-                style: .preview(fontSize: fontSize)
+                style: .preview(fontSize: fontSize),
+                highlightQuery: highlightQuery,
+                highlightRevision: highlightRevision
             )
         }
+    }
+}
+
+/// A whole unsearched text item or one visible line in a searched preview.
+struct RegisterPreviewTextLine: View {
+    let text: RegisterSearchText
+    let fontSize: CGFloat
+    let isMonospaced: Bool
+    var highlightQuery: String = ""
+    var highlightRevision: UUID? = nil
+    var highlightContext: RegisterSearchTextContext? = nil
+
+    var body: some View {
+        Group {
+            if let highlightRevision {
+                RegisterSearchHighlightText(
+                    input: text,
+                    query: highlightQuery,
+                    revision: highlightRevision,
+                    textContext: highlightContext
+                )
+            } else {
+                switch text {
+                case .plain(let value): Text(verbatim: value)
+                case .rich(let value): Text(value)
+                }
+            }
+        }
+        .font(.system(size: fontSize, design: isMonospaced ? .monospaced : .default))
+        .foregroundStyle(Color.primary.opacity(0.86))
+        .textSelection(.enabled)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

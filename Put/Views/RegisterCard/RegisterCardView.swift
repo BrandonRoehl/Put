@@ -10,6 +10,7 @@ struct RegisterCardView: View {
     var plainTextModifierGlyph: String? = nil
     var registerBinContext: RegisterCardRegisterBinContext? = nil
     var onLocate: ((Int) -> Void)? = nil
+    var searchHighlightQuery: String = ""
     let onTap: (RegisterCardTapAction) -> Void
     var previewHovered: Bool? = nil
 
@@ -45,15 +46,18 @@ struct RegisterCardView: View {
             preview
             footer
         }
-		.background(CardPalette.surface)
+        .background(CardPalette.surface)
         .clipShape(cardShape)
         .contentShape(cardShape)
-		.glassEffect(.regular.interactive(), in: cardShape)
+        .glassEffect(.regular.interactive(), in: cardShape)
         .background {
-            if isSelected || isFocused {
-                cardShape.inset(by: -5)
-					.strokeBorder(Color.accentColor, lineWidth: 5)
-            }
+            cardShape.inset(by: -5)
+                .strokeBorder(Color.accentColor, lineWidth: 5)
+                .opacity(isSelected || isFocused ? 1 : 0)
+                .animation(
+                    reduceMotion ? nil : .easeOut(duration: 0.18),
+                    value: isSelected || isFocused
+                )
         }
         .scaleEffect((previewHovered ?? isHovered) && !reduceMotion ? 1.025 : 1)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovered)
@@ -66,7 +70,8 @@ struct RegisterCardView: View {
             TapGesture(count: 2).onEnded {
                 let flags = NSApp.currentEvent?.modifierFlags ?? NSEvent.modifierFlags
                 guard !flags.contains(.command), !flags.contains(.shift),
-                      !metadata.hasMissingReference else { return }
+                    !metadata.hasMissingReference
+                else { return }
                 onTap(.commit)
             }
         )
@@ -160,7 +165,11 @@ struct RegisterCardView: View {
     }
 
     private var preview: some View {
-        RegisterCardPreview(presentation: presentation, onLocate: onLocate)
+        RegisterCardPreview(
+            presentation: presentation,
+            onLocate: onLocate,
+            highlightQuery: searchHighlightQuery
+        )
     }
 
     private var footer: some View {
@@ -201,24 +210,24 @@ struct RegisterCardView: View {
         missingReferences: []
     ).presentation
     return HStack(spacing: 32) {
-            RegisterCardView(
-                presentation: presentation,
-                isSelected: true,
-                isFocused: true,
-                onTap: { _ in },
-                previewHovered: false
-            )
-            .frame(width: OverlayLayout.registerCardWidth, height: 340)
-            RegisterCardView(
-                presentation: presentation,
-                isSelected: true,
-                isFocused: true,
-                onTap: { _ in },
-                previewHovered: true
-            )
-            .frame(width: OverlayLayout.registerCardWidth, height: 340)
-        }
-        .padding(60)
+        RegisterCardView(
+            presentation: presentation,
+            isSelected: true,
+            isFocused: true,
+            onTap: { _ in },
+            previewHovered: false
+        )
+        .frame(width: OverlayLayout.registerCardWidth, height: 340)
+        RegisterCardView(
+            presentation: presentation,
+            isSelected: true,
+            isFocused: true,
+            onTap: { _ in },
+            previewHovered: true
+        )
+        .frame(width: OverlayLayout.registerCardWidth, height: 340)
+    }
+    .padding(60)
     .background(Color.black.opacity(0.8))
     .preferredColorScheme(.dark)
 }

@@ -219,6 +219,31 @@ struct RegisterBinTabLayoutTests {
         #expect(!fitsEditing)
     }
 
+    @Test func defaultBinEditingTabOmitsColorChoiceWidth() {
+        let customWidth = RegisterBinTabLayout.tabWidth(
+            name: "Clipboard History",
+            isEditing: true,
+            showsColorChoices: true,
+            scale: 1,
+            measureText: fixedMeasure(10)
+        )
+        let defaultWidth = RegisterBinTabLayout.tabWidth(
+            name: "Clipboard History",
+            isEditing: true,
+            showsColorChoices: false,
+            scale: 1,
+            measureText: fixedMeasure(10)
+        )
+        #expect(defaultWidth < customWidth)
+        #expect(
+            defaultWidth
+                == RegisterBinTabLayout.iconWidth
+                + RegisterBinTabLayout.contentSpacing
+                + RegisterBinTabLayout.nameFieldWidth
+                + RegisterBinTabLayout.horizontalPadding * 2
+        )
+    }
+
     @Test func fitDetectionStopsMeasuringOnceOverflowIsKnown() {
         let boards = (0..<1_000).map { board("Board \($0)") }
         var measuredCount = 0

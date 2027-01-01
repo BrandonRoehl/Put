@@ -4,16 +4,20 @@ import SwiftUI
 struct RegisterCardCompactPreview: View {
     let item: RegisterCardDecodedPreviewItem
     var onLocate: ((Int) -> Void)?
+    var highlightQuery: String = ""
+    let highlightRevision: UUID
+
+    private static let highlightLeadInCharacters = 18
 
     @ViewBuilder var body: some View {
         switch item {
         case .text(let text):
-            Text(text)
+            highlight(.plain(text))
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundStyle(Color.primary.opacity(0.8))
                 .lineLimit(2)
         case .richText(let attributed, _):
-            Text(attributed)
+            highlight(.rich(attributed))
                 .font(.system(size: 11))
                 .foregroundStyle(Color.primary.opacity(0.8))
                 .lineLimit(2)
@@ -21,7 +25,7 @@ struct RegisterCardCompactPreview: View {
             HStack(spacing: 5) {
                 Image(systemName: "link")
                     .font(.system(size: 10, weight: .semibold))
-                Text(text)
+                highlight(.plain(text))
                     .font(.system(size: 11, weight: .medium))
                     .lineLimit(2)
             }
@@ -46,8 +50,20 @@ struct RegisterCardCompactPreview: View {
                 isMissing: isMissing,
                 missingReferenceIndex: missingReferenceIndex,
                 onLocate: onLocate,
-                style: .compact
+                style: .compact,
+                highlightQuery: highlightQuery,
+                highlightRevision: highlightRevision
             )
         }
+    }
+
+    private func highlight(_ input: RegisterSearchText) -> RegisterSearchHighlightText {
+        RegisterSearchHighlightText(
+            input: input,
+            query: highlightQuery,
+            revision: highlightRevision,
+            characterLimit: 2 * RegisterCardPreview.maximumCharactersPerLine,
+            leadInCharacters: Self.highlightLeadInCharacters
+        )
     }
 }

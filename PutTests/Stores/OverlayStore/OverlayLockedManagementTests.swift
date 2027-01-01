@@ -147,7 +147,7 @@ struct OverlayLockedManagementTests {
         #expect(!accessibleMenu.offersUnlock)
 
         let historyMenu = overlay.tabMenuConfiguration(for: .clipboardHistory())
-        #expect(historyMenu == RegisterBinTabMenuConfiguration())
+        #expect(historyMenu == RegisterBinTabMenuConfiguration(offersRename: true))
 
         // Authentication unavailable disables Unlock/Lock with an explanation
         // but never exposes management actions for an inaccessible RegisterBin.

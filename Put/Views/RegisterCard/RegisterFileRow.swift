@@ -75,6 +75,8 @@ struct RegisterFileRow: View {
     var missingReferenceIndex: Int? = nil
     var onLocate: ((Int) -> Void)? = nil
     var style: RegisterFileRowStyle = .card
+    var highlightQuery: String = ""
+    var highlightRevision: UUID? = nil
 
     var body: some View {
         Group {
@@ -118,13 +120,26 @@ struct RegisterFileRow: View {
 
     @ViewBuilder private var nameText: some View {
         if let lineLimit = style.lineLimit {
-            Text(name)
+            nameLabel
                 .font(.system(size: style.fontSize, weight: .medium))
                 .lineLimit(lineLimit)
         } else {
-            Text(name)
+            nameLabel
                 .font(.system(size: style.fontSize, weight: .medium))
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder private var nameLabel: some View {
+        if let highlightRevision {
+            RegisterSearchHighlightText(
+                input: .plain(name),
+                query: highlightQuery,
+                revision: highlightRevision,
+                characterLimit: style.lineLimit.map { $0 * RegisterCardPreview.maximumCharactersPerLine }
+            )
+        } else {
+            Text(verbatim: name)
         }
     }
 }

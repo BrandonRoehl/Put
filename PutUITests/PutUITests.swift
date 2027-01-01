@@ -209,6 +209,87 @@ struct PutUITests {
         #expect(!app.buttons["UI Test Bin"].exists)
     }
 
+    @Test func dismissingSuggestionsSearchesForTheLiteralToken() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing", "--ui-testing-drag"]
+        app.launch()
+        defer { app.terminate() }
+
+        let alpha = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS %@", "Drag Alpha")
+        ).firstMatch
+        try #require(alpha.waitForExistence(timeout: 10))
+        app.buttons["Search"].click()
+        let field = app.textFields["Search Registers"]
+        try #require(field.waitForExistence(timeout: 5))
+        field.typeText("UI test app:Dra")
+        let suggestion = app.staticTexts["Drag Alpha"]
+        try #require(suggestion.waitForExistence(timeout: 5))
+
+        field.typeKey(.escape, modifierFlags: [])
+
+        try #require(suggestion.waitForNonExistence(timeout: 5))
+        try #require(alpha.waitForNonExistence(timeout: 5))
+        #expect(field.value as? String == "UI test app:Dra")
+
+        field.typeKey(.escape, modifierFlags: [])
+        try #require(field.waitForNonExistence(timeout: 5))
+        #expect(alpha.waitForExistence(timeout: 5))
+    }
+
+    @Test func searchedPreviewScrollsToTheLateMatch() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing", "--ui-testing-long-preview"]
+        app.launch()
+        defer { app.terminate() }
+
+        let card = app.buttons.matching(
+            NSPredicate(format: "label CONTAINS %@", "Long Preview")
+        ).firstMatch
+        try #require(card.waitForExistence(timeout: 10))
+        app.buttons["Search"].click()
+        let field = app.textFields["Search Registers"]
+        try #require(field.waitForExistence(timeout: 5))
+        field.typeText("late match marker")
+        field.typeKey(.return, modifierFlags: [])
+        app.typeKey(.space, modifierFlags: [])
+
+        let match = app.staticTexts["late match marker"].firstMatch
+        try #require(match.wait(for: \.isHittable, toEqual: true, timeout: 10))
+        app.typeKey(.escape, modifierFlags: [])
+        #expect(match.waitForNonExistence(timeout: 5))
+    }
+
+    @Test func overflowingSearchChipsKeepTheEditorFocusedAndTheFirstBinClickable() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing", "--ui-testing-overflow"]
+        app.launch()
+        defer { app.terminate() }
+
+        let history = app.buttons["Clipboard History"]
+        try #require(history.waitForExistence(timeout: 10))
+        app.buttons["Search"].click()
+        let field = app.textFields["Search Registers"]
+        try #require(field.waitForExistence(timeout: 5))
+
+        for kind in ["Text", "Link", "Image", "Files"] {
+            app.typeText("kind:\(kind)")
+            try #require(app.staticTexts[kind].waitForExistence(timeout: 5))
+            app.typeKey(.return, modifierFlags: [])
+        }
+        app.typeText("find this")
+        #expect(field.value as? String == "find this")
+
+        let clear = app.buttons["Clear search"]
+        try #require(clear.waitForExistence(timeout: 5))
+        #expect(clear.frame.maxX < history.frame.minX)
+        history.rightClick()
+        let rename = app.menuItems.matching(
+            NSPredicate(format: "title == %@", "Rename")
+        ).firstMatch
+        #expect(rename.waitForExistence(timeout: 5))
+    }
+
     @Test func clearingSearchTextAndResettingFiltersAreIndependent() throws {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing", "--ui-testing-drag"]

@@ -38,6 +38,9 @@ struct RegisterBinTabView: View {
                     .draggable(PutDragPayload.registerBinTab(board.id))
             } else {
                 tabContent
+                    .contextMenu {
+                        tabMenu
+                    }
             }
         }
         .dropDestination(for: PutDragPayload.self) { items, _ in
@@ -128,7 +131,9 @@ struct RegisterBinTabView: View {
                 .accessibilityHidden(true)
             if isEditing {
                 nameField
-                colorChoices
+                if isCustom {
+                    colorChoices
+                }
             } else {
                 Text(board.name)
                     .font(.system(size: RegisterBinTabLayout.baseFontSize, weight: .medium))

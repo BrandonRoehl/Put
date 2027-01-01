@@ -12,6 +12,9 @@ nonisolated enum OverlayLayout {
     static let registerCardSpacing: CGFloat = 14
     static let registerStripHorizontalPadding: CGFloat = 20
     static let registerStripVerticalPadding: CGFloat = 12
+    /// Shifts the top bar row down slightly. Leaves a bit more raw space below
+    /// the row than above it, balancing the selected card's focus ring.
+    static let topBarContentOffset: CGFloat = registerStripVerticalPadding / 4
     static let minimumRegisterCardHeight: CGFloat = 150
 
     static func registerCardHeight(forStripHeight stripHeight: CGFloat) -> CGFloat {

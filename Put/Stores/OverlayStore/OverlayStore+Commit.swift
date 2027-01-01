@@ -50,6 +50,7 @@ extension OverlayStore {
             requiresSelection: true
         ),
             await canCommitSnapshot(snapshot),
+            isRegisterAccessible(snapshot),
             isCurrentRegisterAction(generation, id: id, requiresSelection: true)
         else {
             return nil
@@ -81,6 +82,7 @@ extension OverlayStore {
             requiresSelection: false
         ),
             await canCommitSnapshot(snapshot),
+            isRegisterAccessible(snapshot),
             isCurrentRegisterAction(generation, id: registerID, requiresSelection: false)
         else {
             return nil
@@ -128,6 +130,7 @@ extension OverlayStore {
             requiresSelection: false
         ),
             await canCommitSnapshot(snapshot),
+            isRegisterAccessible(snapshot),
             isCurrentRegisterAction(generation, id: id, requiresSelection: false)
         else {
             return nil
@@ -163,7 +166,7 @@ extension OverlayStore {
             generation == registerActionGeneration,
             isPresented,
             isRegisterBinAccessible(activeRegisterBinID),
-            visibleRegisterSummaries.contains(where: { $0.id == id })
+            isVisibleRegister(id)
         else {
             return false
         }
@@ -183,6 +186,7 @@ extension OverlayStore {
             return cached
         }
         guard let snapshot = try? await loader.loadSnapshot(id: id),
+            isRegisterAccessible(snapshot),
             isCurrentRegisterAction(generation, id: id, requiresSelection: requiresSelection)
         else {
             return nil

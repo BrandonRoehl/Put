@@ -96,7 +96,8 @@ struct OverlayControllerKeyRoutingTests {
             store: OverlayStore(loader: LocalRegisterLoader()),
             menuController: AppMenuController(),
             commitExecutor: CommitExecutor(
-                pasteboard: FakePasteboard(), toastPresenter: FakeToastPresenter(), recordOwnWrite: { _ in }
+                pasteboard: FakePasteboard(), toastPresenter: FakeToastPresenter(),
+                recordOwnWrite: { _ in }
             ),
             quickPasteRegistrar: registrar
         )
@@ -217,6 +218,91 @@ struct OverlayControllerKeyRoutingTests {
         #expect(!overlay.isPresented)
     }
 
+    @Test func escapeDismissesSuggestionListBeforeSearch() async throws {
+        let store = try makeStore()
+        _ = try saveText("Alpha", at: 2, in: store)
+        let overlay = makeOverlay(store: store)
+        await overlay.presentForTesting()
+        overlay.toggleSearch()
+        overlay.setSearchFieldFocused(true)
+        await overlay.updateSearchForTesting("a")
+        overlay.setSuggestionListPresented(true)
+        let controller = makeController(store: overlay)
+
+        let token = overlay.suggestionListDismissToken
+        let escape = try keyEvent(keyCode: 53, characters: "\u{1B}")
+        #expect(controller.handleLocalKeyDown(escape) == nil)
+        #expect(overlay.isSearchExpanded)
+        #expect(overlay.suggestionListDismissToken > token)
+        #expect(!overlay.isSuggestionListPresented)
+
+        #expect(controller.handleLocalKeyDown(escape) == nil)
+        await overlay.waitForPendingSummaryLoad()
+        #expect(!overlay.isSearchExpanded)
+    }
+
+    @Test func escapeDismissesFilterPopoverBeforeSearch() async throws {
+        let store = try makeStore()
+        _ = try saveText("Alpha", at: 2, in: store)
+        let overlay = makeOverlay(store: store)
+        await overlay.presentForTesting()
+        overlay.toggleSearch()
+        overlay.setSearchFieldFocused(true)
+        overlay.setFilterPopoverPresented(true)
+        let controller = makeController(store: overlay)
+
+        let token = overlay.filterPopoverDismissToken
+        let escape = try keyEvent(keyCode: 53, characters: "\u{1B}")
+        #expect(controller.handleLocalKeyDown(escape) == nil)
+        #expect(overlay.isSearchExpanded)
+        #expect(overlay.filterPopoverDismissToken > token)
+        #expect(!overlay.isFilterPopoverPresented)
+    }
+
+    @Test func unfocusedExpandedSearchCmdFFocusesWithoutClearingQuery() async throws {
+        let store = try makeStore()
+        _ = try saveText("Alpha", at: 2, in: store)
+        let overlay = makeOverlay(store: store)
+        await overlay.presentForTesting()
+        overlay.toggleSearch()
+        overlay.setSearchFieldFocused(false)
+        await overlay.updateSearchForTesting("alpha")
+        let controller = makeController(store: overlay)
+
+        let focusToken = overlay.searchFocusToken
+        let commandF = try keyEvent(
+            keyCode: UInt16(kVK_ANSI_F),
+            characters: "f",
+            modifiers: [.command]
+        )
+        #expect(controller.handleLocalKeyDown(commandF) == nil)
+        #expect(overlay.isSearchExpanded)
+        #expect(overlay.searchQuery == "alpha")
+        #expect(overlay.searchFocusToken > focusToken)
+    }
+
+    @Test func typingWhileExpandedSearchIsUnfocusedFocusesAndQueuesText() async throws {
+        let store = try makeStore()
+        _ = try saveText("Alpha", at: 2, in: store)
+        let overlay = makeOverlay(store: store)
+        await overlay.presentForTesting()
+        overlay.toggleSearch()
+        overlay.setSearchFieldFocused(false)
+        await overlay.updateSearchForTesting("alpha")
+        let controller = makeController(store: overlay)
+
+        let focusToken = overlay.searchFocusToken
+        let typedToken = overlay.searchTypedTextToken
+        let characterKey = try keyEvent(keyCode: 0, characters: "x")
+        #expect(controller.handleLocalKeyDown(characterKey) == nil)
+        #expect(overlay.isSearchExpanded)
+        #expect(overlay.searchQuery == "alpha")
+        #expect(overlay.searchFocusToken > focusToken)
+        #expect(overlay.searchTypedTextToken > typedToken)
+        #expect(overlay.takePendingSearchTypedText() == "x")
+        #expect(overlay.takePendingSearchTypedText().isEmpty)
+    }
+
     @Test func expandingSearchImmediatelyRoutesEditingKeysToField() async throws {
         let store = try makeStore()
         _ = try saveText("Alpha", at: 2, in: store)
@@ -321,5 +407,42 @@ struct OverlayControllerKeyRoutingTests {
         await overlay.loadVisibleRegistersForTesting()
         #expect(overlay.registers.map(\.id) == [alpha.id])
         #expect(overlay.selectedRegisterID == alpha.id)
+    }
+    @Test func typingWhileSearchClosedExpandsSearchWithSeedText() async throws {
+        let store = try makeStore()
+        _ = try saveText("Alpha", at: 2, in: store)
+        _ = try saveText("Beta", at: 1, in: store)
+
+        let overlay = makeOverlay(store: store)
+        await overlay.presentForTesting()
+        #expect(!overlay.isSearchExpanded)
+        let controller = makeController(store: overlay)
+
+        let letter = try keyEvent(keyCode: 11, characters: "b")
+        #expect(controller.handleLocalKeyDown(letter) == nil)
+        #expect(overlay.isSearchExpanded)
+        #expect(overlay.searchSeedText == "b")
+        #expect(overlay.searchQuery == "b")
+        await overlay.loadVisibleRegistersForTesting()
+        #expect(overlay.visibleRegisters.map(\.text) == ["Beta"])
+    }
+
+    @Test func modifiedTypingStillUsesRegisterShortcutsWhenSearchClosed() async throws {
+        let store = try makeStore()
+        _ = try saveText("Alpha", at: 2, in: store)
+        _ = try saveText("Beta", at: 1, in: store)
+
+        let overlay = makeOverlay(store: store)
+        await overlay.presentForTesting()
+        let controller = makeController(store: overlay)
+
+        let commandC = try keyEvent(
+            keyCode: UInt16(kVK_ANSI_C),
+            characters: "c",
+            modifiers: .command
+        )
+        #expect(controller.handleLocalKeyDown(commandC) == nil)
+        #expect(!overlay.isSearchExpanded)
+        #expect(overlay.searchQuery.isEmpty)
     }
 }

@@ -30,9 +30,7 @@ extension SwiftDataPutStore {
         at date: Date
     ) throws -> RegisterBinSnapshot? {
         guard let model = try fetchRegisterBin(id: id) else { return nil }
-        guard !isHistoryBoard(model),
-            let normalized = RegisterBinRules.normalizedName(name)
-        else {
+        guard let normalized = RegisterBinRules.normalizedName(name) else {
             return RegisterBinSnapshot(model: model)
         }
         model.name = normalized

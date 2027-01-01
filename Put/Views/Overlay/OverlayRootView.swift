@@ -38,6 +38,7 @@ struct OverlayRootView: View {
     private var content: some View {
         VStack(spacing: 0) {
             OverlayTopBar(store: store, onShowMenu: onShowMenu)
+                .zIndex(1)
             if let accessController {
                 PasteboardAccessBannerView(
                     status: accessController.status,
@@ -46,13 +47,8 @@ struct OverlayRootView: View {
                     }
                 )
             }
-            if let emptyState = store.emptyState {
-                EmptyRegisterBinStateView(state: emptyState)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ClipboardHistoryStrip(store: store)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
+            ClipboardHistoryStrip(store: store)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }
