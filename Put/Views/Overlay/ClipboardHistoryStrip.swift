@@ -81,11 +81,11 @@ struct ClipboardHistoryStrip: View {
                 }
             }
             .animation(
-                reduceMotion ? nil : .easeOut(duration: 0.12),
+                reduceMotion ? nil : .easeInOut(duration: 0.34),
                 value: showsLeadingEdgeShadow
             )
             .animation(
-                reduceMotion ? nil : .easeOut(duration: 0.12),
+                reduceMotion ? nil : .easeInOut(duration: 0.34),
                 value: showsTrailingEdgeShadow
             )
             .onAppear {
