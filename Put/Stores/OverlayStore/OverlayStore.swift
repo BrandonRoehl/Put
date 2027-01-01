@@ -39,6 +39,9 @@ final class OverlayStore {
     private(set) var displayedSearchQuery = ""
     private var displayedScope: [UUID] = []
     private var displayedHasSearchCriteria = false
+    // Dismissal drops all summaries and payloads. Keep the counts used by
+    // empty-state and modifier feedback until the next presentation.
+    private var dismissedRegisterCounts: (active: Int, visible: Int)?
     private(set) var isPreparingVisibleRegisters = false
     @ObservationIgnored private var viewportGeometry: (offset: CGFloat, width: CGFloat)?
 
@@ -682,7 +685,9 @@ final class OverlayStore {
         if displayedHasSearchCriteria && visibleRegisterSummaries.isEmpty {
             return .noSearchResults
         }
-        guard activeRegisterSummaries.isEmpty else { return nil }
+        guard (dismissedRegisterCounts?.active ?? activeRegisterSummaries.count) == 0 else {
+            return nil
+        }
         return activeRegisterBin.isClipboardHistory ? .clipboardHistory : .customRegisterBin
     }
 
@@ -691,6 +696,7 @@ final class OverlayStore {
         sessionUnlockedRegisterBinIDs.removeAll()
         isFilterPopoverPresented = false
         isSuggestionListPresented = false
+        dismissedRegisterCounts = nil
         isPresented = true
         loadRegisterBins(enforceActiveAccessibility: false)
         if preferClipboardHistory {
@@ -717,6 +723,11 @@ final class OverlayStore {
     func markDismissed() {
         invalidatePendingUnlockAction()
         sessionUnlockedRegisterBinIDs.removeAll()
+        if isPresented {
+            dismissedRegisterCounts = (
+                active: activeRegisterSummaries.count, visible: visibleRegisterSummaries.count
+            )
+        }
         isPresented = false
         dismissPreview()
         setSelectedRegisterID(nil)
@@ -897,7 +908,7 @@ final class OverlayStore {
         guard isQuickPasteModifierHeld,
             slot >= 1,
             slot <= 9,
-            slot <= visibleRegisterSummaries.count
+            slot <= (dismissedRegisterCounts?.visible ?? visibleRegisterSummaries.count)
         else {
             return nil
         }
