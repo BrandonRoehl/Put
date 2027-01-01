@@ -60,6 +60,13 @@ struct OverlayTopBar: View {
         .onChange(of: store.searchResetToken) { _, _ in
             clearSearchInput()
         }
+        .onChange(of: store.searchSeedToken) { _, _ in
+            let seed = store.searchSeedText
+            guard !seed.isEmpty else { return }
+            searchText = seed
+            isSuggestionListDismissed = false
+            highlightedSuggestionIndex = 0
+        }
         .onChange(of: isSearchFocused) { _, focused in
             store.setSearchFieldFocused(focused || isFilterPopoverPresented)
         }

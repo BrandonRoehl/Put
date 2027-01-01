@@ -66,6 +66,8 @@ final class OverlayStore {
     private(set) var isSearchFieldFocused = false
     private(set) var editingRegisterBinID: UUID?
     private(set) var searchResetToken = 0
+    private(set) var searchSeedText = ""
+    private(set) var searchSeedToken = 0
     private(set) var scrollToStartToken = 0
     private(set) var scrollToSelectionToken = 0
     private let search: OverlaySearch
@@ -665,15 +667,26 @@ final class OverlayStore {
         }
     }
 
-    func expandSearch() {
+    func expandSearch(seedText: String = "") {
         dismissPreview()
         isSearchExpanded = true
         isSearchFieldFocused = true
         searchSelectionBeforeSearch = selectedRegisterID
         searchSessionDidMutate = false
+        var needsSummaryLoad = false
         let defaultFilters = SearchFilters(registerBinIDs: defaultSearchRegisterBinIDs())
         if searchFilters != defaultFilters {
             search.filters = defaultFilters
+            needsSummaryLoad = true
+        }
+        if !seedText.isEmpty {
+            search.query = seedText
+            searchSeedText = seedText
+            searchSeedToken += 1
+            searchSessionDidMutate = true
+            needsSummaryLoad = true
+        }
+        if needsSummaryLoad {
             scheduleLazySummaryLoad(completion: .selectFirstVisibleAndScrollToStart)
         }
         scheduleSearchSourceAppsLoad()
@@ -688,6 +701,7 @@ final class OverlayStore {
         let previousSelection = searchSelectionBeforeSearch
         let shouldReload = searchSessionDidMutate || hasSearchCriteria
         search.reset(in: searchScope)
+        searchSeedText = ""
         searchSelectionBeforeSearch = nil
         searchSessionDidMutate = false
         searchResetToken += 1

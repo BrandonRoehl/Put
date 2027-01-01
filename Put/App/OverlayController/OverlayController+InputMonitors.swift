@@ -175,7 +175,27 @@ extension OverlayController {
             store.commitSelected()
             return nil
         default:
+            if !store.isSearchExpanded, shouldStartSearch(with: event),
+                let seed = event.characters
+            {
+                store.dismissPreview()
+                store.expandSearch(seedText: seed)
+                return nil
+            }
             return event
+        }
+    }
+
+    private func shouldStartSearch(with event: NSEvent) -> Bool {
+        if let window = event.window, store.isFilterPopoverWindowNumber(window.windowNumber) {
+            return false
+        }
+        let blockers: NSEvent.ModifierFlags = [.command, .option, .control, .function]
+        guard event.modifierFlags.intersection(blockers).isEmpty else { return false }
+        guard let characters = event.characters, !characters.isEmpty else { return false }
+        return characters.unicodeScalars.allSatisfy { scalar in
+            !CharacterSet.controlCharacters.contains(scalar)
+                && !CharacterSet.whitespacesAndNewlines.contains(scalar)
         }
     }
 

@@ -299,4 +299,41 @@ struct OverlayControllerKeyRoutingTests {
         #expect(overlay.registers.map(\.id) == [alpha.id])
         #expect(overlay.selectedRegisterID == alpha.id)
     }
+    @Test func typingWhileSearchClosedExpandsSearchWithSeedText() async throws {
+        let store = try makeStore()
+        _ = try saveText("Alpha", at: 2, in: store)
+        _ = try saveText("Beta", at: 1, in: store)
+
+        let overlay = makeOverlay(store: store)
+        await overlay.presentForTesting()
+        #expect(!overlay.isSearchExpanded)
+        let controller = makeController(store: overlay)
+
+        let letter = try keyEvent(keyCode: 11, characters: "b")
+        #expect(controller.handleLocalKeyDown(letter) == nil)
+        #expect(overlay.isSearchExpanded)
+        #expect(overlay.searchSeedText == "b")
+        #expect(overlay.searchQuery == "b")
+        await overlay.loadVisibleRegistersForTesting()
+        #expect(overlay.visibleRegisters.map(\.text) == ["Beta"])
+    }
+
+    @Test func modifiedTypingStillUsesRegisterShortcutsWhenSearchClosed() async throws {
+        let store = try makeStore()
+        _ = try saveText("Alpha", at: 2, in: store)
+        _ = try saveText("Beta", at: 1, in: store)
+
+        let overlay = makeOverlay(store: store)
+        await overlay.presentForTesting()
+        let controller = makeController(store: overlay)
+
+        let commandC = try keyEvent(
+            keyCode: UInt16(kVK_ANSI_C),
+            characters: "c",
+            modifiers: .command
+        )
+        #expect(controller.handleLocalKeyDown(commandC) == nil)
+        #expect(!overlay.isSearchExpanded)
+        #expect(overlay.searchQuery.isEmpty)
+    }
 }
