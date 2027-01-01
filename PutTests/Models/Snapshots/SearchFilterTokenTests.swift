@@ -78,4 +78,30 @@ struct SearchFilterTokenTests {
         #expect(!SearchFilterTokenParser.nameMatches(name: "Safari", prefix: "fari"))
         #expect(SearchFilterTokenParser.nameMatches(name: "Safari", prefix: ""))
     }
+    @Test func parsesTrailingPlainWordOnlyWhenNoExplicitToken() throws {
+        let candidate = try #require(
+            SearchFilterTokenParser.trailingPlainWord(in: "hello Bin Name")
+        )
+        #expect(candidate.value == "Name")
+        let slack = try #require(
+            SearchFilterTokenParser.trailingPlainWord(in: "slack")
+        )
+        #expect(slack.value == "slack")
+        #expect(SearchFilterTokenParser.trailingPlainWord(in: "slack ") == nil)
+        #expect(SearchFilterTokenParser.trailingPlainWord(in: "app:sl") == nil)
+        #expect(SearchFilterTokenParser.trailingPlainWord(in: "") == nil)
+
+        let sentence = "hello slack"
+        let sentenceWord = try #require(
+            SearchFilterTokenParser.trailingPlainWord(in: sentence)
+        )
+        let removed = SearchFilterTokenParser.removingPlainWord(
+            sentenceWord,
+            from: sentence
+        )
+        #expect(removed == "hello")
+        #expect(
+            SearchFilterTokenParser.removingPlainWord(slack, from: "slack") == ""
+        )
+    }
 }

@@ -11,7 +11,6 @@ struct SearchTokenTextField: NSViewRepresentable {
     let onMoveSuggestion: (Int) -> Bool
     let onCommitSuggestion: () -> Bool
     let onEscape: () -> Bool
-    let onSpaceWithSuggestion: () -> Bool
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -128,7 +127,7 @@ struct SearchTokenTextField: NSViewRepresentable {
                 _ = parent.onCommitSuggestion()
                 return true
             case #selector(NSResponder.insertTab(_:)):
-                return parent.onCommitSuggestion()
+                return false
             case #selector(NSResponder.cancelOperation(_:)):
                 return parent.onEscape()
             default:
@@ -136,15 +135,5 @@ struct SearchTokenTextField: NSViewRepresentable {
             }
         }
 
-        func textView(
-            _ textView: NSTextView,
-            shouldChangeTextIn affectedCharRange: NSRange,
-            replacementString: String?
-        ) -> Bool {
-            if replacementString == " ", parent.onSpaceWithSuggestion() {
-                return false
-            }
-            return true
-        }
     }
 }

@@ -88,14 +88,13 @@ struct OverlayTopBar: View {
             }
         }
         .overlay(alignment: .topLeading) {
-            if store.isSearchExpanded, activeToken != nil, !activeSuggestions.isEmpty {
+            if store.isSearchExpanded, !activeSuggestions.isEmpty {
                 SearchFilterSuggestionListView(
                     suggestions: activeSuggestions,
                     highlightedIndex: highlightedSuggestionIndex,
                     store: store,
                     onPick: { suggestion in
-                        guard let token = activeToken else { return }
-                        commit(suggestion, for: token)
+                        commit(suggestion)
                     }
                 )
                 .offset(x: 34, y: 34)
@@ -118,9 +117,21 @@ struct OverlayTopBar: View {
         return trailingToken
     }
 
+    private var activePlainWord: SearchFilterPlainWord? {
+        guard !isSuggestionListDismissed else { return nil }
+        return SearchFilterTokenParser.trailingPlainWord(in: searchText)
+    }
+
     private var activeSuggestions: [SearchFilterSuggestion] {
-        guard let token = activeToken else { return [] }
-        return store.searchFilterSuggestions(for: token.kind, prefix: token.value)
+        if let token = activeToken {
+            return store.searchFilterSuggestions(
+                for: token.kind,
+                prefix: token.value,
+                limit: 3
+            )
+        }
+        guard let word = activePlainWord else { return [] }
+        return store.searchFilterSuggestions(prefix: word.value, limit: 3)
     }
 
     private var filterButton: some View {
@@ -219,21 +230,20 @@ struct OverlayTopBar: View {
                             commitHighlightedSuggestion()
                         },
                         onEscape: {
-                            guard activeToken != nil, !activeSuggestions.isEmpty else {
+                            guard !activeSuggestions.isEmpty else {
                                 return false
                             }
                             isSuggestionListDismissed = true
                             highlightedSuggestionIndex = 0
-                            store.updateSearchQuery(
-                                SearchFilterTokenParser.queryText(
-                                    in: searchText,
-                                    activeToken: nil
+                            if activeToken != nil {
+                                store.updateSearchQuery(
+                                    SearchFilterTokenParser.queryText(
+                                        in: searchText,
+                                        activeToken: nil
+                                    )
                                 )
-                            )
+                            }
                             return true
-                        },
-                        onSpaceWithSuggestion: {
-                            commitHighlightedSuggestion()
                         }
                     )
                     .frame(
@@ -312,12 +322,6 @@ struct OverlayTopBar: View {
     }
 
     private func updateSearchText(_ newValue: String) {
-        if newValue == searchText + " ",
-            let token = activeToken,
-            commitHighlightedSuggestion(for: token)
-        {
-            return
-        }
         searchText = newValue
         isSuggestionListDismissed = false
         highlightedSuggestionIndex = 0
@@ -326,20 +330,6 @@ struct OverlayTopBar: View {
             activeToken: trailingToken
         )
         store.updateSearchQuery(nextQuery)
-    }
-
-    @discardableResult
-    private func commitHighlightedSuggestion(
-        for token: SearchFilterTokenInput
-    ) -> Bool {
-        let suggestions = store.searchFilterSuggestions(
-            for: token.kind,
-            prefix: token.value
-        )
-        guard !suggestions.isEmpty else { return false }
-        let index = min(max(highlightedSuggestionIndex, 0), suggestions.count - 1)
-        commit(suggestions[index], for: token)
-        return true
     }
 
     private func clearSearchInput() {
@@ -360,22 +350,31 @@ struct OverlayTopBar: View {
     @discardableResult
     private func commitHighlightedSuggestion() -> Bool {
         let suggestions = activeSuggestions
-        guard let token = activeToken, !suggestions.isEmpty else { return false }
+        guard !suggestions.isEmpty else { return false }
         let index = min(max(highlightedSuggestionIndex, 0), suggestions.count - 1)
-        commit(suggestions[index], for: token)
+        commit(suggestions[index])
         return true
     }
 
-    private func commit(
+    private func commit(_ suggestion: SearchFilterSuggestion) {
+        if let token = activeToken {
+            let remaining = SearchFilterTokenParser.removingToken(token, from: searchText)
+            finishCommit(suggestion, remainingText: remaining)
+        } else if let word = activePlainWord {
+            let remaining = SearchFilterTokenParser.removingPlainWord(word, from: searchText)
+            finishCommit(suggestion, remainingText: remaining)
+        }
+    }
+
+    private func finishCommit(
         _ suggestion: SearchFilterSuggestion,
-        for token: SearchFilterTokenInput
+        remainingText: String
     ) {
-        let remaining = SearchFilterTokenParser.removingToken(token, from: searchText)
-        searchText = remaining
+        searchText = remainingText
         isSuggestionListDismissed = false
         highlightedSuggestionIndex = 0
         store.updateSearchQuery(
-            SearchFilterTokenParser.queryText(in: remaining, activeToken: nil)
+            SearchFilterTokenParser.queryText(in: remainingText, activeToken: nil)
         )
         store.addSearchFilterValue(suggestion.value)
         focusSearchField()

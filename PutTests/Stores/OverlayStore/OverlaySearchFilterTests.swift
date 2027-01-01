@@ -1345,12 +1345,26 @@ struct OverlaySearchFilterTests {
         #expect(
             overlay.searchFilterSuggestions(for: .kind, prefix: "x").isEmpty
         )
+        #expect(
+            overlay.searchFilterSuggestions(prefix: "no").map(\.name) == ["Notes"]
+        )
+        #expect(
+            overlay.searchFilterSuggestions(prefix: "te").map(\.name) == ["Text"]
+        )
 
         overlay.addSearchFilterValue(.kind(.text))
         #expect(overlay.searchFilterChips.map(\.value) == [.kind(.text)])
         #expect(overlay.searchFilters.kinds == [.text])
         #expect(
             overlay.searchFilterSuggestions(for: .kind, prefix: "te").isEmpty
+        )
+
+        #expect(
+            overlay.searchFilterSuggestions(prefix: "al").map(\.name) == ["Alpha Bin"]
+        )
+        #expect(
+            overlay.searchFilterSuggestions(prefix: "alpha").map(\.name)
+                == ["Alpha Bin"]
         )
 
         // Bin scope differs from the active default, so both selected Bins chip.
@@ -1360,6 +1374,9 @@ struct OverlaySearchFilterTests {
             overlay.searchFilterChips.contains {
                 $0.value == .bin(historyID) || $0.value == .bin(boardA.id)
             }
+        )
+        #expect(
+            overlay.searchFilterSuggestions(prefix: "s").map(\.name) == ["Safari"]
         )
         #expect(
             overlay.searchFilterChips.filter {

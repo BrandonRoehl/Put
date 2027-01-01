@@ -71,25 +71,23 @@ struct SearchFilterSuggestionListView: View {
     let onPick: (SearchFilterSuggestion) -> Void
 
     var body: some View {
-        ScrollView(.vertical, showsIndicators: suggestions.count > 7) {
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(suggestions.enumerated()), id: \.element.id) {
-                    index,
-                    suggestion in
-                    row(suggestion, isHighlighted: index == highlightedIndex)
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            onPick(suggestion)
-                        }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityLabel(suggestion.name)
-                        .accessibilityAddTraits(index == highlightedIndex ? .isSelected : [])
-                }
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(suggestions.enumerated()), id: \.element.id) {
+                index,
+                suggestion in
+                row(suggestion, isHighlighted: index == highlightedIndex)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        onPick(suggestion)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel(suggestion.name)
+                    .accessibilityAddTraits(index == highlightedIndex ? .isSelected : [])
             }
-            .padding(4)
         }
-        .frame(width: 248)
-        .frame(maxHeight: 232)
+        .padding(4)
+        .frame(width: 248, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
         .background(
             .regularMaterial,
             in: RoundedRectangle(cornerRadius: 10, style: .continuous)

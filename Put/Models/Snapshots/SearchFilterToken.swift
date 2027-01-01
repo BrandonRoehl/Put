@@ -18,6 +18,14 @@ nonisolated struct SearchFilterTokenInput: Equatable, Sendable {
     let endOffset: Int
 }
 
+
+/// A trailing plain Search field word offered as a prefix-less filter suggestion.
+nonisolated struct SearchFilterPlainWord: Equatable, Sendable {
+    let value: String
+    let startOffset: Int
+    let endOffset: Int
+}
+
 /// Parses inline Search filter tokens and matches their typed value against names.
 nonisolated enum SearchFilterTokenParser {
     /// The token word currently being typed at the end of the field, if any.
@@ -46,6 +54,37 @@ nonisolated enum SearchFilterTokenParser {
             )
         }
         return nil
+    }
+
+    /// The trailing plain word when no explicit `app:` / `kind:` / `bin:` token is typed.
+    static func trailingPlainWord(in text: String) -> SearchFilterPlainWord? {
+        guard let last = text.last, !last.isWhitespace else { return nil }
+        if trailingToken(in: text) != nil { return nil }
+        let wordStart: String.Index
+        if let whitespace = text.lastIndex(where: \.isWhitespace) {
+            wordStart = text.index(after: whitespace)
+        } else {
+            wordStart = text.startIndex
+        }
+        let word = text[wordStart...]
+        guard !word.isEmpty else { return nil }
+        return SearchFilterPlainWord(
+            value: String(word),
+            startOffset: text.distance(from: text.startIndex, to: wordStart),
+            endOffset: text.count
+        )
+    }
+
+    /// Removes a committed plain word from the field text.
+    static func removingPlainWord(
+        _ word: SearchFilterPlainWord,
+        from text: String
+    ) -> String {
+        var result = text
+        let start = result.index(result.startIndex, offsetBy: word.startOffset)
+        let end = result.index(result.startIndex, offsetBy: word.endOffset)
+        result.removeSubrange(start..<end)
+        return trimmingTrailingWhitespace(result)
     }
 
     /// Plain Search query text: the field without the active token being typed,
