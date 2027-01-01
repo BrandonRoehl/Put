@@ -153,6 +153,29 @@ struct OverlayLazyLoadingTests {
         #expect(overlay.selectedRegisterIDs == Set(ids.prefix(2)))
     }
 
+    @Test func reloadPreparesTheMovedFocusedRegisterWhereTheStripWillRevealIt() async {
+        let ids = (0..<4).map { _ in UUID() }
+        let loader = FakeRegisterLoader(
+            active: Array(ids.prefix(3)).map(summary),
+            loaded: Dictionary(uniqueKeysWithValues: ids.enumerated().map { index, id in
+                (id, loadedRegister(id: id, text: "R\(index)"))
+            })
+        )
+        let overlay = OverlayStore(loader: loader)
+        overlay.updateViewportGeometry(offset: 0, width: OverlayLayout.registerCardWidth)
+        overlay.markPresented()
+        await overlay.waitForPendingSummaryLoad()
+
+        await loader.replaceActive([ids[3], ids[1], ids[0], ids[2]].map(summary))
+        overlay.reloadRegisters()
+        await overlay.waitForPendingSummaryLoad()
+
+        #expect(overlay.selectedRegisterID == ids[0])
+        #expect(overlay.visibleRegisterIndexRange == 1..<3)
+        #expect(overlay.displayedRegister(for: ids[0])?.snapshot.text == "R0")
+        #expect(await loader.batchRequests == [[ids[0]], [ids[1]], [ids[1], ids[0]], [ids[3], ids[2]]])
+    }
+
     @Test func rapidViewportRangesCoalesceOverlappingInflightIDs() async throws {
         let ids = (0..<5).map { _ in UUID() }
         let (a, b, c) = (ids[0], ids[1], ids[2])

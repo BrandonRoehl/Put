@@ -1379,10 +1379,7 @@ final class OverlayStore {
             var offset = startsAtBeginning ? 0 : RegisterStripViewport.clampedContentOffset(
                 geometry.offset, viewportWidth: geometry.width, registerCount: summaries.count
             )
-            if case .restoreSearchSelection(let previous) = completion,
-                let target = previous ?? selectedRegisterID,
-                let index = summaries.firstIndex(where: { $0.id == target })
-            {
+            if let index = replacementFocusRevealIndex(in: summaries, completion: completion) {
                 offset = RegisterStripViewport.offsetRevealingCard(
                     at: index, contentOffsetX: offset, viewportWidth: geometry.width
                 )
@@ -1397,6 +1394,30 @@ final class OverlayStore {
             return 0..<min(visibleIndexRange.count, summaries.count)
         }
         return clampedRange(for: visibleIndexRange, count: summaries.count)
+    }
+
+    private func replacementFocusRevealIndex(
+        in summaries: [RegisterSummary], completion: SelectionAfterSummaryLoad
+    ) -> Int? {
+        let focus = selectedRegisterID
+        switch completion {
+        case .restoreSearchSelection(let previous):
+            return previous.flatMap { id in summaries.firstIndex { $0.id == id } }
+                ?? focus.flatMap { id in summaries.firstIndex { $0.id == id } }
+                ?? summaries.startIndex
+        case .reload(let hadSearchCriteria, _):
+            let currentIndex = focusedRegisterIndex
+            if let currentIndex, summaries.indices.contains(currentIndex),
+                summaries[currentIndex].id == focus
+            {
+                return nil
+            }
+            let nextIndex = focus.flatMap { id in summaries.firstIndex { $0.id == id } }
+                ?? (hadSearchCriteria ? nil : summaries.startIndex)
+            return nextIndex == currentIndex ? nil : nextIndex
+        default:
+            return nil
+        }
     }
 
     private func clearLazyRegisterData() {
