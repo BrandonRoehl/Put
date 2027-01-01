@@ -23,9 +23,6 @@ struct ClipboardHistoryStrip: View {
     @State private var displayedSummaries: [RegisterSummary] = []
     @State private var displayedEmptyState: RegisterBinEmptyState?
     @State private var hasDisplayedContent = false
-    @State private var outgoing: OutgoingStripContent?
-    @State private var outgoingOpacity: Double = 1
-    @State private var outgoingFadeTask: Task<Void, Never>?
     @State private var revealSelectionToken = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
@@ -42,23 +39,6 @@ struct ClipboardHistoryStrip: View {
     private enum StripTargetKey: Equatable {
         case cards([RegisterSummary])
         case empty(RegisterBinEmptyState)
-    }
-
-    private struct OutgoingStripContent: Identifiable {
-        let id = UUID()
-        let content: Content
-
-        enum Content {
-            case cards(
-                [RegisterSummary],
-                [UUID: LoadedRegister],
-                offsetX: CGFloat,
-                searchQuery: String,
-                selectedIDs: Set<UUID>,
-                focusedID: UUID?
-            )
-            case empty(RegisterBinEmptyState)
-        }
     }
 
     private var targetContent: StripTarget? {
@@ -116,11 +96,7 @@ struct ClipboardHistoryStrip: View {
                 if let displayedEmptyState {
                     EmptyRegisterBinStateView(state: displayedEmptyState)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-                if let outgoing {
-                    outgoingView(outgoing, geometry: geometry, cardHeight: cardHeight)
-                        .opacity(outgoingOpacity)
-                        .allowsHitTesting(false)
+                        .transition(.opacity)
                 }
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
@@ -143,10 +119,6 @@ struct ClipboardHistoryStrip: View {
         .onChange(of: store.isPresented) { _, presented in
             if !presented { resetDisplayedContent() }
         }
-        .onDisappear {
-            outgoingFadeTask?.cancel()
-            outgoingFadeTask = nil
-        }
     }
 
     private func stripScrollView(
@@ -168,6 +140,7 @@ struct ClipboardHistoryStrip: View {
                         }
                     }
                     .id(summary.id)
+                    .transition(.opacity)
                 }
             }
             .padding(.horizontal, OverlayLayout.registerStripHorizontalPadding)
@@ -238,59 +211,6 @@ struct ClipboardHistoryStrip: View {
         }
     }
 
-    @ViewBuilder
-    private func outgoingView(
-        _ outgoing: OutgoingStripContent,
-        geometry: GeometryProxy,
-        cardHeight: CGFloat
-    ) -> some View {
-        switch outgoing.content {
-        case .empty(let state):
-            EmptyRegisterBinStateView(state: state)
-                .frame(width: geometry.size.width, height: geometry.size.height)
-        case .cards(
-            let summaries,
-            let loaded,
-            let offsetX,
-            let query,
-            let selectedIDs,
-            let focusedID
-        ):
-            HStack(spacing: OverlayLayout.registerCardSpacing) {
-                ForEach(summaries, id: \.id) { summary in
-                    if let item = loaded[summary.id] {
-                        RegisterCardView(
-                            presentation: item.presentation,
-                            isSelected: selectedIDs.contains(summary.id),
-                            isFocused: focusedID == summary.id,
-                            searchHighlightQuery: query,
-                            onTap: { _ in }
-                        )
-                        .frame(
-                            width: OverlayLayout.registerCardWidth,
-                            height: cardHeight
-                        )
-                    } else {
-                        RegisterCardPlaceholderView()
-                            .frame(
-                                width: OverlayLayout.registerCardWidth,
-                                height: cardHeight
-                            )
-                    }
-                }
-            }
-            .padding(.horizontal, OverlayLayout.registerStripHorizontalPadding)
-            .padding(.vertical, OverlayLayout.registerStripVerticalPadding)
-            .offset(x: -offsetX)
-            .frame(
-                width: geometry.size.width,
-                height: geometry.size.height,
-                alignment: .topLeading
-            )
-            .clipped()
-        }
-    }
-
     private func syncDisplayedIfReady() {
         guard let target = targetContent, isTargetReady(target) else { return }
         switch target {
@@ -307,16 +227,6 @@ struct ClipboardHistoryStrip: View {
     }
 
     private func transition(to target: StripTarget) {
-        if hasDisplayedContent, !reduceMotion, let previous = makeOutgoing() {
-            outgoingFadeTask?.cancel()
-            outgoing = previous
-            outgoingOpacity = 1
-        } else if reduceMotion {
-            outgoingFadeTask?.cancel()
-            outgoingFadeTask = nil
-            outgoing = nil
-            outgoingOpacity = 1
-        }
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.26)) {
             switch target {
             case .cards(let summaries):
@@ -331,49 +241,9 @@ struct ClipboardHistoryStrip: View {
             revealSelectionToken += 1
         }
         hasDisplayedContent = true
-        guard !reduceMotion, let outgoing else { return }
-        let outgoingID = outgoing.id
-        outgoingFadeTask = Task { @MainActor in
-            await Task.yield()
-            guard !Task.isCancelled else { return }
-            withAnimation(.easeOut(duration: 0.15)) {
-                outgoingOpacity = 0
-            }
-            try? await Task.sleep(for: .milliseconds(160))
-            guard !Task.isCancelled, self.outgoing?.id == outgoingID else { return }
-            self.outgoing = nil
-            self.outgoingOpacity = 1
-        }
-    }
-
-    private func makeOutgoing() -> OutgoingStripContent? {
-        if let displayedEmptyState {
-            return OutgoingStripContent(content: .empty(displayedEmptyState))
-        }
-        guard !displayedSummaries.isEmpty else { return nil }
-        var loaded: [UUID: LoadedRegister] = [:]
-        for summary in displayedSummaries {
-            if let item = store.displayedRegister(for: summary.id) {
-                loaded[summary.id] = item
-            }
-        }
-        return OutgoingStripContent(
-            content: .cards(
-                displayedSummaries,
-                loaded,
-                offsetX: metrics.value.offsetX,
-                searchQuery: store.searchQuery,
-                selectedIDs: store.selectedRegisterIDs,
-                focusedID: store.selectedRegisterID
-            )
-        )
     }
 
     private func resetDisplayedContent() {
-        outgoingFadeTask?.cancel()
-        outgoingFadeTask = nil
-        outgoing = nil
-        outgoingOpacity = 1
         displayedSummaries = []
         displayedEmptyState = nil
         hasDisplayedContent = false
