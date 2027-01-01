@@ -82,6 +82,16 @@ struct OverlayTopBar: View {
             isSuggestionListDismissed = false
             highlightedSuggestionIndex = 0
         }
+        .onChange(of: store.searchFocusToken) { _, _ in
+            guard store.isSearchExpanded else { return }
+            focusSearchField()
+        }
+        .onChange(of: store.searchTypedTextToken) { _, _ in
+            let typed = store.takePendingSearchTypedText()
+            guard !typed.isEmpty, store.isSearchExpanded else { return }
+            updateSearchText(searchText + typed)
+            focusSearchField()
+        }
         .onChange(of: isSearchFocused) { _, focused in
             store.setSearchFieldFocused(focused || isFilterPopoverPresented)
         }

@@ -112,7 +112,11 @@ extension OverlayController {
         }
         if isSearchShortcut(event) {
             store.dismissPreview()
-            store.toggleSearch()
+            if store.isSearchExpanded, !store.isSearchFieldFocused {
+                store.requestSearchFieldFocus()
+            } else {
+                store.toggleSearch()
+            }
             return nil
         }
         if let slot = quickPasteSlot(for: event) {
@@ -130,7 +134,8 @@ extension OverlayController {
                 // belongs to the popover. Send Copy to the popover's responder chain.
                 if let windowNumber = store.previewPopoverWindowNumber,
                     let window = NSApp.window(withWindowNumber: windowNumber),
-                    window.firstResponder?.tryToPerform(#selector(NSText.copy(_:)), with: nil) == true
+                    window.firstResponder?.tryToPerform(#selector(NSText.copy(_:)), with: nil)
+                        == true
                 {
                     return nil
                 }
@@ -180,6 +185,14 @@ extension OverlayController {
             {
                 store.dismissPreview()
                 store.expandSearch(seedText: seed)
+                return nil
+            }
+            if store.isSearchExpanded, !store.isSearchFieldFocused,
+                shouldStartSearch(with: event), let typed = event.characters
+            {
+                store.dismissPreview()
+                store.queueSearchTypedText(typed)
+                store.requestSearchFieldFocus()
                 return nil
             }
             return event

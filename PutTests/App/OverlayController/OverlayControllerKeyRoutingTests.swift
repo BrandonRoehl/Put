@@ -258,6 +258,50 @@ struct OverlayControllerKeyRoutingTests {
         #expect(!overlay.isFilterPopoverPresented)
     }
 
+    @Test func unfocusedExpandedSearchCmdFFocusesWithoutClearingQuery() async throws {
+        let store = try makeStore()
+        _ = try saveText("Alpha", at: 2, in: store)
+        let overlay = makeOverlay(store: store)
+        await overlay.presentForTesting()
+        overlay.toggleSearch()
+        overlay.setSearchFieldFocused(false)
+        await overlay.updateSearchForTesting("alpha")
+        let controller = makeController(store: overlay)
+
+        let focusToken = overlay.searchFocusToken
+        let commandF = try keyEvent(
+            keyCode: UInt16(kVK_ANSI_F),
+            characters: "f",
+            modifiers: [.command]
+        )
+        #expect(controller.handleLocalKeyDown(commandF) == nil)
+        #expect(overlay.isSearchExpanded)
+        #expect(overlay.searchQuery == "alpha")
+        #expect(overlay.searchFocusToken > focusToken)
+    }
+
+    @Test func typingWhileExpandedSearchIsUnfocusedFocusesAndQueuesText() async throws {
+        let store = try makeStore()
+        _ = try saveText("Alpha", at: 2, in: store)
+        let overlay = makeOverlay(store: store)
+        await overlay.presentForTesting()
+        overlay.toggleSearch()
+        overlay.setSearchFieldFocused(false)
+        await overlay.updateSearchForTesting("alpha")
+        let controller = makeController(store: overlay)
+
+        let focusToken = overlay.searchFocusToken
+        let typedToken = overlay.searchTypedTextToken
+        let characterKey = try keyEvent(keyCode: 0, characters: "x")
+        #expect(controller.handleLocalKeyDown(characterKey) == nil)
+        #expect(overlay.isSearchExpanded)
+        #expect(overlay.searchQuery == "alpha")
+        #expect(overlay.searchFocusToken > focusToken)
+        #expect(overlay.searchTypedTextToken > typedToken)
+        #expect(overlay.takePendingSearchTypedText() == "x")
+        #expect(overlay.takePendingSearchTypedText().isEmpty)
+    }
+
     @Test func expandingSearchImmediatelyRoutesEditingKeysToField() async throws {
         let store = try makeStore()
         _ = try saveText("Alpha", at: 2, in: store)

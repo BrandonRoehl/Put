@@ -77,6 +77,10 @@ final class OverlayStore {
     private(set) var searchResetToken = 0
     private(set) var searchSeedText = ""
     private(set) var searchSeedToken = 0
+    private(set) var searchFocusToken = 0
+    private(set) var searchTypedTextToken = 0
+    @ObservationIgnored
+    private var pendingSearchTypedText = ""
     private(set) var scrollToStartToken = 0
     private(set) var scrollToSelectionToken = 0
     private let search: OverlaySearch
@@ -720,9 +724,11 @@ final class OverlayStore {
         isQuickPasteModifierHeld = false
         isSearchExpanded = false
         isSearchFieldFocused = false
+        pendingSearchTypedText = ""
         filterPopoverWindowNumber = nil
         isFilterPopoverPresented = false
         isSuggestionListPresented = false
+        pendingSearchTypedText = ""
         search.reset(in: searchScope)
         searchSelectionBeforeSearch = nil
         searchSessionDidMutate = false
@@ -786,6 +792,7 @@ final class OverlayStore {
 
     func collapseSearch() {
         dismissPreview()
+        pendingSearchTypedText = ""
         isSearchExpanded = false
         isSearchFieldFocused = false
         selection.collapseToFocus()
@@ -875,6 +882,21 @@ final class OverlayStore {
 
     func setSearchFieldFocused(_ focused: Bool) {
         isSearchFieldFocused = focused
+    }
+
+    func requestSearchFieldFocus() {
+        searchFocusToken += 1
+    }
+
+    func queueSearchTypedText(_ text: String) {
+        pendingSearchTypedText += text
+        searchTypedTextToken += 1
+    }
+
+    func takePendingSearchTypedText() -> String {
+        let text = pendingSearchTypedText
+        pendingSearchTypedText = ""
+        return text
     }
 
     /// Quick Paste badge for a 1-based visible slot, only while its modifier is held.
