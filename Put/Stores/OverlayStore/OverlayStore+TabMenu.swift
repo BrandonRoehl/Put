@@ -18,6 +18,11 @@ struct RegisterBinTabMenuConfiguration: Equatable, Sendable {
 
 extension OverlayStore {
     func tabMenuConfiguration(for board: RegisterBinSnapshot) -> RegisterBinTabMenuConfiguration {
+        if board.isClipboardHistory {
+            return RegisterBinTabMenuConfiguration(
+                offersRename: isRegisterBinAccessible(board.id)
+            )
+        }
         guard board.isCustom else { return RegisterBinTabMenuConfiguration() }
         if isRegisterBinAccessible(board.id) {
             return RegisterBinTabMenuConfiguration(

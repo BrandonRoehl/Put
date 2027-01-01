@@ -58,7 +58,7 @@ extension OverlayStore {
     }
 
     func beginRenamingRegisterBin(id: UUID) {
-        guard registerBins.contains(where: { $0.id == id && $0.isCustom }),
+        guard registerBins.contains(where: { $0.id == id }),
             isRegisterBinAccessible(id)
         else { return }
         setEditingRegisterBinID(id)

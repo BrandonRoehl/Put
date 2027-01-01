@@ -24,13 +24,23 @@ enum RegisterBinTabLayout {
     static let colorChoiceCount = RegisterBinPalette.allCases.count
 
     static var editingAccessoryWidth: CGFloat {
-        let dots =
-            CGFloat(colorChoiceCount) * colorDotWidth
-            + CGFloat(max(0, colorChoiceCount - 1)) * colorDotSpacing
+        editingAccessoryWidth(showsColorChoices: true)
+    }
+
+    static func editingAccessoryWidth(showsColorChoices: Bool) -> CGFloat {
+        let dots: CGFloat
+        if showsColorChoices {
+            dots =
+                CGFloat(colorChoiceCount) * colorDotWidth
+                + CGFloat(max(0, colorChoiceCount - 1)) * colorDotSpacing
+        } else {
+            dots = 0
+        }
+        let dotsGap = showsColorChoices ? contentSpacing : 0
         return iconWidth
             + contentSpacing
             + nameFieldWidth
-            + contentSpacing
+            + dotsGap
             + dots
             + horizontalPadding * 2
     }
@@ -53,12 +63,14 @@ enum RegisterBinTabLayout {
         name: String,
         isEditing: Bool,
         isLocked: Bool = false,
+        showsColorChoices: Bool = true,
         scale: CGFloat = 1
     ) -> CGFloat {
         tabWidth(
             name: name,
             isEditing: isEditing,
             isLocked: isLocked,
+            showsColorChoices: showsColorChoices,
             scale: scale,
             measureText: { textWidth(for: $0, scale: $1) }
         )
@@ -68,11 +80,12 @@ enum RegisterBinTabLayout {
         name: String,
         isEditing: Bool,
         isLocked: Bool = false,
+        showsColorChoices: Bool = true,
         scale: CGFloat,
         measureText: (String, CGFloat) -> CGFloat
     ) -> CGFloat {
         if isEditing {
-            return editingAccessoryWidth
+            return editingAccessoryWidth(showsColorChoices: showsColorChoices)
         }
         let text = ceil(measureText(name, scale))
         let lockAccessory =
@@ -119,6 +132,7 @@ enum RegisterBinTabLayout {
                 name: board.name,
                 isEditing: board.id == editingRegisterBinID,
                 isLocked: lockedRegisterBinIDs.contains(board.id),
+                showsColorChoices: board.isCustom,
                 scale: scale,
                 measureText: measureText
             )

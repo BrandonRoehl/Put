@@ -54,7 +54,10 @@ struct OverlayTopBar: View {
                 pendingDeletion = nil
             }
         } message: { _ in
-            Text("Its Registers will move back to Clipboard History.")
+            let historyName =
+                store.registerBins.first(where: { $0.isClipboardHistory })?.name
+                ?? "Clipboard History"
+            Text("Its Registers will move back to \(historyName).")
         }
         .onChange(of: store.isSearchExpanded) { _, expanded in
             if expanded {

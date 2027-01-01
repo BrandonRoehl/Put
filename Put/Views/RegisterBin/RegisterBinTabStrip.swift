@@ -130,7 +130,8 @@ struct RegisterBinTabStrip: View {
             width: RegisterBinTabLayout.tabWidth(
                 name: board.name,
                 isEditing: isEditing,
-                isLocked: isLocked
+                isLocked: isLocked,
+                showsColorChoices: board.isCustom
             )
         )
         .id(board.id)

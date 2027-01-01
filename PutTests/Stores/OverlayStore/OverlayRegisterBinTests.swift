@@ -234,6 +234,41 @@ struct OverlayRegisterBinTests {
         #expect(try store.registerBin(id: newBoard.id) == nil)
     }
 
+    @Test func renamingDefaultClipboardHistoryBinPersistsAndUpdatesPresentation()
+        async throws
+    {
+        let store = try makeStore()
+        let overlay = makeOverlay(store: store)
+        await overlay.presentForTesting()
+        #expect(overlay.activeRegisterBin.name == "Clipboard History")
+
+        overlay.beginRenamingRegisterBin(id: historyID)
+        #expect(overlay.editingRegisterBinID == historyID)
+        overlay.commitRename(
+            of: historyID,
+            to: "  Saved Things  ",
+            at: base.addingTimeInterval(1)
+        )
+        #expect(overlay.editingRegisterBinID == nil)
+        #expect(overlay.activeRegisterBin.name == "Saved Things")
+        #expect(overlay.activeRegisterBin.isClipboardHistory)
+        #expect(try store.registerBin(id: historyID)?.name == "Saved Things")
+
+        overlay.beginRenamingRegisterBin(id: historyID)
+        overlay.commitRename(
+            of: historyID,
+            to: "   ",
+            at: base.addingTimeInterval(2)
+        )
+        #expect(overlay.activeRegisterBin.name == "Saved Things")
+
+        let reopened = makeOverlay(store: store)
+        await reopened.presentForTesting()
+        #expect(reopened.activeRegisterBin.name == "Saved Things")
+        #expect(reopened.tabMenuConfiguration(for: reopened.activeRegisterBin)
+            == RegisterBinTabMenuConfiguration(offersRename: true))
+    }
+
     @Test func fitOverflowTransitionsPreserveActiveEditingAndRegisterSelection()
         async throws
     {
