@@ -19,38 +19,58 @@ final class OverlayStore {
     private(set) var sessionUnlockedRegisterBinIDs: Set<UUID> = []
     private(set) var activeRegisterBinID: UUID = RegisterBinIdentifiers.clipboardHistory
     private(set) var activeRegisterSummaries: [RegisterSummary] = []
-    private(set) var visibleRegisterSummaries: [RegisterSummary] = []
+    private(set) var visibleRegisterSummaries: [RegisterSummary] = [] {
+        didSet {
+            visibleRegisterIDs = visibleRegisterSummaries.map(\.id)
+            var owners: Set<UUID> = []
+            var indices = Dictionary<UUID, Int>(minimumCapacity: visibleRegisterSummaries.count)
+            for (index, summary) in visibleRegisterSummaries.enumerated() {
+                indices[summary.id] = indices[summary.id] ?? index
+                if let owner = summary.registerBinID { owners.insert(owner) }
+            }
+            visibleRegisterBinOwners = owners
+            visibleRegisterIndices = indices
+        }
+    }
+    private var visibleRegisterIDs: [UUID] = []
+    private var visibleRegisterBinOwners: Set<UUID> = []
+    private var visibleRegisterIndices: [UUID: Int] = [:]
+    private(set) var displayedRevision = 0
+    private(set) var displayedSearchQuery = ""
+    private var displayedScope: [UUID] = []
+    private var displayedHasSearchCriteria = false
+    private(set) var isPreparingVisibleRegisters = false
+    @ObservationIgnored private var viewportGeometry: (offset: CGFloat, width: CGFloat)?
+
     private(set) var isLoadingSummaries = false
     private var loadedRegisters: [UUID: LoadedRegister] = [:] {
         didSet {
-            rememberLoadedRegistersForDisplay()
             guard let previewed = previewRegisterID,
                 loadedRegisters[previewed] == nil
             else { return }
             dismissPreview()
         }
     }
-    /// Bounded cache of snapshots used to keep outgoing cards visible during a
-    /// Search, filter, or RegisterBin transition. Never expands viewport fetches.
-    @ObservationIgnored
-    private var displayLoadedRegisterCache: [UUID: LoadedRegister] = [:]
-    @ObservationIgnored
-    private var displayLoadedRegisterOrder: [UUID] = []
-    private static let displayLoadedRegisterCacheLimit = 24
     private(set) var selection = RegisterSelection.empty
     var selectedRegisterID: UUID? {
         selection.focusedID
+    }
+    var focusedRegisterIndex: Int? {
+        selectedRegisterID.flatMap { visibleRegisterIndices[$0] }
     }
     var selectedRegisterIDs: Set<UUID> {
         selection.selectedIDs
     }
     var selectedRegisterIDsInVisibleOrder: [UUID] {
-        selection.orderedSelectedIDs(in: visibleRegisterSummaries.map(\.id))
+        selection.selectedIDs
+            .compactMap { id in visibleRegisterIndices[id].map { (id, $0) } }
+            .sorted { $0.1 < $1.1 }
+            .map { $0.0 }
     }
     /// Every selected ID in deterministic order: visible order first, then any
     /// selected Registers hidden by Search or no longer in the visible summary.
     var orderedSelectedRegisterIDs: [UUID] {
-        let visibleIDs = visibleRegisterSummaries.map(\.id)
+        let visibleIDs = visibleRegisterIDs
         var ordered = selection.orderedSelectedIDs(in: visibleIDs)
         var seen = Set(ordered)
         for summary in activeRegisterSummaries
@@ -498,14 +518,9 @@ final class OverlayStore {
 
     /// Whether the current visible Search results come from more than one RegisterBin.
     var searchResultsSpanMultipleRegisterBins: Bool {
-        var registerBinIDs = Set<UUID>()
-        for summary in visibleRegisterSummaries {
-            if let id = summary.registerBinID ?? loadedRegisters[summary.id]?.snapshot.registerBinID
-            {
-                registerBinIDs.insert(id)
-            }
-        }
-        return registerBinIDs.count > 1
+        if visibleRegisterBinOwners.count > 1 { return true }
+        let loadedOwners = Set(loadedRegisters.values.compactMap(\.snapshot.registerBinID))
+        return visibleRegisterBinOwners.union(loadedOwners).count > 1
     }
 
     /// Card context input for a visible Search result; nil for single-RegisterBin results.
@@ -526,10 +541,8 @@ final class OverlayStore {
     }
 
     func registerBinContext(forRegisterID id: UUID) -> RegisterCardRegisterBinContext? {
-        guard let summary = visibleRegisterSummaries.first(where: { $0.id == id }) else {
-            return nil
-        }
-        return registerBinContext(for: summary)
+        guard let index = visibleRegisterIndices[id] else { return nil }
+        return registerBinContext(for: visibleRegisterSummaries[index])
     }
 
     var searchQuery: String {
@@ -640,30 +653,13 @@ final class OverlayStore {
         suggestionListDismissToken += 1
     }
 
-    /// Snapshot for an outgoing card during a content transition.
     func displayedRegister(for id: UUID) -> LoadedRegister? {
-        loadedRegisters[id] ?? displayLoadedRegisterCache[id]
+        guard isVisibleRegister(id) else { return nil }
+        return loadedRegister(for: id)
     }
 
-    private func rememberLoadedRegistersForDisplay() {
-        for (id, loaded) in loadedRegisters {
-            if displayLoadedRegisterCache[id] == nil {
-                displayLoadedRegisterOrder.append(id)
-            }
-            displayLoadedRegisterCache[id] = loaded
-        }
-        while displayLoadedRegisterOrder.count > Self.displayLoadedRegisterCacheLimit {
-            displayLoadedRegisterOrder.removeFirst()
-        }
-        let retained = Set(displayLoadedRegisterOrder)
-        displayLoadedRegisterCache = displayLoadedRegisterCache.filter {
-            retained.contains($0.key) || loadedRegisters[$0.key] != nil
-        }
-    }
-
-    private func clearDisplayLoadedRegisterCache() {
-        displayLoadedRegisterCache = [:]
-        displayLoadedRegisterOrder = []
+    func dragPayload(forRegisterID id: UUID) -> RegisterDragPayload? {
+        displayedRegister(for: id).map { dragPayload(for: $0.snapshot) }
     }
 
     var activePlainTextGlyph: String? {
@@ -672,10 +668,10 @@ final class OverlayStore {
     }
 
     var emptyState: RegisterBinEmptyState? {
-        if isLoadingSummaries && activeRegisterSummaries.isEmpty {
+        if (isLoadingSummaries || isPreparingVisibleRegisters) && activeRegisterSummaries.isEmpty {
             return nil
         }
-        if hasSearchCriteria && visibleRegisterSummaries.isEmpty {
+        if displayedHasSearchCriteria && visibleRegisterSummaries.isEmpty {
             return .noSearchResults
         }
         guard activeRegisterSummaries.isEmpty else { return nil }
@@ -685,7 +681,6 @@ final class OverlayStore {
     func markPresented(preferClipboardHistory: Bool = false) {
         invalidatePendingUnlockAction()
         sessionUnlockedRegisterBinIDs.removeAll()
-        clearDisplayLoadedRegisterCache()
         isFilterPopoverPresented = false
         isSuggestionListPresented = false
         isPresented = true
@@ -714,9 +709,6 @@ final class OverlayStore {
     func markDismissed() {
         invalidatePendingUnlockAction()
         sessionUnlockedRegisterBinIDs.removeAll()
-        registerActionGeneration += 1
-        pendingRegisterActionTask?.cancel()
-        pendingRegisterActionTask = nil
         isPresented = false
         dismissPreview()
         setSelectedRegisterID(nil)
@@ -735,15 +727,8 @@ final class OverlayStore {
         editingRegisterBinID = nil
         searchResetToken += 1
         scrollToStartToken += 1
-        // Keep the outgoing presentation stable for dismissal. These rows
-        // cannot seed a new query and are cleared before the next load.
-        search.cancelSummaries()
-        registerDataGeneration += 1
-        viewportLoadGeneration += 1
-        cancelAllViewportRequests()
-        isLoadingSummaries = false
-        loadedRegisters = [:]
-        visibleIndexRange = 0..<0
+        clearLazyRegisterData()
+        viewportGeometry = nil
     }
 
     func updateModifierFlags(_ flags: NSEvent.ModifierFlags) {
@@ -954,10 +939,12 @@ final class OverlayStore {
 
     func moveSelection(by delta: Int) {
         dismissPreview()
-        selection.moveFocus(
-            by: delta,
-            visibleIDs: visibleRegisterSummaries.map(\.id)
-        )
+        guard !visibleRegisterIDs.isEmpty else {
+            selection.clear()
+            return
+        }
+        let target = min(max((focusedRegisterIndex ?? 0) + delta, 0), visibleRegisterIDs.count - 1)
+        selection.selectOnly(visibleRegisterIDs[target])
     }
 
     func collapseSelectionToFocus() {
@@ -976,7 +963,7 @@ final class OverlayStore {
         dismissPreview()
         selection.extendRange(
             by: delta,
-            visibleIDs: visibleRegisterSummaries.map(\.id)
+            visibleIDs: visibleRegisterIDs
         )
     }
 
@@ -985,7 +972,7 @@ final class OverlayStore {
         dismissPreview()
         selection.extendRange(
             to: registerID,
-            visibleIDs: visibleRegisterSummaries.map(\.id)
+            visibleIDs: visibleRegisterIDs
         )
     }
 
@@ -1000,7 +987,7 @@ final class OverlayStore {
         dismissPreview()
         selection.toggle(
             registerID,
-            visibleIDs: visibleRegisterSummaries.map(\.id)
+            visibleIDs: visibleRegisterIDs
         )
     }
 
@@ -1010,7 +997,7 @@ final class OverlayStore {
         let target = RegisterCardContextMenuTarget.resolve(
             registerID: registerID,
             selection: selection,
-            visibleIDs: visibleRegisterSummaries.map(\.id)
+            visibleIDs: visibleRegisterIDs
         )
         if target.selection != selection {
             dismissPreview()
@@ -1023,14 +1010,34 @@ final class OverlayStore {
         RegisterCardContextMenuTarget.resolve(
             registerID: registerID,
             selection: selection,
-            visibleIDs: visibleRegisterSummaries.map(\.id)
+            visibleIDs: visibleRegisterIDs
         )
     }
 
     // MARK: - Viewport loading
 
     func loadedRegister(for id: UUID) -> LoadedRegister? {
-        loadedRegisters[id]
+        guard isPresented, let loaded = loadedRegisters[id],
+            isRegisterAccessible(loaded.snapshot)
+        else { return nil }
+        return loaded
+    }
+
+    func isRegisterAccessible(_ snapshot: RegisterSnapshot) -> Bool {
+        isRegisterBinAccessible(snapshot.registerBinID ?? RegisterBinIdentifiers.clipboardHistory)
+    }
+
+    func isVisibleRegister(_ id: UUID) -> Bool {
+        guard let index = visibleRegisterIndices[id] else { return false }
+        if let owner = visibleRegisterSummaries[index].registerBinID {
+            return isRegisterBinAccessible(owner)
+        }
+        guard displayedScope.count == 1, let owner = displayedScope.first else { return true }
+        return isRegisterBinAccessible(owner)
+    }
+
+    func updateViewportGeometry(offset: CGFloat, width: CGFloat) {
+        viewportGeometry = (offset, width)
     }
 
     /// Register indices intersecting the current viewport, clamped to active summaries.
@@ -1048,12 +1055,21 @@ final class OverlayStore {
 
     /// Reports the Register indices intersecting the strip's visible viewport.
     func setVisibleRange(_ range: Range<Int>) async {
+        guard isPresented, !Task.isCancelled else { return }
         visibleIndexRange = range
-        guard !Task.isCancelled else { return }
+        if isPreparingVisibleRegisters {
+            retainDisplayedViewport()
+            return
+        }
         await loadSnapshotsForVisibleRangeIfNeeded()
     }
 
-    private func loadSnapshotsForVisibleRangeIfNeeded() async {
+    private func retainDisplayedViewport() {
+        let visibleIDs = Set(visibleRegisterSummaries[visibleRegisterIndexRange].map(\.id))
+        loadedRegisters = loadedRegisters.filter { visibleIDs.contains($0.key) }
+    }
+
+    private func loadSnapshotsForVisibleRangeIfNeeded(skipping attemptedIDs: Set<UUID> = []) async {
         guard isRegisterBinAccessible(activeRegisterBinID) else { return }
         viewportLoadGeneration += 1
         let viewportGeneration = viewportLoadGeneration
@@ -1071,7 +1087,7 @@ final class OverlayStore {
                 request.task.cancel()
             }
 
-            let missingIDs = ids.filter { loadedRegisters[$0] == nil }
+            let missingIDs = ids.filter { loadedRegisters[$0] == nil && !attemptedIDs.contains($0) }
             guard !missingIDs.isEmpty else { return }
             let newIDs = missingIDs.filter { inFlightViewportRequests[$0] == nil }
             if !newIDs.isEmpty {
@@ -1115,7 +1131,9 @@ final class OverlayStore {
                 switch outcome {
                 case .loaded(let loaded):
                     let currentIDs = Set(currentPreparedIDs())
-                    for item in loaded where currentIDs.contains(item.snapshot.id) {
+                    for item in loaded where currentIDs.contains(item.snapshot.id)
+                        && isRegisterAccessible(item.snapshot)
+                    {
                         loadedRegisters[item.snapshot.id] = item
                     }
                 case .cancelled:
@@ -1138,11 +1156,12 @@ final class OverlayStore {
         preparedRegisterIndexRange.map { visibleRegisterSummaries[$0].id }
     }
 
+    @discardableResult
     private func startViewportRequest(
         ids: [UUID],
         dataGeneration: Int,
         loader: any RegisterLoading
-    ) {
+    ) -> ViewportLoadRequest {
         nextViewportRequestID += 1
         let requestID = nextViewportRequestID
         let task = Task { @MainActor [weak self] in
@@ -1167,6 +1186,7 @@ final class OverlayStore {
         for id in ids {
             inFlightViewportRequests[id] = requestID
         }
+        return request
     }
 
     private func cancelAllViewportRequests() {
@@ -1194,7 +1214,6 @@ final class OverlayStore {
     // MARK: - Lazy summary loading
 
     enum SelectionAfterSummaryLoad {
-        case selectFirstVisible
         case selectFirstVisibleAndScrollToStart
         case keepSelection
         case keepSelectionAndRevealSelection
@@ -1210,6 +1229,12 @@ final class OverlayStore {
     }
 
     private func scheduleLazySummaryLoad(completion: SelectionAfterSummaryLoad) {
+        if isPreparingVisibleRegisters {
+            // The previous query's visible batch can still complete after cancellation.
+            registerDataGeneration += 1
+            cancelAllViewportRequests()
+            isPreparingVisibleRegisters = false
+        }
         let query = search.query
         let scope = summaryRegisterBinIDs(for: query)
         guard !scope.isEmpty else {
@@ -1221,12 +1246,12 @@ final class OverlayStore {
         search.load(scope: scope) { [weak self] in
             self?.summaryRegisterBinIDs(for: query) ?? []
         } deliver: { [weak self] result in
-            await self?.applyLazySummaryLoad(result, completion: completion)
+            await self?.applyLazySummaryLoad(result, scope: scope, completion: completion)
         }
     }
 
     private func applyLazySummaryLoad(
-        _ result: RegisterSummaryList?, completion: SelectionAfterSummaryLoad
+        _ result: RegisterSummaryList?, scope: [UUID], completion: SelectionAfterSummaryLoad
     ) async {
         isLoadingSummaries = false
         let list = result ?? RegisterSummaryList(active: [], visible: [])
@@ -1236,24 +1261,53 @@ final class OverlayStore {
         } else {
             previousPreviewSummary = nil
         }
-        activeRegisterSummaries = list.active
-        visibleRegisterSummaries = list.visible
         registerDataGeneration += 1
         viewportLoadGeneration += 1
+        let generation = registerDataGeneration
         cancelAllViewportRequests()
-        // Keep the popover's anchor loaded while a clipboard capture updates other Registers.
-        if let summary = previousPreviewSummary,
-            visibleRegisterSummaries[preparedRegisterIndexRange].contains(summary),
-            let loaded = loadedRegisters[summary.id]
+
+        let range = replacementVisibleRange(in: list.visible, completion: completion)
+        let visibleIDs = list.visible[range].map(\.id)
+        // A clipboard capture can refresh the list while a popover stays open.
+        var prepared: [UUID: LoadedRegister] = [:]
+        let preparedRange = RegisterStripViewport.preparedRange(for: range, registerCount: list.visible.count)
+        if let summary = previousPreviewSummary, list.visible[preparedRange].contains(summary),
+            let loaded = loadedRegister(for: summary.id)
         {
-            loadedRegisters = [summary.id: loaded]
-        } else {
-            loadedRegisters = [:]
+            prepared[summary.id] = loaded
         }
+        let missingIDs = visibleIDs.filter { prepared[$0] == nil }
+        if !missingIDs.isEmpty {
+            isPreparingVisibleRegisters = true
+            retainDisplayedViewport()
+            let request = startViewportRequest(
+                ids: missingIDs, dataGeneration: generation, loader: loader
+            )
+            let outcome = await request.task.value
+            guard !Task.isCancelled, isPresented, generation == registerDataGeneration,
+                summaryRegisterBinIDs(for: search.query) == scope
+            else { return }
+            if case .loaded(let loaded) = outcome {
+                for item in loaded where isRegisterAccessible(item.snapshot) {
+                    prepared[item.snapshot.id] = item
+                }
+            }
+        }
+        // One synchronous adoption keeps selection, drag, Quick Paste, and rendering on the
+        // same revision. Failed or absent visible payloads use the existing placeholders.
+        isPreparingVisibleRegisters = false
+        visibleIndexRange = range
+        activeRegisterSummaries = list.active
+        visibleRegisterSummaries = list.visible
+        displayedScope = scope
+        displayedHasSearchCriteria = hasSearchCriteria
+        displayedSearchQuery = search.query
+        displayedRevision += 1
+        invalidateRegisterAction()
+        if previousPreviewSummary == nil { dismissPreview() }
+        loadedRegisters = prepared
 
         switch completion {
-        case .selectFirstVisible:
-            selectOnly(visibleRegisterSummaries.first?.id)
         case .selectFirstVisibleAndScrollToStart:
             selectOnly(visibleRegisterSummaries.first?.id)
             scrollToStartToken += 1
@@ -1291,7 +1345,40 @@ final class OverlayStore {
             restoreSelection(afterMutatingAt: previousIndex, selectionRemoved: selectionRemoved)
         }
 
-        await loadSnapshotsForVisibleRangeIfNeeded()
+        await loadSnapshotsForVisibleRangeIfNeeded(skipping: Set(missingIDs))
+    }
+
+    private func replacementVisibleRange(
+        in summaries: [RegisterSummary], completion: SelectionAfterSummaryLoad
+    ) -> Range<Int> {
+        guard !summaries.isEmpty else { return 0..<0 }
+        let startsAtBeginning: Bool
+        switch completion {
+        case .selectFirstVisibleAndScrollToStart:
+            startsAtBeginning = true
+        default:
+            startsAtBeginning = false
+        }
+        if let geometry = viewportGeometry, geometry.width > 0 {
+            var offset = startsAtBeginning ? 0 : geometry.offset
+            if case .restoreSearchSelection(let previous) = completion,
+                let target = previous ?? selectedRegisterID,
+                let index = summaries.firstIndex(where: { $0.id == target })
+            {
+                offset = RegisterStripViewport.offsetRevealingCard(
+                    at: index, contentOffsetX: offset, viewportWidth: geometry.width
+                )
+            }
+            let range = RegisterStripViewport.visibleRange(
+                contentOffsetX: offset, viewportWidth: geometry.width, registerCount: summaries.count
+            )
+            if !range.isEmpty { return range }
+            return 0..<1
+        }
+        if startsAtBeginning {
+            return 0..<min(visibleIndexRange.count, summaries.count)
+        }
+        return clampedRange(for: visibleIndexRange, count: summaries.count)
     }
 
     private func clearLazyRegisterData() {
@@ -1300,10 +1387,22 @@ final class OverlayStore {
         viewportLoadGeneration += 1
         cancelAllViewportRequests()
         isLoadingSummaries = false
+        isPreparingVisibleRegisters = false
+        displayedScope = []
+        displayedHasSearchCriteria = false
+        displayedSearchQuery = ""
+        displayedRevision += 1
+        invalidateRegisterAction()
         activeRegisterSummaries = []
         visibleRegisterSummaries = []
         loadedRegisters = [:]
         visibleIndexRange = 0..<0
+    }
+
+    private func invalidateRegisterAction() {
+        pendingRegisterActionTask?.cancel()
+        pendingRegisterActionTask = nil
+        registerActionGeneration += 1
     }
 
     // MARK: - Internal state updates for extensions
@@ -1370,7 +1469,7 @@ final class OverlayStore {
 
     func resetBoardPresentationAndLoadRegisters() {
         resetBoardPresentation()
-        scheduleLazySummaryLoad(completion: .selectFirstVisible)
+        scheduleLazySummaryLoad(completion: .selectFirstVisibleAndScrollToStart)
     }
 
     func resetBoardPresentation() {
@@ -1429,12 +1528,18 @@ final class OverlayStore {
     func normalizeSearchFiltersAfterRegisterBinChange(
         reloadWhenScopeUnchanged: Bool = false
     ) {
+        let accessibleIDs = accessibleRegisterBinIDs
+        let lostDisplayedAccess = displayedScope.contains { !accessibleIDs.contains($0) }
+        if lostDisplayedAccess {
+            clearLazyRegisterData()
+            selectOnly(nil)
+        }
         search.invalidate()
         let next = search.normalized(searchFilters, in: searchScope)
-        guard next != searchFilters || reloadWhenScopeUnchanged else { return }
+        guard next != searchFilters || reloadWhenScopeUnchanged || lostDisplayedAccess else { return }
         let hadSearchCriteria = hasSearchCriteria
         search.filters = next
-        if isPresented, hadSearchCriteria || hasSearchCriteria {
+        if isPresented, hadSearchCriteria || hasSearchCriteria || lostDisplayedAccess {
             scheduleLazySummaryLoad(completion: .selectFirstVisibleAndScrollToStart)
         }
         if isSearchExpanded { scheduleSearchSourceAppsLoad() }

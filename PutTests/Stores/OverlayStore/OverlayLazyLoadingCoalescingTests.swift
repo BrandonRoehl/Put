@@ -100,6 +100,101 @@ struct OverlayLazyLoadingCoalescingTests {
         #expect(overlay.loadedRegister(for: b)?.snapshot.text == "B")
     }
 
+    @Test func replacementKeepsQuickPasteOnDisplayedRevisionUntilVisibleLoadSettles() async {
+        let (a, b, c, overscan) = (UUID(), UUID(), UUID(), UUID())
+        let gate = RegisterGenerationGate(holding: [2])
+        let loader = FakeRegisterLoader(
+            active: [summary(a), summary(b), summary(c), summary(overscan)],
+            searchResults: ["b": [summary(b)], "c": [summary(c), summary(overscan)]],
+            loaded: [
+                a: loadedRegister(id: a, text: "A"),
+                b: loadedRegister(id: b, text: "B"),
+                c: loadedRegister(id: c, text: "C"),
+            ],
+            batchGate: gate
+        )
+        let overlay = OverlayStore(loader: loader)
+        overlay.markPresented()
+        await overlay.waitForPendingSummaryLoad()
+        await overlay.setVisibleRange(0..<1)
+
+        overlay.searchQuery = "b"
+        await gate.waitUntilHeld(2)
+        #expect(overlay.visibleRegisterSummaries.first?.id == a)
+        #expect(overlay.selectedRegisterID == a)
+        #expect(overlay.displayedRegister(for: b) == nil)
+        #expect(await overlay.quickPasteLazily(slot: 1)?.id == a)
+
+        overlay.searchQuery = "c"
+        await gate.waitUntilCancelled(2)
+        await overlay.waitForPendingSummaryLoad()
+        #expect(overlay.visibleRegisterSummaries.map(\.id) == [c, overscan])
+        #expect(overlay.selectedRegisterID == c)
+        #expect(await overlay.quickPasteLazily(slot: 1)?.id == c)
+        #expect(overlay.displayedRegister(for: c) != nil)
+        #expect(overlay.displayedRegister(for: overscan) == nil)
+        #expect(overlay.displayedRegister(for: a) == nil)
+
+        await gate.release(2)
+        await settleMainActorTasks()
+        #expect(overlay.selectedRegisterID == c)
+        #expect(overlay.displayedRegister(for: b) == nil)
+    }
+
+    @Test func scrollingAndDismissalReleaseDisplayedPayloadsDuringReplacement() async {
+        let ids = (0..<40).map { _ in UUID() }
+        let newest = ids[0]
+        let last = ids[39]
+        let gate = RegisterGenerationGate(holding: [3])
+        let loader = FakeRegisterLoader(
+            active: ids.map(summary),
+            searchResults: ["newest": [summary(newest)]],
+            loaded: Dictionary(uniqueKeysWithValues: ids.enumerated().map { index, id in
+                (id, loadedRegister(id: id, text: "Register \(index)"))
+            }),
+            batchGate: gate
+        )
+        let overlay = OverlayStore(loader: loader)
+        overlay.markPresented()
+        await overlay.waitForPendingSummaryLoad()
+        await overlay.setVisibleRange(0..<1)
+        #expect(overlay.displayedRegister(for: newest) != nil)
+        await overlay.setVisibleRange(39..<40)
+        #expect(overlay.displayedRegister(for: newest) == nil)
+        #expect(overlay.displayedRegister(for: last) != nil)
+
+        overlay.searchQuery = "newest"
+        await gate.waitUntilHeld(3)
+        #expect(overlay.displayedRegister(for: last) != nil)
+        #expect(overlay.displayedRegister(for: ids[38]) == nil)
+        overlay.markDismissed()
+        #expect(ids.allSatisfy { overlay.displayedRegister(for: $0) == nil })
+        await gate.waitUntilCancelled(3)
+        await gate.release(3)
+    }
+
+    @Test func failedVisibleBatchPublishesReplacementWithPlaceholder() async {
+        let (a, b) = (UUID(), UUID())
+        let loader = FakeRegisterLoader(
+            active: [summary(a), summary(b)],
+            searchResults: ["b": [summary(b)]],
+            loaded: [a: loadedRegister(id: a, text: "A"), b: loadedRegister(id: b, text: "B")],
+            failingBatches: [2]
+        )
+        let overlay = OverlayStore(loader: loader)
+        overlay.markPresented()
+        await overlay.waitForPendingSummaryLoad()
+        await overlay.setVisibleRange(0..<1)
+        overlay.searchQuery = "b"
+        await overlay.waitForPendingSummaryLoad()
+
+        #expect(overlay.visibleRegisterSummaries.map(\.id) == [b])
+        #expect(overlay.selectedRegisterID == b)
+        #expect(overlay.displayedRegister(for: a) == nil)
+        #expect(overlay.displayedRegister(for: b) == nil)
+        #expect(await loader.batchRequests.count == 2)
+    }
+
     @Test func rapidQueryReplacementOnlyNewestSummaryUpdatesState() async throws {
         let (a, b) = (UUID(), UUID())
         let summaryGate = RegisterGenerationGate(holding: [2, 3])

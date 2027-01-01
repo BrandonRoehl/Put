@@ -20,10 +20,6 @@ struct ClipboardHistoryStrip: View {
     @State private var visibleRange: Range<Int> = 0..<0
     @State private var showsLeadingEdgeShadow = false
     @State private var showsTrailingEdgeShadow = false
-    @State private var displayedSummaries: [RegisterSummary] = []
-    @State private var displayedEmptyState: RegisterBinEmptyState?
-    @State private var hasDisplayedContent = false
-    @State private var revealSelectionToken = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
 
@@ -31,93 +27,35 @@ struct ClipboardHistoryStrip: View {
         Color.black.opacity(colorScheme == .dark ? 0.52 : 0.2)
     }
 
-    private enum StripTarget {
-        case cards([RegisterSummary])
-        case empty(RegisterBinEmptyState)
+    private struct ScrollRequest: Equatable {
+        let revision: Int
+        let start: Int
+        let reveal: Int
+        let focusedIndex: Int?
     }
 
-    private enum StripTargetKey: Equatable {
-        case cards([RegisterSummary])
-        case empty(RegisterBinEmptyState)
-    }
-
-    private var targetContent: StripTarget? {
-        if let emptyState = store.emptyState {
-            return .empty(emptyState)
-        }
-        let summaries = store.visibleRegisterSummaries
-        guard !summaries.isEmpty else { return nil }
-        return .cards(summaries)
-    }
-
-    private var isShowingTargetList: Bool {
-        displayedEmptyState == nil
-            && displayedSummaries.map(\.id) == store.visibleRegisterSummaries.map(\.id)
-    }
-
-    private func targetKey(_ target: StripTarget) -> StripTargetKey {
-        switch target {
-        case .cards(let summaries): .cards(summaries)
-        case .empty(let state): .empty(state)
-        }
-    }
-
-    private func isTargetReady(_ target: StripTarget) -> Bool {
-        switch target {
-        case .empty:
-            return true
-        case .cards(let summaries):
-            guard hasDisplayedContent else { return true }
-            let prepared = RegisterStripViewport.preparedRange(
-                for: visibleRange,
-                registerCount: summaries.count
-            )
-            let ids = prepared.compactMap { index in
-                summaries.indices.contains(index) ? summaries[index].id : nil
-            }
-            if ids.isEmpty {
-                guard let first = summaries.first else { return true }
-                return store.loadedRegister(for: first.id) != nil
-            }
-            return ids.allSatisfy { store.loadedRegister(for: $0) != nil }
-        }
+    private var scrollRequest: ScrollRequest {
+        ScrollRequest(
+            revision: store.displayedRevision,
+            start: store.scrollToStartToken,
+            reveal: store.scrollToSelectionToken,
+            focusedIndex: store.focusedRegisterIndex
+        )
     }
 
     var body: some View {
-        let target = targetContent
-        let targetKey = target.map(targetKey)
-        let targetReady = target.map(isTargetReady) ?? false
         GeometryReader { geometry in
             let cardHeight = OverlayLayout.registerCardHeight(
                 forStripHeight: geometry.size.height
             )
             ZStack(alignment: .topLeading) {
                 stripScrollView(geometry: geometry, cardHeight: cardHeight)
-                if let displayedEmptyState {
-                    EmptyRegisterBinStateView(state: displayedEmptyState)
+                if let state = store.emptyState, store.isPresented {
+                    EmptyRegisterBinStateView(state: state)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .transition(.opacity)
                 }
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
-        }
-        .onAppear {
-            updateVisibleRange(registerCount: store.visibleRegisterSummaries.count)
-            syncDisplayedIfReady()
-        }
-        .onChange(of: targetKey) { _, _ in
-            updateVisibleRange(registerCount: store.visibleRegisterSummaries.count)
-            syncDisplayedIfReady()
-        }
-        .onChange(of: targetReady) { _, ready in
-            guard ready else { return }
-            syncDisplayedIfReady()
-        }
-        .onChange(of: revealSelectionToken) { _, _ in
-            scrollToSelection()
-        }
-        .onChange(of: store.isPresented) { _, presented in
-            if !presented { resetDisplayedContent() }
         }
     }
 
@@ -127,10 +65,12 @@ struct ClipboardHistoryStrip: View {
     ) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: OverlayLayout.registerCardSpacing) {
-                ForEach(displayedSummaries, id: \.id) { summary in
+                ForEach(store.visibleRegisterSummaries, id: \.id) { summary in
                     Group {
-                        if let loaded = store.displayedRegister(for: summary.id) {
-                            card(for: loaded, height: cardHeight)
+                        if let loaded = store.displayedRegister(for: summary.id),
+                            let dragPayload = store.dragPayload(forRegisterID: summary.id)
+                        {
+                            card(for: loaded, height: cardHeight, dragPayload: dragPayload)
                         } else {
                             RegisterCardPlaceholderView()
                                 .frame(
@@ -140,12 +80,14 @@ struct ClipboardHistoryStrip: View {
                         }
                     }
                     .id(summary.id)
-                    .transition(.opacity)
                 }
             }
             .padding(.horizontal, OverlayLayout.registerStripHorizontalPadding)
             .padding(.vertical, OverlayLayout.registerStripVerticalPadding)
             .background(RegisterStripWheelMonitor())
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.18)) { content in
+                content.opacity(store.isPreparingVisibleRegisters ? 0.8 : 1)
+            }
         }
         // Let the overlay's rounded boundary clip card shadows instead of the strip.
         .scrollClipDisabled()
@@ -158,6 +100,7 @@ struct ClipboardHistoryStrip: View {
             )
         } action: { _, newValue in
             metrics.value = newValue
+            store.updateViewportGeometry(offset: newValue.offsetX, width: newValue.viewportWidth)
             updateEdgeShadows(from: newValue)
             updateVisibleRange(registerCount: store.visibleRegisterSummaries.count)
         }
@@ -187,66 +130,15 @@ struct ClipboardHistoryStrip: View {
                 viewportWidth: geometry.size.width,
                 contentWidth: 0
             )
+            store.updateViewportGeometry(offset: 0, width: geometry.size.width)
             updateVisibleRange(registerCount: store.visibleRegisterSummaries.count)
-            scrollToStart(animated: false)
-        }
-        .onChange(of: store.visibleRegisterSummaries.count) { _, newCount in
-            updateVisibleRange(registerCount: newCount)
         }
         .task(id: visibleRange) {
             await store.setVisibleRange(visibleRange)
         }
-        .onChange(of: store.scrollToStartToken) { _, _ in
-            updateVisibleRangeForStart(
-                registerCount: store.visibleRegisterSummaries.count
-            )
-            scrollToStart()
+        .onChange(of: scrollRequest) { previous, request in
+            applyScrollRequest(request, previous: previous)
         }
-        .onChange(of: store.scrollToSelectionToken) { _, _ in
-            scrollToSelection()
-        }
-        .onChange(of: store.selectedRegisterID) { _, newID in
-            guard let newID, isShowingTargetList else { return }
-            scrollTo(newID)
-        }
-    }
-
-    private func syncDisplayedIfReady() {
-        guard let target = targetContent, isTargetReady(target) else { return }
-        switch target {
-        case .empty(let state):
-            guard !(displayedEmptyState == state && displayedSummaries.isEmpty) else { return }
-            transition(to: target)
-        case .cards(let summaries):
-            let sameCards =
-                displayedEmptyState == nil
-                && displayedSummaries.map(\.id) == summaries.map(\.id)
-            guard !sameCards else { return }
-            transition(to: target)
-        }
-    }
-
-    private func transition(to target: StripTarget) {
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.26)) {
-            switch target {
-            case .cards(let summaries):
-                displayedEmptyState = nil
-                displayedSummaries = summaries
-            case .empty(let state):
-                displayedSummaries = []
-                displayedEmptyState = state
-            }
-        }
-        if case .cards = target {
-            revealSelectionToken += 1
-        }
-        hasDisplayedContent = true
-    }
-
-    private func resetDisplayedContent() {
-        displayedSummaries = []
-        displayedEmptyState = nil
-        hasDisplayedContent = false
     }
 
     private func updateEdgeShadows(from value: StripScrollMetrics) {
@@ -262,20 +154,6 @@ struct ClipboardHistoryStrip: View {
         }
     }
 
-    private func updateVisibleRangeForStart(registerCount: Int) {
-        var newRange = RegisterStripViewport.visibleRange(
-            contentOffsetX: 0,
-            viewportWidth: metrics.value.viewportWidth,
-            registerCount: registerCount
-        )
-        if newRange.isEmpty, registerCount > 0 {
-            newRange = 0..<1
-        }
-        if newRange != visibleRange {
-            visibleRange = newRange
-        }
-    }
-
     private func updateVisibleRange(registerCount: Int) {
         var newRange = RegisterStripViewport.visibleRange(
             contentOffsetX: metrics.value.offsetX,
@@ -283,8 +161,7 @@ struct ClipboardHistoryStrip: View {
             registerCount: registerCount
         )
         if newRange.isEmpty, registerCount > 0 {
-            // A held list can leave a stale horizontal offset larger than the
-            // new target. Report its first card so the target still loads.
+            // Layout can briefly report the previous list's wider content offset.
             newRange = 0..<1
         }
         if newRange != visibleRange {
@@ -292,49 +169,44 @@ struct ClipboardHistoryStrip: View {
         }
     }
 
-    private func scrollToStart(animated: Bool = true) {
-        if reduceMotion || !animated {
+    private func applyScrollRequest(_ request: ScrollRequest, previous: ScrollRequest) {
+        guard store.isPresented else {
             scrollPosition.scrollTo(x: 0)
-        } else {
-            withAnimation(.easeInOut(duration: 0.26)) {
-                scrollPosition.scrollTo(x: 0)
-            }
-        }
-    }
-
-    private func scrollToSelection() {
-        guard isShowingTargetList else { return }
-        guard let selectedID = store.selectedRegisterID else {
-            scrollToStart()
             return
         }
-        scrollTo(selectedID)
-    }
-
-    private func scrollTo(_ id: UUID) {
-        guard let index = displayedSummaries.firstIndex(where: { $0.id == id }),
-            metrics.value.viewportWidth > 0
-        else { return }
-
+        // A reset clears its list synchronously, while its scroll belongs to the
+        // revision that supplies the new cards.
+        guard !store.isLoadingSummaries || request.revision == previous.revision else { return }
         let offset = metrics.value.offsetX
-        let target = RegisterStripViewport.offsetRevealingCard(
-            at: index,
-            contentOffsetX: offset,
-            viewportWidth: metrics.value.viewportWidth
-        )
+        let width = metrics.value.viewportWidth
+        guard width > 0 else { return }
 
-        // A previous animation can still be headed away from the newly focused card.
-        if target == offset {
-            guard let pendingOffset = scrollPosition.x,
-                pendingOffset
-                    != RegisterStripViewport.offsetRevealingCard(
-                        at: index,
-                        contentOffsetX: pendingOffset,
-                        viewportWidth: metrics.value.viewportWidth
-                    )
-            else { return }
+        let count = store.visibleRegisterSummaries.count
+        let step = OverlayLayout.registerCardWidth + OverlayLayout.registerCardSpacing
+        let contentWidth = count > 0
+            ? CGFloat(count) * step - OverlayLayout.registerCardSpacing
+                + 2 * OverlayLayout.registerStripHorizontalPadding
+            : 0
+        let current = min(offset, max(0, contentWidth - width))
+        let started = request.start != previous.start
+        let revealed = request.reveal != previous.reveal
+        let replaced = request.revision != previous.revision
+        let base = started ? 0 : current
+        let target: CGFloat
+        if let index = request.focusedIndex,
+            (started || revealed || request.focusedIndex != previous.focusedIndex)
+        {
+            target = RegisterStripViewport.offsetRevealingCard(
+                at: index, contentOffsetX: base, viewportWidth: width
+            )
+        } else {
+            target = base
         }
 
+        if replaced && target == offset {
+            updateVisibleRange(registerCount: count)
+        }
+        guard target != offset || (scrollPosition.x.map { $0 != target } ?? false) else { return }
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.24)) {
             scrollPosition.scrollTo(x: target)
         }
@@ -342,7 +214,8 @@ struct ClipboardHistoryStrip: View {
 
     private func card(
         for loaded: LoadedRegister,
-        height: CGFloat
+        height: CGFloat,
+        dragPayload: RegisterDragPayload
     ) -> some View {
         let registerID = loaded.snapshot.id
         let cardView = RegisterCardView(
@@ -358,7 +231,7 @@ struct ClipboardHistoryStrip: View {
                     referenceIndex: referenceIndex
                 )
             },
-            searchHighlightQuery: store.searchQuery,
+            searchHighlightQuery: store.displayedSearchQuery,
             onTap: { action in
                 switch action {
                 case .commit:
@@ -404,10 +277,10 @@ struct ClipboardHistoryStrip: View {
                     onWindowNumberChange: { windowNumber in
                         store.setPreviewPopoverWindowNumber(windowNumber)
                     },
-                    highlightQuery: store.searchQuery
+                    highlightQuery: store.displayedSearchQuery
                 )
             }
-            .draggable(store.dragPayload(for: loaded.snapshot)) {
+            .draggable(dragPayload) {
                 cardView.overlay(alignment: .topTrailing) {
                     if store.isRegisterSelected(registerID),
                         store.selectedRegisterIDsInVisibleOrder.count > 1

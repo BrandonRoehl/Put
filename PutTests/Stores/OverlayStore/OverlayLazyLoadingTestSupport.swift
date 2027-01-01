@@ -107,6 +107,8 @@ actor FakeRegisterLoader: RegisterLoading {
     private let healthGates: [UUID: RegisterLoadGate]
     private let summaryGate: RegisterGenerationGate?
     private let batchGate: RegisterGenerationGate?
+    private let failingBatches: Set<Int>
+    private let failingSummaries: Set<Int>
     private let throwsOnCancellation: Bool
 
     init(
@@ -119,6 +121,8 @@ actor FakeRegisterLoader: RegisterLoading {
         healthGates: [UUID: RegisterLoadGate] = [:],
         summaryGate: RegisterGenerationGate? = nil,
         batchGate: RegisterGenerationGate? = nil,
+        failingBatches: Set<Int> = [],
+        failingSummaries: Set<Int> = [],
         throwsOnCancellation: Bool = false
     ) {
         self.active = active
@@ -130,6 +134,8 @@ actor FakeRegisterLoader: RegisterLoading {
         self.healthGates = healthGates
         self.summaryGate = summaryGate
         self.batchGate = batchGate
+        self.failingBatches = failingBatches
+        self.failingSummaries = failingSummaries
         self.throwsOnCancellation = throwsOnCancellation
     }
 
@@ -147,6 +153,7 @@ actor FakeRegisterLoader: RegisterLoading {
         if throwsOnCancellation && Task.isCancelled {
             throw CancellationError()
         }
+        if failingSummaries.contains(generation) { throw LoadFailure.injected }
         let boardActive = summariesByRegisterBin[registerBinID] ?? active
         let visible = query.isEmpty ? boardActive : (searchResults[query] ?? [])
         return RegisterSummaryList(active: boardActive, visible: visible)
@@ -169,6 +176,7 @@ actor FakeRegisterLoader: RegisterLoading {
         if throwsOnCancellation && Task.isCancelled {
             throw CancellationError()
         }
+        if failingSummaries.contains(generation) { throw LoadFailure.injected }
         var combinedActive: [RegisterSummary] = []
         for registerBinID in registerBinIDs {
             let boardActive =
@@ -214,6 +222,7 @@ actor FakeRegisterLoader: RegisterLoading {
         if throwsOnCancellation && Task.isCancelled {
             throw CancellationError()
         }
+        if failingBatches.contains(generation) { throw LoadFailure.injected }
         return ids.compactMap { id in
             guard let source = loaded[id] else { return nil }
             presentationBuilds += 1
@@ -223,6 +232,8 @@ actor FakeRegisterLoader: RegisterLoading {
             )
         }
     }
+
+    private enum LoadFailure: Error { case injected }
 
     private func nextBatchEvent() -> Int {
         batchEventCount += 1

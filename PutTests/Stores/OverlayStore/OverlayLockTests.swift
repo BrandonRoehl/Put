@@ -491,6 +491,47 @@ struct OverlayLockTests {
         #expect(try seeded.store.lastViewedRegisterBinID() == historyID)
     }
 
+    @Test func lockingActiveBinDiscardsItsCardsBeforeHistoryCompletesEvenWhenHistoryFails() async throws {
+        let seeded = try seedLockedBoard(lockBeforePresent: false)
+        let privateRegister = seeded.boardRegister
+        let gate = RegisterGenerationGate(holding: [3])
+        let loader = FakeRegisterLoader(
+            active: [RegisterSummary(id: seeded.historyRegister.id, registerBinID: historyID)],
+            summariesByRegisterBin: [
+                seeded.board.id: [RegisterSummary(id: privateRegister.id, registerBinID: seeded.board.id)]
+            ],
+            loaded: [
+                privateRegister.id: RegisterCardPresentationBuilder.make(
+                    register: privateRegister, missingReferences: []
+                )
+            ],
+            summaryGate: gate,
+            failingSummaries: [3]
+        )
+        let overlay = makeOverlay(store: seeded.store, loader: loader)
+        overlay.markPresented()
+        await overlay.waitForPendingSummaryLoad()
+        overlay.selectRegisterBin(id: seeded.board.id)
+        await overlay.waitForPendingSummaryLoad()
+        await overlay.setVisibleRange(0..<1)
+        #expect(overlay.displayedRegister(for: privateRegister.id) != nil)
+        #expect(overlay.dragPayload(forRegisterID: privateRegister.id) != nil)
+
+        #expect(overlay.lockRegisterBin(id: seeded.board.id))
+        await gate.waitUntilHeld(3)
+        #expect(overlay.activeRegisterBinID == historyID)
+        #expect(overlay.visibleRegisterSummaries.isEmpty)
+        #expect(overlay.displayedRegister(for: privateRegister.id) == nil)
+        #expect(overlay.dragPayload(forRegisterID: privateRegister.id) == nil)
+        #expect(await overlay.quickPasteLazily(slot: 1) == nil)
+
+        await gate.release(3)
+        await overlay.waitForPendingSummaryLoad()
+        #expect(overlay.visibleRegisterSummaries.isEmpty)
+        #expect(overlay.displayedRegister(for: privateRegister.id) == nil)
+        #expect(overlay.dragPayload(forRegisterID: privateRegister.id) == nil)
+    }
+
     @Test func activeRegisterBinLockedExternallyReloadsToHistoryWithResetPresentation() async throws {
         let seeded = try seedLockedBoard(lockBeforePresent: false)
         let overlay = makeOverlay(store: seeded.store)
