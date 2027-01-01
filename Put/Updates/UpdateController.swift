@@ -1,4 +1,5 @@
 #if PUT_SPARKLE_SUPPORTED
+import AppKit
 import Foundation
 import Observation
 
@@ -81,6 +82,12 @@ enum UpdatePresentation {
 @MainActor
 @Observable
 final class UpdateController {
+    private enum ReconciliationReason {
+        case activation
+        case stateChange
+        case invalidateAll
+    }
+
     private struct NotificationCandidate {
         let buildVersion: String
         let identifier: String
@@ -89,7 +96,7 @@ final class UpdateController {
 
     @ObservationIgnored private var adapter: (any UpdateAdapting)?
     @ObservationIgnored private var didStart = false
-    @ObservationIgnored private var offerActionReset: Task<Void, Never>?
+    @ObservationIgnored private var lastOfferAction: (offer: UpdateOffer, time: ContinuousClock.Instant)?
     @ObservationIgnored private var notificationService: (any UpdateNotificationServicing)?
     @ObservationIgnored private let notificationLedger: UpdateNotificationLedger
     @ObservationIgnored private let notificationDefaults: UserDefaults
@@ -278,19 +285,21 @@ final class UpdateController {
     }
 
     /// Revalidates Sparkle's current permission before invoking the primary action.
-    func checkForUpdates() {
+    func checkForUpdates(at now: ContinuousClock.Instant = .now) {
         guard let adapter else { return }
         canCheckForUpdates = adapter.canCheckForUpdates
         guard canPerformPrimaryAction else { return }
-        if offer != nil {
-            // Focusing a deferred offer can leave Sparkle eligible throughout the call.
-            // Coalesce clicks in this turn without blocking a later refocus.
-            guard offerActionReset == nil else { return }
-            offerActionReset = Task { @MainActor [weak self] in
-                guard !Task.isCancelled else { return }
-                self?.offerActionReset = nil
+        if let offer {
+            // Sparkle may stay eligible while focusing a deferred offer. Treat a
+            // double-click as one action, even across separate event callbacks.
+            if let previous = lastOfferAction, previous.offer == offer,
+                now - previous.time < .seconds(NSEvent.doubleClickInterval)
+            {
+                return
             }
+            lastOfferAction = (offer, now)
         } else {
+            lastOfferAction = nil
             isChecking = true
             lastCheckFailed = false
         }
@@ -350,7 +359,7 @@ final class UpdateController {
         enqueueNotificationWork { [weak self] in
             guard let self else { return }
             self.activationRefreshQueued = false
-            await self.performReconcile(generation: generation, onActivation: true)
+            await self.performReconcile(generation: generation, reason: .activation)
         }
     }
 
@@ -400,8 +409,7 @@ final class UpdateController {
     }
 
     func tearDown() {
-        offerActionReset?.cancel()
-        offerActionReset = nil
+        lastOfferAction = nil
         teardownGeneration += 1
         isTornDown = true
         notificationGeneration += 1
@@ -553,21 +561,24 @@ final class UpdateController {
         let generation = notificationGeneration
         retryNotificationOnActivation = false
         enqueueNotificationWork { [weak self] in
-            await self?.performReconcile(generation: generation, invalidateAll: invalidateAll)
+            await self?.performReconcile(
+                generation: generation, reason: invalidateAll ? .invalidateAll : .stateChange
+            )
         }
     }
 
     private func performReconcile(
         generation: Int,
-        invalidateAll: Bool = false,
-        onActivation: Bool = false
+        reason: ReconciliationReason
     ) async {
         guard generation == notificationGeneration, let service = notificationService else { return }
         let candidate = notificationCandidate()
         let hasOffer = offer != nil
         let authorization = await service.authorizationStatus()
         guard generation == notificationGeneration, !isTornDown else { return }
-        if onActivation, authorization == notificationAuthorization, !retryNotificationOnActivation {
+        if reason == .activation, authorization == notificationAuthorization,
+            !retryNotificationOnActivation
+        {
             return
         }
         retryNotificationOnActivation = false
@@ -586,7 +597,7 @@ final class UpdateController {
             }
         )
         let idsToRemove: Set<String>
-        if invalidateAll || authorization != .authorized {
+        if reason == .invalidateAll || authorization != .authorized {
             idsToRemove = existingPutIDs
         } else if let desiredID {
             idsToRemove = existingPutIDs.subtracting([desiredID])

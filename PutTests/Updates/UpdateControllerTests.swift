@@ -99,10 +99,20 @@ struct UpdateControllerTests {
 
         adapter.emit(.willHandleUpdate(offer(), handleShowingUpdate: false))
         adapter.canCheckForUpdates = true
-        controller.checkForUpdates()
-        controller.checkForUpdates()
+        let first = ContinuousClock.now
+        controller.checkForUpdates(at: first)
+        controller.checkForUpdates(at: first + .milliseconds(10))
         #expect(adapter.checkCount == 1)
         #expect(controller.offer != nil)
+
+        controller.checkForUpdates(at: first + .seconds(10))
+        #expect(adapter.checkCount == 2)
+        adapter.emit(.willHandleUpdate(offer(build: "44"), handleShowingUpdate: false))
+        controller.checkForUpdates(at: first + .seconds(10))
+        #expect(adapter.checkCount == 3)
+        controller.tearDown()
+        controller.checkForUpdates(at: first + .seconds(20))
+        #expect(adapter.checkCount == 3)
     }
 
     @Test func ordinaryScheduledOfferShowsDisplayVersionAndStaysActionableWhileSessionActive() {
