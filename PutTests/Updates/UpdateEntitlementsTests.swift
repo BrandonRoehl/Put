@@ -49,12 +49,12 @@ struct UpdateEntitlementsTests {
         #expect(direct.contains("\"INFOPLIST_PREPROCESS\": \"YES\""))
         #expect(
             direct.contains(
-                "\"INFOPLIST_PREPROCESSOR_DEFINITIONS[config=Release]\": \"PUT_SPARKLE_PRODUCTION_CONFIG=1\""
+                "\"INFOPLIST_PREPROCESSOR_DEFINITIONS[config=Release]\": \"PUT_SPARKLE_SUPPORTED=1\""
             )
         )
         #expect(
             direct.contains(
-                "\"INFOPLIST_PREPROCESSOR_DEFINITIONS[config=Debug]\": \"PUT_SPARKLE_DEBUG_CONFIG=1\""
+                "\"INFOPLIST_PREPROCESSOR_DEFINITIONS[config=Debug]\": \"PUT_SPARKLE_SUPPORTED=1 DEBUG=1\""
             )
         )
         #expect(!direct.contains("INFOPLIST_KEY_SU"))
@@ -68,18 +68,18 @@ struct UpdateEntitlementsTests {
             contentsOf: Self.repositoryRoot.appendingPathComponent("Config/Put.xcconfig"),
             encoding: .utf8
         )
-        #expect(xcconfig.contains("SPARKLE_PRODUCTION_PUBLIC_ED_KEY = RDdb6jKivR41mPdtxGpjJ2EjoVSOXiLP/g+OJyIlNj4="))
-        #expect(xcconfig.contains("SPARKLE_DEV_PUBLIC_ED_KEY = svAuDucTtMvGthE3p3pum5P0FS4E4v7I6XXxBHVXu98="))
+        #expect(xcconfig.contains("SPARKLE_PUBLIC_ED_KEY[config=Release] = RDdb6jKivR41mPdtxGpjJ2EjoVSOXiLP/g+OJyIlNj4="))
+        #expect(xcconfig.contains("SPARKLE_PUBLIC_ED_KEY[config=Debug] = svAuDucTtMvGthE3p3pum5P0FS4E4v7I6XXxBHVXu98="))
         #expect(sharedPlist.contains("UTExportedTypeDeclarations"))
-        #expect(sharedPlist.contains("PUT_SPARKLE_PRODUCTION_CONFIG"))
+        #expect(sharedPlist.contains("#ifdef PUT_SPARKLE_SUPPORTED"))
         #expect(sharedPlist.contains("https:&#47;&#47;brandonroehl.github.io/Put/appcast.xml"))
-        #expect(sharedPlist.contains("<string>$(SPARKLE_PRODUCTION_PUBLIC_ED_KEY)</string>"))
-        #expect(sharedPlist.contains("<string>$(SPARKLE_DEV_PUBLIC_ED_KEY)</string>"))
+        #expect(sharedPlist.contains("<string>$(SPARKLE_PUBLIC_ED_KEY)</string>"))
+        #expect(sharedPlist.components(separatedBy: "<key>SUPublicEDKey</key>").count == 2)
         #expect(!sharedPlist.contains("RDdb6jKivR41mPdtxGpjJ2EjoVSOXiLP/g+OJyIlNj4="))
         #expect(sharedPlist.contains("SUVerifyUpdateBeforeExtraction"))
         #expect(sharedPlist.contains("SURequireSignedFeed"))
         #expect(sharedPlist.contains("SURequireFeedBundleIdentifier"))
-        #expect(sharedPlist.contains("PUT_SPARKLE_DEBUG_CONFIG"))
+        #expect(sharedPlist.contains("#ifdef DEBUG"))
         #expect(sharedPlist.contains("SUDefaultsDomain"))
         #expect(sharedPlist.contains("<key>SUScheduledCheckInterval</key>"))
         #expect(sharedPlist.contains("<integer>86400</integer>"))
@@ -93,8 +93,8 @@ struct UpdateEntitlementsTests {
             ),
             encoding: .utf8
         )
-        #expect(script.contains("PUT_SPARKLE_PRODUCTION_CONFIG"))
-        #expect(script.contains("SPARKLE_PRODUCTION_PUBLIC_ED_KEY"))
+        #expect(script.contains("-DPUT_SPARKLE_SUPPORTED=1"))
+        #expect(script.contains("SPARKLE_PUBLIC_ED_KEY[config=Release]"))
         #expect(script.contains("Config/Put.xcconfig"))
         #expect(!script.contains("RDdb6jKivR41mPdtxGpjJ2EjoVSOXiLP/g+OJyIlNj4="))
     }

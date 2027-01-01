@@ -12,7 +12,7 @@ if [ "${CONFIGURATION:-}" != "Release" ]; then
 fi
 
 plist_source="${SRCROOT:-.}/Config/Put-Info.plist"
-expanded="$(xcrun clang -E -P -x c -DPUT_SPARKLE_PRODUCTION_CONFIG "$plist_source")"
+expanded="$(xcrun clang -E -P -x c -DPUT_SPARKLE_SUPPORTED=1 "$plist_source")"
 work_dir="${DERIVED_FILE_DIR:-${TMPDIR:-/tmp}}"
 mkdir -p "$work_dir"
 expanded_plist="$work_dir/sparkle-production-Info.plist"
@@ -26,7 +26,11 @@ plist_value() {
 xcconfig_value() {
     awk -F ' = ' -v key="$1" '
         /^[[:space:]]*\/\// { next }
-        $1 ~ "^[[:space:]]*" key "[[:space:]]*$" {
+        {
+            name = $1
+            sub(/^[[:space:]]+/, "", name)
+            sub(/[[:space:]]+$/, "", name)
+            if (name != key) next
             value = $2
             sub(/^[[:space:]]+/, "", value)
             sub(/[[:space:]]+$/, "", value)
@@ -44,7 +48,7 @@ resolve_build_setting() {
             setting="${setting%)}"
             value="$(printenv "$setting" 2>/dev/null || true)"
             if [ -z "$value" ]; then
-                value="$(xcconfig_value "$setting")"
+                value="$(xcconfig_value "${setting}[config=Release]")"
             fi
             ;;
     esac
@@ -54,7 +58,7 @@ resolve_build_setting() {
 expected_feed="https://brandonroehl.github.io/Put/appcast.xml"
 feed="$(plist_value SUFeedURL)"
 key="$(resolve_build_setting "$(plist_value SUPublicEDKey)")"
-expected_key="$(xcconfig_value SPARKLE_PRODUCTION_PUBLIC_ED_KEY)"
+expected_key="$(xcconfig_value 'SPARKLE_PUBLIC_ED_KEY[config=Release]')"
 
 if [ "$feed" != "$expected_feed" ]; then
     echo "error: SUFeedURL must be exactly $expected_feed for direct releases (got '${feed:-<missing>}')." >&2
@@ -69,7 +73,7 @@ case "$key" in
 esac
 
 if [ -z "$expected_key" ] || [ "$key" != "$expected_key" ]; then
-    echo "error: SUPublicEDKey must resolve to SPARKLE_PRODUCTION_PUBLIC_ED_KEY from Config/Put.xcconfig." >&2
+    echo "error: SUPublicEDKey must resolve to SPARKLE_PUBLIC_ED_KEY[config=Release] from Config/Put.xcconfig." >&2
     exit 1
 fi
 

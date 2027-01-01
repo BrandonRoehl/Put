@@ -100,7 +100,7 @@ Withdrawal and recovery remain manual: redeploy a known-good `gh-pages` snapshot
 
 1. Locate the matching Sparkle tools under the resolved 2.11.2 artifact (`.../SourcePackages/artifacts/sparkle/Sparkle/bin`) or pass `--sparkle-tools`.
 2. Create the production Ed25519 key once with the pinned `generate_keys --account ed25519` and keep it in the login keychain. Never generate a fresh production key per release. Back up the key independently and rehearse restore and rotation separately.
-3. Place the printed public key in `SPARKLE_PRODUCTION_PUBLIC_ED_KEY` in `Config/Put.xcconfig`; `SUPublicEDKey` in the Direct Release artifact is generated from that setting. Keep the private key only in the login keychain. `generate_signed_appcast.py` reads the key through the Sparkle keychain account (`ed25519` by default, `SPARKLE_ED_ACCOUNT` to override) and refuses to generate keys itself.
+3. Place the printed public key in `SPARKLE_PUBLIC_ED_KEY[config=Release]` in `Config/Put.xcconfig`; `SUPublicEDKey` in the Direct Release artifact is generated from that setting. Keep the private key only in the login keychain. `generate_signed_appcast.py` reads the key through the Sparkle keychain account (`ed25519` by default, `SPARKLE_ED_ACCOUNT` to override) and refuses to generate keys itself.
 4. Run from a clean checkout. The archive's embedded `SUPublicEDKey` is the trust anchor: a mismatched signing key fails enclosure and feed verification.
 
 ### Usage

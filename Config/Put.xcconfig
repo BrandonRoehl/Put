@@ -19,8 +19,8 @@ CURRENT_PROJECT_VERSION = 3
 // Sparkle Ed25519 public keys. Public keys are not secrets; the matching private
 // keys stay in the login keychain. Release embeds the production key. Debug uses
 // the isolated development/test key so fixtures never trust production keys.
-SPARKLE_PRODUCTION_PUBLIC_ED_KEY = RDdb6jKivR41mPdtxGpjJ2EjoVSOXiLP/g+OJyIlNj4=
-SPARKLE_DEV_PUBLIC_ED_KEY = svAuDucTtMvGthE3p3pum5P0FS4E4v7I6XXxBHVXu98=
+SPARKLE_PUBLIC_ED_KEY[config=Release] = RDdb6jKivR41mPdtxGpjJ2EjoVSOXiLP/g+OJyIlNj4=
+SPARKLE_PUBLIC_ED_KEY[config=Debug] = svAuDucTtMvGthE3p3pum5P0FS4E4v7I6XXxBHVXu98=
 
 MACOSX_DEPLOYMENT_TARGET = 27.0
 ENABLE_HARDENED_RUNTIME = YES
@@ -31,6 +31,9 @@ ENABLE_HARDENED_RUNTIME = YES
 // signed local runs, and keep Release/archive signing Automatic with the team.
 CODE_SIGNING_ALLOWED[config=Debug] = NO
 CODE_SIGNING_REQUIRED[config=Debug] = NO
+
+CODE_SIGNING_ALLOWED[config=Release] = YES
+CODE_SIGNING_REQUIRED[config=Release] = YES
 
 INFOPLIST_KEY_CFBundleDisplayName = Put
 INFOPLIST_KEY_LSUIElement = YES
