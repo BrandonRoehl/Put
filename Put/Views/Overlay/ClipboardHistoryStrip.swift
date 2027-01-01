@@ -70,26 +70,14 @@ struct ClipboardHistoryStrip: View {
             }
             .overlay(alignment: .leading) {
                 if showsLeadingEdgeShadow {
-                    LinearGradient(
-                        colors: [edgeShadowColor, .clear],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                    .frame(width: 36)
-                    .allowsHitTesting(false)
-                    .transition(.opacity)
+                    StripEdgeShadow(color: edgeShadowColor, isLeading: true)
+                        .transition(.opacity)
                 }
             }
             .overlay(alignment: .trailing) {
                 if showsTrailingEdgeShadow {
-                    LinearGradient(
-                        colors: [.clear, edgeShadowColor],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                    .frame(width: 36)
-                    .allowsHitTesting(false)
-                    .transition(.opacity)
+                    StripEdgeShadow(color: edgeShadowColor, isLeading: false)
+                        .transition(.opacity)
                 }
             }
             .animation(
@@ -307,6 +295,39 @@ struct ClipboardHistoryStrip: View {
                 try? store.deleteRegister(id: registerID)
             }
         }
+    }
+}
+
+/// Soft scroll-edge shadow that fades toward the strip interior and vertically at its ends.
+private struct StripEdgeShadow: View {
+    let color: Color
+    let isLeading: Bool
+
+    var body: some View {
+        LinearGradient(
+            colors: isLeading ? [color, .clear] : [.clear, color],
+            startPoint: .leading,
+            endPoint: .trailing
+        )
+        .frame(width: 36)
+        .mask(
+            VStack(spacing: 0) {
+                LinearGradient(
+                    colors: [.clear, .black],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 16)
+                Rectangle().fill(.black)
+                LinearGradient(
+                    colors: [.black, .clear],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 16)
+            }
+        )
+        .allowsHitTesting(false)
     }
 }
 
