@@ -131,7 +131,7 @@ struct OverlaySearchFilterTests {
         overlay.toggleSearchRegisterBin(id: boardA.id)
         #expect(overlay.searchFilters.registerBinIDs == [historyID, boardA.id])
         #expect(overlay.hasActiveSearchFilters)
-        #expect(overlay.activeSearchFilterCount == 1)
+        #expect(overlay.activeSearchFilterCount == 2)
         #expect(
             overlay.selectedSearchRegisterBins.map(\.id) == [historyID, boardA.id]
         )
@@ -696,9 +696,9 @@ struct OverlaySearchFilterTests {
         #expect(overlay.selectedRegisterID == hLink.id)
         #expect(overlay.scrollToStartToken > dateScroll)
 
-        // Expanding RegisterBin scope combines with every other group and keeps multi-board order.
+        // Expanding RegisterBin scope combines with every other filter and keeps multi-board order.
         overlay.toggleSearchRegisterBin(id: boardA.id)
-        #expect(overlay.activeSearchFilterCount == 4)
+        #expect(overlay.activeSearchFilterCount == 5)
         #expect(overlay.searchFilters.registerBinIDs == [historyID, boardA.id])
         let lastSevenScroll = overlay.scrollToStartToken
         overlay.setSearchDateFilter(.last7Days)
@@ -809,7 +809,7 @@ struct OverlaySearchFilterTests {
         overlay.toggleSearchRegisterBin(id: boardA.id)
         await overlay.loadVisibleRegistersForTesting()
         #expect(overlay.hasActiveSearchFilters)
-        #expect(overlay.activeSearchFilterCount == 3)
+        #expect(overlay.activeSearchFilterCount == 4)
         #expect(overlay.visibleRegisters.map(\.id) == [hLink.id, a.id])
         #expect(overlay.selectedRegisterID == hLink.id)
         #expect(overlay.searchResultsSpanMultipleRegisterBins)
@@ -871,7 +871,7 @@ struct OverlaySearchFilterTests {
         overlay.setSearchDateFilter(.today)
         overlay.toggleSearchRegisterBin(id: boardA.id)
         await overlay.loadVisibleRegistersForTesting()
-        #expect(overlay.activeSearchFilterCount == 4)
+        #expect(overlay.activeSearchFilterCount == 5)
 
         overlay.collapseSearch()
         await overlay.loadVisibleRegistersForTesting()

@@ -217,7 +217,7 @@ final class OverlayStore {
     }
 
     var activeSearchFilterCount: Int {
-        searchFilters.activeFilterGroupCount(activeRegisterBinID: activeRegisterBinID)
+        searchFilters.activeFilterCount(activeRegisterBinID: activeRegisterBinID)
     }
 
     var selectedSearchRegisterBinCount: Int {

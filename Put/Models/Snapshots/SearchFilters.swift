@@ -291,20 +291,16 @@ nonisolated struct SearchFilters: Equatable, Sendable {
         registerBinIDs == [activeRegisterBinID] && !hasAdditionalFilters
     }
 
-    /// Number of active filter groups for the filter-button indicator/count.
-    /// A changed RegisterBin scope counts as one group; each non-default kind,
-    /// Source app, and date group counts as one group.
-    func activeFilterGroupCount(activeRegisterBinID: UUID) -> Int {
+    /// Number of active filter values for the filter-button indicator/count.
+    /// A changed RegisterBin scope counts each selected Bin; every selected kind,
+    /// Source app, and non-default capture date counts as one.
+    func activeFilterCount(activeRegisterBinID: UUID) -> Int {
         var count = 0
         if registerBinIDs != [activeRegisterBinID] {
-            count += 1
+            count += registerBinIDs.count
         }
-        if hasKindFilters {
-            count += 1
-        }
-        if hasSourceAppFilters {
-            count += 1
-        }
+        count += kinds.count
+        count += sourceAppFilterIDs.count
         if hasDateFilter {
             count += 1
         }
