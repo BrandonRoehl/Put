@@ -654,8 +654,16 @@ final class OverlayStore {
     }
 
     func displayedRegister(for id: UUID) -> LoadedRegister? {
-        guard isVisibleRegister(id) else { return nil }
-        return loadedRegister(for: id)
+        guard isPresented, let index = visibleRegisterIndices[id],
+            let loaded = loadedRegisters[id]
+        else { return nil }
+        let snapshotOwner = loaded.snapshot.registerBinID ?? RegisterBinIdentifiers.clipboardHistory
+        if let summaryOwner = visibleRegisterOwner(at: index), summaryOwner != snapshotOwner,
+            !isRegisterBinAccessible(summaryOwner)
+        {
+            return nil
+        }
+        return isRegisterBinAccessible(snapshotOwner) ? loaded : nil
     }
 
     func dragPayload(forRegisterID id: UUID) -> RegisterDragPayload? {
@@ -1021,11 +1029,12 @@ final class OverlayStore {
 
     func isVisibleRegister(_ id: UUID) -> Bool {
         guard let index = visibleRegisterIndices[id] else { return false }
-        if let owner = visibleRegisterSummaries[index].registerBinID {
-            return isRegisterBinAccessible(owner)
-        }
-        guard displayedScope.count == 1, let owner = displayedScope.first else { return true }
-        return isRegisterBinAccessible(owner)
+        return visibleRegisterOwner(at: index).map(isRegisterBinAccessible) ?? true
+    }
+
+    private func visibleRegisterOwner(at index: Int) -> UUID? {
+        visibleRegisterSummaries[index].registerBinID
+            ?? (displayedScope.count == 1 ? displayedScope.first : nil)
     }
 
     func updateViewportGeometry(offset: CGFloat, width: CGFloat) {

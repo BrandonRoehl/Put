@@ -67,10 +67,11 @@ struct ClipboardHistoryStrip: View {
             LazyHStack(spacing: OverlayLayout.registerCardSpacing) {
                 ForEach(store.visibleRegisterSummaries, id: \.id) { summary in
                     Group {
-                        if let loaded = store.displayedRegister(for: summary.id),
-                            let dragPayload = store.dragPayload(forRegisterID: summary.id)
-                        {
-                            card(for: loaded, height: cardHeight, dragPayload: dragPayload)
+                        if let loaded = store.displayedRegister(for: summary.id) {
+                            card(
+                                for: loaded, height: cardHeight,
+                                dragPayload: store.dragPayload(for: loaded.snapshot)
+                            )
                         } else {
                             RegisterCardPlaceholderView()
                                 .frame(
