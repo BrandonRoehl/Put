@@ -28,10 +28,16 @@ final class SearchHighlightPreparation<Value: Sendable> {
 }
 
 nonisolated struct SearchHighlightRequest: Hashable, Sendable {
+    struct CardExcerpt: Hashable, Sendable {
+        let characterLimit: Int
+        let leadInCharacters: Int
+    }
+
     // A fresh presentation revision also distinguishes Register identity.
     let revision: UUID
     let query: String
     let locale: Locale
+    var cardExcerpt: CardExcerpt? = nil
 }
 
 struct RegisterSearchHighlightText: View {
@@ -40,12 +46,20 @@ struct RegisterSearchHighlightText: View {
     let revision: UUID
     var characterLimit: Int?
     var leadInCharacters = 0
+    var textContext: RegisterSearchTextContext? = nil
 
     @Environment(\.locale) private var locale
     @State private var prepared = SearchHighlightPreparation<AttributedString>()
 
     var body: some View {
-        let request = SearchHighlightRequest(revision: revision, query: query, locale: locale)
+        let request = SearchHighlightRequest(
+            revision: revision,
+            query: query,
+            locale: locale,
+            cardExcerpt: characterLimit.map {
+                .init(characterLimit: $0, leadInCharacters: leadInCharacters)
+            }
+        )
         Group {
             if !query.isEmpty, let result = prepared.result, result.request == request {
                 Text(result.value)
@@ -64,19 +78,20 @@ struct RegisterSearchHighlightText: View {
                 return
             }
             await prepared.prepare(request) {
-                if let characterLimit {
+                if let excerpt = request.cardExcerpt {
                     return try await SearchMatchHighlight.prepareCard(
                         input,
                         query: request.query,
                         locale: request.locale,
-                        leadInCharacters: leadInCharacters,
-                        characterLimit: characterLimit
+                        leadInCharacters: excerpt.leadInCharacters,
+                        characterLimit: excerpt.characterLimit
                     )
                 }
                 return try await SearchMatchHighlight.prepareText(
                     input,
                     query: request.query,
-                    locale: request.locale
+                    locale: request.locale,
+                    context: textContext
                 )
             }
         }

@@ -1,10 +1,10 @@
 import Foundation
 
-/// Line indexes are prepared once for the preview's content. The lazy stack asks
-/// for slices by row, so indexing a long log creates no per-line Text values.
+/// Sparse checkpoints let the lazy stack request nearby slices without
+/// retaining each line's range or formatting the full preview.
 nonisolated struct RegisterPreviewSearchLayout: Sendable {
     enum Row: Sendable {
-        case line(RegisterSearchText, isMonospaced: Bool, startsItem: Bool)
+        case line(RegisterSearchText, isMonospaced: Bool, startsItem: Bool, context: RegisterSearchTextContext?)
         case item(RegisterPreviewContentItem)
     }
 
@@ -13,14 +13,35 @@ nonisolated struct RegisterPreviewSearchLayout: Sendable {
         let content: RegisterPreviewContentItem
         var lines: Lines?
 
-        var rowCount: Int { lines?.ranges.count ?? 1 }
+        var rowCount: Int { lines?.rowCount ?? 1 }
     }
 
     private struct Lines: Sendable {
+        private static let checkpointRowInterval = 256
+        private static let checkpointCharacterInterval = 2_048
+        // A late match in a very long wrapped line needs a nearby scroll target.
+        private static let maximumCharactersPerRow = 160
+
+        private struct Checkpoint: Sendable {
+            let row: Int
+            let index: String.Index
+        }
+
+        struct Slice {
+            let range: Range<String.Index>
+            let nextStart: String.Index?
+            let characterCount: Int
+
+            var continuesLine: Bool { nextStart == range.upperBound }
+        }
+
         let text: RegisterSearchText
         let string: String
-        let ranges: [Range<String.Index>]
         let isMonospaced: Bool
+        private let checkpoints: [Checkpoint]
+        let rowCount: Int
+
+        var checkpointCount: Int { checkpoints.count }
 
         init(_ text: RegisterSearchText, isMonospaced: Bool) throws {
             self.text = text
@@ -29,25 +50,49 @@ nonisolated struct RegisterPreviewSearchLayout: Sendable {
             let string = text.string
             self.string = string
 
-            var ranges: [Range<String.Index>] = []
+            var checkpoints = [Checkpoint(row: 0, index: string.startIndex)]
+            var previousCheckpointRow = 0
+            var charactersSinceCheckpoint = 0
+            var row = 0
             var start = string.startIndex
-            var index = start
-            var charactersSinceCancellationCheck = 0
-            while index < string.endIndex {
-                let next = string.index(after: index)
-                if string[index].isNewline {
-                    ranges.append(start..<index)
-                    start = next
-                }
-                index = next
-                charactersSinceCancellationCheck += 1
-                if charactersSinceCancellationCheck == 1_024 {
+            while true {
+                let slice = Self.slice(in: string, from: start)
+                row += 1
+                guard let next = slice.nextStart else { break }
+                start = next
+                charactersSinceCheckpoint += slice.characterCount
+                if row - previousCheckpointRow == Self.checkpointRowInterval
+                    || charactersSinceCheckpoint >= Self.checkpointCharacterInterval
+                {
                     try Task.checkCancellation()
-                    charactersSinceCancellationCheck = 0
+                    checkpoints.append(Checkpoint(row: row, index: start))
+                    previousCheckpointRow = row
+                    charactersSinceCheckpoint = 0
                 }
             }
-            ranges.append(start..<string.endIndex)
-            self.ranges = ranges
+            self.checkpoints = checkpoints
+            rowCount = row
+        }
+
+        func slice(at row: Int) -> Slice {
+            let checkpoint = checkpoint { $0.row <= row }
+            var start = checkpoint.index
+            for _ in checkpoint.row..<row {
+                guard let next = Self.slice(in: string, from: start).nextStart else { break }
+                start = next
+            }
+            return Self.slice(in: string, from: start)
+        }
+
+        func searchContext(for slice: Slice) -> RegisterSearchTextContext? {
+            guard slice.continuesLine || isContinuation(at: slice.range.lowerBound) else {
+                return nil
+            }
+            return RegisterSearchTextContext(source: string, visibleRange: slice.range)
+        }
+
+        private func isContinuation(at start: String.Index) -> Bool {
+            start > string.startIndex && !string[string.index(before: start)].isNewline
         }
 
         func matchRow(_ query: String, locale: Locale) -> Int? {
@@ -55,24 +100,63 @@ nonisolated struct RegisterPreviewSearchLayout: Sendable {
                 of: query, in: string, locale: locale
             ) else { return nil }
 
-            // Find the indexed line containing the match, including a match
-            // beginning exactly at its trailing newline.
+            let checkpoint = checkpoint { $0.index <= match.lowerBound }
+            var start = checkpoint.index
+            var row = checkpoint.row
+            while true {
+                let slice = Self.slice(in: string, from: start)
+                guard let next = slice.nextStart, next <= match.lowerBound else {
+                    // A long line's row is its scroll target. Ordinary lines keep
+                    // one preceding row of context.
+                    return isContinuation(at: start) || slice.continuesLine ? row : max(0, row - 1)
+                }
+                start = next
+                row += 1
+            }
+        }
+
+        private func checkpoint(beforeOrAtTarget: (Checkpoint) -> Bool) -> Checkpoint {
             var lower = 0
-            var upper = ranges.count
+            var upper = checkpoints.count - 1
             while lower < upper {
-                let middle = lower + (upper - lower) / 2
-                if ranges[middle].upperBound < match.lowerBound {
-                    lower = middle + 1
+                let middle = lower + (upper - lower + 1) / 2
+                if beforeOrAtTarget(checkpoints[middle]) {
+                    lower = middle
                 } else {
-                    upper = middle
+                    upper = middle - 1
                 }
             }
-            return max(0, lower - 1)
+            return checkpoints[lower]
+        }
+
+        private static func slice(in string: String, from start: String.Index) -> Slice {
+            var end = start
+            var characterCount = 0
+            while end < string.endIndex, characterCount < maximumCharactersPerRow,
+                !string[end].isNewline
+            {
+                string.formIndex(after: &end)
+                characterCount += 1
+            }
+
+            let nextStart: String.Index?
+            if end == string.endIndex {
+                nextStart = nil
+            } else if string[end].isNewline {
+                nextStart = string.index(after: end)
+            } else {
+                nextStart = end
+            }
+            return Slice(range: start..<end, nextStart: nextStart, characterCount: characterCount)
         }
     }
 
     private let items: [Item]
     let rows: Range<Int>
+
+    var retainedCheckpointCount: Int {
+        items.reduce(0) { $0 + ($1.lines?.checkpointCount ?? 0) }
+    }
 
     @concurrent
     static func prepare(_ content: [RegisterPreviewContentItem]) async throws -> Self {
@@ -112,7 +196,8 @@ nonisolated struct RegisterPreviewSearchLayout: Sendable {
         let item = items[lower]
         let offset = row - item.firstRow
         guard let lines = item.lines else { return .item(item.content) }
-        let range = lines.ranges[offset]
+        let slice = lines.slice(at: offset)
+        let range = slice.range
         let input: RegisterSearchText
         if range.isEmpty {
             input = .plain(" ")
@@ -121,7 +206,12 @@ nonisolated struct RegisterPreviewSearchLayout: Sendable {
         } else {
             input = .rich(lines.text.excerpt(in: range))
         }
-        return .line(input, isMonospaced: lines.isMonospaced, startsItem: offset == 0)
+        return .line(
+            input,
+            isMonospaced: lines.isMonospaced,
+            startsItem: offset == 0,
+            context: lines.searchContext(for: slice)
+        )
     }
 
     @concurrent

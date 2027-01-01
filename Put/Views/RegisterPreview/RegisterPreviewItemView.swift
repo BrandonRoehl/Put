@@ -72,6 +72,7 @@ struct RegisterPreviewTextLine: View {
     let isMonospaced: Bool
     var highlightQuery: String = ""
     var highlightRevision: UUID? = nil
+    var highlightContext: RegisterSearchTextContext? = nil
 
     var body: some View {
         Group {
@@ -79,7 +80,8 @@ struct RegisterPreviewTextLine: View {
                 RegisterSearchHighlightText(
                     input: text,
                     query: highlightQuery,
-                    revision: highlightRevision
+                    revision: highlightRevision,
+                    textContext: highlightContext
                 )
             } else {
                 switch text {

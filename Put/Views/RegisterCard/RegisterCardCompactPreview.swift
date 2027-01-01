@@ -13,21 +13,21 @@ struct RegisterCardCompactPreview: View {
         switch item {
         case .text(let text):
             highlight(.plain(text))
-.font(.system(size: 11, design: .monospaced))
-            .foregroundStyle(Color.primary.opacity(0.8))
-            .lineLimit(2)
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundStyle(Color.primary.opacity(0.8))
+                .lineLimit(2)
         case .richText(let attributed, _):
             highlight(.rich(attributed))
-.font(.system(size: 11))
-            .foregroundStyle(Color.primary.opacity(0.8))
-            .lineLimit(2)
+                .font(.system(size: 11))
+                .foregroundStyle(Color.primary.opacity(0.8))
+                .lineLimit(2)
         case .link(let text):
             HStack(spacing: 5) {
                 Image(systemName: "link")
                     .font(.system(size: 10, weight: .semibold))
                 highlight(.plain(text))
-.font(.system(size: 11, weight: .medium))
-                .lineLimit(2)
+                    .font(.system(size: 11, weight: .medium))
+                    .lineLimit(2)
             }
             .foregroundStyle(Color.primary.opacity(0.8))
         case .image(let image):

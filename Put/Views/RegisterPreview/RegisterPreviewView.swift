@@ -167,13 +167,14 @@ struct RegisterPreviewView: View {
         first: Bool
     ) -> some View {
         switch row {
-        case .line(let text, let isMonospaced, let startsItem):
+        case .line(let text, let isMonospaced, let startsItem, let context):
             RegisterPreviewTextLine(
                 text: text,
                 fontSize: 14 * scale,
                 isMonospaced: isMonospaced,
                 highlightQuery: highlightQuery,
-                highlightRevision: presentation.revision
+                highlightRevision: presentation.revision,
+                highlightContext: context
             )
             .padding(.top, startsItem && !first ? 14 : 0)
         case .item(let item):

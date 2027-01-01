@@ -94,8 +94,8 @@ struct RegisterCardPreview: View {
                 }
                 .stroke(Color.blue.opacity(0.13), lineWidth: 1)
                 highlight(.plain(presentation.plainPreviewText), maxLines: maxLines)
-                .font(.system(size: previewFontSize, design: .monospaced))
-                .lineLimit(maxLines)
+                    .font(.system(size: previewFontSize, design: .monospaced))
+                    .lineLimit(maxLines)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .padding(.horizontal, 12)
@@ -109,9 +109,9 @@ struct RegisterCardPreview: View {
             let input = presentation.richText.map(RegisterSearchText.rich)
                 ?? .plain(presentation.plainPreviewText)
             highlight(input, maxLines: maxLines)
-            .font(.system(size: previewFontSize))
-            .lineLimit(maxLines)
-            .multilineTextAlignment(.leading)
+                .font(.system(size: previewFontSize))
+                .lineLimit(maxLines)
+                .multilineTextAlignment(.leading)
         }
     }
 
@@ -124,10 +124,10 @@ struct RegisterCardPreview: View {
         }
         return cleanBody { maxLines in
             highlight(.plain(text), maxLines: maxLines)
-            .font(.system(size: previewFontSize, weight: .medium))
-            .lineLimit(maxLines)
-            .multilineTextAlignment(.leading)
-            .textSelection(.disabled)
+                .font(.system(size: previewFontSize, weight: .medium))
+                .lineLimit(maxLines)
+                .multilineTextAlignment(.leading)
+                .textSelection(.disabled)
         }
     }
 
