@@ -24,10 +24,10 @@ extension OverlayStore {
         await loader.canCommit(snapshot)
     }
 
-    func commitSelected() {
+    func commitSelected(onValidated: ((RegisterSnapshot) -> Void)? = nil) {
         let generation = beginRegisterAction()
         let task = Task { [weak self] in
-            await self?.commitSelectedLazily(generation: generation)
+            await self?.commitSelectedLazily(generation: generation, onValidated: onValidated)
         }
         retainRegisterActionTask(task, generation: generation)
     }
@@ -36,10 +36,13 @@ extension OverlayStore {
     func commitSelectedLazily() async -> RegisterSnapshot? {
         guard !Task.isCancelled else { return nil }
         let generation = beginRegisterAction()
-        return await commitSelectedLazily(generation: generation)
+        return await commitSelectedLazily(generation: generation, onValidated: nil)
     }
 
-    private func commitSelectedLazily(generation: Int) async -> RegisterSnapshot? {
+    private func commitSelectedLazily(
+        generation: Int,
+        onValidated: ((RegisterSnapshot) -> Void)?
+    ) async -> RegisterSnapshot? {
         guard !Task.isCancelled, let id = selectedRegisterID else { return nil }
         guard let snapshot = await snapshotForAction(
             id: id,
@@ -51,7 +54,7 @@ extension OverlayStore {
         else {
             return nil
         }
-        onCommit?(snapshot)
+        (onValidated ?? onCommit)?(snapshot)
         return snapshot
     }
 

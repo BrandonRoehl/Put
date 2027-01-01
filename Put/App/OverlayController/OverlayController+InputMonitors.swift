@@ -137,7 +137,9 @@ extension OverlayController {
                 return event
             }
             store.dismissPreview()
-            store.commitSelected()
+            store.commitSelected { [weak self] register in
+                self?.commit(register, canCommitValidated: true, allowDirectPaste: false)
+            }
             return nil
         }
         if event.keyCode == 49 && flags.isEmpty {

@@ -108,7 +108,8 @@ final class DirectPasteCoordinator {
         fileReferences: (any CommitFileResolving)?,
         previousApp: PreviousAppTarget?,
         beforeCompletion: @escaping () -> Void,
-        backgroundCapturePaused: Bool = false
+        backgroundCapturePaused: Bool = false,
+        allowDirectPaste: Bool = true
     ) -> Task<Void, Never> {
         actionGeneration &+= 1
         let generation = actionGeneration
@@ -140,6 +141,7 @@ final class DirectPasteCoordinator {
                 request,
                 previousApp: previousApp,
                 beforeCompletion: beforeCompletion,
+                allowDirectPaste: allowDirectPaste,
                 generation: generation
             )
         }
@@ -155,13 +157,14 @@ final class DirectPasteCoordinator {
         _ request: CommitPlanRequest,
         previousApp: PreviousAppTarget?,
         beforeCompletion: @escaping () -> Void,
+        allowDirectPaste: Bool,
         generation: Int
     ) async {
         guard !Task.isCancelled, isCurrent(generation) else { return }
         guard let preparedPlan = await commitPlanner.prepare(request) else { return }
         guard !Task.isCancelled, isCurrent(generation) else { return }
 
-        let availability = currentAvailability(allowingPrompt: true)
+        let availability = allowDirectPaste ? currentAvailability(allowingPrompt: true) : .unavailable
         guard !Task.isCancelled, isCurrent(generation) else { return }
         var plan = preparedPlan
         plan.action = CommitPlanner.action(for: availability)

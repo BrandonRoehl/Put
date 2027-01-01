@@ -229,7 +229,8 @@ final class OverlayController: NSObject {
     @discardableResult
     func commit(
         _ register: RegisterSnapshot,
-        canCommitValidated: Bool = false
+        canCommitValidated: Bool = false,
+        allowDirectPaste: Bool = true
     ) -> Task<Void, Never>? {
         if !canCommitValidated {
             guard store.canCommit(register) else { return nil }
@@ -248,7 +249,8 @@ final class OverlayController: NSObject {
                 self?.completeCommitDismissal()
                 self?.store.recordCommit(registerID: register.id)
             },
-            backgroundCapturePaused: accessController?.isBackgroundCapturePaused ?? false
+            backgroundCapturePaused: accessController?.isBackgroundCapturePaused ?? false,
+            allowDirectPaste: allowDirectPaste
         )
         pendingCommitTask = task
         return task

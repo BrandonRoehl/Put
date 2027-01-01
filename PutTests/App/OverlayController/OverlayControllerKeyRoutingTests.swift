@@ -26,6 +26,7 @@ struct OverlayControllerKeyRoutingTests {
             registerBinID: historyID,
             kind: .text,
             text: text,
+            snapshotPayload: try JSONEncoder().encode(PasteboardSnapshot.plainText(text)),
             isSyncEligible: true,
             captureTime: date,
             entryTime: date,
@@ -263,20 +264,42 @@ struct OverlayControllerKeyRoutingTests {
         #expect(committedIDs == [alpha.id])
     }
 
-    @Test func commandCCommitsFocusedRegister() async throws {
+    @Test(arguments: [true, false])
+    func commandCCopiesAndEnterDirectPastesFocusedRegister(isCopy: Bool) async throws {
         let store = try makeStore()
-        _ = try saveText("Alpha", at: 2, in: store)
+        let alpha = try saveText("Alpha", at: 2, in: store)
         let beta = try saveText("Beta", at: 1, in: store)
-        var committedIDs: [UUID] = []
-        let overlay = makeOverlay(store: store) { committedIDs.append($0.id) }
+        try store.setDirectPasteEnabled(true)
+        let harness = try DirectPasteHarness(store: store)
+        harness.accessibility.trusted = true
+        harness.previousApp.frontmost = true
+        let overlay = makeOverlay(store: store)
+        let controller = OverlayController(
+            store: overlay,
+            menuController: AppMenuController(),
+            commitExecutor: harness.commitExecutor,
+            directPaste: harness.coordinator,
+            modifierFlagsProvider: { isCopy ? .command : [] },
+            frontmostTarget: { PreviousAppTarget(harness.previousApp) }
+        )
+        overlay.onCommit = { [weak controller] register in
+            controller?.commit(register, canCommitValidated: true)
+        }
         await overlay.presentForTesting()
-        overlay.selectNext()
-        let controller = makeController(store: overlay)
+        overlay.extendSelectionNext()
 
-        let copy = try keyEvent(keyCode: UInt16(kVK_ANSI_C), characters: "c", modifiers: .command)
-        #expect(controller.handleLocalKeyDown(copy) == nil)
+        let event = try isCopy
+            ? keyEvent(keyCode: UInt16(kVK_ANSI_C), characters: "c", modifiers: .command)
+            : keyEvent(keyCode: UInt16(kVK_Return), characters: "\r")
+        #expect(controller.handleLocalKeyDown(event) == nil)
         await overlay.waitForPendingRegisterAction()
-        #expect(committedIDs == [beta.id])
+        await controller.waitForPendingCommit()
+
+        #expect(harness.pasteboard.writtenSnapshots == [.plainText("Beta")])
+        #expect(harness.accessibility.isTrustedCalls == (isCopy ? 0 : 1))
+        #expect(harness.poster.postCount == (isCopy ? 0 : 1))
+        #expect(!overlay.isPresented)
+        #expect(try store.clipboardHistoryRegisters().map(\.id) == [beta.id, alpha.id])
     }
 
     @Test func registerShortcutsStillWorkWhenSearchFieldIsNotFocused() async throws {

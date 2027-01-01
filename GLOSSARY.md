@@ -55,7 +55,7 @@ The set of visible **Registers** currently marked in the **Register Bin overlay*
 _Avoid_: Checked items, highlighted entries
 
 **Focused Register**:
-The one selected **Register** that Enter and Quick Paste/preview targeting use; Command-click moves focus, Shift-click/Shift-arrows set focus to the range target, and plain arrows collapse selection to the newly focused Register.
+The one selected **Register** that Enter commits, Command-C copies, and Space previews. Command-click moves focus, Shift-click and Shift-arrows set focus to the range target, and plain arrows collapse selection to the newly focused Register.
 _Avoid_: Active clip, current item
 
 **Register preview**:
