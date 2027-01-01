@@ -1312,4 +1312,91 @@ struct OverlaySearchFilterTests {
         )
         #expect(await loader.summaryCancellationStates[5] == true)
     }
+    @Test func inlineChipsAndSuggestionsShareFilterStateWithPopover() async throws {
+        let store = try makeStore()
+        let boardA = try store.createRegisterBin(name: "Alpha Bin", color: .blue, at: base)
+        _ = try saveFiltered(
+            "History note",
+            boardID: historyID,
+            bundleID: "com.apple.Notes",
+            sourceAppName: "Notes",
+            captureTime: base,
+            in: store
+        )
+        _ = try saveFiltered(
+            "Safari note",
+            boardID: boardA.id,
+            bundleID: "com.apple.Safari",
+            sourceAppName: "Safari",
+            captureTime: base,
+            in: store
+        )
+
+        let overlay = makeOverlay(store: store)
+        await overlay.presentForTesting()
+        overlay.toggleSearch()
+        await overlay.loadVisibleRegistersForTesting()
+
+        #expect(overlay.searchFilterChips.isEmpty)
+        #expect(
+            overlay.searchFilterSuggestions(for: .kind, prefix: "te")
+                .map(\.name) == ["Text"]
+        )
+        #expect(
+            overlay.searchFilterSuggestions(for: .kind, prefix: "x").isEmpty
+        )
+
+        overlay.addSearchFilterValue(.kind(.text))
+        #expect(overlay.searchFilterChips.map(\.value) == [.kind(.text)])
+        #expect(overlay.searchFilters.kinds == [.text])
+        #expect(
+            overlay.searchFilterSuggestions(for: .kind, prefix: "te").isEmpty
+        )
+
+        // Bin scope differs from the active default, so both selected Bins chip.
+        overlay.toggleSearchRegisterBin(id: boardA.id)
+        await overlay.loadVisibleRegistersForTesting()
+        #expect(
+            overlay.searchFilterChips.contains {
+                $0.value == .bin(historyID) || $0.value == .bin(boardA.id)
+            }
+        )
+        #expect(
+            overlay.searchFilterChips.filter {
+                if case .bin = $0.value { return true }
+                return false
+            }.count == 2
+        )
+
+        let safari = overlay.searchFilterSuggestions(for: .app, prefix: "sa")
+        #expect(safari.map(\.name) == ["Safari"])
+        #expect(
+            overlay.searchFilterSuggestions(for: .app, prefix: "no").map(\.name)
+                == ["Notes"]
+        )
+        guard case .app(let safariID) = safari[0].value else {
+            Issue.record("Expected a Source app suggestion")
+            return
+        }
+        overlay.addSearchFilterValue(.app(safariID))
+        #expect(overlay.isSearchSourceAppSelected(safariID))
+        #expect(
+            overlay.searchFilterChips.contains { $0.value == .app(safariID) }
+        )
+        #expect(
+            overlay.searchFilterSuggestions(for: .app, prefix: "sa").isEmpty
+        )
+
+        overlay.removeSearchFilterValue(.kind(.text))
+        #expect(overlay.searchFilters.kinds.isEmpty)
+        #expect(!overlay.searchFilterChips.contains { $0.value == .kind(.text) })
+
+        overlay.removeSearchFilterValue(.bin(boardA.id))
+        #expect(overlay.searchFilters.registerBinIDs == [historyID])
+        #expect(!overlay.searchFilterChips.contains { $0.value.tokenKind == .bin })
+
+        overlay.removeSearchFilterValue(.app(safariID))
+        #expect(overlay.searchFilters.sourceAppFilterIDs.isEmpty)
+        #expect(overlay.searchFilterChips.isEmpty)
+    }
 }

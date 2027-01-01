@@ -255,6 +255,123 @@ final class OverlayStore {
         searchFilters.sourceAppFilterIDs.contains(id)
     }
 
+    /// Inline chips for the Search field, derived from the active Search filters.
+    /// Bins show only when the Bin scope differs from the active-Bin default.
+    var searchFilterChips: [SearchFilterChip] {
+        var chips: [SearchFilterChip] = []
+        let defaultBins = Set(searchScope.selected([]))
+        let selectedBins = normalizedSearchRegisterBinIDs(searchFilters.registerBinIDs)
+        if selectedBins != defaultBins {
+            for board in selectedSearchRegisterBins {
+                chips.append(
+                    SearchFilterChip(value: .bin(board.id), name: board.name)
+                )
+            }
+        }
+        for kind in RegisterKind.allCases where searchFilters.kinds.contains(kind) {
+            chips.append(
+                SearchFilterChip(value: .kind(kind), name: kind.displayName)
+            )
+        }
+        for id in orderedSelectedSourceAppIDs() {
+            chips.append(
+                SearchFilterChip(
+                    value: .app(id),
+                    name: searchSourceAppDisplayName(for: id)
+                )
+            )
+        }
+        return chips
+    }
+
+    /// Autocomplete choices for the typed prefix of one inline filter token.
+    func searchFilterSuggestions(
+        for kind: SearchFilterTokenKind,
+        prefix: String
+    ) -> [SearchFilterSuggestion] {
+        switch kind {
+        case .app:
+            return searchSourceAppOptions.compactMap { option in
+                guard !searchFilters.sourceAppFilterIDs.contains(option.id),
+                    SearchFilterTokenParser.nameMatches(
+                        name: option.displayName,
+                        prefix: prefix
+                    )
+                else { return nil }
+                return SearchFilterSuggestion(
+                    value: .app(option.id),
+                    name: option.displayName
+                )
+            }
+        case .kind:
+            return RegisterKind.allCases.compactMap { kind in
+                guard !searchFilters.kinds.contains(kind),
+                    SearchFilterTokenParser.nameMatches(
+                        name: kind.displayName,
+                        prefix: prefix
+                    )
+                else { return nil }
+                return SearchFilterSuggestion(
+                    value: .kind(kind),
+                    name: kind.displayName
+                )
+            }
+        case .bin:
+            return searchableRegisterBins.compactMap { board in
+                guard !isSearchRegisterBinSelected(board.id),
+                    SearchFilterTokenParser.nameMatches(
+                        name: board.name,
+                        prefix: prefix
+                    )
+                else { return nil }
+                return SearchFilterSuggestion(
+                    value: .bin(board.id),
+                    name: board.name
+                )
+            }
+        }
+    }
+
+    func addSearchFilterValue(_ value: SearchFilterValue) {
+        switch value {
+        case .app(let id):
+            setSearchSourceAppSelected(id, true)
+        case .kind(let kind):
+            setSearchKindSelected(kind, true)
+        case .bin(let id):
+            setSearchRegisterBinSelected(id, true)
+        }
+    }
+
+    func removeSearchFilterValue(_ value: SearchFilterValue) {
+        switch value {
+        case .app(let id):
+            setSearchSourceAppSelected(id, false)
+        case .kind(let kind):
+            setSearchKindSelected(kind, false)
+        case .bin(let id):
+            setSearchRegisterBinSelected(id, false)
+        }
+    }
+
+    func searchSourceAppDisplayName(for id: SourceAppFilterID) -> String {
+        if let name = search.knownSourceAppNames[id] {
+            return name
+        }
+        if let option = searchSourceAppOptions.first(where: { $0.id == id }) {
+            return option.displayName
+        }
+        return id.fallbackDisplayName ?? id.bundleIdentifier ?? id.rawValue
+    }
+
+    private func orderedSelectedSourceAppIDs() -> [SourceAppFilterID] {
+        let selected = searchFilters.sourceAppFilterIDs
+        guard !selected.isEmpty else { return [] }
+        let ordered = searchSourceAppOptions.map(\.id).filter(selected.contains)
+        let remaining = selected.subtracting(ordered).sorted { $0.rawValue < $1.rawValue }
+        return ordered + remaining
+    }
+
     func isSearchDateFilterSelected(_ filter: SearchDateFilter) -> Bool {
         searchFilters.dateFilter == filter
     }

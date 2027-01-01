@@ -156,6 +156,7 @@ struct ClipboardHistoryStrip: View {
                     referenceIndex: referenceIndex
                 )
             },
+            searchHighlightQuery: store.searchQuery,
             onTap: { action in
                 switch action {
                 case .commit:
@@ -199,7 +200,8 @@ struct ClipboardHistoryStrip: View {
                 },
                 onWindowNumberChange: { windowNumber in
                     store.setPreviewPopoverWindowNumber(windowNumber)
-                }
+                },
+                highlightQuery: store.searchQuery
             )
         }
         .draggable(store.dragPayload(for: loaded.snapshot)) {

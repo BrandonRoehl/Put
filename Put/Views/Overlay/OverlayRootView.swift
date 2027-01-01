@@ -38,6 +38,7 @@ struct OverlayRootView: View {
     private var content: some View {
         VStack(spacing: 0) {
             OverlayTopBar(store: store, onShowMenu: onShowMenu)
+                .zIndex(1)
             if let accessController {
                 PasteboardAccessBannerView(
                     status: accessController.status,

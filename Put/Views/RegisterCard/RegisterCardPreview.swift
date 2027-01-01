@@ -46,6 +46,10 @@ struct RuledPaperMetrics {
 struct RegisterCardPreview: View {
     let presentation: RegisterCardPresentation
     var onLocate: ((Int) -> Void)?
+    var highlightQuery: String = ""
+
+    /// About one monospaced line before the first match in a card preview.
+    static let highlightLeadInCharacters = 26
 
     var metadata: RegisterCardMetadata {
         presentation.metadata
@@ -87,9 +91,15 @@ struct RegisterCardPreview: View {
                     }
                 }
                 .stroke(Color.blue.opacity(0.13), lineWidth: 1)
-                Text(presentation.plainPreviewText)
-                    .font(.system(size: previewFontSize, design: .monospaced))
-                    .lineLimit(maxLines)
+                Text(
+                    SearchMatchHighlight.highlightedExcerpt(
+                        presentation.plainPreviewText,
+                        query: highlightQuery,
+                        leadInCharacters: Self.highlightLeadInCharacters
+                    )
+                )
+                .font(.system(size: previewFontSize, design: .monospaced))
+                .lineLimit(maxLines)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .padding(.horizontal, 12)
@@ -100,10 +110,18 @@ struct RegisterCardPreview: View {
 
     private var richTextPreview: some View {
         cleanBody { maxLines in
-            Text(presentation.richText ?? AttributedString(presentation.plainPreviewText))
-                .font(.system(size: previewFontSize))
-                .lineLimit(maxLines)
-                .multilineTextAlignment(.leading)
+            let base = presentation.richText
+                ?? AttributedString(presentation.plainPreviewText)
+            Text(
+                SearchMatchHighlight.highlightedRichText(
+                    base,
+                    query: highlightQuery,
+                    leadInCharacters: Self.highlightLeadInCharacters
+                )
+            )
+            .font(.system(size: previewFontSize))
+            .lineLimit(maxLines)
+            .multilineTextAlignment(.leading)
         }
     }
 
@@ -115,11 +133,17 @@ struct RegisterCardPreview: View {
             text = presentation.plainPreviewText
         }
         return cleanBody { maxLines in
-            Text(text)
-                .font(.system(size: previewFontSize, weight: .medium))
-                .lineLimit(maxLines)
-                .multilineTextAlignment(.leading)
-                .textSelection(.disabled)
+            Text(
+                SearchMatchHighlight.highlightedExcerpt(
+                    text,
+                    query: highlightQuery,
+                    leadInCharacters: Self.highlightLeadInCharacters
+                )
+            )
+            .font(.system(size: previewFontSize, weight: .medium))
+            .lineLimit(maxLines)
+            .multilineTextAlignment(.leading)
+            .textSelection(.disabled)
         }
     }
 

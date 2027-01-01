@@ -75,6 +75,7 @@ struct RegisterFileRow: View {
     var missingReferenceIndex: Int? = nil
     var onLocate: ((Int) -> Void)? = nil
     var style: RegisterFileRowStyle = .card
+    var highlightQuery: String = ""
 
     var body: some View {
         Group {
@@ -118,13 +119,18 @@ struct RegisterFileRow: View {
 
     @ViewBuilder private var nameText: some View {
         if let lineLimit = style.lineLimit {
-            Text(name)
+            Text(highlightedName)
                 .font(.system(size: style.fontSize, weight: .medium))
                 .lineLimit(lineLimit)
         } else {
-            Text(name)
+            Text(highlightedName)
                 .font(.system(size: style.fontSize, weight: .medium))
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private var highlightedName: AttributedString {
+        guard !highlightQuery.isEmpty else { return AttributedString(name) }
+        return SearchMatchHighlight.highlighted(name, query: highlightQuery)
     }
 }

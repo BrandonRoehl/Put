@@ -11,6 +11,8 @@ final class OverlaySearch {
         }
     }
     private(set) var sourceApps: [SearchSourceAppOption] = []
+    /// Last known display names for Source app filter IDs across scope changes.
+    private(set) var knownSourceAppNames: [SourceAppFilterID: String] = [:]
     @ObservationIgnored private var cached: (scope: [UUID], rows: [RegisterSummary])?
     @ObservationIgnored private var revision = 0
     @ObservationIgnored private var generation = 0
@@ -107,7 +109,11 @@ final class OverlaySearch {
         choicesTask = Task { [weak self, loader] in
             let options = try? await loader.sourceApps(onRegisterBins: scope)
             guard let self, !Task.isCancelled, currentScope() == scope else { return }
-            sourceApps = options ?? []
+            let loaded = options ?? []
+            sourceApps = loaded
+            for option in loaded {
+                knownSourceAppNames[option.id] = option.displayName
+            }
             choicesTask = nil
         }
     }

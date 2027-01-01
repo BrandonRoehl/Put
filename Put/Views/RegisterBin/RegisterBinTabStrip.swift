@@ -46,6 +46,7 @@ struct RegisterBinTabStrip<Leading: View>: View {
             )
             HStack(spacing: spacing) {
                 leading
+                    .zIndex(1)
                     .background(
                         GeometryReader { proxy in
                             Color.clear.preference(

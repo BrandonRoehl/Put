@@ -28,7 +28,11 @@ extension RegisterCardPreview {
     var mixedPreview: some View {
         ZStack(alignment: .topLeading) {
             ForEach(Array(presentation.mixedItems.enumerated()), id: \.offset) { index, item in
-                RegisterCardCompactPreview(item: item, onLocate: onLocate)
+                RegisterCardCompactPreview(
+                        item: item,
+                        onLocate: onLocate,
+                        highlightQuery: highlightQuery
+                    )
                     .padding(9)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .background(CardPalette.surface)
@@ -55,7 +59,8 @@ extension RegisterCardPreview {
             isZip: isZip,
             isMissing: isMissing,
             missingReferenceIndex: missingReferenceIndex,
-            onLocate: onLocate
+            onLocate: onLocate,
+            highlightQuery: highlightQuery
         )
     }
 }

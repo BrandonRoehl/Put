@@ -10,6 +10,7 @@ struct RegisterCardView: View {
     var plainTextModifierGlyph: String? = nil
     var registerBinContext: RegisterCardRegisterBinContext? = nil
     var onLocate: ((Int) -> Void)? = nil
+    var searchHighlightQuery: String = ""
     let onTap: (RegisterCardTapAction) -> Void
     var previewHovered: Bool? = nil
 
@@ -160,7 +161,11 @@ struct RegisterCardView: View {
     }
 
     private var preview: some View {
-        RegisterCardPreview(presentation: presentation, onLocate: onLocate)
+        RegisterCardPreview(
+            presentation: presentation,
+            onLocate: onLocate,
+            highlightQuery: searchHighlightQuery
+        )
     }
 
     private var footer: some View {

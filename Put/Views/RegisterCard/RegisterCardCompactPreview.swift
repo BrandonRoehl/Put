@@ -4,26 +4,47 @@ import SwiftUI
 struct RegisterCardCompactPreview: View {
     let item: RegisterCardDecodedPreviewItem
     var onLocate: ((Int) -> Void)?
+    var highlightQuery: String = ""
+
+    private static let highlightLeadInCharacters = 18
 
     @ViewBuilder var body: some View {
         switch item {
         case .text(let text):
-            Text(text)
-                .font(.system(size: 11, design: .monospaced))
-                .foregroundStyle(Color.primary.opacity(0.8))
-                .lineLimit(2)
+            Text(
+                SearchMatchHighlight.highlightedExcerpt(
+                    text,
+                    query: highlightQuery,
+                    leadInCharacters: Self.highlightLeadInCharacters
+                )
+            )
+            .font(.system(size: 11, design: .monospaced))
+            .foregroundStyle(Color.primary.opacity(0.8))
+            .lineLimit(2)
         case .richText(let attributed, _):
-            Text(attributed)
-                .font(.system(size: 11))
-                .foregroundStyle(Color.primary.opacity(0.8))
-                .lineLimit(2)
+            Text(
+                SearchMatchHighlight.highlightedRichText(
+                    attributed,
+                    query: highlightQuery,
+                    leadInCharacters: Self.highlightLeadInCharacters
+                )
+            )
+            .font(.system(size: 11))
+            .foregroundStyle(Color.primary.opacity(0.8))
+            .lineLimit(2)
         case .link(let text):
             HStack(spacing: 5) {
                 Image(systemName: "link")
                     .font(.system(size: 10, weight: .semibold))
-                Text(text)
-                    .font(.system(size: 11, weight: .medium))
-                    .lineLimit(2)
+                Text(
+                    SearchMatchHighlight.highlightedExcerpt(
+                        text,
+                        query: highlightQuery,
+                        leadInCharacters: Self.highlightLeadInCharacters
+                    )
+                )
+                .font(.system(size: 11, weight: .medium))
+                .lineLimit(2)
             }
             .foregroundStyle(Color.primary.opacity(0.8))
         case .image(let image):
@@ -46,7 +67,8 @@ struct RegisterCardCompactPreview: View {
                 isMissing: isMissing,
                 missingReferenceIndex: missingReferenceIndex,
                 onLocate: onLocate,
-                style: .compact
+                style: .compact,
+                highlightQuery: highlightQuery
             )
         }
     }

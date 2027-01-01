@@ -42,6 +42,7 @@ struct RegisterPreviewView: View {
     let loaded: LoadedRegister
     let onLocate: (Int) -> Void
     let onWindowNumberChange: (Int?) -> Void
+    var highlightQuery: String = ""
 
     @State private var contentHeight: CGFloat = 0
     @Environment(\.colorScheme) private var colorScheme
@@ -66,43 +67,62 @@ struct RegisterPreviewView: View {
         VStack(spacing: 0) {
             header
             Divider()
-            ScrollView(.vertical) {
-                LazyVStack(alignment: .leading, spacing: 14) {
-                    if presentation.previewItems.isEmpty {
-                        Text(loaded.snapshot.text ?? "")
-                            .font(.system(size: 14 * scale, design: .monospaced))
-                            .textSelection(.enabled)
-                    } else {
-                        ForEach(
-                            Array(presentation.previewItems.enumerated()),
-                            id: \.offset
-                        ) { _, item in
-                            RegisterPreviewItemView(
-                                item: item,
-                                fontScale: scale,
-                                onLocate: onLocate
+            ScrollViewReader { scrollProxy in
+                ScrollView(.vertical) {
+                    LazyVStack(alignment: .leading, spacing: 14) {
+                        if presentation.previewItems.isEmpty {
+                            RegisterPreviewPlainTextLines(
+                                text: loaded.snapshot.text ?? "",
+                                fontSize: 14 * scale,
+                                highlightQuery: highlightQuery,
+                                itemIndex: 0
                             )
+                        } else {
+                            ForEach(
+                                Array(presentation.previewItems.enumerated()),
+                                id: \.offset
+                            ) { index, item in
+                                RegisterPreviewItemView(
+                                    item: item,
+                                    fontScale: scale,
+                                    onLocate: onLocate,
+                                    highlightQuery: highlightQuery,
+                                    itemIndex: index
+                                )
+                                .id(
+                                    RegisterPreviewScrollAnchor(
+                                        itemIndex: index,
+                                        lineIndex: nil
+                                    )
+                                )
+                            }
                         }
                     }
+                    .padding(18)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        GeometryReader { geometry in
+                            Color.clear.preference(
+                                key: RegisterPreviewContentHeightKey.self,
+                                value: geometry.size.height
+                            )
+                        }
+                    )
                 }
-                .padding(18)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    GeometryReader { geometry in
-                        Color.clear.preference(
-                            key: RegisterPreviewContentHeightKey.self,
-                            value: geometry.size.height
-                        )
-                    }
+                .frame(
+                    height: RegisterPreviewLayout.clampedContentHeight(
+                        measured: contentHeight,
+                        screenHeight: screenHeight,
+                        headerHeight: RegisterPreviewLayout.headerHeight(forScale: scale)
+                    )
                 )
+                .task(id: scrollTarget) {
+                    guard let target = scrollTarget else { return }
+                    try? await Task.sleep(for: .milliseconds(40))
+                    guard !Task.isCancelled else { return }
+                    scrollProxy.scrollTo(target, anchor: .top)
+                }
             }
-            .frame(
-                height: RegisterPreviewLayout.clampedContentHeight(
-                    measured: contentHeight,
-                    screenHeight: screenHeight,
-                    headerHeight: RegisterPreviewLayout.headerHeight(forScale: scale)
-                )
-            )
         }
         .frame(width: RegisterPreviewLayout.width)
         .background(CardPalette.surface)
@@ -110,6 +130,61 @@ struct RegisterPreviewView: View {
             contentHeight = height
         }
         .background(RegisterPreviewWindowReader(onWindowNumberChange: onWindowNumberChange))
+    }
+
+    /// First matching preview line (or one line above it for context) to scroll into view.
+    private var scrollTarget: RegisterPreviewScrollAnchor? {
+        guard !highlightQuery.isEmpty else { return nil }
+        let items = presentation.previewItems
+        if items.isEmpty {
+            return textScrollTarget(
+                text: loaded.snapshot.text ?? "",
+                itemIndex: 0
+            )
+        }
+        for (index, item) in items.enumerated() {
+            switch item {
+            case .text(let text):
+                if let target = textScrollTarget(text: text, itemIndex: index) {
+                    return target
+                }
+            case .richText(_, let plainText):
+                if let target = textScrollTarget(text: plainText, itemIndex: index) {
+                    return target
+                }
+            case .link(let text):
+                if SearchMatchHighlight.firstMatchOffset(of: highlightQuery, in: text) != nil {
+                    return RegisterPreviewScrollAnchor(itemIndex: index, lineIndex: nil)
+                }
+            case .file(let name, _, _, _):
+                if SearchMatchHighlight.firstMatchOffset(of: highlightQuery, in: name) != nil {
+                    return RegisterPreviewScrollAnchor(itemIndex: index, lineIndex: nil)
+                }
+            case .image:
+                continue
+            }
+        }
+        return nil
+    }
+
+    private func textScrollTarget(
+        text: String,
+        itemIndex: Int
+    ) -> RegisterPreviewScrollAnchor? {
+        guard
+            let first = SearchMatchHighlight.firstMatchOffset(
+                of: highlightQuery,
+                in: text
+            )
+        else { return nil }
+        let prefix = text.prefix(first)
+        let matchLine = prefix.reduce(0) { count, character in
+            character == "\n" ? count + 1 : count
+        }
+        return RegisterPreviewScrollAnchor(
+            itemIndex: itemIndex,
+            lineIndex: max(0, matchLine - 1)
+        )
     }
 
     private var header: some View {
