@@ -4,10 +4,11 @@ import SwiftUI
 private struct StripScrollMetrics: Equatable {
     var offsetX: CGFloat
     var viewportWidth: CGFloat
+    var contentWidth: CGFloat
 }
 
 private final class StripMetricsBox {
-    var value = StripScrollMetrics(offsetX: 0, viewportWidth: 0)
+    var value = StripScrollMetrics(offsetX: 0, viewportWidth: 0, contentWidth: 0)
 }
 
 /// Horizontal strip of the active RegisterBin's visible Register cards.
@@ -17,7 +18,14 @@ struct ClipboardHistoryStrip: View {
     @State private var scrollPosition = ScrollPosition()
     @State private var metrics = StripMetricsBox()
     @State private var visibleRange: Range<Int> = 0..<0
+    @State private var showsLeadingEdgeShadow = false
+    @State private var showsTrailingEdgeShadow = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var edgeShadowColor: Color {
+        Color.black.opacity(colorScheme == .dark ? 0.52 : 0.2)
+    }
 
     var body: some View {
         GeometryReader { geometry in
@@ -52,16 +60,51 @@ struct ClipboardHistoryStrip: View {
             .onScrollGeometryChange(for: StripScrollMetrics.self) { geometry in
                 StripScrollMetrics(
                     offsetX: geometry.contentOffset.x,
-                    viewportWidth: geometry.containerSize.width
+                    viewportWidth: geometry.containerSize.width,
+                    contentWidth: geometry.contentSize.width
                 )
             } action: { _, newValue in
                 metrics.value = newValue
+                updateEdgeShadows(from: newValue)
                 updateVisibleRange(registerCount: store.visibleRegisterSummaries.count)
             }
+            .overlay(alignment: .leading) {
+                if showsLeadingEdgeShadow {
+                    LinearGradient(
+                        colors: [edgeShadowColor, .clear],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .frame(width: 36)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+                }
+            }
+            .overlay(alignment: .trailing) {
+                if showsTrailingEdgeShadow {
+                    LinearGradient(
+                        colors: [.clear, edgeShadowColor],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                    .frame(width: 36)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+                }
+            }
+            .animation(
+                reduceMotion ? nil : .easeOut(duration: 0.12),
+                value: showsLeadingEdgeShadow
+            )
+            .animation(
+                reduceMotion ? nil : .easeOut(duration: 0.12),
+                value: showsTrailingEdgeShadow
+            )
             .onAppear {
                 metrics.value = StripScrollMetrics(
                     offsetX: 0,
-                    viewportWidth: geometry.size.width
+                    viewportWidth: geometry.size.width,
+                    contentWidth: 0
                 )
                 updateVisibleRange(registerCount: store.visibleRegisterSummaries.count)
                 scrollToStart()
@@ -74,6 +117,7 @@ struct ClipboardHistoryStrip: View {
             }
             .onChange(of: store.scrollToStartToken) { _, _ in
                 metrics.value.offsetX = 0
+                showsLeadingEdgeShadow = false
                 updateVisibleRange(registerCount: store.visibleRegisterSummaries.count)
                 scrollToStart()
             }
@@ -84,6 +128,19 @@ struct ClipboardHistoryStrip: View {
                 guard let newID else { return }
                 scrollTo(newID)
             }
+        }
+    }
+
+    private func updateEdgeShadows(from value: StripScrollMetrics) {
+        let leading = value.offsetX > 0.5
+        let trailing =
+            value.viewportWidth > 0
+            && value.offsetX + value.viewportWidth < value.contentWidth - 0.5
+        if leading != showsLeadingEdgeShadow {
+            showsLeadingEdgeShadow = leading
+        }
+        if trailing != showsTrailingEdgeShadow {
+            showsTrailingEdgeShadow = trailing
         }
     }
 
