@@ -1367,29 +1367,24 @@ struct OverlaySearchFilterTests {
                 == ["Alpha Bin"]
         )
 
-        // Bin scope differs from the active default, so both selected Bins chip.
-        overlay.toggleSearchRegisterBin(id: boardA.id)
+        // Inline Bin filter replaces the implicit active-Bin default.
+        overlay.addSearchFilterValue(.bin(boardA.id))
         await overlay.loadVisibleRegistersForTesting()
-        #expect(
-            overlay.searchFilterChips.contains {
-                $0.value == .bin(historyID) || $0.value == .bin(boardA.id)
-            }
-        )
-        #expect(
-            overlay.searchFilterSuggestions(prefix: "s").map(\.name) == ["Safari"]
-        )
+        #expect(overlay.searchFilters.registerBinIDs == [boardA.id])
         #expect(
             overlay.searchFilterChips.filter {
                 if case .bin = $0.value { return true }
                 return false
-            }.count == 2
+            }.map(\.value) == [.bin(boardA.id)]
+        )
+        #expect(
+            overlay.searchFilterSuggestions(prefix: "s").map(\.name) == ["Safari"]
         )
 
         let safari = overlay.searchFilterSuggestions(for: .app, prefix: "sa")
         #expect(safari.map(\.name) == ["Safari"])
         #expect(
-            overlay.searchFilterSuggestions(for: .app, prefix: "no").map(\.name)
-                == ["Notes"]
+            overlay.searchFilterSuggestions(for: .app, prefix: "no").isEmpty
         )
         guard case .app(let safariID) = safari[0].value else {
             Issue.record("Expected a Source app suggestion")

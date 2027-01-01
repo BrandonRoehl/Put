@@ -413,7 +413,7 @@ final class OverlayStore {
         case .kind(let kind):
             setSearchKindSelected(kind, true)
         case .bin(let id):
-            setSearchRegisterBinSelected(id, true)
+            addInlineRegisterBinFilter(id)
         }
     }
 
@@ -424,8 +424,37 @@ final class OverlayStore {
         case .kind(let kind):
             setSearchKindSelected(kind, false)
         case .bin(let id):
-            setSearchRegisterBinSelected(id, false)
+            removeInlineRegisterBinFilter(id)
         }
+    }
+
+    /// Inline Bin filters replace the implicit active-Bin default so the results
+    /// are scoped to the chosen Bin only. Explicit multi-Bin selection still adds.
+    private func addInlineRegisterBinFilter(_ id: UUID) {
+        let accessible = accessibleRegisterBins
+        guard accessible.contains(where: { $0.id == id }) else { return }
+        let defaults = Set(searchScope.selected([]))
+        let current = normalizedSearchRegisterBinIDs(searchFilters.registerBinIDs)
+        if current == defaults, !current.contains(id) {
+            var updated = searchFilters
+            updated.registerBinIDs = [id]
+            updateSearchFilters(updated)
+            return
+        }
+        setSearchRegisterBinSelected(id, true)
+    }
+
+    /// Removing the last explicit inline Bin filter returns to the active default.
+    private func removeInlineRegisterBinFilter(_ id: UUID) {
+        let defaults = Set(searchScope.selected([]))
+        let current = normalizedSearchRegisterBinIDs(searchFilters.registerBinIDs)
+        if current == [id], defaults != [id] {
+            var updated = searchFilters
+            updated.registerBinIDs = defaults
+            updateSearchFilters(updated)
+            return
+        }
+        setSearchRegisterBinSelected(id, false)
     }
 
     func searchSourceAppDisplayName(for id: SourceAppFilterID) -> String {
