@@ -249,6 +249,58 @@ struct UpdateNotificationTests {
         #expect(adapter.checkCount == 1)
     }
 
+    @Test func idleActivationBurstSharesOnePermissionLookupAndSkipsNotificationScans() async {
+        let service = FakeUpdateNotificationService()
+        let controller = UpdateController(
+            adapter: FakeUpdateAdapter(), notificationService: service, defaults: makeDefaults()
+        )
+        controller.start()
+        await controller.waitForNotificationWork()
+        #expect(service.pendingLookupCount == 1)
+        #expect(service.deliveredLookupCount == 1)
+        let reads = service.authorizationStatusCallCount
+        for _ in 0..<100 {
+            controller.handleAppActivation()
+        }
+        await controller.waitForNotificationWork()
+        #expect(service.authorizationStatusCallCount == reads + 1)
+        #expect(service.pendingLookupCount == 1)
+        #expect(service.deliveredLookupCount == 1)
+
+        service.authorization = .denied
+        controller.handleAppActivation()
+        await controller.waitForNotificationWork()
+        #expect(controller.notificationAuthorization == .denied)
+        #expect(service.authorizationStatusCallCount == reads + 2)
+        #expect(service.pendingLookupCount == 2)
+        #expect(service.deliveredLookupCount == 2)
+    }
+
+    @Test func optOutSupersedesSuspendedActivationAndQueuedOffers() async {
+        let service = FakeUpdateNotificationService()
+        let adapter = FakeUpdateAdapter()
+        let controller = UpdateController(
+            adapter: adapter, notificationService: service, defaults: makeDefaults()
+        )
+        controller.start()
+        await controller.waitForNotificationWork()
+        let reads = service.authorizationStatusCallCount
+        service.statusStarted.reset()
+        service.suspendAuthorizationStatus = true
+        controller.handleAppActivation()
+        await service.statusStarted.wait()
+        for build in 43...52 {
+            adapter.emit(.willHandleUpdate(offer(build: String(build)), handleShowingUpdate: false))
+        }
+        controller.setUpdateRemindersEnabled(false)
+        service.suspendAuthorizationStatus = false
+        service.releaseAuthorizationStatus()
+        await controller.waitForNotificationWork()
+        #expect(service.authorizationStatusCallCount == reads + 2)
+        #expect(service.addCalls.isEmpty)
+        #expect(controller.offer?.buildVersion == "52")
+    }
+
     @Test func deniedThenEnabledRefreshesOnActivationAndOffersSettingsAction() async {
         let defaults = makeDefaults()
         let service = FakeUpdateNotificationService()
@@ -397,6 +449,39 @@ struct UpdateNotificationTests {
         service.releaseAdd()
         await controller.waitForNotificationWork()
         #expect(service.pending["com.brandonroehl.Put.update.44"] == nil)
+    }
+
+    @Test(arguments: [true, false])
+    func optOutDuringPermissionLookupPreventsPromptAndAllowsRetry(disableScheduling: Bool) async {
+        let service = FakeUpdateNotificationService()
+        service.authorization = .notDetermined
+        let controller = UpdateController(
+            adapter: FakeUpdateAdapter(), notificationService: service, defaults: makeDefaults()
+        )
+        controller.start()
+        await controller.waitForNotificationWork()
+
+        service.statusStarted.reset()
+        service.suspendAuthorizationStatus = true
+        controller.handleInteractiveUse()
+        await service.statusStarted.wait()
+        if disableScheduling {
+            controller.setAutomaticallyChecksForUpdates(false)
+        } else {
+            controller.setUpdateRemindersEnabled(false)
+        }
+        service.suspendAuthorizationStatus = false
+        service.releaseAuthorizationStatus()
+        await controller.waitForNotificationWork()
+        #expect(service.requestAuthorizationCount == 0)
+
+        if disableScheduling {
+            controller.setAutomaticallyChecksForUpdates(true)
+        } else {
+            controller.setUpdateRemindersEnabled(true)
+        }
+        await controller.waitForNotificationWork()
+        #expect(service.requestAuthorizationCount == 1)
     }
 
     @Test func gatedAuthorizationRevalidatesOptOutAfterCompletion() async {

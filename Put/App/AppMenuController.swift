@@ -108,8 +108,7 @@ final class AppMenuController: NSObject {
 
     #if PUT_SPARKLE_SUPPORTED
         @objc private func checkForUpdates(_ sender: Any?) {
-            guard let updateController, updateController.canPerformPrimaryAction else { return }
-            updateController.checkForUpdates()
+            updateController?.checkForUpdates()
         }
     #endif
 

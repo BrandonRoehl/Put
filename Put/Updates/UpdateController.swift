@@ -89,12 +89,15 @@ final class UpdateController {
 
     @ObservationIgnored private var adapter: (any UpdateAdapting)?
     @ObservationIgnored private var didStart = false
+    @ObservationIgnored private var offerActionReset: Task<Void, Never>?
     @ObservationIgnored private var notificationService: (any UpdateNotificationServicing)?
     @ObservationIgnored private let notificationLedger: UpdateNotificationLedger
     @ObservationIgnored private let notificationDefaults: UserDefaults
     @ObservationIgnored private var notificationWorkTail: Task<Void, Never>?
     @ObservationIgnored private var notificationWorkVersion = 0
     @ObservationIgnored private var notificationGeneration = 0
+    @ObservationIgnored private var activationRefreshQueued = false
+    @ObservationIgnored private var retryNotificationOnActivation = false
     @ObservationIgnored private var requestOwners: [String: Int] = [:]
     @ObservationIgnored private var teardownGeneration = 0
     @ObservationIgnored private var pendingNotificationClickBuild: String?
@@ -241,6 +244,10 @@ final class UpdateController {
         if let skippedDisplayVersion {
             return "Update \(skippedDisplayVersion) was skipped."
         }
+        // Sparkle persists the attempt date, which alone doesn't establish success.
+        if lastUpdateCheckDate != nil {
+            return "Last check result unavailable."
+        }
         return "Updates have not been checked yet."
     }
 
@@ -273,11 +280,17 @@ final class UpdateController {
     /// Revalidates Sparkle's current permission before invoking the primary action.
     func checkForUpdates() {
         guard let adapter else { return }
-        guard canPerformPrimaryAction else {
-            refresh()
-            return
-        }
-        if offer == nil {
+        canCheckForUpdates = adapter.canCheckForUpdates
+        guard canPerformPrimaryAction else { return }
+        if offer != nil {
+            // Focusing a deferred offer can leave Sparkle eligible throughout the call.
+            // Coalesce clicks in this turn without blocking a later refocus.
+            guard offerActionReset == nil else { return }
+            offerActionReset = Task { @MainActor [weak self] in
+                guard !Task.isCancelled else { return }
+                self?.offerActionReset = nil
+            }
+        } else {
             isChecking = true
             lastCheckFailed = false
         }
@@ -331,15 +344,13 @@ final class UpdateController {
 
     /// Refreshes authorization on app activation without prompting.
     func handleAppActivation() {
-        guard let service = notificationService, !isTornDown else { return }
-        let teardown = teardownGeneration
+        guard notificationService != nil, !isTornDown, !activationRefreshQueued else { return }
+        activationRefreshQueued = true
+        let generation = notificationGeneration
         enqueueNotificationWork { [weak self] in
-            let authorization = await service.authorizationStatus()
-            guard let self, teardown == self.teardownGeneration, !self.isTornDown else {
-                return
-            }
-            self.notificationAuthorization = authorization
-            self.reconcileNotifications(invalidateAll: authorization != .authorized)
+            guard let self else { return }
+            self.activationRefreshQueued = false
+            await self.performReconcile(generation: generation, onActivation: true)
         }
     }
 
@@ -389,6 +400,8 @@ final class UpdateController {
     }
 
     func tearDown() {
+        offerActionReset?.cancel()
+        offerActionReset = nil
         teardownGeneration += 1
         isTornDown = true
         notificationGeneration += 1
@@ -429,6 +442,12 @@ final class UpdateController {
                 return
             }
             if current == .notDetermined {
+                guard self.updateRemindersEnabled,
+                    self.adapter?.automaticallyChecksForUpdates == true
+                else {
+                    self.didRequestNotificationAuthorization = false
+                    return
+                }
                 let result = await service.requestAuthorization()
                 guard teardown == self.teardownGeneration, !self.isTornDown else {
                     return
@@ -443,12 +462,7 @@ final class UpdateController {
 
     private func processNotificationClick(build: String) {
         removeNotifications(forBuild: build)
-        let currentOfferMatches = offer?.buildVersion == build
-        if canPerformPrimaryAction {
-            checkForUpdates()
-        } else if !currentOfferMatches && offer != nil && !canCheckForUpdates {
-            refresh()
-        }
+        checkForUpdates()
     }
 
     private func handle(_ event: UpdateAdapterEvent) {
@@ -537,27 +551,26 @@ final class UpdateController {
         guard notificationService != nil, !isTornDown else { return }
         notificationGeneration += 1
         let generation = notificationGeneration
-        let candidate = notificationCandidate()
-        let hasOffer = offer != nil
+        retryNotificationOnActivation = false
         enqueueNotificationWork { [weak self] in
-            await self?.performReconcile(
-                generation: generation,
-                candidate: candidate,
-                hasOffer: hasOffer,
-                invalidateAll: invalidateAll
-            )
+            await self?.performReconcile(generation: generation, invalidateAll: invalidateAll)
         }
     }
 
     private func performReconcile(
         generation: Int,
-        candidate: NotificationCandidate?,
-        hasOffer: Bool,
-        invalidateAll: Bool
+        invalidateAll: Bool = false,
+        onActivation: Bool = false
     ) async {
-        guard let service = notificationService, !isTornDown else { return }
+        guard generation == notificationGeneration, let service = notificationService else { return }
+        let candidate = notificationCandidate()
+        let hasOffer = offer != nil
         let authorization = await service.authorizationStatus()
         guard generation == notificationGeneration, !isTornDown else { return }
+        if onActivation, authorization == notificationAuthorization, !retryNotificationOnActivation {
+            return
+        }
+        retryNotificationOnActivation = false
         notificationAuthorization = authorization
 
         let effectiveCandidate = authorization == .authorized ? candidate : nil
@@ -613,6 +626,9 @@ final class UpdateController {
         do {
             try await service.add(request)
         } catch {
+            if generation == notificationGeneration {
+                retryNotificationOnActivation = true
+            }
             requestOwners[desired.identifier] = nil
             return
         }

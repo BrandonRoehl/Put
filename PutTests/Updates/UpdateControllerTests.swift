@@ -1,9 +1,25 @@
 import Foundation
+import Sparkle
 import Testing
 
 @testable import Put
 
 struct UpdateControllerTests {
+    @Test func noUpdateSurvivesSparkleAbortAndCycleCompletion() {
+        let adapter = SparkleUpdaterAdapter()
+        let controller = UpdateController(adapter: adapter)
+        let driver = SPUStandardUpdaterController(
+            startingUpdater: false, updaterDelegate: nil, userDriverDelegate: nil
+        )
+        let error = NSError(domain: SUSparkleErrorDomain, code: Int(SUError.noUpdateError.rawValue))
+        let delegate: any SPUUpdaterDelegate = adapter
+        adapter.updaterDidNotFindUpdate(driver.updater, error: error)
+        delegate.updater?(driver.updater, didAbortWithError: error)
+        #expect(controller.statusText == "Put is up to date.")
+        adapter.updater(driver.updater, didFinishUpdateCycleFor: .updates, error: error)
+        #expect(controller.statusText == "Put is up to date.")
+    }
+
     private func offer(
         _ displayVersion: String = "1.3.0",
         build: String = "43",
@@ -67,6 +83,26 @@ struct UpdateControllerTests {
         #expect(!controller.isChecking)
         #expect(controller.menuTitle == "Check for Updates…")
         #expect(controller.canPerformPrimaryAction)
+    }
+
+    @Test func primaryActionReadsLivePermissionAndCoalescesSimultaneousOfferClicks() {
+        let adapter = FakeUpdateAdapter()
+        let controller = UpdateController(adapter: adapter)
+        controller.start()
+
+        // Sparkle changed permission before the observation reached the main actor.
+        adapter.canCheckForUpdates = false
+        controller.checkForUpdates()
+        #expect(adapter.checkCount == 0)
+        #expect(!controller.canPerformPrimaryAction)
+        #expect(!controller.isChecking)
+
+        adapter.emit(.willHandleUpdate(offer(), handleShowingUpdate: false))
+        adapter.canCheckForUpdates = true
+        controller.checkForUpdates()
+        controller.checkForUpdates()
+        #expect(adapter.checkCount == 1)
+        #expect(controller.offer != nil)
     }
 
     @Test func ordinaryScheduledOfferShowsDisplayVersionAndStaysActionableWhileSessionActive() {
@@ -207,11 +243,13 @@ struct UpdateControllerTests {
         #expect(!controller.isUpToDate)
     }
 
-    @Test func lastCheckTextUsesLocalizedDateFromSparkle() {
-        let adapter = FakeUpdateAdapter(canCheckForUpdates: true)
-        let controller = UpdateController(adapter: adapter)
+    @Test func relaunchShowsLocalizedLastCheckWithoutAssumingSuccess() {
         let date = Date(timeIntervalSince1970: 1_800_000_000)
-        adapter.setState(lastUpdateCheckDate: date)
+        let adapter = FakeUpdateAdapter(lastUpdateCheckDate: date)
+        let controller = UpdateController(adapter: adapter)
+        controller.start()
+        #expect(controller.statusText == "Last check result unavailable.")
+        #expect(adapter.checkCount == 0)
         #expect(controller.lastUpdateCheckDate == date)
         #expect(controller.lastCheckText == date.formatted(date: .abbreviated, time: .shortened))
     }

@@ -44,6 +44,8 @@ final class FakeUpdateNotificationService: UpdateNotificationServicing {
 
     var installDelegateCount = 0
     var authorizationStatusCallCount = 0
+    var pendingLookupCount = 0
+    var deliveredLookupCount = 0
     var requestAuthorizationCount = 0
     var openSettingsCount = 0
     var addCalls: [UpdateNotificationRequest] = []
@@ -117,11 +119,13 @@ final class FakeUpdateNotificationService: UpdateNotificationServicing {
     }
 
     func pendingIdentifiers() async -> [String] {
-        Array(pending.keys)
+        pendingLookupCount += 1
+        return Array(pending.keys)
     }
 
     func deliveredIdentifiers() async -> [String] {
-        Array(delivered.keys)
+        deliveredLookupCount += 1
+        return Array(delivered.keys)
     }
 
     func openNotificationSettings() {

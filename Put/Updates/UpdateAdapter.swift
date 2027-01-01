@@ -210,11 +210,8 @@ final class SparkleUpdaterAdapter: NSObject, UpdateAdapting, SPUUpdaterDelegate,
         onStateChange?()
     }
 
-    func updater(_ updater: SPUUpdater, didAbortWithError error: Error) {
-        onEvent?(.didFinishUpdateCheck(noUpdate: false, failed: true))
-        onStateChange?()
-    }
-
+    // Sparkle also reports normal no-update and cancellation results as aborts.
+    // Classify the outcome only once, when the cycle finishes.
     func updater(
         _ updater: SPUUpdater,
         didFinishUpdateCycleFor updateCheck: SPUUpdateCheck,
@@ -229,7 +226,7 @@ final class SparkleUpdaterAdapter: NSObject, UpdateAdapting, SPUUpdaterDelegate,
                 && code != Int(SUError.installationCanceledError.rawValue)
                 && code != Int(SUError.installationAuthorizeLaterError.rawValue)
         } else {
-            failed = false
+            failed = nsError != nil
         }
         onEvent?(.didFinishUpdateCheck(noUpdate: false, failed: failed))
         onStateChange?()
