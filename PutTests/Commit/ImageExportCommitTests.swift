@@ -22,9 +22,11 @@ struct ImageExportCommitTests {
             )
         )
         #expect(plan.pasteboardSnapshot == snapshot)
+        // JSON object key order is unspecified unless explicitly sorted.
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
         #expect(
-            try JSONEncoder().encode(plan.pasteboardSnapshot)
-                == JSONEncoder().encode(snapshot)
+            try encoder.encode(plan.pasteboardSnapshot) == encoder.encode(snapshot)
         )
         #expect(fake.callCount == 0)
 

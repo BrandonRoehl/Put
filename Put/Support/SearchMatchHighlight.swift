@@ -213,7 +213,7 @@ nonisolated enum SearchMatchHighlight {
 }
 
 private extension Range where Bound == String.Index {
-    func relative(to start: String.Index, in source: String, excerpt: String) -> Self {
+    nonisolated func relative(to start: String.Index, in source: String, excerpt: String) -> Self {
         let lower = source.utf8.distance(from: start, to: lowerBound)
         let upper = source.utf8.distance(from: start, to: upperBound)
         let lowerIndex = excerpt.utf8.index(excerpt.startIndex, offsetBy: lower)
