@@ -16,26 +16,38 @@ struct OverlayTopBar: View {
     @State private var isClearHovered = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private let searchInset: CGFloat = 6
+    private let menuInset: CGFloat = 14
+
     var body: some View {
-        ZStack {
-            RegisterBinTabStrip(store: store) { board in
+        let chips = store.isSearchExpanded ? store.searchFilterChips : []
+        let fieldLayout = SearchFieldLayout(text: searchText, chips: chips)
+        let searchWidth =
+            store.isSearchExpanded
+            ? fieldLayout.width : OverlayIconButton.width
+        let tabGap = RegisterBinTabLayout.outerSpacing
+        return ZStack {
+            RegisterBinTabStrip(
+                store: store,
+                leadingInset: searchInset + searchWidth + tabGap,
+                trailingInset: menuInset + OverlayIconButton.width + tabGap
+            ) { board in
                 pendingDeletion = board
             }
-            .padding(.horizontal, 36)
 
             HStack {
-                searchControls
+                searchControls(chips: chips, layout: fieldLayout)
                 Spacer()
             }
             // Match the first Register card's leading inset.
-            .padding(.leading, 6)
+            .padding(.leading, searchInset)
             .zIndex(2)
 
             HStack {
                 Spacer()
                 menuButton
             }
-            .padding(.trailing, 14)
+            .padding(.trailing, menuInset)
         }
         .offset(y: OverlayLayout.topBarContentOffset)
         .frame(height: OverlayLayout.topBarHeight)
@@ -118,10 +130,13 @@ struct OverlayTopBar: View {
     }
 
     @ViewBuilder
-    private var searchControls: some View {
+    private func searchControls(
+        chips: [SearchFilterChip],
+        layout: SearchFieldLayout
+    ) -> some View {
         HStack(spacing: 6) {
             if store.isSearchExpanded {
-                searchField
+                searchField(chips: chips, layout: layout)
                     .transition(
                         .asymmetric(
                             insertion: .opacity.combined(
@@ -186,9 +201,10 @@ struct OverlayTopBar: View {
     }
 
     private func dismissSuggestionList() {
+        let hadActiveToken = activeToken != nil
         isSuggestionListDismissed = true
         highlightedSuggestionIndex = 0
-        if activeToken != nil {
+        if hadActiveToken {
             store.updateSearchQuery(
                 SearchFilterTokenParser.queryText(
                     in: searchText,
@@ -210,7 +226,7 @@ struct OverlayTopBar: View {
                 )
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.primary)
-                .frame(width: 28, height: 28)
+                .frame(width: OverlayIconButton.width, height: 28)
                 .background(
                     Color.primary.opacity(
                         isFilterPopoverPresented
@@ -289,7 +305,7 @@ struct OverlayTopBar: View {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.secondary)
-                        .frame(width: 28, height: 28)
+                        .frame(width: OverlayIconButton.width, height: 28)
                         .background(
                             Color.primary.opacity(isFocusSearchHovered ? 0.1 : 0),
                             in: Circle()
@@ -309,102 +325,68 @@ struct OverlayTopBar: View {
                 .transition(.opacity.combined(with: .scale(scale: 0.7)))
             }
         }
-        .frame(width: 28, height: 28)
+        .frame(width: OverlayIconButton.width, height: 28)
         .animation(
             reduceMotion ? nil : .easeOut(duration: 0.16),
             value: showsFilterInSearchField
         )
     }
 
-    private var searchField: some View {
-        let chips = store.searchFilterChips
-        let contentWidth = searchFieldContentWidth(chips: chips)
-        let overflows = searchFieldRawContentWidth(chips: chips) > 310
-        return HStack(spacing: 0) {
+    private func searchField(
+        chips: [SearchFilterChip],
+        layout: SearchFieldLayout
+    ) -> some View {
+        HStack(spacing: 0) {
             leadingSearchAccessory
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 5) {
-                        ForEach(chips) { chip in
-                            SearchFilterChipView(
-                                chip: chip,
-                                store: store,
-                                onRemove: {
-                                    store.removeSearchFilterValue(chip.value)
-                                    focusSearchField()
-                                }
-                            )
-                            .transition(
-                                .opacity.combined(
-                                    with: .scale(scale: 0.85, anchor: .leading)
-                                )
-                            )
-                        }
-                        SearchTokenTextField(
-                            text: Binding(
-                                get: { searchText },
-                                set: { updateSearchText($0) }
-                            ),
-                            isFocused: $isSearchFocused,
-                            placeholder: "Search",
-                            fontSize: 13,
-                            onDeleteBackwardWhenEmpty: {
-                                guard let last = store.searchFilterChips.last else {
-                                    return false
-                                }
-                                store.removeSearchFilterValue(last.value)
-                                return true
-                            },
-                            onMoveSuggestion: { delta in
-                                moveSuggestionSelection(by: delta)
-                            },
-                            onCommitSuggestion: {
-                                if commitHighlightedSuggestion() {
-                                    return true
-                                }
-                                endSearchFieldEditing()
-                                return true
-                            },
-                            onEscape: {
-                                if !activeSuggestions.isEmpty {
-                                    dismissSuggestionList()
-                                    return true
-                                }
-                                store.collapseSearch()
-                                return true
-                            }
-                        )
-                        .frame(
-                            width: searchTextWidth(hasChips: !chips.isEmpty),
-                            height: 18
-                        )
-                        if !searchText.isEmpty {
-                            clearSearchButton
-                                .transition(
-                                    .opacity.combined(with: .scale(scale: 0.6))
-                                )
-                        }
-                        Color.clear
-                            .frame(width: 1, height: 1)
-                            .id("searchFieldEnd")
+            if !chips.isEmpty {
+                SearchFilterChipStrip(chips: chips, layout: layout.chips, store: store) { chip in
+                    store.removeSearchFilterValue(chip.value)
+                    focusSearchField()
+                }
+                .padding(.trailing, SearchFieldLayout.spacing)
+            }
+            // Keep the AppKit editor outside the chip row when it switches between eager and lazy.
+            SearchTokenTextField(
+                text: Binding(
+                    get: { searchText },
+                    set: { updateSearchText($0) }
+                ),
+                isFocused: $isSearchFocused,
+                placeholder: "Search",
+                fontSize: SearchFieldLayout.fontSize,
+                onDeleteBackwardWhenEmpty: {
+                    guard let last = store.searchFilterChips.last else { return false }
+                    store.removeSearchFilterValue(last.value)
+                    return true
+                },
+                onMoveSuggestion: { delta in
+                    moveSuggestionSelection(by: delta)
+                },
+                onCommitSuggestion: {
+                    if commitHighlightedSuggestion() {
+                        return true
                     }
-                    .padding(.trailing, 8)
-                    .padding(.vertical, 5)
-                    .animation(
-                        reduceMotion ? nil : .easeOut(duration: 0.18),
-                        value: chips
-                    )
+                    endSearchFieldEditing()
+                    return true
+                },
+                onEscape: {
+                    if !activeSuggestions.isEmpty {
+                        dismissSuggestionList()
+                        return true
+                    }
+                    store.collapseSearch()
+                    return true
                 }
-                .frame(width: contentWidth)
-                .mask(chipEdgeMask(overflows: overflows))
-                .onChange(of: searchText) { _, _ in
-                    scrollSearchFieldToEnd(proxy: proxy)
-                }
-                .onChange(of: chips) { _, _ in
-                    scrollSearchFieldToEnd(proxy: proxy)
-                }
+            )
+            .frame(width: layout.editorWidth, height: 18)
+            if !searchText.isEmpty {
+                clearSearchButton
+                    .padding(.leading, SearchFieldLayout.spacing)
+                    .transition(.opacity.combined(with: .scale(scale: 0.6)))
             }
         }
+        .padding(.trailing, SearchFieldLayout.trailingPadding)
+        .frame(height: 30)
         .background(Color.primary.opacity(0.12), in: Capsule())
         .overlay {
             Capsule()
@@ -419,7 +401,7 @@ struct OverlayTopBar: View {
         )
         .animation(
             reduceMotion ? nil : .easeOut(duration: 0.18),
-            value: contentWidth
+            value: layout.width
         )
         .popover(
             isPresented: suggestionPopoverBinding,
@@ -442,39 +424,6 @@ struct OverlayTopBar: View {
         }
     }
 
-    private func scrollSearchFieldToEnd(proxy: ScrollViewProxy) {
-        if reduceMotion {
-            proxy.scrollTo("searchFieldEnd", anchor: .trailing)
-        } else {
-            withAnimation(.easeOut(duration: 0.16)) {
-                proxy.scrollTo("searchFieldEnd", anchor: .trailing)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func chipEdgeMask(overflows: Bool) -> some View {
-        if overflows {
-            HStack(spacing: 0) {
-                LinearGradient(
-                    colors: [.clear, .black],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-                .frame(width: 14)
-                Rectangle().fill(Color.black)
-                LinearGradient(
-                    colors: [.black, .clear],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-                .frame(width: 14)
-            }
-        } else {
-            Rectangle().fill(Color.black)
-        }
-    }
-
     private var clearSearchButton: some View {
         Button {
             clearSearchInput()
@@ -483,7 +432,7 @@ struct OverlayTopBar: View {
                 .font(.system(size: 14, weight: .semibold))
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(isClearHovered ? .primary : .secondary)
-                .frame(width: 18, height: 18)
+                .frame(width: SearchFieldLayout.clearButtonWidth, height: 18)
                 .background(
                     Color.primary.opacity(isClearHovered ? 0.1 : 0),
                     in: Circle()
@@ -500,32 +449,6 @@ struct OverlayTopBar: View {
         )
         .accessibilityLabel("Clear search")
         .help("Clear search")
-    }
-
-    private func searchTextWidth(hasChips: Bool) -> CGFloat {
-        let font = NSFont.systemFont(ofSize: 13)
-        let measured = (searchText as NSString).size(withAttributes: [.font: font]).width
-        let minimum: CGFloat = hasChips ? 96 : 108
-        return min(max(measured + 10, minimum), 300)
-    }
-
-    private func searchFieldContentWidth(chips: [SearchFilterChip]) -> CGFloat {
-        min(max(searchFieldRawContentWidth(chips: chips), 92), 310)
-    }
-
-    private func searchFieldRawContentWidth(chips: [SearchFilterChip]) -> CGFloat {
-        let chipFont = NSFont.systemFont(ofSize: 11, weight: .medium)
-        let chipWidths = chips.reduce(CGFloat(0)) { sum, chip in
-            let textWidth = (chip.name as NSString).size(
-                withAttributes: [.font: chipFont]
-            ).width
-            return sum + min(textWidth, 110) + 44
-        }
-        let textWidth = searchTextWidth(hasChips: !chips.isEmpty)
-        let clearWidth: CGFloat = searchText.isEmpty ? 0 : 18
-        let childCount = chips.count + 2 + (searchText.isEmpty ? 0 : 1)
-        let spacing = CGFloat(max(0, childCount - 1)) * 5
-        return chipWidths + textWidth + clearWidth + 1 + spacing + 8
     }
 
     private func updateSearchText(_ newValue: String) {
@@ -608,8 +531,38 @@ struct OverlayTopBar: View {
     }
 }
 
+private struct SearchFieldLayout {
+    static let fontSize: CGFloat = 13
+    static let spacing: CGFloat = 5
+    static let trailingPadding: CGFloat = 8
+    static let clearButtonWidth: CGFloat = 18
+    private static let maximumContentWidth: CGFloat = 310
+
+    let editorWidth: CGFloat
+    let chips: SearchFilterChipLayout
+    let width: CGFloat
+
+    init(text: String, chips: [SearchFilterChip]) {
+        let clearWidth = text.isEmpty ? 0 : Self.clearButtonWidth + Self.spacing
+        let chipSpacing = chips.isEmpty ? 0 : Self.spacing
+        let fixedWidth = clearWidth + chipSpacing + Self.trailingPadding
+        let minimumEditorWidth: CGFloat = chips.isEmpty ? 108 : 96
+        let maximumEditorWidth = chips.isEmpty ? Self.maximumContentWidth - fixedWidth : 165
+        let font = NSFont.systemFont(ofSize: Self.fontSize)
+        let textWidth = (text as NSString).size(withAttributes: [.font: font]).width
+        editorWidth = min(max(ceil(textWidth) + 10, minimumEditorWidth), maximumEditorWidth)
+        self.chips = SearchFilterChipLayout(
+            chips: chips,
+            availableWidth: Self.maximumContentWidth - editorWidth - fixedWidth
+        )
+        width = OverlayIconButton.width + editorWidth + fixedWidth + self.chips.width
+    }
+}
+
 /// Icon-only top bar button with hover feedback and an active state.
 private struct OverlayIconButton: View {
+    static let width: CGFloat = 28
+
     let systemName: String
     let label: String
     var isActive = false
@@ -624,7 +577,7 @@ private struct OverlayIconButton: View {
             Image(systemName: systemName)
                 .font(.system(size: iconSize, weight: .semibold))
                 .foregroundStyle(.primary)
-                .frame(width: 28, height: 28)
+                .frame(width: OverlayIconButton.width, height: 28)
                 .background(
                     Color.primary.opacity(backgroundOpacity),
                     in: Circle()

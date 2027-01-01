@@ -8,6 +8,32 @@ extension AppDelegate {
         do {
             try services.prepare()
             try services.store.createRegisterBin(name: "UI Test Bin", color: .red, at: Date())
+            if ProcessInfo.processInfo.arguments.contains("--ui-testing-overflow") {
+                for index in 0..<32 {
+                    try services.store.createRegisterBin(
+                        name: "Overflow Register Bin \(index)",
+                        color: .red,
+                        at: Date()
+                    )
+                }
+            }
+            if ProcessInfo.processInfo.arguments.contains("--ui-testing-long-preview") {
+                let date = Date(timeIntervalSince1970: 100)
+                let text = String(repeating: "ordinary line\n", count: 10_000) + "late match marker"
+                try services.store.saveRegister(
+                    RegisterSnapshot(
+                        id: UUID(),
+                        registerBinID: RegisterBinIdentifiers.clipboardHistory,
+                        kind: .text,
+                        text: text,
+                        sourceAppName: "Long Preview",
+                        snapshotPayload: try JSONEncoder().encode(PasteboardSnapshot.plainText(text)),
+                        captureTime: date,
+                        entryTime: date,
+                        updatedAt: date
+                    )
+                )
+            }
             if ProcessInfo.processInfo.arguments.contains("--ui-testing-drag") {
                 for (index, name) in ["Drag Alpha", "Drag Beta"].enumerated() {
                     let date = Date(timeIntervalSince1970: TimeInterval(100 + index))

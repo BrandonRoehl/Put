@@ -98,35 +98,33 @@ enum RegisterBinTabLayout {
         editingRegisterBinID: UUID?,
         lockedRegisterBinIDs: Set<UUID> = [],
         leadingWidth: CGFloat,
-        availableWidth: CGFloat
+        availableWidth: CGFloat,
+        scale: CGFloat = 1,
+        measureText: ((String, CGFloat) -> CGFloat)? = nil
     ) -> Bool {
-        fits(
+        fittingWidth(
             registerBins: registerBins,
             editingRegisterBinID: editingRegisterBinID,
             lockedRegisterBinIDs: lockedRegisterBinIDs,
-            leadingWidth: leadingWidth,
-            availableWidth: availableWidth,
-            scale: 1,
-            measureText: { textWidth(for: $0, scale: $1) }
-        )
+            availableWidth: availableWidth - leadingWidth - outerSpacing,
+            scale: scale,
+            measureText: measureText
+        ) != nil
     }
 
-    static func fits(
+    /// Natural width of the tabs and Add Bin button, if they fit in the viewport.
+    static func fittingWidth(
         registerBins: [RegisterBinSnapshot],
         editingRegisterBinID: UUID?,
-        lockedRegisterBinIDs: Set<UUID> = [],
-        leadingWidth: CGFloat,
+        lockedRegisterBinIDs: Set<UUID>,
         availableWidth: CGFloat,
-        scale: CGFloat,
-        measureText: (String, CGFloat) -> CGFloat
-    ) -> Bool {
-        let chrome =
-            leadingWidth + outerSpacing + outerSpacing + plusWidth
-        let availableForTabs = availableWidth - chrome
-        guard !registerBins.isEmpty else { return chrome <= availableWidth }
-        guard availableForTabs >= 0 else { return false }
+        scale: CGFloat = 1,
+        measureText: ((String, CGFloat) -> CGFloat)? = nil
+    ) -> CGFloat? {
+        let measureText = measureText ?? textWidth
+        var used = outerSpacing + plusWidth
+        guard used <= availableWidth else { return nil }
 
-        var used: CGFloat = 0
         for (index, board) in registerBins.enumerated() {
             let width = tabWidth(
                 name: board.name,
@@ -137,10 +135,8 @@ enum RegisterBinTabLayout {
                 measureText: measureText
             )
             used += index == 0 ? width : tabSpacing + width
-            if used > availableForTabs {
-                return false
-            }
+            if used > availableWidth { return nil }
         }
-        return true
+        return used
     }
 }

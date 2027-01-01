@@ -3,6 +3,8 @@ import SwiftUI
 /// Centered tab strip that scrolls horizontally with edge fades when overflowing.
 struct RegisterBinTabStrip: View {
     let store: OverlayStore
+    let leadingInset: CGFloat
+    let trailingInset: CGFloat
     let onRequestDelete: (RegisterBinSnapshot) -> Void
 
     @State private var renameDraft = RegisterBinRenameDraft()
@@ -17,23 +19,33 @@ struct RegisterBinTabStrip: View {
 
     init(
         store: OverlayStore,
+        leadingInset: CGFloat,
+        trailingInset: CGFloat,
         onRequestDelete: @escaping (RegisterBinSnapshot) -> Void
     ) {
         self.store = store
+        self.leadingInset = leadingInset
+        self.trailingInset = trailingInset
         self.onRequestDelete = onRequestDelete
     }
 
     var body: some View {
         GeometryReader { geometry in
-            let fits = RegisterBinTabLayout.fits(
+            let fullWidth = geometry.size.width
+            let viewportWidth = max(0, fullWidth - leadingInset - trailingInset)
+            let fittingWidth = RegisterBinTabLayout.fittingWidth(
                 registerBins: store.registerBins,
                 editingRegisterBinID: store.editingRegisterBinID,
                 lockedRegisterBinIDs: store.lockedRegisterBinIDs,
-                leadingWidth: 0,
-                availableWidth: geometry.size.width
+                availableWidth: viewportWidth
             )
+            let rowWidth = fittingWidth ?? viewportWidth
+            // Prefer the center of the bar and move only far enough to clear the controls.
+            let centeredLeading = (fullWidth - rowWidth) / 2
+            let rowLeading = min(
+                max(centeredLeading, leadingInset), leadingInset + viewportWidth - rowWidth)
             HStack(spacing: spacing) {
-                if fits {
+                if fittingWidth != nil {
                     tabsRow
                 } else {
                     scrollingTabs
@@ -41,12 +53,13 @@ struct RegisterBinTabStrip: View {
                 }
                 plusButton
             }
-            .frame(
-                width: geometry.size.width,
-                height: geometry.size.height,
-                alignment: .center
-            )
+            .frame(width: rowWidth, height: geometry.size.height)
+            .position(x: rowLeading + rowWidth / 2, y: geometry.size.height / 2)
         }
+        .animation(
+            reduceMotion ? nil : .easeOut(duration: 0.18),
+            value: leadingInset
+        )
         .onChange(of: store.editingRegisterBinID, initial: true) { _, id in
             renameDraft.sync(
                 editingBoardID: id,
