@@ -31,7 +31,8 @@ extension RegisterCardPreview {
                 RegisterCardCompactPreview(
                         item: item,
                         onLocate: onLocate,
-                        highlightQuery: highlightQuery
+                        highlightQuery: highlightQuery,
+                        highlightRevision: presentation.revision
                     )
                     .padding(9)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -60,7 +61,8 @@ extension RegisterCardPreview {
             isMissing: isMissing,
             missingReferenceIndex: missingReferenceIndex,
             onLocate: onLocate,
-            highlightQuery: highlightQuery
+            highlightQuery: highlightQuery,
+            highlightRevision: presentation.revision
         )
     }
 }

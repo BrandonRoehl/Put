@@ -52,6 +52,7 @@ nonisolated enum RegisterPreviewContentItem: Sendable {
 
 /// Everything a Register card renders, derived off the main actor.
 nonisolated struct RegisterCardPresentation: Sendable {
+    let revision = UUID()
     var metadata: RegisterCardMetadata
     var missingReferences: [MissingFileReference]
     var sourceAppTint: SourceAppTint

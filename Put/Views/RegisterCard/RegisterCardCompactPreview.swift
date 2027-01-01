@@ -5,45 +5,28 @@ struct RegisterCardCompactPreview: View {
     let item: RegisterCardDecodedPreviewItem
     var onLocate: ((Int) -> Void)?
     var highlightQuery: String = ""
+    let highlightRevision: UUID
 
     private static let highlightLeadInCharacters = 18
 
     @ViewBuilder var body: some View {
         switch item {
         case .text(let text):
-            Text(
-                SearchMatchHighlight.highlightedExcerpt(
-                    text,
-                    query: highlightQuery,
-                    leadInCharacters: Self.highlightLeadInCharacters
-                )
-            )
-            .font(.system(size: 11, design: .monospaced))
+            highlight(.plain(text))
+.font(.system(size: 11, design: .monospaced))
             .foregroundStyle(Color.primary.opacity(0.8))
             .lineLimit(2)
         case .richText(let attributed, _):
-            Text(
-                SearchMatchHighlight.highlightedRichText(
-                    attributed,
-                    query: highlightQuery,
-                    leadInCharacters: Self.highlightLeadInCharacters
-                )
-            )
-            .font(.system(size: 11))
+            highlight(.rich(attributed))
+.font(.system(size: 11))
             .foregroundStyle(Color.primary.opacity(0.8))
             .lineLimit(2)
         case .link(let text):
             HStack(spacing: 5) {
                 Image(systemName: "link")
                     .font(.system(size: 10, weight: .semibold))
-                Text(
-                    SearchMatchHighlight.highlightedExcerpt(
-                        text,
-                        query: highlightQuery,
-                        leadInCharacters: Self.highlightLeadInCharacters
-                    )
-                )
-                .font(.system(size: 11, weight: .medium))
+                highlight(.plain(text))
+.font(.system(size: 11, weight: .medium))
                 .lineLimit(2)
             }
             .foregroundStyle(Color.primary.opacity(0.8))
@@ -68,8 +51,19 @@ struct RegisterCardCompactPreview: View {
                 missingReferenceIndex: missingReferenceIndex,
                 onLocate: onLocate,
                 style: .compact,
-                highlightQuery: highlightQuery
+                highlightQuery: highlightQuery,
+                highlightRevision: highlightRevision
             )
         }
+    }
+
+    private func highlight(_ input: RegisterSearchText) -> RegisterSearchHighlightText {
+        RegisterSearchHighlightText(
+            input: input,
+            query: highlightQuery,
+            revision: highlightRevision,
+            characterLimit: 2 * RegisterCardPreview.maximumCharactersPerLine,
+            leadInCharacters: Self.highlightLeadInCharacters
+        )
     }
 }

@@ -50,6 +50,8 @@ struct RegisterCardPreview: View {
 
     /// About one monospaced line before the first match in a card preview.
     static let highlightLeadInCharacters = 26
+    // A generous upper bound for narrow glyphs in a fixed-width Register card.
+    static let maximumCharactersPerLine = 64
 
     var metadata: RegisterCardMetadata {
         presentation.metadata
@@ -91,13 +93,7 @@ struct RegisterCardPreview: View {
                     }
                 }
                 .stroke(Color.blue.opacity(0.13), lineWidth: 1)
-                Text(
-                    SearchMatchHighlight.highlightedExcerpt(
-                        presentation.plainPreviewText,
-                        query: highlightQuery,
-                        leadInCharacters: Self.highlightLeadInCharacters
-                    )
-                )
+                highlight(.plain(presentation.plainPreviewText), maxLines: maxLines)
                 .font(.system(size: previewFontSize, design: .monospaced))
                 .lineLimit(maxLines)
                     .multilineTextAlignment(.leading)
@@ -110,15 +106,9 @@ struct RegisterCardPreview: View {
 
     private var richTextPreview: some View {
         cleanBody { maxLines in
-            let base = presentation.richText
-                ?? AttributedString(presentation.plainPreviewText)
-            Text(
-                SearchMatchHighlight.highlightedRichText(
-                    base,
-                    query: highlightQuery,
-                    leadInCharacters: Self.highlightLeadInCharacters
-                )
-            )
+            let input = presentation.richText.map(RegisterSearchText.rich)
+                ?? .plain(presentation.plainPreviewText)
+            highlight(input, maxLines: maxLines)
             .font(.system(size: previewFontSize))
             .lineLimit(maxLines)
             .multilineTextAlignment(.leading)
@@ -133,18 +123,22 @@ struct RegisterCardPreview: View {
             text = presentation.plainPreviewText
         }
         return cleanBody { maxLines in
-            Text(
-                SearchMatchHighlight.highlightedExcerpt(
-                    text,
-                    query: highlightQuery,
-                    leadInCharacters: Self.highlightLeadInCharacters
-                )
-            )
+            highlight(.plain(text), maxLines: maxLines)
             .font(.system(size: previewFontSize, weight: .medium))
             .lineLimit(maxLines)
             .multilineTextAlignment(.leading)
             .textSelection(.disabled)
         }
+    }
+
+    private func highlight(_ input: RegisterSearchText, maxLines: Int) -> RegisterSearchHighlightText {
+        RegisterSearchHighlightText(
+            input: input,
+            query: highlightQuery,
+            revision: presentation.revision,
+            characterLimit: maxLines * Self.maximumCharactersPerLine,
+            leadInCharacters: Self.highlightLeadInCharacters
+        )
     }
 
     private var imagePreview: some View {

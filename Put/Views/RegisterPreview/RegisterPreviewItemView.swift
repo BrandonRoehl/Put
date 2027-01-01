@@ -1,18 +1,12 @@
 import SwiftUI
 
-/// Scroll anchor inside the full Register preview popover.
-nonisolated struct RegisterPreviewScrollAnchor: Hashable, Sendable {
-    let itemIndex: Int
-    let lineIndex: Int?
-}
-
 /// One full-size item inside the Register preview popover.
 struct RegisterPreviewItemView: View {
     let item: RegisterPreviewContentItem
     let fontScale: CGFloat
     let onLocate: ((Int) -> Void)?
     var highlightQuery: String = ""
-    var itemIndex: Int = 0
+    var highlightRevision: UUID? = nil
 
     private var fontSize: CGFloat {
         14 * fontScale
@@ -21,30 +15,33 @@ struct RegisterPreviewItemView: View {
     var body: some View {
         switch item {
         case .text(let text):
-            RegisterPreviewPlainTextLines(
-                text: text,
+            RegisterPreviewTextLine(
+                text: .plain(text.isEmpty ? " " : text),
                 fontSize: fontSize,
-                highlightQuery: highlightQuery,
-                itemIndex: itemIndex
+                isMonospaced: true
             )
         case .richText(let attributed, _):
-            RegisterPreviewRichTextLines(
-                attributed: attributed,
+            RegisterPreviewTextLine(
+                text: .rich(attributed),
                 fontSize: fontSize,
-                highlightQuery: highlightQuery,
-                itemIndex: itemIndex
+                isMonospaced: false
             )
         case .link(let urlText):
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: "link")
                     .font(.system(size: 13 * fontScale, weight: .semibold))
                     .padding(.top, 2)
-                Text(
-                    SearchMatchHighlight.highlighted(
-                        urlText,
-                        query: highlightQuery
-                    )
-                )
+                Group {
+                    if let highlightRevision {
+                        RegisterSearchHighlightText(
+                            input: .plain(urlText),
+                            query: highlightQuery,
+                            revision: highlightRevision
+                        )
+                    } else {
+                        Text(verbatim: urlText)
+                    }
+                }
                 .font(.system(size: fontSize, weight: .medium))
                 .foregroundStyle(Color.primary.opacity(0.86))
                 .textSelection(.enabled)
@@ -61,84 +58,41 @@ struct RegisterPreviewItemView: View {
                 missingReferenceIndex: missingReferenceIndex,
                 onLocate: onLocate,
                 style: .preview(fontSize: fontSize),
-                highlightQuery: highlightQuery
+                highlightQuery: highlightQuery,
+                highlightRevision: highlightRevision
             )
         }
     }
 }
 
-/// Line-by-line plain text so the preview can scroll to the first match line.
-struct RegisterPreviewPlainTextLines: View {
-    let text: String
+/// A whole unsearched text item or one visible line in a searched preview.
+struct RegisterPreviewTextLine: View {
+    let text: RegisterSearchText
     let fontSize: CGFloat
-    let highlightQuery: String
-    let itemIndex: Int
+    let isMonospaced: Bool
+    var highlightQuery: String = ""
+    var highlightRevision: UUID? = nil
 
     var body: some View {
-        if highlightQuery.isEmpty {
-            Text(text.isEmpty ? " " : text)
-                .font(.system(size: fontSize, design: .monospaced))
-                .foregroundStyle(Color.primary.opacity(0.86))
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-            let lines = text.components(separatedBy: "\n")
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
-                    Text(
-                        SearchMatchHighlight.highlighted(
-                            line.isEmpty ? " " : line,
-                            query: highlightQuery
-                        )
-                    )
-                    .font(.system(size: fontSize, design: .monospaced))
-                    .foregroundStyle(Color.primary.opacity(0.86))
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .id(RegisterPreviewScrollAnchor(itemIndex: itemIndex, lineIndex: index))
+        Group {
+            if let highlightRevision {
+                RegisterSearchHighlightText(
+                    input: text,
+                    query: highlightQuery,
+                    revision: highlightRevision
+                )
+            } else {
+                switch text {
+                case .plain(let value): Text(verbatim: value)
+                case .rich(let value): Text(value)
                 }
             }
         }
-    }
-}
-
-/// Line-by-line rich text preserving attributes and highlighting Search matches.
-struct RegisterPreviewRichTextLines: View {
-    let attributed: AttributedString
-    let fontSize: CGFloat
-    let highlightQuery: String
-    let itemIndex: Int
-
-    var body: some View {
-        if highlightQuery.isEmpty {
-            Text(attributed)
-                .font(.system(size: fontSize))
-                .foregroundStyle(Color.primary.opacity(0.86))
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-            let lines = SearchMatchHighlight.attributedLines(attributed)
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
-                    Text(
-                        SearchMatchHighlight.highlightedRichText(
-                            line,
-                            query: highlightQuery,
-                            leadInCharacters: nil
-                        )
-                    )
-                    .font(.system(size: fontSize))
-                    .foregroundStyle(Color.primary.opacity(0.86))
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .id(RegisterPreviewScrollAnchor(itemIndex: itemIndex, lineIndex: index))
-                }
-            }
-        }
+        .font(.system(size: fontSize, design: isMonospaced ? .monospaced : .default))
+        .foregroundStyle(Color.primary.opacity(0.86))
+        .textSelection(.enabled)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
