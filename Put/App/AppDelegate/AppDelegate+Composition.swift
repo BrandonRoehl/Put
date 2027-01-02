@@ -133,6 +133,40 @@ extension AppDelegate {
 			?? GeneralSettingDefaults.alwaysPastePlainText
 		self.overlayStore = overlayStore
 
+		#if PUT_SPARKLE_SUPPORTED
+			let configureSettingsScene: SettingsSceneConfigurer = {
+				[settingsSceneModel]
+				generalModel,
+				shortcutsModel,
+				rulesModel,
+				syncModel,
+				mcpModel in
+				settingsSceneModel.content = SettingsSceneContent(
+					generalModel: generalModel,
+					shortcutsModel: shortcutsModel,
+					rulesModel: rulesModel,
+					syncModel: syncModel,
+					mcpModel: mcpModel,
+					updateController: updateController
+				)
+			}
+		#else
+			let configureSettingsScene: SettingsSceneConfigurer = {
+				[settingsSceneModel]
+				generalModel,
+				shortcutsModel,
+				rulesModel,
+				syncModel,
+				mcpModel in
+				settingsSceneModel.content = SettingsSceneContent(
+					generalModel: generalModel,
+					shortcutsModel: shortcutsModel,
+					rulesModel: rulesModel,
+					syncModel: syncModel,
+					mcpModel: mcpModel
+				)
+			}
+		#endif
 		completeLaunchComposition(
 			store: store,
 			services: services,
@@ -144,7 +178,8 @@ extension AppDelegate {
 			rulesModel: rulesModel,
 			directPaste: directPaste,
 			overlayStore: overlayStore,
-			menuController: menuController
+			menuController: menuController,
+			configureSettingsScene: configureSettingsScene
 		)
 	}
 }

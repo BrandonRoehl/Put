@@ -61,7 +61,9 @@ nonisolated final class GatedImageFileExporter: ImageFileExporting,
 				pending = continuation
 				let observers = waiters
 				waiters.removeAll()
-				observers.forEach { $0.resume() }
+				for observer in observers {
+					observer.resume()
+				}
 			}
 		}
 	}

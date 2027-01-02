@@ -52,11 +52,6 @@ nonisolated struct PasteboardRepresentationSnapshot: Codable, Equatable,
 {
 	var type: String
 	var data: Data
-
-	init(type: String, data: Data) {
-		self.type = type
-		self.data = data
-	}
 }
 
 /// One pasteboard item containing all advertised representations in order.

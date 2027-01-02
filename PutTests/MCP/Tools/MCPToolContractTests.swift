@@ -65,7 +65,7 @@ struct MCPToolContractTests {
 			access: UnrestrictedRegisterBinAccess()
 		)
 
-		func IDs(_ arguments: [String: MCPJSONValue]) async throws -> [String] {
+		func ids(_ arguments: [String: MCPJSONValue]) async throws -> [String] {
 			let result = try await service.callTool(
 				name: "list_recent_registers",
 				arguments: arguments
@@ -76,7 +76,7 @@ struct MCPToolContractTests {
 				}
 		}
 
-		let limited = try await IDs(["limit": .integer(3)])
+		let limited = try await ids(["limit": .integer(3)])
 		#expect(limited.count == 3)
 		#expect(limited[0] == newest.id.uuidString)
 		#expect(limited[1] != old.id.uuidString)
@@ -84,16 +84,16 @@ struct MCPToolContractTests {
 		#expect(!limited.contains(old.id.uuidString))
 		#expect(!limited.contains(link.id.uuidString))
 
-		let filteredBoard = try await IDs([
+		let filteredBoard = try await ids([
 			"register_bin_id": .string(historyID.uuidString),
 			"limit": .integer(10),
 		])
 		#expect(filteredBoard == [newest.id.uuidString, old.id.uuidString])
 
-		let filteredKind = try await IDs(["kind": .string("link")])
+		let filteredKind = try await ids(["kind": .string("link")])
 		#expect(filteredKind == [link.id.uuidString])
 
-		let all = try await IDs(["limit": .integer(100)])
+		let all = try await ids(["limit": .integer(100)])
 		#expect(all.count == 28)
 		#expect(all.first == newest.id.uuidString)
 

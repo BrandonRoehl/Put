@@ -123,7 +123,9 @@ nonisolated final class RelinkPreparationWitness: FileRelinkPreparing,
 					if released.contains(index) { return true }
 					pending[index] = continuation
 					let observers = waiters.removeValue(forKey: index) ?? []
-					observers.forEach { $0.resume() }
+					for observer in observers {
+						observer.resume()
+					}
 					return false
 				}
 				if resumeImmediately {

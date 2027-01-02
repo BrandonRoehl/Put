@@ -82,7 +82,10 @@
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_FILE": "Config/Put-Info.plist",
         "INFOPLIST_PREPROCESS": "YES",
-        "INFOPLIST_PREPROCESSOR_DEFINITIONS[config=Debug]": "PUT_SPARKLE_SUPPORTED=1 DEBUG=1",
+        "INFOPLIST_PREPROCESSOR_DEFINITIONS[config=Debug]": [
+          "PUT_SPARKLE_SUPPORTED=1",
+          "DEBUG=1",
+        ],
         "INFOPLIST_PREPROCESSOR_DEFINITIONS[config=Release]": "PUT_SPARKLE_SUPPORTED=1",
         "LD_RUNPATH_SEARCH_PATHS": [
           "$(inherited)",

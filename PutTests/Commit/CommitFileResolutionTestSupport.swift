@@ -49,7 +49,9 @@ nonisolated final class FakeCommitFileResolver: CommitFileResolving,
 			lock.withLock {
 				pending[index] = continuation
 				let observers = waiters.removeValue(forKey: index) ?? []
-				observers.forEach { $0.resume() }
+				for observer in observers {
+					observer.resume()
+				}
 			}
 		}
 	}

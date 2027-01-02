@@ -152,9 +152,9 @@ extension MCPLockedRegisterBinExclusionTests {
 		#expect(result["isError"]?.boolValue == false)
 		let payload = try #require(result["structuredContent"]?.objectValue)
 		let boards = try #require(payload["registerBins"]?.arrayValue)
-		let IDs = boards.compactMap { $0.objectValue?["id"]?.stringValue }
-		#expect(!IDs.contains(fixture.lockedBoard.id.uuidString))
-		#expect(IDs.contains(fixture.visibleBoard.id.uuidString))
+		let ids = boards.compactMap { $0.objectValue?["id"]?.stringValue }
+		#expect(!ids.contains(fixture.lockedBoard.id.uuidString))
+		#expect(ids.contains(fixture.visibleBoard.id.uuidString))
 
 		let getBody = try MCPTestSupport.data(
 			MCPTestSupport.requestBody(

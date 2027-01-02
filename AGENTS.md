@@ -20,4 +20,4 @@ Ticket claiming, interim UI staging, verification commands, and completion requi
 
 ### Code organization
 
-Formatting, the 200-line split target, `TypeName+Concern.swift` naming, test splitting, and folder hierarchy live in `docs/agents/code-organization.md`. Read it before adding, moving, or splitting a Swift file, or running the formatter.
+Formatting, file splitting, naming, test layout, and folder hierarchy live in `docs/agents/code-organization.md`. Read it before adding, moving, splitting, or formatting Swift files.

@@ -88,7 +88,7 @@ extension OverlayMultiSelectTests {
 		selection.toggle(ids[2], visibleIDs: ids)
 		#expect(selection.focusedID == ids[2])
 		selection.toggle(ids[2], visibleIDs: ids)
-		#expect(selection.selectedRegisterIDs(orderedBy: ids) == [ids[0]])
+		#expect(selection.orderedSelectedIDs(in: ids) == [ids[0]])
 		#expect(selection.focusedID == ids[0])
 	}
 

@@ -43,12 +43,12 @@ extension MCPToolServiceTests {
 			name: "search_registers",
 			arguments: [:]
 		)
-		let IDs = try #require(result.objectValue?["registers"]?.arrayValue)
+		let ids = try #require(result.objectValue?["registers"]?.arrayValue)
 			.compactMap {
 				$0.objectValue?["id"]?.stringValue
 			}
 		#expect(
-			IDs == [middle.id.uuidString, lowID.uuidString, highID.uuidString]
+			ids == [middle.id.uuidString, lowID.uuidString, highID.uuidString]
 		)
 	}
 

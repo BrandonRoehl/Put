@@ -14,7 +14,9 @@ final class GatedDirectPasteActivationWaiter: DirectPasteActivationWaiting {
 		targets.append(checker)
 		return await withCheckedContinuation { continuation in
 			continuations[index] = continuation
-			requestObservers[index]?.forEach { $0.resume() }
+			for observer in requestObservers[index] ?? [] {
+				observer.resume()
+			}
 			requestObservers[index] = nil
 		}
 	}

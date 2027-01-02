@@ -3,10 +3,6 @@ import Foundation
 /// Immutable input to pure Register capture preparation.
 nonisolated struct RegisterCapturePreparationInput: Equatable, Sendable {
 	let snapshot: PasteboardSnapshot
-
-	init(snapshot: PasteboardSnapshot) {
-		self.snapshot = snapshot
-	}
 }
 
 /// Immutable prepared values ready for MainActor admission.
@@ -15,18 +11,6 @@ nonisolated struct PreparedRegisterCapture: Equatable, Sendable {
 	let kind: RegisterKind
 	let plainText: String?
 	let snapshotPayload: Data
-
-	init(
-		snapshot: PasteboardSnapshot,
-		kind: RegisterKind,
-		plainText: String?,
-		snapshotPayload: Data
-	) {
-		self.snapshot = snapshot
-		self.kind = kind
-		self.plainText = plainText
-		self.snapshotPayload = snapshotPayload
-	}
 }
 
 nonisolated enum RegisterCapturePreparationOutcome: Equatable, Sendable {

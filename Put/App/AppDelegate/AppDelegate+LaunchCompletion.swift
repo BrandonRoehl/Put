@@ -1,6 +1,14 @@
 import AppKit
 import Foundation
 
+typealias SettingsSceneConfigurer = (
+	GeneralSettingsModel,
+	ShortcutsSettingsModel,
+	CaptureRulesModel,
+	SyncSettingsModel,
+	MCPSettingsModel
+) -> Void
+
 extension AppDelegate {
 	func completeLaunchComposition(
 		store: SwiftDataPutStore,
@@ -13,7 +21,8 @@ extension AppDelegate {
 		rulesModel: CaptureRulesModel,
 		directPaste: DirectPasteCoordinator,
 		overlayStore: OverlayStore,
-		menuController: AppMenuController
+		menuController: AppMenuController,
+		configureSettingsScene: SettingsSceneConfigurer
 	) {
 		let syncModel = Self.makeSyncModel(store: store) { [weak self] in
 			self?.overlayStore?.reloadRegisters()
@@ -120,26 +129,13 @@ extension AppDelegate {
 			}
 		)
 		self.mcpSettingsModel = mcpModel
-		#if PUT_SPARKLE_SUPPORTED
-			if let updateController = self.updateController {
-				settingsSceneModel.content = SettingsSceneContent(
-					generalModel: settingsModel,
-					shortcutsModel: shortcutsModel,
-					rulesModel: rulesModel,
-					syncModel: syncModel,
-					mcpModel: mcpModel,
-					updateController: updateController
-				)
-			}
-		#else
-			settingsSceneModel.content = SettingsSceneContent(
-				generalModel: settingsModel,
-				shortcutsModel: shortcutsModel,
-				rulesModel: rulesModel,
-				syncModel: syncModel,
-				mcpModel: mcpModel
-			)
-		#endif
+		configureSettingsScene(
+			settingsModel,
+			shortcutsModel,
+			rulesModel,
+			syncModel,
+			mcpModel
+		)
 
 		accessController.start()
 		monitor.start()

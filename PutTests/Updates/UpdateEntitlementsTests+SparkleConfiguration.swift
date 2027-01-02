@@ -18,11 +18,14 @@ extension UpdateEntitlementsTests {
 				"\"INFOPLIST_PREPROCESSOR_DEFINITIONS[config=Release]\": \"PUT_SPARKLE_SUPPORTED=1\""
 			)
 		)
-		#expect(
+		let debugDefinitions =
 			direct.contains(
 				"\"INFOPLIST_PREPROCESSOR_DEFINITIONS[config=Debug]\": \"PUT_SPARKLE_SUPPORTED=1 DEBUG=1\""
 			)
-		)
+			|| direct.contains(
+				"\"INFOPLIST_PREPROCESSOR_DEFINITIONS[config=Debug]\": [\n          \"PUT_SPARKLE_SUPPORTED=1\",\n          \"DEBUG=1\","
+			)
+		#expect(debugDefinitions)
 		#expect(!direct.contains("INFOPLIST_KEY_SU"))
 		#expect(direct.contains("Validate Sparkle Release Configuration"))
 
