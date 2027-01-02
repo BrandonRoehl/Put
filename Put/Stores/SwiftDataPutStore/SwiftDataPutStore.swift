@@ -9,6 +9,8 @@ final class SwiftDataPutStore: PutStore {
 	let imageExportMaintenance: (any ImageExportMaintaining)?
 	/// Deterministic test seam: the next saveOrRollback fails and rolls back.
 	var injectedSaveFailure: Error?
+	/// Deterministic test seam for counting saves through public operations.
+	var saveObserver: (() -> Void)?
 	/// Deterministic test seam for observing Register fetch breadth through public operations.
 	var registerFetchObserver: ((FetchDescriptor<Register>, Int) -> Void)?
 	/// Monotonic revision advanced after each committed projection-affecting save.
