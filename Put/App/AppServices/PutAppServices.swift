@@ -79,6 +79,8 @@ final class PutAppServices {
 			}
 			isPrepared = true
 			return store
+		} catch is CancellationError {
+			throw CancellationError()
 		} catch {
 			throw PutIntentError.storageFailure
 		}

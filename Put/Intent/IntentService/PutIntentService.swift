@@ -33,6 +33,8 @@ final class PutIntentService {
 	func accessibleRegisterBins() throws -> [RegisterBinSnapshot] {
 		do {
 			return try access.accessibleRegisterBins(in: store)
+		} catch is CancellationError {
+			throw CancellationError()
 		} catch let error as PutIntentError {
 			throw error
 		} catch {
@@ -50,6 +52,8 @@ final class PutIntentService {
 				throw PutIntentError.registerBinInaccessible(id)
 			}
 			return board
+		} catch is CancellationError {
+			throw CancellationError()
 		} catch let error as PutIntentError {
 			throw error
 		} catch {
@@ -67,6 +71,8 @@ final class PutIntentService {
 				return nil
 			}
 			return register
+		} catch is CancellationError {
+			throw CancellationError()
 		} catch let error as PutIntentError {
 			throw error
 		} catch {

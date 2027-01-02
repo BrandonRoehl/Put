@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 
 @testable import Put
 
@@ -19,6 +20,45 @@ final class FakeRegisterBinAccess: RegisterBinAccessProviding {
 		guard !lockedBoardIDs.contains(id) else { return false }
 		return try store.registerBin(id: id) != nil
 	}
+}
+
+/// Runs `operation` and verifies it throws the exact expected typed intent error
+/// with an extractable localized message shared with `errorDescription`.
+func expectPutIntentError<T>(
+	_ expected: PutIntentError,
+	sourceLocation: SourceLocation = #_sourceLocation,
+	performing operation: () async throws -> T
+) async {
+	do {
+		_ = try await operation()
+	} catch let error as PutIntentError {
+		#expect(error == expected, sourceLocation: sourceLocation)
+		guard let description = error.errorDescription else {
+			Issue.record(
+				"Missing errorDescription for \(error)",
+				sourceLocation: sourceLocation
+			)
+			return
+		}
+		let resourceText = String(localized: error.localizedStringResource)
+		#expect(!description.isEmpty, sourceLocation: sourceLocation)
+		#expect(description == resourceText, sourceLocation: sourceLocation)
+		#expect(
+			error.localizedDescription == description,
+			sourceLocation: sourceLocation
+		)
+		return
+	} catch {
+		Issue.record(
+			"Expected \(expected), got \(type(of: error)): \(error)",
+			sourceLocation: sourceLocation
+		)
+		return
+	}
+	Issue.record(
+		"Expected \(expected), but operation succeeded",
+		sourceLocation: sourceLocation
+	)
 }
 
 enum IntentFixtures {
