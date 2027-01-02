@@ -3,7 +3,6 @@ import Foundation
 /// User Defaults routing for Settings window presentation preferences.
 enum SettingsDefaults {
 	static let selectedTabKey = "SettingsSelectedTab"
-	static let initialSizeAppliedKey = "PutSettingsRefreshInitialSizeApplied"
 
 	#if DEBUG
 		static let uiTestSuiteName =

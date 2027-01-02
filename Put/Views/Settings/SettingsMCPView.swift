@@ -4,11 +4,16 @@ import SwiftUI
 /// MCP tab: opt-in loopback server settings, local auth, status, and sample config.
 struct SettingsMCPView: View {
 	let model: MCPSettingsModel
+	let settingsOpener: SettingsSceneOpener?
 	@State var portEditor: MCPSettingsPortEditor
 	@FocusState var portFieldFocused: Bool
 
-	init(model: MCPSettingsModel) {
+	init(
+		model: MCPSettingsModel,
+		settingsOpener: SettingsSceneOpener? = nil
+	) {
 		self.model = model
+		self.settingsOpener = settingsOpener
 		_portEditor = State(initialValue: MCPSettingsPortEditor(model: model))
 	}
 
@@ -150,8 +155,7 @@ struct SettingsMCPView: View {
 			)
 		) { notification in
 			guard let window = notification.object as? NSWindow,
-				window.identifier
-					== SettingsSceneOpener.swiftUISettingsSceneWindowIdentifier
+				settingsOpener?.isSettingsWindow(window) == true
 			else {
 				return
 			}

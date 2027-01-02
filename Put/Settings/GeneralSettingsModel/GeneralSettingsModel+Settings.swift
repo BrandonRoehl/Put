@@ -142,26 +142,6 @@ extension GeneralSettingsModel {
 		clearPreferenceFailure(ifPending: edit)
 	}
 
-	func setHistoryCapacityIndex(_ index: Int) {
-		let clamped = min(
-			max(index, 0),
-			HistoryCapacity.allowedCounts.count - 1
-		)
-		setHistoryCapacity(HistoryCapacity.allowedCounts[clamped])
-	}
-
-	func setHistoryCapacity(_ count: Int) {
-		guard HistoryCapacity.allowedCounts.contains(count) else { return }
-		do {
-			try store.setHistoryCapacity(count)
-			historyCapacity = count
-			onDataChange()
-		} catch {
-			// Capacity is best-effort; keep showing the canonical stored value after a failed save.
-			historyCapacity = (try? store.historyCapacity()) ?? historyCapacity
-		}
-	}
-
 	@discardableResult
 	func clearClipboardHistory() -> ClearClipboardHistoryOutcome {
 		do {

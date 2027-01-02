@@ -8,9 +8,9 @@ private enum GeneralSettingsCapacityError: Error, Equatable {
 }
 
 struct GeneralSettingsCapacityTests {
-	private let base = GeneralSettingsFixtures.base
+	let base = GeneralSettingsFixtures.base
 
-	private func seededStore(historyCount: Int) throws -> SwiftDataPutStore {
+	func seededStore(historyCount: Int) throws -> SwiftDataPutStore {
 		let store = try StorageFixtures.makeStore()
 		try store.saveRegisterBin(.clipboardHistory(updatedAt: base))
 		for index in 0..<historyCount {
@@ -38,8 +38,21 @@ struct GeneralSettingsCapacityTests {
 			}
 		)
 		#expect(model.historyCapacity == 1_000)
-
-		model.setHistoryCapacityIndex(0)
+		let request = model.requestHistoryCapacityChange(
+			to: 100,
+			syncEnabled: false
+		)
+		guard case .confirmationRequired(let confirmation) = request else {
+			Issue.record("Expected confirmation for destructive reduction")
+			return
+		}
+		#expect(dataChanges == 0)
+		#expect(
+			model.confirmHistoryCapacityChange(
+				confirmation,
+				syncEnabled: false
+			) == .committed
+		)
 
 		#expect(model.historyCapacity == 100)
 		#expect(model.historyCapacityIndex == 0)
@@ -64,7 +77,7 @@ struct GeneralSettingsCapacityTests {
 		)
 		store.injectedSaveFailure = GeneralSettingsCapacityError.failed
 
-		model.setHistoryCapacity(100)
+		#expect(model.setHistoryCapacity(100) == .failed)
 
 		#expect(model.historyCapacity == 1_000)
 		#expect(model.historyCapacityIndex == 1)
@@ -98,7 +111,7 @@ struct GeneralSettingsCapacityTests {
 		#expect(model.historyCapacity == 1_000)
 		store.injectedSaveFailure = GeneralSettingsCapacityError.failed
 
-		model.setHistoryCapacity(10_000)
+		#expect(model.setHistoryCapacity(10_000) == .failed)
 
 		#expect(model.historyCapacity == 100)
 		#expect(model.historyCapacityIndex == 0)
