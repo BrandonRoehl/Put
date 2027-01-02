@@ -4,8 +4,10 @@ import SwiftUI
 /// Content of the native SwiftUI Settings scene with the settings tabs.
 struct SettingsSceneView: View {
 	let model: SettingsSceneModel
-	@AppStorage("SettingsSelectedTab") private var selectedTabRaw = SettingsTab
-		.general.rawValue
+	@AppStorage(
+		SettingsDefaults.selectedTabKey,
+		store: SettingsDefaults.current
+	) private var selectedTabRaw = SettingsTab.general.rawValue
 
 	private var selectedTab: SettingsTab {
 		SettingsTab.resolve(rawValue: selectedTabRaw)
@@ -88,7 +90,6 @@ private enum SettingsWindowMetrics {
 	static let initialHeight: CGFloat = 600
 	static let minSize = NSSize(width: minWidth, height: minHeight)
 	static let initialSize = NSSize(width: initialWidth, height: initialHeight)
-	static let initialWidthAppliedKey = "PutSettingsRefreshInitialSizeApplied"
 }
 
 /// Makes SwiftUI's standard Settings window resizable and sets a comfortable initial size.
@@ -115,13 +116,14 @@ private final class SettingsWindowConfiguratorView: NSView {
 		configuredWindow = window
 
 		window.contentMinSize = SettingsWindowMetrics.minSize
-		if !UserDefaults.standard.bool(
-			forKey: SettingsWindowMetrics.initialWidthAppliedKey
+		let defaults = SettingsDefaults.current
+		if !defaults.bool(
+			forKey: SettingsDefaults.initialSizeAppliedKey
 		) {
 			window.setContentSize(SettingsWindowMetrics.initialSize)
-			UserDefaults.standard.set(
+			defaults.set(
 				true,
-				forKey: SettingsWindowMetrics.initialWidthAppliedKey
+				forKey: SettingsDefaults.initialSizeAppliedKey
 			)
 		}
 		ensureResizable(window)
