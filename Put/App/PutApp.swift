@@ -6,8 +6,16 @@ struct PutApp: App {
 
 	var body: some Scene {
 		Settings {
-			SettingsSceneView(model: appDelegate.settingsSceneModel)
-				.onAppear { appDelegate.dismissOverlayForSettings() }
+			SettingsSceneView(
+				model: appDelegate.settingsSceneModel,
+				settingsOpener: appDelegate.settingsSceneOpener
+			)
+			.onAppear { appDelegate.dismissOverlayForSettings() }
 		}
+		.defaultSize(
+			width: SettingsWindowMetrics.initialWidth,
+			height: SettingsWindowMetrics.initialHeight
+		)
+		.windowResizability(.contentMinSize)
 	}
 }

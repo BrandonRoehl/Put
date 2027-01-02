@@ -20,7 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 		var updateController: UpdateController?
 	#endif
 	let settingsSceneModel = SettingsSceneModel()
-	private lazy var settingsSceneOpener = SettingsSceneOpener()
+	lazy var settingsSceneOpener = SettingsSceneOpener()
 
 	func applicationWillFinishLaunching(_ notification: Notification) {
 		NSApplication.shared.setActivationPolicy(.accessory)

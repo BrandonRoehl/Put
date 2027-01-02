@@ -24,6 +24,10 @@ extension PutUITests {
 		let window = app.windows.firstMatch
 		#expect(app.windows.count == 1)
 		#expect(window.title == "General")
+		#expect(window.isHittable)
+		let initialFrame = window.frame
+		#expect(initialFrame.width >= 520)
+		#expect(initialFrame.height >= 420)
 
 		let rulesTab = app.buttons["Rules"]
 		try #require(rulesTab.waitForExistence(timeout: 5))
@@ -34,6 +38,7 @@ extension PutUITests {
 		]
 		try #require(addApplication.waitForExistence(timeout: 5))
 		#expect(window.title == "Rules")
+		#expect(window.frame == initialFrame)
 
 		app.typeKey("w", modifierFlags: .command)
 		try #require(addApplication.waitForNonExistence(timeout: 5))
@@ -42,6 +47,7 @@ extension PutUITests {
 		#expect(!launchAtLogin.exists)
 		#expect(window.title == "Rules")
 		#expect(app.windows.count == 1)
+		#expect(window.frame == initialFrame)
 
 		app.typeKey("v", modifierFlags: [.command, .shift])
 		try #require(bin.waitForExistence(timeout: 5))

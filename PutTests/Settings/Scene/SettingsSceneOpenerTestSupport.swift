@@ -18,12 +18,14 @@ func makeSpyWindow(identifier: NSUserInterfaceItemIdentifier? = nil)
 
 final class FakeSettingsApplication: SettingsApplicationControlling {
 	var isHidden = false
+	var isActive = false
 	var windows: [NSWindow] = []
 	private(set) var activateCallCount = 0
 	private(set) var unhideCallCount = 0
 
 	func activate(ignoringOtherApps: Bool) {
 		activateCallCount += 1
+		isActive = true
 	}
 
 	func unhide(_ sender: Any?) {
@@ -48,10 +50,17 @@ final class ScheduledWork {
 		let work = workItems.removeFirst()
 		work()
 	}
+
+	func runAll() {
+		while !workItems.isEmpty {
+			runNext()
+		}
+	}
 }
 
 final class SpySettingsWindow: NSWindow {
 	private var isMiniaturizedForTesting = false
+	private var isKeyWindowForTesting = false
 	var isOnActiveSpaceForTesting = false
 	private(set) var makeKeyAndOrderFrontCallCount = 0
 	private(set) var orderFrontRegardlessCallCount = 0
@@ -61,16 +70,26 @@ final class SpySettingsWindow: NSWindow {
 		isMiniaturizedForTesting
 	}
 
+	override var isKeyWindow: Bool {
+		isKeyWindowForTesting
+	}
+
 	override var isOnActiveSpace: Bool {
 		isOnActiveSpaceForTesting
 	}
 
 	func setMiniaturizedForTesting() {
 		isMiniaturizedForTesting = true
+		isKeyWindowForTesting = false
+	}
+
+	func setKeyWindowForTesting() {
+		isKeyWindowForTesting = true
 	}
 
 	override func makeKeyAndOrderFront(_ sender: Any?) {
 		makeKeyAndOrderFrontCallCount += 1
+		isKeyWindowForTesting = true
 	}
 
 	override func orderFrontRegardless() {
