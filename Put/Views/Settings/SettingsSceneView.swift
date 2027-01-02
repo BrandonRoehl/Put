@@ -55,7 +55,10 @@ struct SettingsSceneView: View {
 	private func tabs(_ content: SettingsSceneContent) -> some View {
 		TabView(selection: selectedTabBinding) {
 			tab(.general) {
-				SettingsGeneralView(model: content.generalModel)
+				SettingsGeneralView(
+					model: content.generalModel,
+					syncModel: content.syncModel
+				)
 			}
 			tab(.shortcuts) {
 				SettingsShortcutsView(model: content.shortcutsModel)
@@ -67,13 +70,24 @@ struct SettingsSceneView: View {
 				SettingsSyncView(model: content.syncModel)
 			}
 			tab(.mcp) {
-				SettingsMCPView(model: content.mcpModel)
+				SettingsMCPView(
+					model: content.mcpModel,
+					settingsOpener: settingsOpener
+				)
 			}
 			#if PUT_SPARKLE_SUPPORTED
 				tab(.updates) {
 					SettingsUpdatesView(model: content.updateController)
 				}
 			#endif
+		}
+		.onChange(of: selectedTab) { _, tab in
+			if tab != .mcp {
+				content.mcpModel.resetReveals()
+			}
+		}
+		.onDisappear {
+			content.mcpModel.resetReveals()
 		}
 	}
 

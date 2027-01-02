@@ -7,4 +7,10 @@ nonisolated struct ProjectionReconciliationPlan: Equatable, Sendable {
 	var registersToApply: [ProjectedRegisterSnapshot] = []
 	var registerIDsToDelete: [UUID] = []
 	var historyCapacityUpdate: ProjectionHistoryCapacityUpdate?
+
+	var isEmpty: Bool {
+		registerBinsToApply.isEmpty && registerBinIDsToDelete.isEmpty
+			&& registersToApply.isEmpty && registerIDsToDelete.isEmpty
+			&& historyCapacityUpdate == nil
+	}
 }

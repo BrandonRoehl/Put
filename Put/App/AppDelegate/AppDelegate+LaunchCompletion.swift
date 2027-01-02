@@ -15,6 +15,7 @@ extension AppDelegate {
 		services: PutAppServices,
 		launchReason: LaunchReason,
 		monitor: ClipboardMonitor,
+		pasteboard: any PasteboardAdapter,
 		commitExecutor: CommitExecutor,
 		accessController: PasteboardAccessController,
 		screenSharingVisibility: ScreenSharingVisibilityController,
@@ -122,6 +123,10 @@ extension AppDelegate {
 		)
 		let mcpModel = MCPSettingsModel(
 			store: store,
+			pasteboard: pasteboard,
+			recordOwnWrite: { [weak monitor] changeCount in
+				monitor?.recordOwnWrite(changeCount: changeCount)
+			},
 			access: services.access,
 			now: services.now,
 			onStoreMutated: {

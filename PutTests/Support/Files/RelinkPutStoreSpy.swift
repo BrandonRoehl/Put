@@ -7,6 +7,7 @@ import Testing
 final class RelinkPutStoreSpy: PutStore {
 	let base: SwiftDataPutStore
 	private(set) var savedRegisters: [RegisterSnapshot] = []
+	private(set) var savedPreparedWrites: [PreparedRegisterWrite] = []
 	private(set) var saveMainThreadFlags: [Bool] = []
 	private(set) var registerReads: [UUID] = []
 	private(set) var registerReadMainThreadFlags: [Bool] = []
@@ -19,6 +20,13 @@ final class RelinkPutStoreSpy: PutStore {
 		savedRegisters.append(register)
 		saveMainThreadFlags.append(testIsMainThread())
 		try base.saveRegister(register)
+	}
+
+	func saveRegister(_ prepared: PreparedRegisterWrite) throws {
+		savedPreparedWrites.append(prepared)
+		savedRegisters.append(prepared.register)
+		saveMainThreadFlags.append(testIsMainThread())
+		try base.saveRegister(prepared)
 	}
 
 	func register(id: UUID) throws -> RegisterSnapshot? {
@@ -107,6 +115,7 @@ final class RelinkPutStoreSpy: PutStore {
 	func projectionSnapshot() throws -> ProjectionSnapshot {
 		try base.projectionSnapshot()
 	}
+	var projectionRevision: UInt64 { base.projectionRevision }
 	func canonicalProjectionSource() throws -> CanonicalProjectionSource {
 		try base.canonicalProjectionSource()
 	}

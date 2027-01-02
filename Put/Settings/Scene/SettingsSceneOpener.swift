@@ -24,7 +24,7 @@ final class SettingsSceneOpener {
 	private weak var settingsWindow: NSWindow?
 	private weak var configuredWindow: NSWindow?
 	private var pendingPresentation = false
-	private var pendingSpaceRestoration: PendingSpaceRestoration?
+	private var pendingSpaceRestoration: SettingsWindowSpaceRestoration?
 	private var nextSpaceRestorationToken = 0
 
 	var isReady: Bool {
@@ -90,6 +90,10 @@ final class SettingsSceneOpener {
 		present(window)
 	}
 
+	func isSettingsWindow(_ window: NSWindow) -> Bool {
+		settingsWindow === window
+	}
+
 	func detach(_ window: NSWindow) {
 		guard settingsWindow === window else { return }
 		settingsWindow = nil
@@ -141,7 +145,7 @@ final class SettingsSceneOpener {
 		nextSpaceRestorationToken += 1
 		let token = nextSpaceRestorationToken
 		let originalBehavior = window.collectionBehavior
-		pendingSpaceRestoration = PendingSpaceRestoration(
+		pendingSpaceRestoration = SettingsWindowSpaceRestoration(
 			window: window,
 			behavior: originalBehavior,
 			token: token
@@ -165,22 +169,6 @@ final class SettingsSceneOpener {
 	private func restorePendingSpaceBehavior(token: Int) {
 		guard pendingSpaceRestoration?.token == token else { return }
 		restorePendingSpaceBehavior()
-	}
-}
-
-private final class PendingSpaceRestoration {
-	weak var window: NSWindow?
-	let behavior: NSWindow.CollectionBehavior
-	let token: Int
-
-	init(
-		window: NSWindow,
-		behavior: NSWindow.CollectionBehavior,
-		token: Int
-	) {
-		self.window = window
-		self.behavior = behavior
-		self.token = token
 	}
 }
 

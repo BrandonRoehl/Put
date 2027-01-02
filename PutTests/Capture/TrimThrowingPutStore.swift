@@ -61,6 +61,9 @@ final class TrimThrowingPutStore: PutStore {
 	func saveRegister(_ register: RegisterSnapshot) throws {
 		try base.saveRegister(register)
 	}
+	func saveRegister(_ prepared: PreparedRegisterWrite) throws {
+		try base.saveRegister(prepared)
+	}
 	func deleteRegister(id: UUID) throws { try base.deleteRegister(id: id) }
 	@discardableResult
 	func deleteRegisters(ids: [UUID], accessible: Set<UUID>) throws -> Set<UUID>
@@ -107,6 +110,7 @@ final class TrimThrowingPutStore: PutStore {
 	func projectionSnapshot() throws -> ProjectionSnapshot {
 		try base.projectionSnapshot()
 	}
+	var projectionRevision: UInt64 { base.projectionRevision }
 	func canonicalProjectionSource() throws -> CanonicalProjectionSource {
 		try base.canonicalProjectionSource()
 	}

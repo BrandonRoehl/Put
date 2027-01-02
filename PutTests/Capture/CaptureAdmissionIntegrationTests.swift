@@ -4,7 +4,7 @@ import Testing
 @testable import Put
 
 struct CaptureAdmissionIntegrationTests {
-	private let base = CaptureTestSupport.baseTime
+	let base = CaptureTestSupport.baseTime
 
 	@Test func captureAndCoalescingCompleteWithoutCallingTrim() async throws {
 		let canonical = try StorageFixtures.makeStore()
@@ -55,7 +55,7 @@ struct CaptureAdmissionIntegrationTests {
 		)
 
 		#expect(second == .coalesced(registerID))
-		#expect(store.newestReadCount == 2)
+		#expect(store.newestReadCount == 3)
 		#expect(store.fullHistoryReadCount == 0)
 	}
 

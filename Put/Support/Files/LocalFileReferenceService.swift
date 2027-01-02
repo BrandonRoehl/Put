@@ -37,19 +37,23 @@ nonisolated final class LocalFileReferenceService: FileReferenceServicing,
 	nonisolated let byteCap: Int
 	private nonisolated let injectedRelinkPreparation:
 		(any FileRelinkPreparing)?
+	let persistencePreparation: any RegisterPersistencePreparing
 
 	init(
 		bookmarks: any BookmarkProviding,
 		managed: any ManagedFileStoring,
 		fileManager: FileManager = .default,
 		byteCap: Int = RegisterByteAccounting.maxPersistedBytes,
-		fileRelinkPreparation: (any FileRelinkPreparing)? = nil
+		fileRelinkPreparation: (any FileRelinkPreparing)? = nil,
+		persistencePreparation: any RegisterPersistencePreparing =
+			RegisterPersistencePreparer()
 	) {
 		self.bookmarks = bookmarks
 		self.managed = managed
 		self.fileManager = fileManager
 		self.byteCap = byteCap
 		self.injectedRelinkPreparation = fileRelinkPreparation
+		self.persistencePreparation = persistencePreparation
 	}
 
 	var commitFileResolver: any CommitFileResolving { self }

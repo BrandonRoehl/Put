@@ -37,7 +37,11 @@ extension SwiftDataPutStore {
 			onRegisterBin: destinationID,
 			excluding: movingIDs
 		)
-		let base = freshEntryBase(after: destinationLatest, now: date)
+		let base = batchEntryBase(
+			after: destinationLatest,
+			count: moving.count,
+			now: date
+		)
 		for (index, model) in moving.enumerated() {
 			model.registerBinID = destinationID
 			model.entryTime = base.addingTimeInterval(
@@ -104,10 +108,13 @@ extension SwiftDataPutStore {
 	/// Deletes canonical Clipboard History Registers in one save; custom RegisterBins stay intact.
 	@discardableResult
 	func clearClipboardHistory() throws -> Int {
-		let all = try context.fetch(FetchDescriptor<Register>())
-		let history = all.filter {
-			$0.registerBinID == RegisterBinIdentifiers.clipboardHistory
-		}
+		let historyID = RegisterBinIdentifiers.clipboardHistory
+		let descriptor = FetchDescriptor<Register>(
+			predicate: #Predicate { register in
+				register.registerBinID == historyID
+			}
+		)
+		let history = try fetchRegisters(descriptor)
 		guard !history.isEmpty else { return 0 }
 		let registerIDs = history.map(\.id)
 		for model in history {

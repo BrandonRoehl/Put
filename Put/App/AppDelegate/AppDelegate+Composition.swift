@@ -172,6 +172,7 @@ extension AppDelegate {
 			services: services,
 			launchReason: launchReason,
 			monitor: monitor,
+			pasteboard: pasteboard,
 			commitExecutor: commitExecutor,
 			accessController: accessController,
 			screenSharingVisibility: screenSharingVisibility,

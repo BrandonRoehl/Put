@@ -33,6 +33,7 @@ protocol PutStore: AnyObject {
 	func deleteCustomRegisterBin(id: UUID, at date: Date) throws
 
 	func saveRegister(_ register: RegisterSnapshot) throws
+	func saveRegister(_ prepared: PreparedRegisterWrite) throws
 	func deleteRegister(id: UUID) throws
 	/// Deletes every existing Register for the given IDs in one save-or-rollback.
 	@discardableResult
@@ -58,11 +59,16 @@ protocol PutStore: AnyObject {
 
 	func setSetting(_ value: String, forKey key: String) throws
 	func setting(forKey key: String) throws -> String?
+	/// Persists both Rules toggles and the excluded apps list atomically.
+	func setRulesSettings(_ settings: RulesSettings) throws
 	func setHistoryCapacity(_ count: Int) throws
 	func historyCapacity() throws -> Int
 
 	/// Only sync-eligible records and history capacity enter this snapshot.
 	func projectionSnapshot() throws -> ProjectionSnapshot
+
+	/// Committed revision of projection-affecting canonical state.
+	var projectionRevision: UInt64 { get }
 
 	/// MainActor materialization of immutable canonical values for off-MainActor projection.
 	func canonicalProjectionSource() throws -> CanonicalProjectionSource
@@ -97,6 +103,12 @@ protocol PutStore: AnyObject {
 }
 
 extension PutStore {
+	/// Correct fallback for unprepared callers; production admission passes an
+	/// already prepared write so admission and persistence share one derived value.
+	func saveRegister(_ prepared: PreparedRegisterWrite) throws {
+		try saveRegister(prepared.register)
+	}
+
 	func newestClipboardHistoryRegister() throws -> RegisterSnapshot? {
 		try clipboardHistoryRegisters().first
 	}

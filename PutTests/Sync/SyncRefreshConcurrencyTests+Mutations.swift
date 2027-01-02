@@ -88,7 +88,7 @@ extension SyncRefreshConcurrencyTests {
 
 		#expect(transport.snapshotReads - remoteReads == 2)
 		#expect(transport.uploads.count - uploads == 1)
-		#expect(await converter.conversionCount() - conversions == 3)
+		#expect(await converter.conversionCount() - conversions == 2)
 		let uploaded = try #require(transport.uploads.last)
 		#expect(
 			newIDs.allSatisfy { id in

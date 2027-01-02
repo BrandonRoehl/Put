@@ -50,19 +50,55 @@ extension LocalFileReferenceService {
 			throw CancellationError()
 		}
 		let updated: RegisterSnapshot
+		let updatedSnapshot: PasteboardSnapshot
 		do {
-			updated = try makeUpdatedRegister(
+			let update = try makeUpdatedRegister(
 				from: base,
 				snapshot: baseSnapshot,
 				metadata: staged.metadata,
 				referenceIndex: referenceIndex,
 				replacementURL: url
 			)
+			updated = update.register
+			updatedSnapshot = update.snapshot
 		} catch {
 			await preparation.discardStaged(staged)
 			throw error
 		}
-		guard RegisterByteAccounting.persistedBytes(for: updated) <= byteCap
+		let persistencePreparation = persistencePreparation
+		let prepared: PreparedRegisterWrite
+		do {
+			prepared = try await persistencePreparation.prepare(
+				RegisterPersistencePreparationInput(
+					register: updated,
+					capturedSnapshot: updatedSnapshot,
+					localMetadata: staged.metadata
+				)
+			)
+		} catch is CancellationError {
+			await preparation.discardStaged(staged)
+			throw CancellationError()
+		} catch {
+			await preparation.discardStaged(staged)
+			throw FileReferenceError.storageFailed
+		}
+		guard !Task.isCancelled else {
+			await preparation.discardStaged(staged)
+			throw CancellationError()
+		}
+		let currentBeforeFinalize: RegisterSnapshot?
+		do {
+			currentBeforeFinalize = try store.register(id: registerID)
+		} catch {
+			await preparation.discardStaged(staged)
+			throw error
+		}
+		guard let currentBeforeFinalize, currentBeforeFinalize == base else {
+			await preparation.discardStaged(staged)
+			throw CancellationError()
+		}
+		guard
+			RegisterByteAccounting.persistedBytes(for: prepared) <= byteCap
 		else {
 			await preparation.discardStaged(staged)
 			throw FileReferenceError.tooLarge
@@ -100,7 +136,7 @@ extension LocalFileReferenceService {
 			throw CancellationError()
 		}
 		do {
-			try store.saveRegister(updated)
+			try store.saveRegister(prepared)
 		} catch {
 			await preparation.discardFinalized(finalized)
 			throw error
@@ -115,7 +151,7 @@ extension LocalFileReferenceService {
 		metadata: LocalRegisterMetadata?,
 		referenceIndex: Int,
 		replacementURL url: URL
-	) throws -> RegisterSnapshot {
+	) throws -> (register: RegisterSnapshot, snapshot: PasteboardSnapshot) {
 		guard let metadata, metadata.files.indices.contains(referenceIndex)
 		else {
 			throw FileReferenceError.storageFailed
@@ -141,6 +177,6 @@ extension LocalFileReferenceService {
 		updated.snapshotPayload = snapshotPayload
 		updated.text = updatedSnapshot.plainTextProjection ?? register.text
 		updated.updatedAt = Date()
-		return updated
+		return (updated, updatedSnapshot)
 	}
 }

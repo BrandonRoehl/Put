@@ -8,6 +8,26 @@ struct SettingsSceneOpenerTests {
 		#expect(SettingsSceneOpener().isReady)
 	}
 
+	@Test func attachesAndDetachesCurrentSettingsWindowIdentity() {
+		let application = FakeSettingsApplication()
+		let settingsWindow = makeSpyWindow()
+		let otherWindow = makeSpyWindow()
+		let opener = SettingsSceneOpener(
+			application: application,
+			openSettingsWindow: {},
+			scheduleAfterCurrentTurn: { _ in }
+		)
+
+		opener.attach(settingsWindow)
+
+		#expect(opener.isSettingsWindow(settingsWindow))
+		#expect(!opener.isSettingsWindow(otherWindow))
+
+		opener.detach(settingsWindow)
+
+		#expect(!opener.isSettingsWindow(settingsWindow))
+	}
+
 	@Test func attachingConfiguresResizableWindowWithMinimumSize() {
 		let application = FakeSettingsApplication()
 		let settingsWindow = makeSpyWindow()

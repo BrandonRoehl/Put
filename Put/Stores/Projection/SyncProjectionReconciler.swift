@@ -23,6 +23,7 @@ struct SyncProjectionReconciler {
 	) async throws -> SyncReconciliationOutcome {
 		guard isCurrent() else { return .superseded }
 		try Task.checkCancellation()
+		let sourceRevision = store.projectionRevision
 		let source = try store.canonicalProjectionSource()
 		let remote = try transport.currentSnapshot()
 		let baseline =
@@ -41,9 +42,16 @@ struct SyncProjectionReconciler {
 
 		try apply(plan)
 
-		let finalSource = try store.canonicalProjectionSource()
-		try Task.checkCancellation()
-		let final = try await converter.convert(finalSource)
+		let final: ProjectionSnapshot
+		if plan.isEmpty, store.projectionRevision == sourceRevision {
+			final = local
+		} else {
+			guard isCurrent() else { return .superseded }
+			try Task.checkCancellation()
+			let finalSource = try store.canonicalProjectionSource()
+			try Task.checkCancellation()
+			final = try await converter.convert(finalSource)
+		}
 		guard isCurrent() else { return .superseded }
 		try Task.checkCancellation()
 		try transport.upload(final)
