@@ -115,6 +115,7 @@ final class RelinkPutStoreSpy: PutStore {
 	func projectionSnapshot() throws -> ProjectionSnapshot {
 		try base.projectionSnapshot()
 	}
+	var projectionRevision: UInt64 { base.projectionRevision }
 	func canonicalProjectionSource() throws -> CanonicalProjectionSource {
 		try base.canonicalProjectionSource()
 	}

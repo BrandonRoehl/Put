@@ -179,6 +179,7 @@ final class InstrumentedPutStore: PutStore {
 	func projectionSnapshot() throws -> ProjectionSnapshot {
 		try base.projectionSnapshot()
 	}
+	var projectionRevision: UInt64 { base.projectionRevision }
 	func applyRemoteRegisterBin(_ board: RegisterBinSnapshot) throws {
 		try base.applyRemoteRegisterBin(board)
 	}

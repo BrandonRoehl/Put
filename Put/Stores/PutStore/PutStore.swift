@@ -67,6 +67,9 @@ protocol PutStore: AnyObject {
 	/// Only sync-eligible records and history capacity enter this snapshot.
 	func projectionSnapshot() throws -> ProjectionSnapshot
 
+	/// Committed revision of projection-affecting canonical state.
+	var projectionRevision: UInt64 { get }
+
 	/// MainActor materialization of immutable canonical values for off-MainActor projection.
 	func canonicalProjectionSource() throws -> CanonicalProjectionSource
 

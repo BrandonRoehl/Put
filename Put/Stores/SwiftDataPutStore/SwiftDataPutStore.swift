@@ -13,6 +13,12 @@ final class SwiftDataPutStore: PutStore {
 	var saveObserver: (() -> Void)?
 	/// Deterministic test seam for observing Register fetch breadth through public operations.
 	var registerFetchObserver: ((FetchDescriptor<Register>, Int) -> Void)?
+	/// Monotonic revision advanced after each committed projection-affecting save.
+	private(set) var projectionRevision: UInt64 = 0
+
+	func recordProjectionCommit() {
+		projectionRevision &+= 1
+	}
 
 	init(
 		container: ModelContainer,

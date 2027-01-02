@@ -9,7 +9,9 @@ extension SwiftDataPutStore {
 			context.rollback()
 			throw error
 		}
-		try saveOrRollback()
+		try saveOrRollback(
+			recordsProjectionCommit: key == HistoryCapacity.settingKey
+		)
 	}
 
 	/// Stages a setting change in the write context without saving.
@@ -52,7 +54,7 @@ extension SwiftDataPutStore {
 			context.rollback()
 			throw error
 		}
-		try saveOrRollback()
+		try saveOrRollback(recordsProjectionCommit: false)
 	}
 
 	func setting(forKey key: String) throws -> String? {
