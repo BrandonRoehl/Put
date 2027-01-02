@@ -90,9 +90,9 @@ final class CaptureRulesModel {
 		return iconProvider.icon(for: app)
 	}
 
-	/// Clears cached app icons so previously missing or changed apps are re-evaluated.
+	/// Refreshes icon cache entries without discarding warm, unchanged icons.
 	func refreshIcons() {
-		iconProvider.invalidateCache()
+		iconProvider.refreshCache(for: excludedApps)
 		iconCacheGeneration &+= 1
 	}
 
