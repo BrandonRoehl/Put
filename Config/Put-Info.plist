@@ -18,43 +18,36 @@
             </array>
         </dict>
     </array>
-#ifdef PUT_SPARKLE_PRODUCTION_CONFIG
+#ifdef PUT_SPARKLE_SUPPORTED
+    <key>SUPublicEDKey</key>
+    <string>$(SPARKLE_PUBLIC_ED_KEY)</string>
+    <key>SUEnableSystemProfiling</key>
+    <false/>
+    <key>SUAllowsPackageUpdates</key>
+    <false/>
+    <key>SUAutomaticallyUpdate</key>
+    <false/>
+#ifdef DEBUG
+    <key>SUDefaultsDomain</key>
+    <string>com.brandonroehl.Put.SparkleTestDefaults</string>
+    <key>SUEnableAutomaticChecks</key>
+    <false/>
+#else
     <key>SUFeedURL</key>
     <string>https:&#47;&#47;brandonroehl.github.io/Put/appcast.xml</string>
-    <key>SUPublicEDKey</key>
-    <string>$(SPARKLE_PRODUCTION_PUBLIC_ED_KEY)</string>
     <key>SUVerifyUpdateBeforeExtraction</key>
     <true/>
     <key>SURequireSignedFeed</key>
     <true/>
     <key>SURequireFeedBundleIdentifier</key>
     <true/>
-    <key>SUEnableSystemProfiling</key>
-    <false/>
-    <key>SUAllowsPackageUpdates</key>
-    <false/>
     <key>SUEnableAutomaticChecks</key>
     <true/>
     <key>SUScheduledCheckInterval</key>
     <integer>86400</integer>
     <key>SUScheduledImpatientCheckInterval</key>
     <integer>2678400</integer>
-    <key>SUAutomaticallyUpdate</key>
-    <false/>
 #endif
-#ifdef PUT_SPARKLE_DEBUG_CONFIG
-    <key>SUPublicEDKey</key>
-    <string>$(SPARKLE_DEV_PUBLIC_ED_KEY)</string>
-    <key>SUDefaultsDomain</key>
-    <string>com.brandonroehl.Put.SparkleTestDefaults</string>
-    <key>SUEnableSystemProfiling</key>
-    <false/>
-    <key>SUAllowsPackageUpdates</key>
-    <false/>
-    <key>SUEnableAutomaticChecks</key>
-    <false/>
-    <key>SUAutomaticallyUpdate</key>
-    <false/>
 #endif
 </dict>
 </plist>

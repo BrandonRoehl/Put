@@ -1,6 +1,6 @@
 # Settings — General
 
-Shared Settings uses the native SwiftUI `Settings` scene with standard macOS Settings tabs ("General" / "Shortcuts" / "Rules" / "Sync" / "MCP"; Direct builds append "Updates"), a resizable native window with a 280 pt minimum width, and grouped `Form` sections with section footer captions. Selected tab raw identifiers stay stable; an unknown or unavailable selection (such as `updates` in Put MAS) falls back to General.
+Shared Settings uses the native SwiftUI `Settings` scene with standard macOS Settings tabs ("General" / "Shortcuts" / "Rules" / "Sync" / "MCP"; Direct builds append "Updates"), a resizable native window with a 520 × 420 pt minimum and a 600 × 600 pt initial size, and grouped `Form` sections with section footer captions. Selected tab raw identifiers stay stable; an unknown or unavailable selection (such as `updates` in Put MAS) falls back to General.
 
 ## Opening Settings
 

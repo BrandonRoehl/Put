@@ -55,6 +55,7 @@
           "input-paths": [
             "Scripts/validate-sparkle-config.sh",
             "Config/Put-Info.plist",
+            "Config/Put.xcconfig",
           ],
           "shell": "/bin/sh",
           "script": "\"$SRCROOT/Scripts/validate-sparkle-config.sh\"",
@@ -81,8 +82,11 @@
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_FILE": "Config/Put-Info.plist",
         "INFOPLIST_PREPROCESS": "YES",
-        "INFOPLIST_PREPROCESSOR_DEFINITIONS[config=Debug]": "PUT_SPARKLE_DEBUG_CONFIG=1",
-        "INFOPLIST_PREPROCESSOR_DEFINITIONS[config=Release]": "PUT_SPARKLE_PRODUCTION_CONFIG=1",
+        "INFOPLIST_PREPROCESSOR_DEFINITIONS[config=Debug]": [
+          "PUT_SPARKLE_SUPPORTED=1",
+          "DEBUG=1",
+        ],
+        "INFOPLIST_PREPROCESSOR_DEFINITIONS[config=Release]": "PUT_SPARKLE_SUPPORTED=1",
         "LD_RUNPATH_SEARCH_PATHS": [
           "$(inherited)",
           "@executable_path/../Frameworks",
@@ -96,7 +100,7 @@
         "SWIFT_ACTIVE_COMPILATION_CONDITIONS[config=Release]": "$(inherited) PUT_DIRECT_PASTE_SUPPORTED PUT_SPARKLE_SUPPORTED",
         "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
         "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
-        "SWIFT_VERSION": "5.0",
+        "SWIFT_VERSION": "6.0",
       },
     }, {
       "name": "Put MAS",
@@ -128,7 +132,7 @@
         "SUPPORTED_PLATFORMS": "macosx",
         "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
         "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
-        "SWIFT_VERSION": "5.0",
+        "SWIFT_VERSION": "6.0",
       },
     }, {
       "name": "PutTests",
@@ -157,7 +161,7 @@
         "SUPPORTED_PLATFORMS": "macosx",
         "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
         "SWIFT_EMIT_LOC_STRINGS": "NO",
-        "SWIFT_VERSION": "5.0",
+        "SWIFT_VERSION": "6.0",
         "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/Put.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Put",
       },
     }, {
@@ -184,7 +188,7 @@
         "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
         "SWIFT_EMIT_LOC_STRINGS": "NO",
         "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
-        "SWIFT_VERSION": "5.0",
+        "SWIFT_VERSION": "6.0",
         "TEST_TARGET_NAME": "Put",
       },
     },

@@ -1,141 +1,111 @@
-import AppKit
 import SwiftUI
 
 /// Content of the native SwiftUI Settings scene with the settings tabs.
 struct SettingsSceneView: View {
-    let model: SettingsSceneModel
-    @AppStorage("SettingsSelectedTab") private var selectedTabRaw = SettingsTab.general.rawValue
+	let model: SettingsSceneModel
+	let settingsOpener: SettingsSceneOpener?
 
-    private var selectedTab: SettingsTab {
-        SettingsTab.resolve(rawValue: selectedTabRaw)
-    }
+	init(
+		model: SettingsSceneModel,
+		settingsOpener: SettingsSceneOpener? = nil
+	) {
+		self.model = model
+		self.settingsOpener = settingsOpener
+	}
 
-    private var selectedTabBinding: Binding<SettingsTab> {
-        Binding(
-            get: { selectedTab },
-            set: { selectedTabRaw = $0.rawValue }
-        )
-    }
+	@AppStorage(
+		SettingsDefaults.selectedTabKey,
+		store: SettingsDefaults.current
+	) private var selectedTabRaw = SettingsTab.general.rawValue
 
-    var body: some View {
-        if let content = model.content {
-            TabView(selection: selectedTabBinding) {
-                tab(.general) {
-                    SettingsGeneralView(model: content.generalModel)
-                }
-                tab(.shortcuts) {
-                    SettingsShortcutsView(model: content.shortcutsModel)
-                }
-                tab(.rules) {
-                    SettingsRulesView(model: content.rulesModel)
-                }
-                tab(.sync) {
-                    SettingsSyncView(model: content.syncModel)
-                }
-                tab(.mcp) {
-                    SettingsMCPView(model: content.mcpModel)
-                }
-                #if PUT_SPARKLE_SUPPORTED
-                    tab(.updates) {
-                        SettingsUpdatesView(model: content.updateController)
-                    }
-                #endif
-            }
-            .frame(
-                minWidth: SettingsWindowMetrics.minWidth,
-                maxWidth: .infinity,
-                minHeight: SettingsWindowMetrics.minHeight,
-                maxHeight: .infinity
-            )
-            .navigationTitle(selectedTab.title)
-            .background(SettingsWindowConfigurator())
-        } else {
-            ProgressView()
-                .frame(
-                    minWidth: SettingsWindowMetrics.minWidth,
-                    maxWidth: .infinity,
-                    minHeight: SettingsWindowMetrics.minHeight,
-                    maxHeight: .infinity
-                )
-        }
-    }
+	private var selectedTab: SettingsTab {
+		SettingsTab.resolve(rawValue: selectedTabRaw)
+	}
 
-    private func tab<Content: View>(
-        _ tab: SettingsTab,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        content()
-            .tag(tab)
-            .tabItem {
-                Label(tab.title, systemImage: tab.symbolName)
-            }
-    }
-}
+	private var selectedTabBinding: Binding<SettingsTab> {
+		Binding(
+			get: { selectedTab },
+			set: { selectedTabRaw = $0.rawValue }
+		)
+	}
 
-private enum SettingsWindowMetrics {
-    static let minWidth: CGFloat = 520
-    static let initialWidth: CGFloat = 600
-    static let minHeight: CGFloat = 420
-    static let initialHeight: CGFloat = 600
-    static let minSize = NSSize(width: minWidth, height: minHeight)
-    static let initialSize = NSSize(width: initialWidth, height: initialHeight)
-    static let initialWidthAppliedKey = "PutSettingsRefreshInitialSizeApplied"
-}
+	var body: some View {
+		Group {
+			if let content = model.content {
+				tabs(content)
+			} else {
+				ProgressView()
+			}
+		}
+		.frame(
+			minWidth: SettingsWindowMetrics.minWidth,
+			maxWidth: .infinity,
+			minHeight: SettingsWindowMetrics.rootMinHeight,
+			maxHeight: .infinity
+		)
+		.navigationTitle(selectedTab.title)
+		.background(
+			SettingsWindowAttachment(
+				onAttach: { settingsOpener?.attach($0) },
+				onDetach: { settingsOpener?.detach($0) }
+			)
+		)
+	}
 
-/// Makes SwiftUI's standard Settings window resizable and sets a comfortable initial size.
-private struct SettingsWindowConfigurator: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSView {
-        SettingsWindowConfiguratorView()
-    }
+	private func tabs(_ content: SettingsSceneContent) -> some View {
+		TabView(selection: selectedTabBinding) {
+			tab(.general) {
+				SettingsGeneralView(
+					model: content.generalModel,
+					syncModel: content.syncModel
+				)
+			}
+			tab(.shortcuts) {
+				SettingsShortcutsView(model: content.shortcutsModel)
+			}
+			tab(.rules) {
+				SettingsRulesView(model: content.rulesModel)
+			}
+			tab(.sync) {
+				SettingsSyncView(model: content.syncModel)
+			}
+			tab(.mcp) {
+				SettingsMCPView(
+					model: content.mcpModel,
+					settingsOpener: settingsOpener
+				)
+			}
+			#if PUT_SPARKLE_SUPPORTED
+				tab(.updates) {
+					SettingsUpdatesView(model: content.updateController)
+				}
+			#endif
+		}
+		.onChange(of: selectedTab) { _, tab in
+			if tab != .mcp {
+				content.mcpModel.resetReveals()
+			}
+		}
+		.onDisappear {
+			content.mcpModel.resetReveals()
+		}
+	}
 
-    func updateNSView(_ nsView: NSView, context: Context) {}
-}
-
-private final class SettingsWindowConfiguratorView: NSView {
-    private var styleMaskObservation: NSKeyValueObservation?
-    private weak var configuredWindow: NSWindow?
-
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        guard let window else {
-            styleMaskObservation = nil
-            configuredWindow = nil
-            return
-        }
-        guard configuredWindow !== window else { return }
-        configuredWindow = window
-
-        window.contentMinSize = SettingsWindowMetrics.minSize
-        if !UserDefaults.standard.bool(
-            forKey: SettingsWindowMetrics.initialWidthAppliedKey
-        ) {
-            window.setContentSize(SettingsWindowMetrics.initialSize)
-            UserDefaults.standard.set(
-                true,
-                forKey: SettingsWindowMetrics.initialWidthAppliedKey
-            )
-        }
-        ensureResizable(window)
-
-        styleMaskObservation = window.observe(\.styleMask, options: [.new]) {
-            [weak self, weak window] _, _ in
-            Task { @MainActor [weak self, weak window] in
-                guard let self, let window else { return }
-                self.ensureResizable(window)
-            }
-        }
-    }
-
-    private func ensureResizable(_ window: NSWindow) {
-        guard !window.styleMask.contains(.resizable) else { return }
-        window.styleMask.insert(.resizable)
-        window.contentMinSize = SettingsWindowMetrics.minSize
-    }
+	private func tab<Content: View>(
+		_ tab: SettingsTab,
+		@ViewBuilder content: () -> Content
+	) -> some View {
+		content()
+			.tag(tab)
+			.tabItem {
+				Label(tab.title, systemImage: tab.symbolName)
+			}
+	}
 }
 
 #if DEBUG
-#Preview("Settings") {
-    SettingsSceneView(model: SettingsPreview.scene())
-        .frame(width: 600, height: 600)
-}
+	#Preview("Settings") {
+		SettingsSceneView(model: SettingsPreview.scene())
+			.frame(width: 600, height: 600)
+	}
 #endif

@@ -2,196 +2,198 @@ import SwiftUI
 
 /// Centered tab strip that scrolls horizontally with edge fades when overflowing.
 struct RegisterBinTabStrip: View {
-    let store: OverlayStore
-    let leadingInset: CGFloat
-    let trailingInset: CGFloat
-    let onRequestDelete: (RegisterBinSnapshot) -> Void
+	let store: OverlayStore
+	let leadingInset: CGFloat
+	let trailingInset: CGFloat
+	let onRequestDelete: (RegisterBinSnapshot) -> Void
 
-    @State private var renameDraft = RegisterBinRenameDraft()
-    @State private var focusLossCommitToken = 0
-    @State private var isPlusHovered = false
-    @State private var renameFocusTask: Task<Void, Never>?
-    @FocusState private var isRenameFieldFocused: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+	@State private var renameDraft = RegisterBinRenameDraft()
+	@State private var focusLossCommitToken = 0
+	@State private var isPlusHovered = false
+	@State private var renameFocusTask: Task<Void, Never>?
+	@FocusState private var isRenameFieldFocused: Bool
+	@Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private let spacing = RegisterBinTabLayout.outerSpacing
-    private let plusWidth = RegisterBinTabLayout.plusWidth
+	private let spacing = RegisterBinTabLayout.outerSpacing
+	private let plusWidth = RegisterBinTabLayout.plusWidth
 
-    init(
-        store: OverlayStore,
-        leadingInset: CGFloat,
-        trailingInset: CGFloat,
-        onRequestDelete: @escaping (RegisterBinSnapshot) -> Void
-    ) {
-        self.store = store
-        self.leadingInset = leadingInset
-        self.trailingInset = trailingInset
-        self.onRequestDelete = onRequestDelete
-    }
+	init(
+		store: OverlayStore,
+		leadingInset: CGFloat,
+		trailingInset: CGFloat,
+		onRequestDelete: @escaping (RegisterBinSnapshot) -> Void
+	) {
+		self.store = store
+		self.leadingInset = leadingInset
+		self.trailingInset = trailingInset
+		self.onRequestDelete = onRequestDelete
+	}
 
-    var body: some View {
-        GeometryReader { geometry in
-            let fullWidth = geometry.size.width
-            let viewportWidth = max(0, fullWidth - leadingInset - trailingInset)
-            let fittingWidth = RegisterBinTabLayout.fittingWidth(
-                registerBins: store.registerBins,
-                editingRegisterBinID: store.editingRegisterBinID,
-                lockedRegisterBinIDs: store.lockedRegisterBinIDs,
-                availableWidth: viewportWidth
-            )
-            let rowWidth = fittingWidth ?? viewportWidth
-            // Prefer the center of the bar and move only far enough to clear the controls.
-            let centeredLeading = (fullWidth - rowWidth) / 2
-            let rowLeading = min(
-                max(centeredLeading, leadingInset), leadingInset + viewportWidth - rowWidth)
-            HStack(spacing: spacing) {
-                if fittingWidth != nil {
-                    tabsRow
-                } else {
-                    scrollingTabs
-                        .frame(maxWidth: .infinity)
-                }
-                plusButton
-            }
-            .frame(width: rowWidth, height: geometry.size.height)
-            .position(x: rowLeading + rowWidth / 2, y: geometry.size.height / 2)
-        }
-        .animation(
-            reduceMotion ? nil : .easeOut(duration: 0.18),
-            value: leadingInset
-        )
-        .onChange(of: store.editingRegisterBinID, initial: true) { _, id in
-            renameDraft.sync(
-                editingBoardID: id,
-                registerBins: store.registerBins
-            )
-        }
-        .onChange(of: isRenameFieldFocused) { _, focused in
-            renameFocusTask?.cancel()
-            renameFocusTask = nil
-            focusLossCommitToken += 1
-            guard !focused, let editingID = store.editingRegisterBinID else {
-                return
-            }
-            let token = focusLossCommitToken
-            renameFocusTask = Task { @MainActor in
-                await Task.yield()
-                guard !Task.isCancelled,
-                    token == focusLossCommitToken,
-                    !isRenameFieldFocused,
-                    store.editingRegisterBinID == editingID
-                else {
-                    return
-                }
-                store.commitRename(of: editingID, to: renameDraft.name)
-            }
-        }
-        .onDisappear {
-            renameFocusTask?.cancel()
-            renameFocusTask = nil
-        }
-    }
+	var body: some View {
+		GeometryReader { geometry in
+			let fullWidth = geometry.size.width
+			let viewportWidth = max(0, fullWidth - leadingInset - trailingInset)
+			let fittingWidth = RegisterBinTabLayout.fittingWidth(
+				registerBins: store.registerBins,
+				editingRegisterBinID: store.editingRegisterBinID,
+				lockedRegisterBinIDs: store.lockedRegisterBinIDs,
+				availableWidth: viewportWidth
+			)
+			let rowWidth = fittingWidth ?? viewportWidth
+			// Prefer the center of the bar and move only far enough to clear the controls.
+			let centeredLeading = (fullWidth - rowWidth) / 2
+			let rowLeading = min(
+				max(centeredLeading, leadingInset),
+				leadingInset + viewportWidth - rowWidth
+			)
+			HStack(spacing: spacing) {
+				if fittingWidth != nil {
+					tabsRow
+				} else {
+					scrollingTabs
+						.frame(maxWidth: .infinity)
+				}
+				plusButton
+			}
+			.frame(width: rowWidth, height: geometry.size.height)
+			.position(x: rowLeading + rowWidth / 2, y: geometry.size.height / 2)
+		}
+		.animation(
+			reduceMotion ? nil : .easeOut(duration: 0.18),
+			value: leadingInset
+		)
+		.onChange(of: store.editingRegisterBinID, initial: true) { _, id in
+			renameDraft.sync(
+				editingBoardID: id,
+				registerBins: store.registerBins
+			)
+		}
+		.onChange(of: isRenameFieldFocused) { _, focused in
+			renameFocusTask?.cancel()
+			renameFocusTask = nil
+			focusLossCommitToken += 1
+			guard !focused, let editingID = store.editingRegisterBinID else {
+				return
+			}
+			let token = focusLossCommitToken
+			renameFocusTask = Task { @MainActor in
+				await Task.yield()
+				guard !Task.isCancelled,
+					token == focusLossCommitToken,
+					!isRenameFieldFocused,
+					store.editingRegisterBinID == editingID
+				else {
+					return
+				}
+				store.commitRename(of: editingID, to: renameDraft.name)
+			}
+		}
+		.onDisappear {
+			renameFocusTask?.cancel()
+			renameFocusTask = nil
+		}
+	}
 
-    private var tabsRow: some View {
-        HStack(spacing: RegisterBinTabLayout.tabSpacing) {
-            ForEach(store.registerBins, id: \.id) { board in
-                tabView(for: board)
-            }
-        }
-        .fixedSize(horizontal: true, vertical: false)
-    }
+	private var tabsRow: some View {
+		HStack(spacing: RegisterBinTabLayout.tabSpacing) {
+			ForEach(store.registerBins, id: \.id) { board in
+				tabView(for: board)
+			}
+		}
+		.fixedSize(horizontal: true, vertical: false)
+	}
 
-    private var scrollingTabs: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: RegisterBinTabLayout.tabSpacing) {
-                    ForEach(store.registerBins, id: \.id) { board in
-                        tabView(for: board)
-                    }
-                }
-            }
-            .mask(edgeFadeMask)
-            .onAppear {
-                proxy.scrollTo(store.activeRegisterBinID, anchor: .center)
-            }
-            .onChange(of: store.activeRegisterBinID) { _, newID in
-                if reduceMotion {
-                    proxy.scrollTo(newID, anchor: .center)
-                } else {
-                    withAnimation(.easeOut(duration: 0.18)) {
-                        proxy.scrollTo(newID, anchor: .center)
-                    }
-                }
-            }
-        }
-    }
+	private var scrollingTabs: some View {
+		ScrollViewReader { proxy in
+			ScrollView(.horizontal, showsIndicators: false) {
+				LazyHStack(spacing: RegisterBinTabLayout.tabSpacing) {
+					ForEach(store.registerBins, id: \.id) { board in
+						tabView(for: board)
+					}
+				}
+			}
+			.mask(edgeFadeMask)
+			.onAppear {
+				proxy.scrollTo(store.activeRegisterBinID, anchor: .center)
+			}
+			.onChange(of: store.activeRegisterBinID) { _, newID in
+				if reduceMotion {
+					proxy.scrollTo(newID, anchor: .center)
+				} else {
+					withAnimation(.easeOut(duration: 0.18)) {
+						proxy.scrollTo(newID, anchor: .center)
+					}
+				}
+			}
+		}
+	}
 
-    private func tabView(for board: RegisterBinSnapshot) -> some View {
-        let isEditing = board.id == store.editingRegisterBinID
-        let isLocked = store.isRegisterBinLocked(board.id)
-        return RegisterBinTabView(
-            board: board,
-            isActive: board.id == store.activeRegisterBinID,
-            isEditing: isEditing,
-            isLocked: isLocked,
-            store: store,
-            renameDraft: $renameDraft,
-            isNameFocused: $isRenameFieldFocused,
-            onRequestDelete: onRequestDelete
-        )
-        .frame(
-            width: RegisterBinTabLayout.tabWidth(
-                name: board.name,
-                isEditing: isEditing,
-                isLocked: isLocked,
-                showsColorChoices: board.isCustom
-            )
-        )
-        .id(board.id)
-    }
+	private func tabView(for board: RegisterBinSnapshot) -> some View {
+		let isEditing = board.id == store.editingRegisterBinID
+		let isLocked = store.isRegisterBinLocked(board.id)
+		return RegisterBinTabView(
+			board: board,
+			isActive: board.id == store.activeRegisterBinID,
+			isEditing: isEditing,
+			isLocked: isLocked,
+			store: store,
+			renameDraft: $renameDraft,
+			isNameFocused: $isRenameFieldFocused,
+			onRequestDelete: onRequestDelete
+		)
+		.frame(
+			width: RegisterBinTabLayout.tabWidth(
+				name: board.name,
+				isEditing: isEditing,
+				isLocked: isLocked,
+				showsColorChoices: board.isCustom
+			)
+		)
+		.id(board.id)
+	}
 
-    private var edgeFadeMask: some View {
-        HStack(spacing: 0) {
-            LinearGradient(
-                colors: [.clear, .black],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-            .frame(width: RegisterBinTabLayout.edgeFadeWidth)
-            Rectangle()
-                .fill(Color.black)
-            LinearGradient(
-                colors: [.black, .clear],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-            .frame(width: RegisterBinTabLayout.edgeFadeWidth)
-        }
-    }
+	private var edgeFadeMask: some View {
+		HStack(spacing: 0) {
+			LinearGradient(
+				colors: [.clear, .black],
+				startPoint: .leading,
+				endPoint: .trailing
+			)
+			.frame(width: RegisterBinTabLayout.edgeFadeWidth)
+			Rectangle()
+				.fill(Color.black)
+			LinearGradient(
+				colors: [.black, .clear],
+				startPoint: .leading,
+				endPoint: .trailing
+			)
+			.frame(width: RegisterBinTabLayout.edgeFadeWidth)
+		}
+	}
 
-    private var plusButton: some View {
-        Button {
-            _ = store.addRegisterBin()
-        } label: {
-            Image(systemName: "plus")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.primary)
-                .frame(width: plusWidth, height: 28)
-                .background(
-                    Color.primary.opacity(isPlusHovered ? 0.1 : 0),
-                    in: Circle()
-                )
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(PressFeedbackButtonStyle(reduceMotion: reduceMotion))
-        .onHover { hovering in
-            isPlusHovered = hovering
-        }
-        .animation(
-            reduceMotion ? nil : .easeOut(duration: 0.12),
-            value: isPlusHovered
-        )
-        .accessibilityLabel("Add Bin")
-        .help("Add Bin")
-    }
+	private var plusButton: some View {
+		Button {
+			_ = store.addRegisterBin()
+		} label: {
+			Image(systemName: "plus")
+				.font(.system(size: 13, weight: .semibold))
+				.foregroundStyle(.primary)
+				.frame(width: plusWidth, height: 28)
+				.background(
+					Color.primary.opacity(isPlusHovered ? 0.1 : 0),
+					in: Circle()
+				)
+				.contentShape(Rectangle())
+		}
+		.buttonStyle(PressFeedbackButtonStyle(reduceMotion: reduceMotion))
+		.onHover { hovering in
+			isPlusHovered = hovering
+		}
+		.animation(
+			reduceMotion ? nil : .easeOut(duration: 0.12),
+			value: isPlusHovered
+		)
+		.accessibilityLabel("Add Bin")
+		.help("Add Bin")
+	}
 }

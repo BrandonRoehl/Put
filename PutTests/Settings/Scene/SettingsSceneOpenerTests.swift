@@ -4,203 +4,109 @@ import Testing
 @testable import Put
 
 struct SettingsSceneOpenerTests {
-    @Test func resolvesOpenSettingsAction() {
-        #expect(SettingsSceneOpener().isReady)
-    }
+	@Test func resolvesOpenSettingsAction() {
+		#expect(SettingsSceneOpener().isReady)
+	}
 
-    @Test func openingActivatesPutAndFocusesNewSettingsWindow() {
-        let application = FakeSettingsApplication()
-        let otherWindow = makeSpyWindow()
-        let settingsWindow = makeSpyWindow(
-            identifier: SettingsSceneOpener.swiftUISettingsSceneWindowIdentifier
-        )
-        settingsWindow.level = .floating
-        application.windows = [otherWindow]
-        let opener = SettingsSceneOpener(
-            application: application,
-            openSettingsWindow: { application.windows.append(settingsWindow) },
-            scheduleAfterCurrentTurn: { _ in }
-        )
+	@Test func attachesAndDetachesCurrentSettingsWindowIdentity() {
+		let application = FakeSettingsApplication()
+		let settingsWindow = makeSpyWindow()
+		let otherWindow = makeSpyWindow()
+		let opener = SettingsSceneOpener(
+			application: application,
+			openSettingsWindow: {},
+			scheduleAfterCurrentTurn: { _ in }
+		)
 
-        opener.open()
+		opener.attach(settingsWindow)
 
-        #expect(application.activateCallCount >= 1)
-        #expect(settingsWindow.makeKeyAndOrderFrontCallCount == 1)
-        #expect(settingsWindow.orderFrontRegardlessCallCount == 1)
-        #expect(otherWindow.makeKeyAndOrderFrontCallCount == 0)
-        #expect(settingsWindow.collectionBehavior.contains(.moveToActiveSpace))
-        #expect(settingsWindow.level == .normal)
-    }
+		#expect(opener.isSettingsWindow(settingsWindow))
+		#expect(!opener.isSettingsWindow(otherWindow))
 
-    @Test func openingRestoresHiddenAndMinimizedExistingSettingsWindow() {
-        let application = FakeSettingsApplication()
-        application.isHidden = true
-        let settingsWindow = makeSpyWindow(
-            identifier: SettingsSceneOpener.swiftUISettingsSceneWindowIdentifier
-        )
-        settingsWindow.setMiniaturizedForTesting()
-        settingsWindow.isOnActiveSpaceForTesting = true
-        application.windows = [settingsWindow]
-        let scheduler = ScheduledWork()
-        var openSettingsCallCount = 0
-        let opener = SettingsSceneOpener(
-            application: application,
-            openSettingsWindow: { openSettingsCallCount += 1 },
-            scheduleAfterCurrentTurn: scheduler.schedule
-        )
+		opener.detach(settingsWindow)
 
-        opener.open()
+		#expect(!opener.isSettingsWindow(settingsWindow))
+	}
 
-        #expect(openSettingsCallCount == 1)
-        #expect(application.unhideCallCount == 1)
-        #expect(!application.isHidden)
-        #expect(application.windows.count == 1)
-        #expect(settingsWindow.deminiaturizeCallCount == 1)
-        #expect(!settingsWindow.isMiniaturized)
-        #expect(settingsWindow.makeKeyAndOrderFrontCallCount == 1)
-        #expect(scheduler.pendingCount == 1)
-    }
+	@Test func attachingConfiguresResizableWindowWithMinimumSize() {
+		let application = FakeSettingsApplication()
+		let settingsWindow = makeSpyWindow()
+		settingsWindow.contentMinSize = .zero
+		let opener = SettingsSceneOpener(
+			application: application,
+			openSettingsWindow: {},
+			scheduleAfterCurrentTurn: { _ in }
+		)
 
-    @Test func scheduledFollowUpFocusesSettingsWindowCreatedAfterOpenReturns() {
-        let application = FakeSettingsApplication()
-        let settingsWindow = makeSpyWindow(
-            identifier: SettingsSceneOpener.swiftUISettingsSceneWindowIdentifier
-        )
-        let scheduler = ScheduledWork()
-        let opener = SettingsSceneOpener(
-            application: application,
-            openSettingsWindow: {},
-            scheduleAfterCurrentTurn: scheduler.schedule
-        )
+		opener.attach(settingsWindow)
 
-        opener.open()
-        #expect(settingsWindow.makeKeyAndOrderFrontCallCount == 0)
+		#expect(settingsWindow.styleMask.contains(.resizable))
+		#expect(settingsWindow.contentMinSize == SettingsWindowMetrics.minSize)
+		#expect(settingsWindow.makeKeyAndOrderFrontCallCount == 0)
+		#expect(application.activateCallCount == 0)
+	}
 
-        application.windows.append(settingsWindow)
-        scheduler.runNext()
+	@Test func openingActivatesPutAndFocusesAttachedSettingsWindow() {
+		let application = FakeSettingsApplication()
+		let otherWindow = makeSpyWindow()
+		application.windows = [otherWindow]
+		let settingsWindow = makeSpyWindow()
+		settingsWindow.level = .floating
+		let opener = SettingsSceneOpener(
+			application: application,
+			openSettingsWindow: {},
+			scheduleAfterCurrentTurn: { _ in }
+		)
+		opener.attach(settingsWindow)
 
-        #expect(settingsWindow.makeKeyAndOrderFrontCallCount == 1)
-        #expect(settingsWindow.orderFrontRegardlessCallCount == 1)
-    }
+		opener.open()
 
-    @Test func followUpTemporarilyMovesOffSpaceWindowAndRestoresCollectionBehavior() {
-        let application = FakeSettingsApplication()
-        let settingsWindow = makeSpyWindow(
-            identifier: SettingsSceneOpener.swiftUISettingsSceneWindowIdentifier
-        )
-        let originalBehavior: NSWindow.CollectionBehavior = [.managed, .fullScreenAuxiliary]
-        settingsWindow.collectionBehavior = originalBehavior
-        application.windows = [settingsWindow]
-        let scheduler = ScheduledWork()
-        let opener = SettingsSceneOpener(
-            application: application,
-            openSettingsWindow: {},
-            scheduleAfterCurrentTurn: scheduler.schedule
-        )
+		#expect(application.activateCallCount == 1)
+		#expect(settingsWindow.makeKeyAndOrderFrontCallCount == 1)
+		#expect(settingsWindow.orderFrontRegardlessCallCount == 0)
+		#expect(otherWindow.makeKeyAndOrderFrontCallCount == 0)
+		#expect(settingsWindow.collectionBehavior.contains(.moveToActiveSpace))
+		#expect(settingsWindow.level == .normal)
+	}
 
-        opener.open()
-        #expect(settingsWindow.collectionBehavior.contains(.moveToActiveSpace))
+	@Test func openingAlreadyKeyActiveWindowDoesNotRequestFocusOrActivation() {
+		let application = FakeSettingsApplication()
+		application.isActive = true
+		let settingsWindow = makeSpyWindow()
+		let originalBehavior: NSWindow.CollectionBehavior = [.managed]
+		settingsWindow.collectionBehavior = originalBehavior
+		settingsWindow.isOnActiveSpaceForTesting = true
+		settingsWindow.setKeyWindowForTesting()
+		let opener = SettingsSceneOpener(
+			application: application,
+			openSettingsWindow: {},
+			scheduleAfterCurrentTurn: { _ in }
+		)
+		opener.attach(settingsWindow)
 
-        scheduler.runNext()
+		opener.open()
 
-        #expect(settingsWindow.collectionBehavior == originalBehavior)
-    }
+		#expect(application.activateCallCount == 0)
+		#expect(settingsWindow.makeKeyAndOrderFrontCallCount == 0)
+		#expect(settingsWindow.orderFrontRegardlessCallCount == 0)
+		#expect(settingsWindow.collectionBehavior == originalBehavior)
+	}
 
-    @Test func openingOnActiveSpaceLeavesCollectionBehaviorUnchanged() {
-        let application = FakeSettingsApplication()
-        let settingsWindow = makeSpyWindow(
-            identifier: SettingsSceneOpener.swiftUISettingsSceneWindowIdentifier
-        )
-        let originalBehavior: NSWindow.CollectionBehavior = [.managed]
-        settingsWindow.collectionBehavior = originalBehavior
-        settingsWindow.isOnActiveSpaceForTesting = true
-        application.windows = [settingsWindow]
-        let opener = SettingsSceneOpener(
-            application: application,
-            openSettingsWindow: {},
-            scheduleAfterCurrentTurn: { _ in }
-        )
+	@Test func openingOnActiveSpaceLeavesCollectionBehaviorUnchanged() {
+		let application = FakeSettingsApplication()
+		let settingsWindow = makeSpyWindow()
+		let originalBehavior: NSWindow.CollectionBehavior = [.managed]
+		settingsWindow.collectionBehavior = originalBehavior
+		settingsWindow.isOnActiveSpaceForTesting = true
+		let opener = SettingsSceneOpener(
+			application: application,
+			openSettingsWindow: {},
+			scheduleAfterCurrentTurn: { _ in }
+		)
+		opener.attach(settingsWindow)
 
-        opener.open()
+		opener.open()
 
-        #expect(settingsWindow.collectionBehavior == originalBehavior)
-    }
-}
-
-private func makeSpyWindow(identifier: NSUserInterfaceItemIdentifier? = nil) -> SpySettingsWindow {
-    let window = SpySettingsWindow(
-        contentRect: NSRect(x: 0, y: 0, width: 200, height: 200),
-        styleMask: [.titled],
-        backing: .buffered,
-        defer: false
-    )
-    window.identifier = identifier
-    return window
-}
-
-private final class FakeSettingsApplication: SettingsApplicationControlling {
-    var isHidden = false
-    var windows: [NSWindow] = []
-    private(set) var activateCallCount = 0
-    private(set) var unhideCallCount = 0
-
-    func activate(ignoringOtherApps: Bool) {
-        activateCallCount += 1
-    }
-
-    func unhide(_ sender: Any?) {
-        unhideCallCount += 1
-        isHidden = false
-    }
-}
-
-private final class ScheduledWork {
-    private var workItems: [@MainActor () -> Void] = []
-
-    var pendingCount: Int {
-        workItems.count
-    }
-
-    func schedule(_ work: @escaping @MainActor () -> Void) {
-        workItems.append(work)
-    }
-
-    func runNext() {
-        guard !workItems.isEmpty else { return }
-        let work = workItems.removeFirst()
-        work()
-    }
-}
-
-private final class SpySettingsWindow: NSWindow {
-    private var isMiniaturizedForTesting = false
-    var isOnActiveSpaceForTesting = false
-    private(set) var makeKeyAndOrderFrontCallCount = 0
-    private(set) var orderFrontRegardlessCallCount = 0
-    private(set) var deminiaturizeCallCount = 0
-
-    override var isMiniaturized: Bool {
-        isMiniaturizedForTesting
-    }
-
-    override var isOnActiveSpace: Bool {
-        isOnActiveSpaceForTesting
-    }
-
-    func setMiniaturizedForTesting() {
-        isMiniaturizedForTesting = true
-    }
-
-    override func makeKeyAndOrderFront(_ sender: Any?) {
-        makeKeyAndOrderFrontCallCount += 1
-    }
-
-    override func orderFrontRegardless() {
-        orderFrontRegardlessCallCount += 1
-    }
-
-    override func deminiaturize(_ sender: Any?) {
-        deminiaturizeCallCount += 1
-        isMiniaturizedForTesting = false
-    }
+		#expect(settingsWindow.collectionBehavior == originalBehavior)
+	}
 }
