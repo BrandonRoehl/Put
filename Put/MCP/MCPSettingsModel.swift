@@ -11,9 +11,14 @@ final class MCPSettingsModel {
 	var status: MCPServerStatus = .off
 	var portErrorMessage: String?
 	var serverErrorMessage: String?
+	var tokenErrorMessage: String?
+	var isTokenRevealed = false
+	var isSampleConfigurationRevealed = false
 
 	@ObservationIgnored let store: any PutStore
 	@ObservationIgnored let listener: any MCPListening
+	@ObservationIgnored let pasteboard: any PasteboardAdapter
+	@ObservationIgnored let recordOwnWrite: (Int) -> Void
 	@ObservationIgnored let tokenGenerator: () -> String
 	@ObservationIgnored private let rpcHandler: MCPJSONRPCHandler
 	@ObservationIgnored private let toolService: PutMCPToolService
@@ -24,6 +29,8 @@ final class MCPSettingsModel {
 	init(
 		store: any PutStore,
 		listener: (any MCPListening)? = nil,
+		pasteboard: any PasteboardAdapter = SystemPasteboardAdapter(),
+		recordOwnWrite: @escaping (Int) -> Void = { _ in },
 		access: (any RegisterBinAccessProviding)? = nil,
 		tokenGenerator: @escaping () -> String = {
 			MCPTokenGenerator.randomHex()
@@ -34,6 +41,8 @@ final class MCPSettingsModel {
 	) {
 		self.store = store
 		self.listener = listener ?? MCPLoopbackListener()
+		self.pasteboard = pasteboard
+		self.recordOwnWrite = recordOwnWrite
 		self.tokenGenerator = tokenGenerator
 		let toolService = PutMCPToolService(
 			store: store,
@@ -56,30 +65,6 @@ final class MCPSettingsModel {
 
 	var endpoint: String {
 		"http://127.0.0.1:\(port)/mcp"
-	}
-
-	var sampleClientConfiguration: String {
-		let tokenValue = token.isEmpty ? "<token>" : token
-		let configuration: [String: Any] = [
-			"mcpServers": [
-				"put": [
-					"type": "http",
-					"url": endpoint,
-					"headers": [
-						"Authorization": "Bearer \(tokenValue)"
-					],
-				]
-			]
-		]
-		guard
-			let data = try? JSONSerialization.data(
-				withJSONObject: configuration,
-				options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-			)
-		else {
-			return "{}"
-		}
-		return String(decoding: data, as: UTF8.self)
 	}
 
 	/// HTTP request seam used by the loopback listener and boundary tests.

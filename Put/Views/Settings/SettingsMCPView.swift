@@ -4,8 +4,8 @@ import SwiftUI
 /// MCP tab: opt-in loopback server settings, local auth, status, and sample config.
 struct SettingsMCPView: View {
 	let model: MCPSettingsModel
-	@State private var portText = ""
-	@FocusState private var portFieldFocused: Bool
+	@State var portText = ""
+	@FocusState var portFieldFocused: Bool
 
 	var body: some View {
 		Form {
@@ -61,47 +61,74 @@ struct SettingsMCPView: View {
 							.font(.caption.monospaced())
 							.textSelection(.enabled)
 							.lineLimit(1)
-						copyButton(
-							title: MCPPresentation.copyTitle,
-							value: model.endpoint
-						)
+						Button(MCPPresentation.copyEndpointTitle) {
+							model.copyEndpoint()
+						}
+						.controlSize(.small)
 					}
 				}
 				LabeledContent(MCPPresentation.tokenTitle) {
 					HStack(spacing: 8) {
-						Text(
-							model.token.isEmpty
-								? MCPPresentation.tokenPlaceholder
-								: model.token
-						)
-						.font(.caption.monospaced())
-						.textSelection(.enabled)
-						.lineLimit(1)
-						.truncationMode(.middle)
-						copyButton(
-							title: MCPPresentation.copyTitle,
-							value: model.token,
-							disabled: model.token.isEmpty
-						)
+						Text(tokenDisplayValue)
+							.font(.caption.monospaced())
+							.textSelection(.enabled)
+							.lineLimit(1)
+							.truncationMode(.middle)
+						Button(
+							model.isTokenRevealed
+								? MCPPresentation.hideTokenTitle
+								: MCPPresentation.revealTokenTitle
+						) {
+							model.isTokenRevealed.toggle()
+						}
+						.controlSize(.small)
+						.disabled(model.token.isEmpty)
+						Button(MCPPresentation.copyTokenTitle) {
+							model.copyToken()
+						}
+						.controlSize(.small)
+						.disabled(model.token.isEmpty)
+					}
+				}
+				if let message = model.tokenErrorMessage {
+					errorText(message)
+					if model.token.isEmpty {
+						Button(MCPPresentation.retryTitle) {
+							Task { await model.retryTokenCreation() }
+						}
+						.controlSize(.small)
 					}
 				}
 				Button(MCPPresentation.regenerateTokenTitle) {
 					model.regenerateToken()
 				}
 				.controlSize(.small)
+				.disabled(model.isEnabled && model.token.isEmpty)
 			} header: {
 				Text("Connection")
 			}
 
 			Section {
-				Text(model.sampleClientConfiguration)
+				Text(sampleDisplayValue)
 					.font(.caption.monospaced())
 					.textSelection(.enabled)
 					.fixedSize(horizontal: false, vertical: true)
-				Button(MCPPresentation.copyConfigurationTitle) {
-					copy(model.sampleClientConfiguration)
+				HStack(spacing: 8) {
+					Button(
+						model.isSampleConfigurationRevealed
+							? MCPPresentation.hideConfigurationTitle
+							: MCPPresentation.revealConfigurationTitle
+					) {
+						model.isSampleConfigurationRevealed.toggle()
+					}
+					.controlSize(.small)
+					.disabled(model.token.isEmpty)
+					Button(MCPPresentation.copyConfigurationTitle) {
+						model.copyClientConfiguration()
+					}
+					.controlSize(.small)
+					.disabled(model.token.isEmpty)
 				}
-				.controlSize(.small)
 			} header: {
 				Text(MCPPresentation.sampleSectionTitle)
 			}
@@ -128,48 +155,24 @@ struct SettingsMCPView: View {
 		.task {
 			await model.restoreIfNeeded()
 		}
-	}
-
-	private func applyPort() {
-		let submitted = portText
-		Task {
-			_ = await model.applyPortText(submitted)
-			portText = String(model.port)
+		.onReceive(
+			NotificationCenter.default.publisher(
+				for: NSWindow.willCloseNotification
+			)
+		) { notification in
+			guard let window = notification.object as? NSWindow,
+				window.identifier
+					== SettingsSceneOpener.swiftUISettingsSceneWindowIdentifier
+			else {
+				return
+			}
+			model.resetReveals()
+		}
+		.onDisappear {
+			model.resetReveals()
 		}
 	}
 
-	private func adjustPort(by delta: Int) {
-		let target = model.port + delta
-		Task {
-			_ = await model.setPort(target)
-			portText = String(model.port)
-		}
-	}
-
-	private func errorText(_ message: String) -> some View {
-		Text(message)
-			.font(.caption)
-			.foregroundStyle(Color.red)
-			.fixedSize(horizontal: false, vertical: true)
-	}
-
-	private func copyButton(
-		title: String,
-		value: String,
-		disabled: Bool = false
-	) -> some View {
-		Button(title) {
-			copy(value)
-		}
-		.controlSize(.small)
-		.disabled(disabled || value.isEmpty)
-	}
-
-	private func copy(_ value: String) {
-		guard !value.isEmpty else { return }
-		NSPasteboard.general.clearContents()
-		NSPasteboard.general.setString(value, forType: .string)
-	}
 }
 
 #if DEBUG

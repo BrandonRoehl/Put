@@ -11,7 +11,7 @@ extension SwiftDataPutStore {
 				AppSetting(key: key, value: value, updatedAt: Date())
 			)
 		}
-		try context.save()
+		try saveOrRollback()
 	}
 
 	func setting(forKey key: String) throws -> String? {
