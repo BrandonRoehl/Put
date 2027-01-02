@@ -59,6 +59,8 @@ protocol PutStore: AnyObject {
 
 	func setSetting(_ value: String, forKey key: String) throws
 	func setting(forKey key: String) throws -> String?
+	/// Persists both Rules toggles and the excluded apps list atomically.
+	func setRulesSettings(_ settings: RulesSettings) throws
 	func setHistoryCapacity(_ count: Int) throws
 	func historyCapacity() throws -> Int
 
