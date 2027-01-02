@@ -35,12 +35,21 @@ struct FileAccountingTests {
 			localMetadataPayload: metadataPayload,
 			isSyncEligible: false
 		)
+		let searchText = "x\na.bin\nFinder"
 		let expected =
 			snapshotPayload.count + localPayload.count + 1
 			+ metadataPayload.count + 37
-			+ RegisterByteAccounting.persistedFieldBytes(for: register)
+			+ "files".utf8.count + "com.apple.finder".utf8.count
+			+ "Finder".utf8.count + searchText.utf8.count
+		#expect(register.searchableText == searchText)
 		#expect(
 			RegisterByteAccounting.persistedBytes(for: register) == expected
+		)
+		#expect(
+			RegisterByteAccounting.persistedBytes(
+				for: register,
+				searchableText: searchText
+			) == expected
 		)
 		#expect(
 			RegisterByteAccounting.persistedBytes(
@@ -60,7 +69,7 @@ struct FileAccountingTests {
 		)
 		let withoutFields =
 			snapshotPayload.count + localPayload.count + 1
-			+ metadataPayload.count + 37
+			+ metadataPayload.count + 37 + searchText.utf8.count
 		#expect(
 			RegisterByteAccounting.exceedsLimit(
 				snapshotPayload: snapshotPayload,
@@ -68,6 +77,7 @@ struct FileAccountingTests {
 				text: "x",
 				localMetadataPayload: metadataPayload,
 				managedBytes: 37,
+				searchableText: searchText,
 				limit: withoutFields - 1
 			)
 		)
@@ -78,6 +88,7 @@ struct FileAccountingTests {
 				text: "x",
 				localMetadataPayload: metadataPayload,
 				managedBytes: 37,
+				searchableText: searchText,
 				limit: withoutFields
 			)
 		)
