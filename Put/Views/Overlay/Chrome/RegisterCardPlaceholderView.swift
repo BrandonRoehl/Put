@@ -36,9 +36,6 @@ struct RegisterCardPlaceholderView: View {
 		}
 		.background(CardPalette.surface)
 		.clipShape(cardShape)
-		.overlay {
-			cardShape.strokeBorder(Color.primary.opacity(0.16), lineWidth: 1)
-		}
 		.shadow(color: Color.black.opacity(0.16), radius: 6, y: 2)
 		.accessibilityHidden(true)
 	}
