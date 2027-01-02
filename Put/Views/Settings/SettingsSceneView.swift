@@ -24,7 +24,10 @@ struct SettingsSceneView: View {
 		if let content = model.content {
 			TabView(selection: selectedTabBinding) {
 				tab(.general) {
-					SettingsGeneralView(model: content.generalModel)
+					SettingsGeneralView(
+						model: content.generalModel,
+						syncModel: content.syncModel
+					)
 				}
 				tab(.shortcuts) {
 					SettingsShortcutsView(model: content.shortcutsModel)
@@ -52,6 +55,14 @@ struct SettingsSceneView: View {
 			)
 			.navigationTitle(selectedTab.title)
 			.background(SettingsWindowConfigurator())
+			.onChange(of: selectedTab) { _, tab in
+				if tab != .mcp {
+					content.mcpModel.resetReveals()
+				}
+			}
+			.onDisappear {
+				content.mcpModel.resetReveals()
+			}
 		} else {
 			ProgressView()
 				.frame(

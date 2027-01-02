@@ -9,7 +9,10 @@ extension MCPSettingsModel {
 			status = .off
 			return
 		}
-		ensureToken()
+		guard ensureToken() else {
+			status = .off
+			return
+		}
 		operationGeneration += 1
 		let generation = operationGeneration
 		await activate(port: port, generation: generation)
@@ -27,30 +30,62 @@ extension MCPSettingsModel {
 			status = .off
 			portErrorMessage = nil
 			serverErrorMessage = nil
+			tokenErrorMessage = nil
 			return
 		}
 		guard !isEnabled else {
 			if status == .off {
+				guard ensureToken() else {
+					status = .off
+					return
+				}
 				operationGeneration += 1
 				let generation = operationGeneration
-				ensureToken()
 				await activate(port: port, generation: generation)
 			}
 			return
 		}
 		isEnabled = true
+		guard ensureToken() else {
+			status = .off
+			return
+		}
 		try? store.setMCPEnabled(true)
-		ensureToken()
 		operationGeneration += 1
 		let generation = operationGeneration
 		await activate(port: port, generation: generation)
 	}
 
-	/// Replaces the bearer token immediately; existing clients are rejected on the next request.
-	func regenerateToken() {
+	/// Persists a replacement bearer token before publishing it. On failure the
+	/// previous active token stays in place and the failure is reported.
+	@discardableResult
+	func regenerateToken() -> Bool {
 		let newToken = tokenGenerator()
+		let hadActiveToken = !token.isEmpty
+		do {
+			try store.setMCPToken(newToken)
+		} catch {
+			tokenErrorMessage =
+				hadActiveToken
+				? "Could not save the new MCP token. The previous token is still active."
+				: "Could not save the MCP token. Retry to continue."
+			return false
+		}
 		token = newToken
-		try? store.setMCPToken(newToken)
+		tokenErrorMessage = nil
+		return true
+	}
+
+	/// Retries first token creation after a persistence failure and starts the
+	/// previously enabled server once persistence succeeds.
+	func retryTokenCreation() async {
+		guard token.isEmpty else { return }
+		guard ensureToken() else { return }
+		guard isEnabled else { return }
+		try? store.setMCPEnabled(true)
+		operationGeneration += 1
+		let generation = operationGeneration
+		await activate(port: port, generation: generation)
 	}
 
 	/// Stops the listener on application termination without changing the persisted enable state.
@@ -62,9 +97,10 @@ extension MCPSettingsModel {
 		status = .off
 	}
 
-	private func ensureToken() {
-		guard token.isEmpty else { return }
-		regenerateToken()
+	@discardableResult
+	private func ensureToken() -> Bool {
+		guard token.isEmpty else { return true }
+		return regenerateToken()
 	}
 
 	private func activate(port: Int, generation: Int) async {

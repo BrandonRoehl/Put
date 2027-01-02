@@ -47,7 +47,11 @@ extension SwiftDataPutStore {
 		model.updatedAt = board.updatedAt
 	}
 
-	func apply(_ register: RegisterSnapshot, to model: Register) {
+	func apply(
+		_ register: RegisterSnapshot,
+		searchableText: String,
+		to model: Register
+	) {
 		model.registerBinID = register.registerBinID
 		model.kindRawValue = register.kind.rawValue
 		model.text = register.text
@@ -56,25 +60,40 @@ extension SwiftDataPutStore {
 		model.snapshotPayload = register.snapshotPayload
 		model.localPayload = register.localPayload
 		model.localMetadataPayload = register.localMetadataPayload
-		model.searchableText = register.searchableText
+		model.searchableText = searchableText
 		model.isSyncEligible = register.isSyncEligible
 		model.captureTime = register.captureTime
 		model.entryTime = register.entryTime
 		model.updatedAt = register.updatedAt
+	}
+
+	func apply(_ prepared: PreparedRegisterWrite, to model: Register) {
+		apply(
+			prepared.register,
+			searchableText: prepared.searchableText,
+			to: model
+		)
+	}
+
+	/// Fallback for existing unprepared callers; derives Search text once.
+	func apply(_ register: RegisterSnapshot, to model: Register) {
+		apply(register, searchableText: register.searchableText, to: model)
 	}
 }
 
 extension SwiftDataPutStore {
 	var entryStep: TimeInterval { 0.001 }
 
-	func saveOrRollback() throws {
+	func saveOrRollback(recordsProjectionCommit: Bool = true) throws {
 		do {
 			if let injectedSaveFailure {
 				self.injectedSaveFailure = nil
 				throw injectedSaveFailure
 			}
 			try context.save()
-			recordProjectionCommit()
+			if recordsProjectionCommit {
+				recordProjectionCommit()
+			}
 		} catch {
 			context.rollback()
 			throw error
@@ -87,8 +106,13 @@ extension SwiftDataPutStore {
 	}
 
 	func freshEntryBase(after latest: Date?, now: Date) -> Date {
-		guard let latest, latest >= now else { return now }
-		return latest.addingTimeInterval(entryStep)
+		batchEntryBase(after: latest, count: 1, now: now)
+	}
+
+	/// Reserves a strictly descending block of entry times for a nonempty batch.
+	func batchEntryBase(after latest: Date?, count: Int, now: Date) -> Date {
+		guard let latest, count > 0 else { return now }
+		return max(now, latest.addingTimeInterval(Double(count) * entryStep))
 	}
 
 	/// Keeps `updatedAt` ahead of its previous value even when the device clock is behind,

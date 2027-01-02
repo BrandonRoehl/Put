@@ -3,7 +3,8 @@ import SwiftUI
 /// History capacity slider, snap labels, and destructive clear action with confirmation.
 struct SettingsHistorySectionView: View {
 	let model: GeneralSettingsModel
-	@State private var showsClearConfirmation = false
+	let syncModel: SyncSettingsModel
+	@State private var clearConfirmation: ClearHistoryConfirmation?
 
 	var body: some View {
 		Section {
@@ -33,9 +34,26 @@ struct SettingsHistorySectionView: View {
 				capacityLabels
 			}
 			Button(ClearClipboardHistoryCopy.buttonTitle) {
-				showsClearConfirmation = true
+				clearConfirmation = ClearHistoryConfirmation(
+					syncEnabled: syncModel.isEnabled
+				)
 			}
 			.controlSize(.small)
+			if let error = model.clearClipboardHistoryError {
+				HStack(alignment: .firstTextBaseline, spacing: 8) {
+					Text(error)
+						.font(.caption)
+						.foregroundStyle(.red)
+					Button(ClearClipboardHistoryCopy.retryTitle) {
+						model.clearClipboardHistory()
+					}
+					.controlSize(.small)
+					Button(ClearClipboardHistoryCopy.dismissTitle) {
+						model.dismissClearClipboardHistoryError()
+					}
+					.controlSize(.small)
+				}
+			}
 		} header: {
 			Text("History capacity")
 		} footer: {
@@ -43,14 +61,37 @@ struct SettingsHistorySectionView: View {
 		}
 		.alert(
 			ClearClipboardHistoryCopy.title,
-			isPresented: $showsClearConfirmation
-		) {
+			isPresented: Binding(
+				get: { clearConfirmation != nil },
+				set: {
+					if !$0 { clearConfirmation = nil }
+				}
+			),
+			presenting: clearConfirmation
+		) { confirmation in
 			Button(ClearClipboardHistoryCopy.confirmTitle, role: .destructive) {
+				let liveSyncEnabled = syncModel.isEnabled
+				guard confirmation.syncEnabled == liveSyncEnabled else {
+					clearConfirmation = nil
+					Task { @MainActor in
+						clearConfirmation = ClearHistoryConfirmation(
+							syncEnabled: liveSyncEnabled
+						)
+					}
+					return
+				}
+				clearConfirmation = nil
 				model.clearClipboardHistory()
 			}
-			Button(ClearClipboardHistoryCopy.cancelTitle, role: .cancel) {}
-		} message: {
-			Text(ClearClipboardHistoryCopy.message)
+			Button(ClearClipboardHistoryCopy.cancelTitle, role: .cancel) {
+				clearConfirmation = nil
+			}
+		} message: { confirmation in
+			Text(
+				ClearClipboardHistoryCopy.message(
+					syncEnabled: confirmation.syncEnabled
+				)
+			)
 		}
 	}
 
@@ -88,10 +129,19 @@ struct SettingsHistorySectionView: View {
 	}
 }
 
+private struct ClearHistoryConfirmation: Identifiable {
+	let id = UUID()
+	let syncEnabled: Bool
+}
+
 #if DEBUG
 	#Preview("History") {
+		let store = SettingsPreview.store()
 		Form {
-			SettingsHistorySectionView(model: SettingsPreview.general())
+			SettingsHistorySectionView(
+				model: SettingsPreview.general(store: store),
+				syncModel: SettingsPreview.sync(store: store)
+			)
 		}
 		.formStyle(.grouped)
 		.frame(width: 600, height: 400)

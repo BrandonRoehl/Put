@@ -10,6 +10,7 @@ final class RegisterCaptureProcessor {
 	let filePreparation: (any FileCapturePreparing)?
 	let storageModeProvider: () -> FileStorageMode
 	let preparation: any RegisterCapturePreparing
+	let persistencePreparation: any RegisterPersistencePreparing
 
 	init(
 		store: any PutStore,
@@ -19,7 +20,9 @@ final class RegisterCaptureProcessor {
 		fileReferences: (any FileReferenceServicing)? = nil,
 		filePreparation: (any FileCapturePreparing)? = nil,
 		storageModeProvider: @escaping () -> FileStorageMode = { .reference },
-		preparation: any RegisterCapturePreparing = RegisterCapturePreparer()
+		preparation: any RegisterCapturePreparing = RegisterCapturePreparer(),
+		persistencePreparation: any RegisterPersistencePreparing =
+			RegisterPersistencePreparer()
 	) {
 		self.store = store
 		self.rules = rules
@@ -29,6 +32,7 @@ final class RegisterCaptureProcessor {
 		self.filePreparation = filePreparation ?? fileReferences
 		self.storageModeProvider = storageModeProvider
 		self.preparation = preparation
+		self.persistencePreparation = persistencePreparation
 	}
 
 	func process(
@@ -74,119 +78,21 @@ final class RegisterCaptureProcessor {
 			return .skipped(.storageFailed)
 		}
 		let snapshot = preparedCapture.snapshot
-		let kind = preparedCapture.kind
-		let plainText = preparedCapture.plainText
-		let snapshotPayload = preparedCapture.snapshotPayload
 
 		let newest = try store.newestClipboardHistoryRegister()
 		guard !Task.isCancelled else { return .skipped(.storageFailed) }
 		if let newest, newest.capturedSnapshot == snapshot {
-			var refreshed = newest
-			refreshed.captureTime = now
-			refreshed.entryTime = now
-			refreshed.updatedAt = now
-			refreshed.sourceAppBundleID = sourceApp?.bundleID
-			refreshed.sourceAppName = sourceApp?.name
-			guard
-				RegisterByteAccounting.persistedBytes(for: refreshed) <= byteCap
-			else {
-				return .skipped(.tooLarge)
-			}
-			try store.saveRegister(refreshed)
-			return .coalesced(newest.id)
+			return try await coalesceDuplicate(
+				newest: newest,
+				snapshot: snapshot,
+				sourceApp: sourceApp,
+				now: now
+			)
 		}
-
-		let registerID = UUID()
-		var stagedFiles: StagedFileCapture?
-		if snapshot.containsFileReferences {
-			guard let filePreparation else { return .skipped(.storageFailed) }
-			do {
-				stagedFiles = try await filePreparation.prepare(
-					FileCapturePreparationInput(
-						snapshot: snapshot,
-						mode: storageModeProvider(),
-						groupID: registerID
-					)
-				)
-			} catch {
-				return .skipped(.storageFailed)
-			}
-			if Task.isCancelled {
-				await discardStaged(stagedFiles)
-				return .skipped(.storageFailed)
-			}
-		}
-
-		var localMetadataPayload: Data?
-		if let metadata = stagedFiles?.metadata {
-			guard let encoded = try? JSONEncoder().encode(metadata) else {
-				await discardStaged(stagedFiles)
-				return .skipped(.storageFailed)
-			}
-			localMetadataPayload = encoded
-		}
-
-		let isLocalOnly =
-			snapshot.containsLocalOnlyContent || stagedFiles?.metadata != nil
-		let register = RegisterSnapshot(
-			id: registerID,
-			registerBinID: RegisterBinIdentifiers.clipboardHistory,
-			kind: kind,
-			text: plainText,
-			sourceAppBundleID: sourceApp?.bundleID,
-			sourceAppName: sourceApp?.name,
-			snapshotPayload: snapshotPayload,
-			localPayload: nil,
-			localMetadataPayload: localMetadataPayload,
-			isSyncEligible: kind.supportsSync && !isLocalOnly,
-			captureTime: now,
-			entryTime: now,
-			updatedAt: now
+		return try await admitNewCapture(
+			preparedCapture: preparedCapture,
+			sourceApp: sourceApp,
+			now: now
 		)
-		guard RegisterByteAccounting.persistedBytes(for: register) <= byteCap
-		else {
-			await discardStaged(stagedFiles)
-			return .skipped(.tooLarge)
-		}
-
-		var finalizedFiles: FinalizedFileCapture?
-		if let stagedFiles {
-			guard let filePreparation else {
-				await discardStaged(stagedFiles)
-				return .skipped(.storageFailed)
-			}
-			do {
-				finalizedFiles = try await filePreparation.finalize(stagedFiles)
-			} catch {
-				await filePreparation.discardStaged(stagedFiles)
-				return .skipped(.storageFailed)
-			}
-			if Task.isCancelled {
-				if let finalizedFiles {
-					await filePreparation.discardFinalized(finalizedFiles)
-				}
-				return .skipped(.storageFailed)
-			}
-		}
-		guard !Task.isCancelled else {
-			if let finalizedFiles {
-				await filePreparation?.discardFinalized(finalizedFiles)
-			}
-			return .skipped(.storageFailed)
-		}
-		do {
-			try store.saveRegister(register)
-		} catch {
-			if let finalizedFiles {
-				await filePreparation?.discardFinalized(finalizedFiles)
-			}
-			throw error
-		}
-		return .captured(register.id)
-	}
-
-	private func discardStaged(_ staged: StagedFileCapture?) async {
-		guard let staged, let filePreparation else { return }
-		await filePreparation.discardStaged(staged)
 	}
 }

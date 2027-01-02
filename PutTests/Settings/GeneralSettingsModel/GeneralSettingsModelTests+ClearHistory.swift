@@ -9,16 +9,26 @@ extension GeneralSettingsModelTests {
 	func clearClipboardHistoryConfirmCopyDeletesOnlyHistoryAndRefreshesOverlay()
 		async throws
 	{
+		let syncedMessage = ClearClipboardHistoryCopy.message(
+			syncEnabled: true
+		)
 		#expect(
-			ClearClipboardHistoryCopy.message.contains(
-				"this device's Clipboard History"
+			syncedMessage.contains(
+				"Sync-eligible Registers are also removed from other Macs"
 			)
 		)
 		#expect(
-			ClearClipboardHistoryCopy.message.contains(
-				"Custom Bins are untouched"
+			syncedMessage.contains(
+				"Local-only Registers on other Macs are not removed"
 			)
 		)
+		#expect(syncedMessage.contains("Custom Bins are untouched"))
+		let localMessage = ClearClipboardHistoryCopy.message(
+			syncEnabled: false
+		)
+		#expect(localMessage.contains("removed on this Mac only"))
+		#expect(localMessage.contains("Nothing is removed from other Macs"))
+		#expect(localMessage.contains("Custom Bins are untouched"))
 		let store = try StorageFixtures.makeStore()
 		try store.saveRegisterBin(
 			.clipboardHistory(updatedAt: GeneralSettingsFixtures.base)
@@ -60,7 +70,8 @@ extension GeneralSettingsModelTests {
 			onDataChange: { overlay.reloadRegisters() }
 		)
 
-		#expect(model.clearClipboardHistory() == 3)
+		#expect(model.clearClipboardHistory() == .cleared(3))
+		#expect(model.clearClipboardHistoryError == nil)
 		await overlay.loadVisibleRegistersForTesting()
 		#expect(try store.clipboardHistoryRegisters().isEmpty)
 		#expect(
@@ -75,7 +86,7 @@ extension GeneralSettingsModelTests {
 		#expect(overlay.registers.isEmpty)
 		#expect(overlay.selectedRegisterID == nil)
 		#expect(overlay.emptyState == .clipboardHistory)
-		#expect(model.clearClipboardHistory() == 0)
+		#expect(model.clearClipboardHistory() == .cleared(0))
 
 		_ = try GeneralSettingsFixtures.saveText(
 			"history again",
@@ -86,7 +97,7 @@ extension GeneralSettingsModelTests {
 		await overlay.presentForTesting()
 		overlay.selectRegisterBin(id: custom.id)
 		await overlay.loadVisibleRegistersForTesting()
-		#expect(model.clearClipboardHistory() == 1)
+		#expect(model.clearClipboardHistory() == .cleared(1))
 		await overlay.loadVisibleRegistersForTesting()
 		#expect(overlay.activeRegisterBinID == custom.id)
 		#expect(overlay.registers.map(\.text) == ["custom 1", "custom 0"])

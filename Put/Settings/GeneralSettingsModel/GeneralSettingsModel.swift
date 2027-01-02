@@ -13,6 +13,7 @@ final class GeneralSettingsModel {
 	var showPutDuringScreenSharing: Bool
 	var historyCapacity: Int
 	var directPaste: DirectPasteSettings
+	var clearClipboardHistoryError: String?
 
 	@ObservationIgnored let store: any PutStore
 	@ObservationIgnored let launchAtLoginService: any LaunchAtLoginServicing

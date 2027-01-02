@@ -100,7 +100,8 @@ extension FileRelinkStagingTests {
 			]
 		)
 		let events = witness.recorded
-		#expect(events.contains { $0.phase == .discardFinalized })
+		#expect(events.contains { $0.phase == .discardStaged })
+		#expect(!events.contains { $0.phase == .discardFinalized })
 		#expect(events.allSatisfy { !$0.isMainActor })
 		#expect(managed.recorded.allSatisfy { !$0.isMainThread })
 	}

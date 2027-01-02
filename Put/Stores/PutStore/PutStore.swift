@@ -33,6 +33,7 @@ protocol PutStore: AnyObject {
 	func deleteCustomRegisterBin(id: UUID, at date: Date) throws
 
 	func saveRegister(_ register: RegisterSnapshot) throws
+	func saveRegister(_ prepared: PreparedRegisterWrite) throws
 	func deleteRegister(id: UUID) throws
 	/// Deletes every existing Register for the given IDs in one save-or-rollback.
 	@discardableResult
@@ -100,6 +101,12 @@ protocol PutStore: AnyObject {
 }
 
 extension PutStore {
+	/// Correct fallback for unprepared callers; production admission passes an
+	/// already prepared write so admission and persistence share one derived value.
+	func saveRegister(_ prepared: PreparedRegisterWrite) throws {
+		try saveRegister(prepared.register)
+	}
+
 	func newestClipboardHistoryRegister() throws -> RegisterSnapshot? {
 		try clipboardHistoryRegisters().first
 	}

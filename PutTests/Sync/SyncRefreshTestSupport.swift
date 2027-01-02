@@ -130,6 +130,9 @@ final class InstrumentedPutStore: PutStore {
 	func saveRegister(_ register: RegisterSnapshot) throws {
 		try base.saveRegister(register)
 	}
+	func saveRegister(_ prepared: PreparedRegisterWrite) throws {
+		try base.saveRegister(prepared)
+	}
 	func deleteRegister(id: UUID) throws { try base.deleteRegister(id: id) }
 	@discardableResult
 	func deleteRegisters(ids: [UUID], accessible: Set<UUID>) throws -> Set<UUID>
