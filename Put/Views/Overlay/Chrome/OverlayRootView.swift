@@ -31,14 +31,6 @@ struct OverlayRootView: View {
 				)
 			)
 			.clipShape(shape)
-			.overlay {
-				shape.strokeBorder(
-					Color.primary.opacity(
-						colorSchemeContrast == .increased ? 0.45 : 0.16
-					),
-					lineWidth: 1
-				)
-			}
 	}
 
 	private var content: some View {
