@@ -34,6 +34,9 @@ struct SettingsRulesView: View {
 					.buttonStyle(.bordered)
 					.controlSize(.small)
 					.accessibilityLabel(RulesCopy.addAppLabel)
+					.accessibilityIdentifier(
+						"settings.rules.addApplication"
+					)
 
 					Button(action: model.removeSelectedApplication) {
 						Image(systemName: "minus")
