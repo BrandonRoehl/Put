@@ -26,20 +26,6 @@ struct OverlayLazyLoadingCoalescingTests {
 		)
 	}
 
-	func waitUntil(_ condition: () -> Bool) async {
-		for _ in 0..<10_000 {
-			if condition() { return }
-			await Task.yield()
-		}
-		Issue.record("Condition was not met")
-	}
-
-	func settleMainActorTasks() async {
-		for _ in 0..<8 {
-			await Task.yield()
-		}
-	}
-
 	@Test func repeatedRangeReusesInflightBatchAndSharedIDs() async throws {
 		let (a, b) = (UUID(), UUID())
 		let gate = RegisterGenerationGate(holding: [1])
@@ -52,24 +38,35 @@ struct OverlayLazyLoadingCoalescingTests {
 			batchGate: gate
 		)
 		let overlay = OverlayStore(loader: loader)
-		overlay.markPresented()
-		await overlay.waitForPendingSummaryLoad()
+		let reuse = ViewportRequestReuseRecorder()
+		reuse.observe(overlay)
+		defer { reuse.finish() }
 
-		let first = Task { await overlay.setVisibleRange(0..<2) }
-		await gate.waitUntilHeld(1)
-		let second = Task { await overlay.setVisibleRange(0..<2) }
-		await Task.yield()
-		await gate.release(1)
-		await first.value
-		await second.value
+		try await withGateReleaseOnFailure(gate) {
+			overlay.markPresented()
+			await overlay.waitForPendingSummaryLoad()
 
-		#expect(await loader.batchRequests == [[a, b]])
-		#expect(overlay.loadedRegister(for: a)?.snapshot.text == "A")
-		#expect(overlay.loadedRegister(for: b)?.snapshot.text == "B")
+			let first = Task { await overlay.setVisibleRange(0..<2) }
+			await gate.waitUntilHeld(1)
+			#expect(await loader.batchRequests == [[a, b]])
+			let second = Task { await overlay.setVisibleRange(0..<2) }
+			let joined = try #require(await reuse.next())
+			#expect(joined.requestID == 1)
+			#expect(joined.ids == [a, b])
+			#expect(await loader.batchRequests == [[a, b]])
+
+			await gate.release(1)
+			await first.value
+			await second.value
+
+			#expect(await loader.batchRequests == [[a, b]])
+			#expect(overlay.loadedRegister(for: a)?.snapshot.text == "A")
+			#expect(overlay.loadedRegister(for: b)?.snapshot.text == "B")
+		}
 	}
 
 	@Test func scrollingAndDismissalReleaseDisplayedPayloadsDuringReplacement()
-		async
+		async throws
 	{
 		let ids = (0..<40).map { _ in UUID() }
 		let newest = ids[0]
@@ -95,24 +92,51 @@ struct OverlayLazyLoadingCoalescingTests {
 			await loader.updateLoaded(outgoing)
 			outgoingIcon = icon
 		}
-		let overlay = OverlayStore(loader: loader)
-		overlay.markPresented()
-		await overlay.waitForPendingSummaryLoad()
-		await overlay.setVisibleRange(0..<1)
-		#expect(overlay.displayedRegister(for: newest) != nil)
-		await overlay.setVisibleRange(39..<40)
-		#expect(overlay.displayedRegister(for: newest) == nil)
-		#expect(overlay.displayedRegister(for: last) != nil)
-		await loader.updateLoaded(loadedRegister(id: last, text: "New"))
-		#expect(outgoingIcon != nil)
 
-		overlay.searchQuery = "newest"
-		await gate.waitUntilHeld(3)
-		#expect(overlay.displayedRegister(for: last) != nil)
-		#expect(overlay.displayedRegister(for: ids[38]) == nil)
-		overlay.markDismissed()
-		#expect(outgoingIcon == nil)
-		await gate.waitUntilCancelled(3)
-		await gate.release(3)
+		try await withGateReleaseOnFailure(gate) {
+			let overlay = OverlayStore(loader: loader)
+			overlay.markPresented()
+			await overlay.waitForPendingSummaryLoad()
+			await overlay.setVisibleRange(0..<1)
+			try #require(overlay.displayedRegister(for: newest) != nil)
+			#expect(await loader.batchRequests == [[ids[0], ids[1]]])
+
+			await overlay.setVisibleRange(39..<40)
+			try #require(overlay.displayedRegister(for: newest) == nil)
+			try #require(overlay.displayedRegister(for: last) != nil)
+			#expect(
+				await loader.batchRequests == [
+					[ids[0], ids[1]], [ids[38], ids[39]],
+				]
+			)
+			await loader.updateLoaded(loadedRegister(id: last, text: "New"))
+			try #require(outgoingIcon != nil)
+
+			overlay.searchQuery = "newest"
+			let summaryTask = try #require(overlay.currentSummaryLoadTask())
+			await gate.waitUntilHeld(3)
+			#expect(
+				await loader.batchRequests == [
+					[ids[0], ids[1]], [ids[38], ids[39]], [newest],
+				]
+			)
+			try #require(overlay.displayedRegister(for: last) != nil)
+			#expect(overlay.displayedRegister(for: ids[38]) == nil)
+
+			overlay.markDismissed()
+			#expect(outgoingIcon == nil)
+			await gate.waitUntilCancelled(3)
+			await gate.release(3)
+			await summaryTask.value
+
+			#expect(await loader.batchCancellationStates[3] == true)
+			#expect(
+				await loader.batchRequests == [
+					[ids[0], ids[1]], [ids[38], ids[39]], [newest],
+				]
+			)
+			#expect(overlay.displayedRegister(for: last) == nil)
+			#expect(overlay.displayedRegister(for: newest) == nil)
+		}
 	}
 }

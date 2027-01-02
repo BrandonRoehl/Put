@@ -14,9 +14,13 @@ final class OverlayStore {
 	var isPresented = false
 	var registerBins: [RegisterBinSnapshot] = [.clipboardHistory()]
 	/// Device-local locked RegisterBin UUIDs. Never part of canonical snapshots or CloudKit projection.
-	var lockedRegisterBinIDs: Set<UUID> = []
+	var lockedRegisterBinIDs: Set<UUID> = [] {
+		didSet { invalidateSelectionOrderCache() }
+	}
 	/// Session-only unlocks, cleared on every overlay dismissal.
-	var sessionUnlockedRegisterBinIDs: Set<UUID> = []
+	var sessionUnlockedRegisterBinIDs: Set<UUID> = [] {
+		didSet { invalidateSelectionOrderCache() }
+	}
 	var activeRegisterBinID: UUID = RegisterBinIdentifiers
 		.clipboardHistory
 	var activeRegisterSummaries: [RegisterSummary] = []
@@ -33,6 +37,7 @@ final class OverlayStore {
 			}
 			visibleRegisterBinOwners = owners
 			visibleRegisterIndices = indices
+			invalidateSelectionOrderCache()
 		}
 	}
 	private(set) var visibleRegisterIDs: [UUID] = []
@@ -57,7 +62,13 @@ final class OverlayStore {
 			dismissPreview()
 		}
 	}
-	var selection = RegisterSelection.empty
+	var selection = RegisterSelection.empty {
+		didSet { invalidateSelectionOrderCache() }
+	}
+	@ObservationIgnored
+	var cachedSelectedRegisterIDsInVisibleOrder: [UUID]?
+	@ObservationIgnored
+	var selectionOrderingPassCount = 0
 
 	var previewRegisterID: UUID?
 	var plainTextModifier: PlainTextModifier = .shift
@@ -136,6 +147,10 @@ final class OverlayStore {
 
 	@ObservationIgnored
 	var inFlightViewportRequests: [UUID: Int] = [:]
+
+	/// Test seam: reports requests that joined an existing in-flight viewport read.
+	@ObservationIgnored
+	var viewportRequestReuseObserver: ((ViewportRequestReuse) -> Void)?
 
 	@ObservationIgnored
 	var registerActionGeneration = 0

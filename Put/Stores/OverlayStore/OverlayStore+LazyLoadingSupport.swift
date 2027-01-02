@@ -110,6 +110,12 @@ extension OverlayStore {
 		await search.choicesTask?.value
 	}
 
+	/// Test seam: the currently scheduled summary load, retained so replacement
+	/// tests can await a displaced request after its replacement starts.
+	func currentSummaryLoadTask() -> Task<Void, Never>? {
+		search.summariesTask
+	}
+
 	/// Test seam: waits for the most recently scheduled summary load (and its viewport load).
 	func waitForPendingSummaryLoad() async {
 		await search.choicesTask?.value

@@ -51,13 +51,16 @@ import Foundation
 				if ProcessInfo.processInfo.arguments.contains(
 					"--ui-testing-drag"
 				) {
-					for (index, name) in ["Drag Alpha", "Drag Beta"]
-						.enumerated()
-					{
+					let fixtures: [(name: String, time: TimeInterval)] = [
+						("Drag Alpha", 100),
+						("Drag Beta", 101),
+						("Other Gamma", 99),
+					]
+					for fixture in fixtures {
 						let date = Date(
-							timeIntervalSince1970: TimeInterval(100 + index)
+							timeIntervalSince1970: fixture.time
 						)
-						let text = "UI test content \(name)"
+						let text = "UI test content \(fixture.name)"
 						try services.store.saveRegister(
 							RegisterSnapshot(
 								id: UUID(),
@@ -65,7 +68,7 @@ import Foundation
 									.clipboardHistory,
 								kind: .text,
 								text: text,
-								sourceAppName: name,
+								sourceAppName: fixture.name,
 								snapshotPayload: try JSONEncoder().encode(
 									PasteboardSnapshot.plainText(text)
 								),
