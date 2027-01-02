@@ -1,5 +1,13 @@
 import Foundation
 
+/// Lightweight Register identity used to select bounded external Search winners
+/// before preview fields are loaded.
+nonisolated struct RegisterSearchRow: Equatable, Sendable {
+	let id: UUID
+	let registerBinID: UUID?
+	let entryTime: Date?
+}
+
 /// App Intents break ties by RegisterBin order. MCP breaks ties by UUID alone.
 nonisolated struct RegisterSearchRequest: Sendable {
 	enum Scope: Sendable {
@@ -30,7 +38,7 @@ nonisolated struct RegisterSearchRequest: Sendable {
 		}
 	}
 
-	func precedes(_ lhs: RegisterSnapshot, _ rhs: RegisterSnapshot) -> Bool {
+	func precedes(_ lhs: RegisterSearchRow, _ rhs: RegisterSearchRow) -> Bool {
 		StorageSnapshotSorting.multiRegisterBinRegisterOrder(
 			lhsEntry: lhs.entryTime,
 			lhsRegisterBinIndex: lhs.registerBinID.flatMap { rank[$0] } ?? 0,
@@ -38,6 +46,21 @@ nonisolated struct RegisterSearchRequest: Sendable {
 			rhsEntry: rhs.entryTime,
 			rhsRegisterBinIndex: rhs.registerBinID.flatMap { rank[$0] } ?? 0,
 			rhsID: rhs.id
+		)
+	}
+
+	func precedes(_ lhs: RegisterSnapshot, _ rhs: RegisterSnapshot) -> Bool {
+		precedes(
+			RegisterSearchRow(
+				id: lhs.id,
+				registerBinID: lhs.registerBinID,
+				entryTime: lhs.entryTime
+			),
+			RegisterSearchRow(
+				id: rhs.id,
+				registerBinID: rhs.registerBinID,
+				entryTime: rhs.entryTime
+			)
 		)
 	}
 }

@@ -4,6 +4,7 @@ import SwiftUI
 /// Application-level state and actions needed to bring the Settings window forward.
 protocol SettingsApplicationControlling: AnyObject {
 	var isHidden: Bool { get }
+	var isActive: Bool { get }
 	var windows: [NSWindow] { get }
 	func activate(ignoringOtherApps flag: Bool)
 	func unhide(_ sender: Any?)
@@ -13,12 +14,6 @@ extension NSApplication: SettingsApplicationControlling {}
 
 /// Resolves SwiftUI's Settings scene action for AppKit menu commands.
 final class SettingsSceneOpener {
-	/// SwiftUI's private Settings scene window identifier, verified on macOS 27.3.
-	static let swiftUISettingsSceneWindowIdentifier =
-		NSUserInterfaceItemIdentifier(
-			"com_apple_SwiftUI_Settings_window"
-		)
-
 	private let application: any SettingsApplicationControlling
 	private let openSettingsWindow: () -> Void
 	private let scheduleAfterCurrentTurn:
@@ -26,10 +21,11 @@ final class SettingsSceneOpener {
 	private let readiness: () -> Bool
 
 	private var host: NSHostingView<SettingsSceneBridge>?
-	private var pendingCollectionBehaviorRestoration:
-		(
-			window: NSWindow, behavior: NSWindow.CollectionBehavior
-		)?
+	private weak var settingsWindow: NSWindow?
+	private weak var configuredWindow: NSWindow?
+	private var pendingPresentation = false
+	private var pendingSpaceRestoration: SettingsWindowSpaceRestoration?
+	private var nextSpaceRestorationToken = 0
 
 	var isReady: Bool {
 		readiness()
@@ -71,51 +67,108 @@ final class SettingsSceneOpener {
 	}
 
 	func open() {
-		restorePendingCollectionBehavior()
+		restorePendingSpaceBehavior()
+		openSettingsWindow()
 		if application.isHidden {
 			application.unhide(nil)
 		}
-		application.activate(ignoringOtherApps: true)
-		openSettingsWindow()
-		focusSettingsWindow()
-		scheduleAfterCurrentTurn { [weak self] in
-			self?.focusSettingsWindow()
-			self?.restorePendingCollectionBehavior()
+		if let settingsWindow {
+			present(settingsWindow)
+		} else {
+			pendingPresentation = true
 		}
 	}
 
-	private var settingsWindow: NSWindow? {
-		application.windows.first {
-			$0.identifier == Self.swiftUISettingsSceneWindowIdentifier
+	func attach(_ window: NSWindow) {
+		if pendingSpaceRestoration?.window !== window {
+			restorePendingSpaceBehavior()
+		}
+		settingsWindow = window
+		configureIfNeeded(window)
+		guard pendingPresentation else { return }
+		pendingPresentation = false
+		present(window)
+	}
+
+	func isSettingsWindow(_ window: NSWindow) -> Bool {
+		settingsWindow === window
+	}
+
+	func detach(_ window: NSWindow) {
+		guard settingsWindow === window else { return }
+		settingsWindow = nil
+		if configuredWindow === window {
+			configuredWindow = nil
+		}
+		restorePendingSpaceBehavior(for: window)
+	}
+
+	private func configureIfNeeded(_ window: NSWindow) {
+		guard configuredWindow !== window else { return }
+		configuredWindow = window
+		ensureSettingsWindowConfiguration(window)
+	}
+
+	private func ensureSettingsWindowConfiguration(_ window: NSWindow) {
+		guard window === settingsWindow else { return }
+		if !window.styleMask.contains(.resizable) {
+			window.styleMask.insert(.resizable)
+		}
+		if window.contentMinSize != SettingsWindowMetrics.minSize {
+			window.contentMinSize = SettingsWindowMetrics.minSize
 		}
 	}
 
-	private func focusSettingsWindow() {
-		guard let window = settingsWindow else { return }
+	private func present(_ window: NSWindow) {
+		restorePendingSpaceBehavior()
+		if application.isHidden {
+			application.unhide(nil)
+		}
 		if window.isMiniaturized {
 			window.deminiaturize(nil)
 		}
-		window.level = .normal
-		if !window.isOnActiveSpace {
-			if pendingCollectionBehaviorRestoration?.window !== window {
-				pendingCollectionBehaviorRestoration = (
-					window, window.collectionBehavior
-				)
-			}
-			var behavior = window.collectionBehavior
-			behavior.remove(.canJoinAllSpaces)
-			behavior.insert(.moveToActiveSpace)
-			window.collectionBehavior = behavior
+		if window.level != .normal {
+			window.level = .normal
 		}
-		window.makeKeyAndOrderFront(nil)
-		window.orderFrontRegardless()
-		application.activate(ignoringOtherApps: true)
+		if !window.isOnActiveSpace {
+			moveTemporarilyToActiveSpace(window)
+		}
+		if !application.isActive {
+			application.activate(ignoringOtherApps: true)
+		}
+		if !window.isKeyWindow {
+			window.makeKeyAndOrderFront(nil)
+		}
 	}
 
-	private func restorePendingCollectionBehavior() {
-		guard let pending = pendingCollectionBehaviorRestoration else { return }
-		pending.window.collectionBehavior = pending.behavior
-		pendingCollectionBehaviorRestoration = nil
+	private func moveTemporarilyToActiveSpace(_ window: NSWindow) {
+		nextSpaceRestorationToken += 1
+		let token = nextSpaceRestorationToken
+		let originalBehavior = window.collectionBehavior
+		pendingSpaceRestoration = SettingsWindowSpaceRestoration(
+			window: window,
+			behavior: originalBehavior,
+			token: token
+		)
+		var behavior = originalBehavior
+		behavior.remove(.canJoinAllSpaces)
+		behavior.insert(.moveToActiveSpace)
+		window.collectionBehavior = behavior
+		scheduleAfterCurrentTurn { [weak self] in
+			self?.restorePendingSpaceBehavior(token: token)
+		}
+	}
+
+	private func restorePendingSpaceBehavior(for window: NSWindow? = nil) {
+		guard let pending = pendingSpaceRestoration else { return }
+		if let window, pending.window !== window { return }
+		pending.window?.collectionBehavior = pending.behavior
+		pendingSpaceRestoration = nil
+	}
+
+	private func restorePendingSpaceBehavior(token: Int) {
+		guard pendingSpaceRestoration?.token == token else { return }
+		restorePendingSpaceBehavior()
 	}
 }
 

@@ -46,13 +46,40 @@ struct SyncCapacityAndClearTests {
 		await syncModel.setEnabled(true)
 		#expect(try store.clipboardHistoryRegisters().count == 105)
 
+		let transport = try #require(factory.transports.first)
+		let uploadsBeforeProposal = transport.uploads.count
 		let general = GeneralSettingsFixtures.makeModel(
 			store: store,
 			onDataChange: { syncModel.requestRefresh() }
 		)
-		general.setHistoryCapacity(100)
+		let request = general.requestHistoryCapacityChange(
+			to: 100,
+			syncEnabled: true
+		)
+		guard case .confirmationRequired(let confirmation) = request else {
+			Issue.record("Expected confirmation for destructive reduction")
+			return
+		}
+		#expect(confirmation.localCount == 105)
+		#expect(confirmation.localRemovalCount == 5)
+		#expect(confirmation.syncEnabled)
+		#expect(try store.historyCapacity() == 1_000)
+		#expect(try store.clipboardHistoryRegisters().count == 105)
+		#expect(transport.uploads.count == uploadsBeforeProposal)
+		let warning = HistoryCapacityCopy.message(for: confirmation)
+		#expect(warning.contains("oldest 5 Registers on this Mac first"))
+		#expect(warning.contains("shared through iCloud Sync"))
+		#expect(warning.contains("other Macs"))
+
+		#expect(
+			general.confirmHistoryCapacityChange(
+				confirmation,
+				syncEnabled: true
+			) == .committed
+		)
 		await syncModel.waitForRefresh()
 
+		#expect(transport.uploads.count == uploadsBeforeProposal + 1)
 		#expect(try store.historyCapacity() == 100)
 		let history = try store.clipboardHistoryRegisters()
 		#expect(history.count == 100)

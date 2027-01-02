@@ -11,10 +11,30 @@ extension OverlayStore {
 		selection.selectedIDs
 	}
 	var selectedRegisterIDsInVisibleOrder: [UUID] {
-		selection.selectedIDs
-			.compactMap { id in visibleRegisterIndices[id].map { (id, $0) } }
-			.sorted { $0.1 < $1.1 }
-			.map { $0.0 }
+		// Read the source properties on cache hits so SwiftUI Observation still
+		// tracks selection and visible-order changes.
+		let currentSelection = selection
+		_ = visibleRegisterSummaries
+		if let cached = cachedSelectedRegisterIDsInVisibleOrder {
+			return cached
+		}
+		selectionOrderingPassCount += 1
+		let indices = visibleRegisterIndices
+		var indexed: [(id: UUID, index: Int)] = []
+		indexed.reserveCapacity(currentSelection.selectedIDs.count)
+		for id in currentSelection.selectedIDs {
+			if let index = indices[id] {
+				indexed.append((id, index))
+			}
+		}
+		indexed.sort { $0.index < $1.index }
+		let ordered = indexed.map(\.id)
+		cachedSelectedRegisterIDsInVisibleOrder = ordered
+		return ordered
+	}
+
+	func invalidateSelectionOrderCache() {
+		cachedSelectedRegisterIDsInVisibleOrder = nil
 	}
 	/// Every selected ID in deterministic order: visible order first, then any
 	/// selected Registers hidden by Search or no longer in the visible summary.

@@ -20,7 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 		var updateController: UpdateController?
 	#endif
 	let settingsSceneModel = SettingsSceneModel()
-	private lazy var settingsSceneOpener = SettingsSceneOpener()
+	lazy var settingsSceneOpener = SettingsSceneOpener()
 
 	func applicationWillFinishLaunching(_ notification: Notification) {
 		NSApplication.shared.setActivationPolicy(.accessory)
@@ -38,6 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 	func applicationDidBecomeActive(_ notification: Notification) {
 		syncSettingsModel?.requestRefresh()
 		captureRulesModel?.refreshIcons()
+		generalSettingsModel?.refreshDirectPasteStatus()
 		#if PUT_SPARKLE_SUPPORTED
 			updateController?.handleAppActivation()
 		#endif

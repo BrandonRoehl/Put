@@ -7,9 +7,13 @@ extension ClipboardHistoryStrip {
 		dragPayload: RegisterDragPayload
 	) -> some View {
 		let registerID = loaded.snapshot.id
+		let isSelected = store.isRegisterSelected(registerID)
+		let selectedCount =
+			isSelected
+			? store.selectedRegisterIDsInVisibleOrder.count : 0
 		let cardView = RegisterCardView(
 			presentation: loaded.presentation,
-			isSelected: store.isRegisterSelected(registerID),
+			isSelected: isSelected,
 			isFocused: store.isRegisterFocused(registerID),
 			quickPasteBadge: store.quickPasteBadge(forRegisterID: registerID),
 			plainTextModifierGlyph: store.activePlainTextGlyph,
@@ -73,11 +77,9 @@ extension ClipboardHistoryStrip {
 			}
 			.draggable(dragPayload) {
 				cardView.overlay(alignment: .topTrailing) {
-					if store.isRegisterSelected(registerID),
-						store.selectedRegisterIDsInVisibleOrder.count > 1
-					{
+					if isSelected, selectedCount > 1 {
 						Text(
-							store.selectedRegisterIDsInVisibleOrder.count,
+							selectedCount,
 							format: .number
 						)
 						.font(.caption.bold())

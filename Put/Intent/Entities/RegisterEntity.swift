@@ -144,7 +144,10 @@ nonisolated struct RegisterEntityQuery: EntityStringQuery {
 		limit: Int?
 	) async throws -> [RegisterEntity] {
 		let service = try preparedService(services)
-		let registers = try await service.matchingRegisters(matching: query)
+		let registers = try await service.matchingRegisters(
+			matching: query,
+			limit: limit ?? .max
+		)
 		return try entities(for: registers, service: service, limit: limit)
 	}
 
