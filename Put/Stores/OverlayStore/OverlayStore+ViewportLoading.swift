@@ -87,6 +87,9 @@ extension OverlayStore {
 				loadedRegisters[$0] == nil && !attemptedIDs.contains($0)
 			}
 			guard !missingIDs.isEmpty else { return }
+			let reusedRequestIDs = Set(
+				missingIDs.compactMap { inFlightViewportRequests[$0] }
+			)
 			let newIDs = missingIDs.filter {
 				inFlightViewportRequests[$0] == nil
 			}
@@ -109,6 +112,14 @@ extension OverlayStore {
 
 			var shouldRetry = false
 			for request in requests.values.sorted(by: { $0.id < $1.id }) {
+				if reusedRequestIDs.contains(request.id) {
+					viewportRequestReuseObserver?(
+						ViewportRequestReuse(
+							requestID: request.id,
+							ids: request.ids
+						)
+					)
+				}
 				guard viewportGeneration == viewportLoadGeneration,
 					dataGeneration == registerDataGeneration,
 					registerBinID == activeRegisterBinID,

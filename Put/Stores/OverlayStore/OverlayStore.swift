@@ -148,6 +148,10 @@ final class OverlayStore {
 	@ObservationIgnored
 	var inFlightViewportRequests: [UUID: Int] = [:]
 
+	/// Test seam: reports requests that joined an existing in-flight viewport read.
+	@ObservationIgnored
+	var viewportRequestReuseObserver: ((ViewportRequestReuse) -> Void)?
+
 	@ObservationIgnored
 	var registerActionGeneration = 0
 

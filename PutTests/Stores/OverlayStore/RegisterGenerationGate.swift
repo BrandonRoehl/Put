@@ -10,6 +10,7 @@ actor RegisterGenerationGate {
 	private var startWaiters: [Int: [CheckedContinuation<Void, Never>]] = [:]
 	private var releaseWaiters: [Int: CheckedContinuation<Void, Never>] = [:]
 	private var cancelWaiters: [Int: [CheckedContinuation<Void, Never>]] = [:]
+	private var releasesAll = false
 
 	init(holding heldGenerations: Set<Int>? = nil) {
 		self.heldGenerations = heldGenerations
@@ -20,7 +21,9 @@ actor RegisterGenerationGate {
 		for waiter in startWaiters.removeValue(forKey: generation) ?? [] {
 			waiter.resume()
 		}
-		guard heldGenerations?.contains(generation) ?? true else { return }
+		guard heldGenerations?.contains(generation) ?? true, !releasesAll else {
+			return
+		}
 		await withTaskCancellationHandler {
 			await withCheckedContinuation { continuation in
 				releaseWaiters[generation] = continuation
@@ -48,10 +51,36 @@ actor RegisterGenerationGate {
 		releaseWaiters.removeValue(forKey: generation)?.resume()
 	}
 
+	func releaseAll() {
+		releasesAll = true
+		let waiters = Array(releaseWaiters.values)
+		releaseWaiters.removeAll()
+		for waiter in waiters {
+			waiter.resume()
+		}
+	}
+
 	private func markCancelled(_ generation: Int) {
 		cancelled.insert(generation)
 		for waiter in cancelWaiters.removeValue(forKey: generation) ?? [] {
 			waiter.resume()
 		}
+	}
+}
+
+/// Releases any still-held gates when a test exits early through a throwing
+/// requirement, so failed tests cannot strand loader tasks.
+@MainActor
+func withGateReleaseOnFailure<T>(
+	_ gates: RegisterGenerationGate...,
+	operation: () async throws -> T
+) async throws -> T {
+	do {
+		return try await operation()
+	} catch {
+		for gate in gates {
+			await gate.releaseAll()
+		}
+		throw error
 	}
 }
