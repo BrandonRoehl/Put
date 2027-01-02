@@ -28,15 +28,19 @@ extension PutIntentService {
 
 	/// Accessible Registers matching the existing case- and diacritic-insensitive
 	/// search semantics, in the same deterministic newest-first order as `latestRegister`.
-	func matchingRegisters(matching query: String) async throws
-		-> [RegisterSnapshot]
-	{
+	/// Callers that only need a bounded result set pass their limit through so storage
+	/// can avoid preview reads for non-winning rows.
+	func matchingRegisters(
+		matching query: String,
+		limit: Int = .max
+	) async throws -> [RegisterSnapshot] {
 		let boards = try accessibleRegisterBins()
 		guard !boards.isEmpty else { return [] }
 		return try await accessibleMatches(
 			boards: boards,
 			kind: nil,
-			matching: query
+			matching: query,
+			limit: limit
 		)
 	}
 
