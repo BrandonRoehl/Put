@@ -86,8 +86,13 @@ extension SwiftDataPutStore {
 	}
 
 	func freshEntryBase(after latest: Date?, now: Date) -> Date {
-		guard let latest, latest >= now else { return now }
-		return latest.addingTimeInterval(entryStep)
+		batchEntryBase(after: latest, count: 1, now: now)
+	}
+
+	/// Reserves a strictly descending block of entry times for a nonempty batch.
+	func batchEntryBase(after latest: Date?, count: Int, now: Date) -> Date {
+		guard let latest, count > 0 else { return now }
+		return max(now, latest.addingTimeInterval(Double(count) * entryStep))
 	}
 
 	/// Keeps `updatedAt` ahead of its previous value even when the device clock is behind,

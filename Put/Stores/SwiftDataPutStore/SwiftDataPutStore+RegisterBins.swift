@@ -134,14 +134,21 @@ extension SwiftDataPutStore {
 			}
 			.compactMap(\.entryTime)
 			.max()
-		let base = freshEntryBase(after: historyLatest, now: date)
+		let base = batchEntryBase(
+			after: historyLatest,
+			count: boardRegisters.count,
+			now: date
+		)
 		for (index, snapshot) in boardRegisters.enumerated() {
 			guard let model = modelsByID[snapshot.id] else { continue }
 			model.registerBinID = RegisterBinIdentifiers.clipboardHistory
 			model.entryTime = base.addingTimeInterval(
 				-Double(index) * entryStep
 			)
-			model.updatedAt = date
+			model.updatedAt = freshUpdatedAt(
+				after: model.updatedAt,
+				now: date
+			)
 			model.searchableText = snapshot.searchableText
 		}
 		let evictedIDs = try evictOverflowingHistory(at: date)
