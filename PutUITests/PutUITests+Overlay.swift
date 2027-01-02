@@ -15,7 +15,33 @@ extension PutUITests {
 		try #require(bin.waitForExistence(timeout: 10))
 		app.typeKey(",", modifierFlags: .command)
 		try #require(bin.waitForNonExistence(timeout: 5))
+
+		let launchAtLogin = app.checkBoxes[
+			"settings.general.launchAtLogin"
+		]
+		try #require(launchAtLogin.waitForExistence(timeout: 10))
 		try #require(app.windows.firstMatch.waitForExistence(timeout: 5))
+		let window = app.windows.firstMatch
+		#expect(app.windows.count == 1)
+		#expect(window.title == "General")
+
+		let rulesTab = app.buttons["Rules"]
+		try #require(rulesTab.waitForExistence(timeout: 5))
+		rulesTab.click()
+
+		let addApplication = app.buttons[
+			"settings.rules.addApplication"
+		]
+		try #require(addApplication.waitForExistence(timeout: 5))
+		#expect(window.title == "Rules")
+
+		app.typeKey("w", modifierFlags: .command)
+		try #require(addApplication.waitForNonExistence(timeout: 5))
+		app.typeKey(",", modifierFlags: .command)
+		try #require(addApplication.waitForExistence(timeout: 10))
+		#expect(!launchAtLogin.exists)
+		#expect(window.title == "Rules")
+		#expect(app.windows.count == 1)
 
 		app.typeKey("v", modifierFlags: [.command, .shift])
 		try #require(bin.waitForExistence(timeout: 5))
