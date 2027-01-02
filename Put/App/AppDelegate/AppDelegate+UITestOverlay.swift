@@ -4,6 +4,7 @@ import Foundation
 #if DEBUG
 	extension AppDelegate {
 		func launchUITestOverlay() {
+			SettingsDefaults.resetUITestSuite()
 			let services = PutAppServices.shared
 			do {
 				try services.prepare()
@@ -83,6 +84,7 @@ import Foundation
 				store: store,
 				loader: SwiftDataRegisterLoader(container: store.container)
 			)
+			settingsSceneModel.content = SettingsPreview.sceneContent()
 			let menuController = AppMenuController { [weak self] in
 				self?.showSettings()
 			}
