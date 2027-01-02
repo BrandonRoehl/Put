@@ -11,6 +11,7 @@ extension SwiftDataPutStore {
 			context.insert(model)
 		}
 		try context.save()
+		recordProjectionCommit()
 	}
 
 	func deleteRegisterBin(id: UUID) throws {

@@ -5,9 +5,22 @@ extension SwiftDataPutStore {
 	// MARK: - Projection source
 
 	func canonicalProjectionSource() throws -> CanonicalProjectionSource {
-		CanonicalProjectionSource(
+		let supportedKinds = RegisterKind.allCases
+			.filter(\.supportsSync)
+			.map(\.rawValue)
+		let descriptor = FetchDescriptor<Register>(
+			predicate: #Predicate { register in
+				register.isSyncEligible
+					&& supportedKinds.contains(register.kindRawValue)
+					&& register.localPayload == nil
+					&& register.localMetadataPayload == nil
+			}
+		)
+		return CanonicalProjectionSource(
 			registerBins: try registerBins(),
-			registers: try registers(),
+			registers: try fetchRegisters(descriptor).map {
+				RegisterSnapshot(model: $0)
+			},
 			historyCapacity: try historyCapacity(),
 			historyCapacityUpdatedAt: try fetchSetting(
 				key: HistoryCapacity.settingKey

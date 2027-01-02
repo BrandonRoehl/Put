@@ -11,7 +11,9 @@ extension SwiftDataPutStore {
 				AppSetting(key: key, value: value, updatedAt: Date())
 			)
 		}
-		try saveOrRollback()
+		try saveOrRollback(
+			recordsProjectionCommit: key == HistoryCapacity.settingKey
+		)
 	}
 
 	func setting(forKey key: String) throws -> String? {

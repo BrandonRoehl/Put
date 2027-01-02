@@ -149,8 +149,8 @@ extension SyncRefreshConcurrencyTests {
 		let outcome = try await controller.refreshFromStore()
 
 		#expect(outcome == .completed)
-		#expect(store.canonicalSourceReads == reads + 2)
-		#expect(await converter.conversionCount() == calls + 2)
+		#expect(store.canonicalSourceReads == reads + 1)
+		#expect(await converter.conversionCount() == calls + 1)
 		#expect(transport.uploads.count == uploads + 1)
 		#expect(
 			transport.uploads.last?.registers.contains {
