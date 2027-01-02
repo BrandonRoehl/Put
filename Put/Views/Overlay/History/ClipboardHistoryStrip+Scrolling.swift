@@ -1,16 +1,16 @@
 import SwiftUI
 
 extension ClipboardHistoryStrip {
-	func updateEdgeShadows(from value: StripScrollMetrics) {
+	func updateEdgeVisibility(from value: StripScrollMetrics) {
 		let leading = value.offsetX > 0.5
 		let trailing =
 			value.viewportWidth > 0
 			&& value.offsetX + value.viewportWidth < value.contentWidth - 0.5
-		if leading != showsLeadingEdgeShadow {
-			showsLeadingEdgeShadow = leading
+		if leading != showsLeadingEdge {
+			showsLeadingEdge = leading
 		}
-		if trailing != showsTrailingEdgeShadow {
-			showsTrailingEdgeShadow = trailing
+		if trailing != showsTrailingEdge {
+			showsTrailingEdge = trailing
 		}
 	}
 

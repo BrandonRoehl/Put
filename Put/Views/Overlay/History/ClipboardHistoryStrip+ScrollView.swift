@@ -52,30 +52,30 @@ extension ClipboardHistoryStrip {
 				offset: newValue.offsetX,
 				width: newValue.viewportWidth
 			)
-			updateEdgeShadows(from: newValue)
+			updateEdgeVisibility(from: newValue)
 			updateVisibleRange(
 				registerCount: store.visibleRegisterSummaries.count
 			)
 		}
 		.overlay(alignment: .leading) {
-			if showsLeadingEdgeShadow {
-				StripEdgeShadow(color: edgeShadowColor, isLeading: true)
+			if showsLeadingEdge {
+				StripEdge(isLeading: true)
 					.transition(.opacity)
 			}
 		}
 		.overlay(alignment: .trailing) {
-			if showsTrailingEdgeShadow {
-				StripEdgeShadow(color: edgeShadowColor, isLeading: false)
+			if showsTrailingEdge {
+				StripEdge(isLeading: false)
 					.transition(.opacity)
 			}
 		}
 		.animation(
 			reduceMotion ? nil : .easeInOut(duration: 0.34),
-			value: showsLeadingEdgeShadow
+			value: showsLeadingEdge
 		)
 		.animation(
 			reduceMotion ? nil : .easeInOut(duration: 0.34),
-			value: showsTrailingEdgeShadow
+			value: showsTrailingEdge
 		)
 		.onAppear {
 			metrics.value = StripScrollMetrics(

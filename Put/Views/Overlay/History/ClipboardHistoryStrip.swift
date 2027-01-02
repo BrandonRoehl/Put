@@ -22,14 +22,9 @@ struct ClipboardHistoryStrip: View {
 	@State var scrollPosition = ScrollPosition()
 	@State var metrics = StripMetricsBox()
 	@State var visibleRange: Range<Int> = 0..<0
-	@State var showsLeadingEdgeShadow = false
-	@State var showsTrailingEdgeShadow = false
+	@State var showsLeadingEdge = false
+	@State var showsTrailingEdge = false
 	@Environment(\.accessibilityReduceMotion) var reduceMotion
-	@Environment(\.colorScheme) var colorScheme
-
-	var edgeShadowColor: Color {
-		Color.black.opacity(colorScheme == .dark ? 0.52 : 0.2)
-	}
 
 	struct ScrollRequest: Equatable {
 		let revision: Int
