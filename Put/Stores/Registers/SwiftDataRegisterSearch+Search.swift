@@ -136,20 +136,12 @@ extension SwiftDataRegisterSearch {
 					ids.contains(register.id)
 				}
 			)
-			descriptor.propertiesToFetch = [
-				\.id, \.registerBinID, \.kindRawValue, \.text,
-				\.sourceAppBundleID, \.sourceAppName, \.captureTime,
-				\.entryTime,
-			]
+			descriptor.propertiesToFetch = Self.summaryFetchKeys
 			let models = try context.fetch(descriptor)
 			fetchObserver?(
 				RegisterFetchObservation(
 					purpose: .searchPreview(query: query),
-					properties: [
-						"id", "registerBinID", "kindRawValue", "text",
-						"sourceAppBundleID", "sourceAppName", "captureTime",
-						"entryTime",
-					],
+					properties: Self.batchSummaryProperties,
 					fetchLimit: descriptor.fetchLimit,
 					resultCount: models.count
 				)

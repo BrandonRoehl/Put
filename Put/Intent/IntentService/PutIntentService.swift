@@ -10,6 +10,7 @@ final class PutIntentService {
 	let store: any PutStore
 	let access: any RegisterBinAccessProviding
 	let now: () -> Date
+	let byteCap: Int
 	/// Called after a successful intent mutation so shared app refresh hooks run.
 	var onStoreMutated: (() -> Void)?
 
@@ -17,11 +18,13 @@ final class PutIntentService {
 		store: any PutStore,
 		access: any RegisterBinAccessProviding =
 			LockedRegisterBinAccessProvider(),
+		byteCap: Int = RegisterByteAccounting.maxPersistedBytes,
 		now: @escaping () -> Date = { Date() }
 	) {
 		self.store = store
 		self.access = access
 		self.now = now
+		self.byteCap = byteCap
 	}
 
 	/// Runs shared refresh hooks after a successful intent mutation.

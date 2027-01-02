@@ -118,3 +118,46 @@ extension EntityQueryTests {
 		)
 	}
 }
+
+extension EntityQueryTests {
+	@Test func fallbackBatchesDiscardRawPayloadsBeforeReturningPreviews()
+		async throws
+	{
+		let store = try IntentFixtures.makeStore()
+		let payload = try JSONEncoder().encode(
+			PasteboardSnapshot.plainText(
+				"  résumé\n   " + String(repeating: "x", count: 300)
+			)
+		)
+		let ids = (0..<101).map { _ in UUID() }
+		for id in ids {
+			try IntentFixtures.saveRegister(
+				in: store,
+				id: id,
+				on: RegisterBinIdentifiers.clipboardHistory,
+				kind: .richText,
+				text: nil,
+				snapshotPayload: payload,
+				entryTime: IntentFixtures.baseTime
+			)
+		}
+		let counting = CountingBatchPutStore(base: store)
+		let service = PutIntentService(
+			store: counting,
+			access: FakeRegisterBinAccess()
+		)
+		let rows = try await service.accessibleRegisters(for: ids)
+		#expect(rows.map(\.id) == ids)
+		let fallbacks = counting.batchRequests.filter(
+			\.includingSummaryPayloads
+		)
+		#expect(fallbacks.map { $0.ids.count } == [100, 1])
+		let expected = "résumé " + String(repeating: "x", count: 153) + "…"
+		#expect(
+			rows.allSatisfy {
+				$0.snapshotPayload == nil && $0.localMetadataPayload == nil
+					&& $0.text == expected
+			}
+		)
+	}
+}

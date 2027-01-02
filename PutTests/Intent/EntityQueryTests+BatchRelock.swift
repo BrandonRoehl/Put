@@ -108,3 +108,64 @@ extension EntityQueryTests {
 		#expect(counting.batchRequests.last?.includingSummaryPayloads == true)
 	}
 }
+
+extension EntityQueryTests {
+	@Test func movedAndDeletedSummaryRowsAreDroppedDuringFallback() async throws
+	{
+		let store = try IntentFixtures.makeStore()
+		let locked = try store.createRegisterBin(
+			name: "Locked",
+			color: .red,
+			at: IntentFixtures.baseTime
+		)
+		try store.setLockedRegisterBinIDs([locked.id])
+		let moved = UUID()
+		let deleted = UUID()
+		let rich = UUID()
+		let history = RegisterBinIdentifiers.clipboardHistory
+		for id in [moved, deleted] {
+			try IntentFixtures.saveRegister(
+				in: store,
+				id: id,
+				on: history,
+				text: "Previously visible",
+				entryTime: IntentFixtures.baseTime
+			)
+		}
+		try IntentFixtures.saveRegister(
+			in: store,
+			id: rich,
+			on: history,
+			kind: .richText,
+			text: nil,
+			snapshotPayload: try JSONEncoder().encode(
+				PasteboardSnapshot.plainText("Fallback")
+			),
+			entryTime: IntentFixtures.baseTime
+		)
+		let counting = CountingBatchPutStore(base: store)
+		let gate = RegisterLoadGate()
+		counting.gatedBatchCallIndex = 1
+		counting.batchGate = gate
+		let query = RegisterEntityQuery(
+			intentService: PutIntentService(store: counting)
+		)
+		let lookup = Task {
+			try await query.entities(for: [moved, deleted, rich])
+		}
+		await gate.waitUntilHeld()
+		let mutation = Result {
+			_ = try store.moveRegister(
+				id: moved,
+				toRegisterBin: locked.id,
+				at: IntentFixtures.baseTime
+			)
+			try store.deleteRegister(id: deleted)
+		}
+		await gate.release()
+		let entities = try await lookup.value
+		try mutation.get()
+		#expect(entities.map(\.id) == [rich])
+		#expect(entities.first?.summary == "Fallback")
+	}
+}

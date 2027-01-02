@@ -8,6 +8,7 @@ enum PutIntentError: Error, Equatable, LocalizedError,
 	case registerNotFound(UUID)
 	case registerBinNotFound(UUID)
 	case registerBinInaccessible(UUID)
+	case registerTooLarge
 	case blankText
 	case blankURL
 	case relativeURL
@@ -23,6 +24,8 @@ enum PutIntentError: Error, Equatable, LocalizedError,
 			"The requested Register Bin no longer exists."
 		case .registerBinInaccessible:
 			"That Register Bin is locked. Choose another accessible Register Bin. An overlay Session unlock does not grant Shortcuts or Siri access."
+		case .registerTooLarge:
+			"That Register exceeds the storage limit. Try shorter text or a shorter link."
 		case .blankText:
 			"Text cannot be blank or contain only whitespace."
 		case .blankURL:

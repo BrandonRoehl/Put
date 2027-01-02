@@ -143,7 +143,19 @@ extension PutIntentService {
 			updatedAt: timestamp
 		)
 		do {
-			try store.saveRegister(register)
+			let prepared = PreparedRegisterWrite(
+				register: register,
+				searchableText: register.searchableText(
+					capturedSnapshot: snapshot,
+					localMetadata: nil
+				)
+			)
+			guard
+				RegisterByteAccounting.persistedBytes(for: prepared) <= byteCap
+			else {
+				throw PutIntentError.registerTooLarge
+			}
+			try store.saveRegister(prepared)
 		} catch is CancellationError {
 			throw CancellationError()
 		} catch let error as PutIntentError {

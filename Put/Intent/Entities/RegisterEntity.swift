@@ -47,34 +47,53 @@ struct RegisterEntity: AppEntity {
 		)
 	}
 
-	static func summaryText(for register: RegisterSnapshot) -> String {
-		let raw: String
-		if let text = register.text,
-			!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-		{
-			raw = text
-		} else if let projected = register.capturedSnapshot?
-			.plainTextProjection,
-			!projected.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-		{
-			raw = projected
-		} else if !register.fileDisplayNames.isEmpty {
-			raw = register.fileDisplayNames.joined(separator: ", ")
-		} else {
-			switch register.kind {
-			case .text: raw = "Text"
-			case .richText: raw = "Rich Text"
-			case .link: raw = "Link"
-			case .image: raw = "Image"
-			case .files: raw = "Files"
-			}
+	nonisolated static func summaryText(for register: RegisterSnapshot)
+		-> String
+	{
+		if let text = register.text, let summary = compactSummary(text) {
+			return summary
 		}
-		let collapsed = raw.split(whereSeparator: \.isWhitespace).joined(
-			separator: " "
-		)
-		let trimmed = collapsed.trimmingCharacters(in: .whitespacesAndNewlines)
-		guard trimmed.count > 160 else { return trimmed }
-		return String(trimmed.prefix(160)) + "…"
+		if let text = register.capturedSnapshot?.plainTextProjection,
+			let summary = compactSummary(text)
+		{
+			return summary
+		}
+		let names = register.fileDisplayNames
+		if !names.isEmpty,
+			let summary = compactSummary(names.joined(separator: ", "))
+		{
+			return summary
+		}
+		switch register.kind {
+		case .text: return "Text"
+		case .richText: return "Rich Text"
+		case .link: return "Link"
+		case .image: return "Image"
+		case .files: return "Files"
+		}
+	}
+
+	/// Stop as soon as another non-whitespace character would exceed the preview.
+	nonisolated static func compactSummary(_ text: String) -> String? {
+		var result = ""
+		var length = 0
+		var space = false
+		for character in text {
+			if character.isWhitespace {
+				space = length > 0
+				continue
+			}
+			if space {
+				guard length < 160 else { return result + "…" }
+				result.append(" ")
+				length += 1
+				space = false
+			}
+			guard length < 160 else { return result + "…" }
+			result.append(character)
+			length += 1
+		}
+		return result.isEmpty ? nil : result
 	}
 
 	private static let displaySnippetLimit = 80

@@ -12,7 +12,7 @@ extension SwiftDataRegisterSearch {
 			"snapshotPayload", "localMetadataPayload",
 		]
 
-	private static var summaryFetchKeys: [PartialKeyPath<Register>] {
+	static var summaryFetchKeys: [PartialKeyPath<Register>] {
 		[
 			\.id, \.registerBinID, \.kindRawValue, \.text, \.sourceAppBundleID,
 			\.sourceAppName, \.captureTime, \.entryTime,
