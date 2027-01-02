@@ -7,6 +7,7 @@ import Foundation
 /// capture, relink, and store operations. Commit planning only needs immutable
 /// snapshot resolution, so it crosses through this Sendable interface instead.
 nonisolated protocol CommitFileResolving: Sendable {
-    @concurrent
-    func resolvedCommitSnapshot(for register: RegisterSnapshot) async -> PasteboardSnapshot?
+	@concurrent
+	func resolvedCommitSnapshot(for register: RegisterSnapshot) async
+		-> PasteboardSnapshot?
 }

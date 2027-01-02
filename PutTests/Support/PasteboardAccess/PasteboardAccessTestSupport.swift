@@ -3,37 +3,37 @@ import Foundation
 @testable import Put
 
 final class FakePasteboardAccessProvider: PasteboardAccessProviding {
-    var status: PasteboardAccessStatus
-    private(set) var reads = 0
+	var status: PasteboardAccessStatus
+	private(set) var reads = 0
 
-    init(status: PasteboardAccessStatus = .notRequestedYet) {
-        self.status = status
-    }
+	init(status: PasteboardAccessStatus = .notRequestedYet) {
+		self.status = status
+	}
 
-    var accessStatus: PasteboardAccessStatus {
-        reads += 1
-        return status
-    }
+	var accessStatus: PasteboardAccessStatus {
+		reads += 1
+		return status
+	}
 }
 
 final class YieldingClipboardClock: ClipboardClock {
-    var nowDate = CaptureTestSupport.baseTime
-    private(set) var sleeps: [Duration] = []
+	var nowDate = CaptureTestSupport.baseTime
+	private(set) var sleeps: [Duration] = []
 
-    func now() -> Date {
-        nowDate
-    }
+	func now() -> Date {
+		nowDate
+	}
 
-    func sleep(for duration: Duration) async throws {
-        sleeps.append(duration)
-        await Task.yield()
-    }
+	func sleep(for duration: Duration) async throws {
+		sleeps.append(duration)
+		await Task.yield()
+	}
 }
 
 final class PasteboardSettingsOpenRecorder {
-    private(set) var callCount = 0
+	private(set) var callCount = 0
 
-    func record() {
-        callCount += 1
-    }
+	func record() {
+		callCount += 1
+	}
 }
