@@ -29,14 +29,14 @@ struct RegisterCardPlaceholderView: View {
 				maxHeight: .infinity,
 				alignment: .topLeading
 			)
-			.background(CardPalette.surface)
 			Rectangle()
-				.fill(Color.primary.opacity(0.05))
+				.fill(Color.clear)
 				.frame(height: 28)
 		}
 		.background(CardPalette.surface)
 		.clipShape(cardShape)
-		.shadow(color: Color.black.opacity(0.16), radius: 6, y: 2)
+		.contentShape(cardShape)
+		.glassEffect(.regular.interactive(), in: cardShape)
 		.accessibilityHidden(true)
 	}
 }
