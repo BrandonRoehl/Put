@@ -5,19 +5,22 @@ import Testing
 
 @MainActor
 final class AsyncSignalGate {
-	private var continuation: CheckedContinuation<Void, Never>?
+	private var continuations: [CheckedContinuation<Void, Never>] = []
 	private var isOpen = false
 
 	func wait() async {
 		if isOpen { return }
 		await withCheckedContinuation { continuation in
-			self.continuation = continuation
+			self.continuations.append(continuation)
 		}
 	}
 
 	func open() {
 		isOpen = true
-		continuation?.resume()
-		continuation = nil
+		let waiters = continuations
+		continuations.removeAll()
+		for waiter in waiters {
+			waiter.resume()
+		}
 	}
 }

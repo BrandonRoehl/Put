@@ -85,6 +85,7 @@ extension SwiftDataPutStore {
 	var entryStep: TimeInterval { 0.001 }
 
 	func saveOrRollback(recordsProjectionCommit: Bool = true) throws {
+		saveObserver?()
 		do {
 			if let injectedSaveFailure {
 				self.injectedSaveFailure = nil

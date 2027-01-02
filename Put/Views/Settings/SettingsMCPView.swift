@@ -4,8 +4,13 @@ import SwiftUI
 /// MCP tab: opt-in loopback server settings, local auth, status, and sample config.
 struct SettingsMCPView: View {
 	let model: MCPSettingsModel
-	@State var portText = ""
+	@State var portEditor: MCPSettingsPortEditor
 	@FocusState var portFieldFocused: Bool
+
+	init(model: MCPSettingsModel) {
+		self.model = model
+		_portEditor = State(initialValue: MCPSettingsPortEditor(model: model))
+	}
 
 	var body: some View {
 		Form {
@@ -26,28 +31,7 @@ struct SettingsMCPView: View {
 							model.status.isError ? Color.red : Color.secondary
 						)
 				}
-				LabeledContent(MCPPresentation.portTitle) {
-					HStack(spacing: 4) {
-						TextField("", text: $portText)
-							.labelsHidden()
-							.frame(width: 68)
-							.multilineTextAlignment(.trailing)
-							.focused($portFieldFocused)
-							.onSubmit { applyPort() }
-						Stepper(
-							"",
-							onIncrement: { adjustPort(by: 1) },
-							onDecrement: { adjustPort(by: -1) }
-						)
-						.labelsHidden()
-					}
-				}
-				if let message = model.portErrorMessage {
-					errorText(message)
-				}
-				if let message = model.serverErrorMessage {
-					errorText(message)
-				}
+				portRows
 			} header: {
 				Text(MCPPresentation.sectionTitle)
 			} footer: {
@@ -142,14 +126,19 @@ struct SettingsMCPView: View {
 		}
 		.formStyle(.grouped)
 		.onAppear {
-			portText = String(model.port)
+			portEditor.modelPortChanged()
 		}
-		.onChange(of: model.port) { _, newPort in
-			portText = String(newPort)
+		.onChange(of: model.port) { _, _ in
+			portEditor.modelPortChanged()
+		}
+		.onChange(of: model.isEnabled) { _, enabled in
+			if !enabled {
+				portEditor.invalidatePendingUpdates()
+			}
 		}
 		.onChange(of: portFieldFocused) { _, focused in
 			if !focused {
-				applyPort()
+				portEditor.endEditing()
 			}
 		}
 		.task {
@@ -167,9 +156,11 @@ struct SettingsMCPView: View {
 				return
 			}
 			model.resetReveals()
+			portEditor.invalidatePendingUpdates()
 		}
 		.onDisappear {
 			model.resetReveals()
+			portEditor.invalidatePendingUpdates()
 		}
 	}
 
