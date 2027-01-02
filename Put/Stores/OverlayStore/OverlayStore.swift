@@ -65,10 +65,7 @@ final class OverlayStore {
 	var selection = RegisterSelection.empty {
 		didSet { invalidateSelectionOrderCache() }
 	}
-	@ObservationIgnored
-	var cachedSelectedRegisterIDsInVisibleOrder: [UUID]?
-	@ObservationIgnored
-	var selectionOrderingPassCount = 0
+	@ObservationIgnored var selectionOrderCache = SelectionOrderCache()
 
 	var previewRegisterID: UUID?
 	var plainTextModifier: PlainTextModifier = .shift

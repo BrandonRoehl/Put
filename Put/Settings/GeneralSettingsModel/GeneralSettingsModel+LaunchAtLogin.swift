@@ -8,11 +8,9 @@ extension GeneralSettingsModel {
 			do {
 				try store.setLaunchAtLogin(actual)
 			} catch {
-				recordPreferenceFailure(
-					SettingsSaveFailure(
-						kind: .launchAtLoginNotSaved,
-						message: SettingsSaveCopy.launchAtLoginNotSaved
-					),
+				recordLaunchAtLoginFailure(
+					kind: .launchAtLoginNotSaved,
+					message: SettingsSaveCopy.launchAtLoginNotSaved,
 					pending: .launchAtLoginMirror(actual)
 				)
 			}
@@ -31,21 +29,17 @@ extension GeneralSettingsModel {
 		do {
 			try store.setLaunchAtLogin(actual)
 		} catch {
-			recordPreferenceFailure(
-				SettingsSaveFailure(
-					kind: .launchAtLoginNotSaved,
-					message: SettingsSaveCopy.launchAtLoginNotSaved
-				),
+			recordLaunchAtLoginFailure(
+				kind: .launchAtLoginNotSaved,
+				message: SettingsSaveCopy.launchAtLoginNotSaved,
 				pending: .launchAtLoginMirror(actual)
 			)
 			return
 		}
 		if registrationError != nil || actual != requested {
-			recordPreferenceFailure(
-				SettingsSaveFailure(
-					kind: .launchAtLoginRefused,
-					message: SettingsSaveCopy.launchAtLoginRefused
-				),
+			recordLaunchAtLoginFailure(
+				kind: .launchAtLoginRefused,
+				message: SettingsSaveCopy.launchAtLoginRefused,
 				pending: .launchAtLoginRegistration(requested)
 			)
 		}
@@ -65,11 +59,9 @@ extension GeneralSettingsModel {
 		let actual = launchAtLoginService.isEnabled
 		guard registrationError == nil, actual == enabled else {
 			launchAtLoginEnabled = actual
-			recordPreferenceFailure(
-				SettingsSaveFailure(
-					kind: .launchAtLoginRefused,
-					message: SettingsSaveCopy.launchAtLoginRefused
-				),
+			recordLaunchAtLoginFailure(
+				kind: .launchAtLoginRefused,
+				message: SettingsSaveCopy.launchAtLoginRefused,
 				pending: .launchAtLoginRegistration(enabled)
 			)
 			return
@@ -88,15 +80,24 @@ extension GeneralSettingsModel {
 		do {
 			try store.setLaunchAtLogin(actual)
 		} catch {
-			recordPreferenceFailure(
-				SettingsSaveFailure(
-					kind: .launchAtLoginNotSaved,
-					message: SettingsSaveCopy.launchAtLoginNotSaved
-				),
+			recordLaunchAtLoginFailure(
+				kind: .launchAtLoginNotSaved,
+				message: SettingsSaveCopy.launchAtLoginNotSaved,
 				pending: .launchAtLoginMirror(actual)
 			)
 			return
 		}
 		clearPreferenceFailure(ifPending: pendingEdit)
+	}
+
+	private func recordLaunchAtLoginFailure(
+		kind: SettingsSaveFailure.Kind,
+		message: String,
+		pending edit: GeneralPreferenceEdit
+	) {
+		recordPreferenceFailure(
+			SettingsSaveFailure(kind: kind, message: message),
+			pending: edit
+		)
 	}
 }

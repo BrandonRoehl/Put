@@ -82,7 +82,14 @@ extension MCPSettingsModel {
 		guard token.isEmpty else { return }
 		guard ensureToken() else { return }
 		guard isEnabled else { return }
-		try? store.setMCPEnabled(true)
+		do {
+			try store.setMCPEnabled(true)
+		} catch {
+			status = .off
+			serverErrorMessage =
+				"Could not save the MCP server setting. The server stays off."
+			return
+		}
 		operationGeneration += 1
 		let generation = operationGeneration
 		await activate(port: port, generation: generation)

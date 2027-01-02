@@ -57,6 +57,28 @@ struct SearchFilterOptionLabelTests {
 		)
 	}
 
+	@Test
+	func hundredsOfDuplicateAndLongOptionsGetDistinctLabelsAndStableRows() {
+		let names = (0..<400).map { index in
+			index.isMultiple(of: 3)
+				? "Shared Option \(index % 2)"
+				: "A very long Source app display name \(index) that truncates in the popover"
+		}
+		let labels = SearchFilterOptionLabels.labels(for: names)
+
+		#expect(labels.count == names.count)
+		#expect(Set(labels.map(\.accessibilityLabel)).count == names.count)
+		#expect(Set(labels.map(\.helpText)).count == names.count)
+
+		let boards = names.enumerated().map { index, name in
+			RegisterBinSnapshot(id: UUID(), name: name, orderIndex: index)
+		}
+		let rows = SearchFilterPopoverRows.bins(boards)
+		#expect(rows.map(\.id) == boards.map(\.id))
+		#expect(rows.map(\.label) == labels)
+		#expect(Set(rows.map(\.label.accessibilityLabel)).count == boards.count)
+	}
+
 	@Test func sourceAppRowsKeepOptionOrderStableIDsAndDuplicateLabels() {
 		let first = SearchSourceAppOption(
 			id: SourceAppFilterID(bundleID: "com.example.notes"),

@@ -46,20 +46,7 @@ nonisolated struct RegisterEntityQuery: EntityStringQuery {
 		let registers = try await service.accessibleRegisters(
 			for: identifiers
 		)
-		guard !registers.isEmpty else { return [] }
-		let boardsByID = Dictionary(
-			uniqueKeysWithValues: try service.accessibleRegisterBins().map {
-				($0.id, $0)
-			}
-		)
-		return registers.compactMap { register in
-			guard let ownerID = register.registerBinID,
-				let board = boardsByID[ownerID]
-			else {
-				return nil
-			}
-			return RegisterEntity(register: register, registerBin: board)
-		}
+		return try entities(for: registers, service: service)
 	}
 
 	func entities(matching string: String) async throws -> [RegisterEntity] {
@@ -97,8 +84,9 @@ nonisolated struct RegisterEntityQuery: EntityStringQuery {
 	private static func entities(
 		for registers: [RegisterSnapshot],
 		service: PutIntentService,
-		limit: Int?
+		limit: Int? = nil
 	) throws -> [RegisterEntity] {
+		guard !registers.isEmpty else { return [] }
 		let boardsByID = Dictionary(
 			uniqueKeysWithValues: try service.accessibleRegisterBins().map {
 				($0.id, $0)

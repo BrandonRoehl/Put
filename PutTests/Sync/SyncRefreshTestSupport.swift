@@ -33,19 +33,23 @@ actor RefreshGate {
 
 actor GatedProjectionConverter: ProjectionConverting {
 	private let base = ProjectionConverter()
-	private var pendingGate: RefreshGate?
+	private var pendingGates: [Int: RefreshGate] = [:]
 	private var calls = 0
 
 	func gateNextConversion(_ gate: RefreshGate) {
-		pendingGate = gate
+		pendingGates[calls + 1] = gate
+	}
+
+	/// Gates the 1-based conversion call number across this converter's lifetime.
+	func gateConversion(_ call: Int, _ gate: RefreshGate) {
+		pendingGates[call] = gate
 	}
 
 	func convert(_ source: CanonicalProjectionSource) async throws
 		-> ProjectionSnapshot
 	{
 		calls += 1
-		if let gate = pendingGate {
-			pendingGate = nil
+		if let gate = pendingGates.removeValue(forKey: calls) {
 			await gate.hold()
 		}
 		return try await base.convert(source)
@@ -53,23 +57,6 @@ actor GatedProjectionConverter: ProjectionConverting {
 
 	func conversionCount() -> Int {
 		calls
-	}
-}
-
-nonisolated final class ExecutorProbe: @unchecked Sendable {
-	private let lock = NSLock()
-	private var values: [Bool] = []
-
-	func record(isMainThread: Bool) {
-		lock.lock()
-		defer { lock.unlock() }
-		values.append(isMainThread)
-	}
-
-	var recorded: [Bool] {
-		lock.lock()
-		defer { lock.unlock() }
-		return values
 	}
 }
 

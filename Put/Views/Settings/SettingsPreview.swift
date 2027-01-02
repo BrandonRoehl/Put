@@ -54,9 +54,12 @@
 		}
 
 		static func mcp(store: (any PutStore)? = nil) -> MCPSettingsModel {
-			MCPSettingsModel(
+			let pasteboard = PreviewPasteboardAdapter()
+			return MCPSettingsModel(
 				store: store ?? self.store(),
 				listener: PreviewMCPListener(),
+				pasteboard: pasteboard,
+				recordOwnWrite: { pasteboard.recordOwnWrite($0) },
 				tokenGenerator: { "preview-token" }
 			)
 		}

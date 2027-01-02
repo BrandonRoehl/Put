@@ -12,8 +12,9 @@ extension PutIntentService {
 		try Task.checkCancellation()
 		let orderedIDs = Self.deduplicatedRegisterIDs(ids)
 		guard !orderedIDs.isEmpty else { return [] }
-		var accessibleIDs = Set(try accessibleRegisterBins().map(\.id))
-		guard !accessibleIDs.isEmpty else { return [] }
+		guard var accessibleIDs = try revalidatedAccessibleIDs() else {
+			return []
+		}
 
 		let summaryRows = try await batchRead(
 			ids: orderedIDs,
@@ -21,8 +22,9 @@ extension PutIntentService {
 			includingSummaryPayloads: false
 		)
 		try Task.checkCancellation()
-		accessibleIDs = Set(try accessibleRegisterBins().map(\.id))
-		guard !accessibleIDs.isEmpty else { return [] }
+		guard let refreshedAccessibleIDs = try revalidatedAccessibleIDs()
+		else { return [] }
+		accessibleIDs = refreshedAccessibleIDs
 		let summariesByID = Self.rowsByID(
 			summaryRows.map(\.summaryFieldsOnly),
 			accessibleIDs: accessibleIDs
@@ -41,8 +43,10 @@ extension PutIntentService {
 			includingSummaryPayloads: true
 		)
 		try Task.checkCancellation()
-		accessibleIDs = Set(try accessibleRegisterBins().map(\.id))
-		guard !accessibleIDs.isEmpty else { return [] }
+		guard let finalAccessibleIDs = try revalidatedAccessibleIDs() else {
+			return []
+		}
+		accessibleIDs = finalAccessibleIDs
 		let payloadsByID = Self.rowsByID(
 			payloadRows,
 			accessibleIDs: accessibleIDs
@@ -61,6 +65,11 @@ extension PutIntentService {
 			merged.localMetadataPayload = payload.localMetadataPayload
 			return merged
 		}
+	}
+
+	private func revalidatedAccessibleIDs() throws -> Set<UUID>? {
+		let ids = Set(try accessibleRegisterBins().map(\.id))
+		return ids.isEmpty ? nil : ids
 	}
 
 	private func batchRead(

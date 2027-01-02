@@ -29,6 +29,12 @@ extension SyncRefreshConcurrencyTests {
 		#expect(await converter.conversionCount() == conversions + 1)
 		#expect(transport.uploads.count == uploads + 1)
 		#expect(transport.uploads.last == (try store.projectionSnapshot()))
+		#expect(
+			try canonical.projectionBaseline()
+				== ProjectionSyncBaseline(
+					snapshot: try store.projectionSnapshot()
+				)
+		)
 	}
 
 	@Test func localMutationDuringSuspendedConversionRebuildsBeforeUpload()

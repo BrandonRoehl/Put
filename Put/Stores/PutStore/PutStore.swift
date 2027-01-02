@@ -113,27 +113,6 @@ protocol PutStore: AnyObject {
 }
 
 extension PutStore {
-	/// Fallback for test doubles without a bulk read. Production `SwiftDataPutStore`
-	/// implements the protocol requirement with an actor-owned batched fetch.
-	func registers(
-		for ids: [UUID],
-		accessibleBoardIDs: Set<UUID>,
-		includingSummaryPayloads: Bool
-	) async throws -> [RegisterSnapshot] {
-		try Task.checkCancellation()
-		let requestedIDs = Set(ids)
-		guard !requestedIDs.isEmpty, !accessibleBoardIDs.isEmpty else {
-			return []
-		}
-		let rows = try registers().filter { register in
-			guard let owner = register.registerBinID else { return false }
-			return requestedIDs.contains(register.id)
-				&& accessibleBoardIDs.contains(owner)
-		}
-		return includingSummaryPayloads
-			? rows : rows.map(\.summaryFieldsOnly)
-	}
-
 	/// Correct fallback for unprepared callers; production admission passes an
 	/// already prepared write so admission and persistence share one derived value.
 	func saveRegister(_ prepared: PreparedRegisterWrite) throws {

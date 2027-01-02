@@ -95,19 +95,13 @@ extension SettingsHistorySectionView {
 
 	func applyDraftHistoryCapacity() {
 		capacityError = nil
-		let outcome = model.requestHistoryCapacityChange(
-			to: draftCapacity,
-			syncEnabled: syncModel.isEnabled
+		applyCapacityOutcome(
+			model.requestHistoryCapacityChange(
+				to: draftCapacity,
+				syncEnabled: syncModel.isEnabled
+			),
+			confirmationIsFresh: false
 		)
-		switch outcome {
-		case .unchanged, .committed, .staleProposal:
-			draftIndex = model.historyCapacityIndex
-		case .confirmationRequired(let confirmation):
-			capacityConfirmation = confirmation
-		case .failed:
-			capacityError = HistoryCapacityCopy.failureMessage
-			draftIndex = model.historyCapacityIndex
-		}
 	}
 
 	func cancelDraftHistoryCapacity() {
@@ -117,16 +111,29 @@ extension SettingsHistorySectionView {
 
 	func confirmCapacityReduction(_ confirmation: HistoryCapacityConfirmation) {
 		capacityError = nil
-		let outcome = model.confirmHistoryCapacityChange(
-			confirmation,
-			syncEnabled: syncModel.isEnabled
+		applyCapacityOutcome(
+			model.confirmHistoryCapacityChange(
+				confirmation,
+				syncEnabled: syncModel.isEnabled
+			),
+			confirmationIsFresh: true
 		)
+	}
+
+	private func applyCapacityOutcome(
+		_ outcome: HistoryCapacityApplyResult,
+		confirmationIsFresh: Bool
+	) {
 		switch outcome {
 		case .unchanged, .committed, .staleProposal:
 			draftIndex = model.historyCapacityIndex
-		case .confirmationRequired(let fresh):
-			Task { @MainActor in
-				capacityConfirmation = fresh
+		case .confirmationRequired(let confirmation):
+			if confirmationIsFresh {
+				Task { @MainActor in
+					capacityConfirmation = confirmation
+				}
+			} else {
+				capacityConfirmation = confirmation
 			}
 		case .failed:
 			capacityError = HistoryCapacityCopy.failureMessage

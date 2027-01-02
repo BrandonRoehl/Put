@@ -46,17 +46,38 @@ struct SyncProjectionReconciler {
 		if plan.isEmpty, store.projectionRevision == sourceRevision {
 			final = local
 		} else {
-			guard isCurrent() else { return .superseded }
-			try Task.checkCancellation()
-			let finalSource = try store.canonicalProjectionSource()
-			try Task.checkCancellation()
-			final = try await converter.convert(finalSource)
+			guard
+				let rebuilt = try await convertStableProjection(
+					isCurrent: isCurrent
+				)
+			else { return .superseded }
+			final = rebuilt
 		}
 		guard isCurrent() else { return .superseded }
 		try Task.checkCancellation()
 		try transport.upload(final)
 		try store.setProjectionBaseline(ProjectionSyncBaseline(snapshot: final))
 		return .completed
+	}
+
+	/// Rebuilds the local projection until one conversion completes without a
+	/// projection-affecting local mutation, so upload never uses a stale source.
+	private func convertStableProjection(
+		isCurrent: @escaping @MainActor () -> Bool
+	) async throws -> ProjectionSnapshot? {
+		while true {
+			guard isCurrent() else { return nil }
+			try Task.checkCancellation()
+			let revision = store.projectionRevision
+			let source = try store.canonicalProjectionSource()
+			try Task.checkCancellation()
+			let converted = try await converter.convert(source)
+			guard isCurrent() else { return nil }
+			try Task.checkCancellation()
+			if store.projectionRevision == revision {
+				return converted
+			}
+		}
 	}
 }
 

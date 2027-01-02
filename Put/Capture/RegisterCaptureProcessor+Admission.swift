@@ -21,6 +21,9 @@ extension RegisterCaptureProcessor {
 					capturedSnapshot: snapshot
 				)
 			)
+		} catch is CancellationError {
+			// Capture reports cancelled preparation as a failed capture.
+			return .skipped(.storageFailed)
 		} catch {
 			return .skipped(.storageFailed)
 		}
@@ -59,6 +62,8 @@ extension RegisterCaptureProcessor {
 						groupID: registerID
 					)
 				)
+			} catch is CancellationError {
+				return .skipped(.storageFailed)
 			} catch {
 				return .skipped(.storageFailed)
 			}
@@ -103,6 +108,9 @@ extension RegisterCaptureProcessor {
 					localMetadata: stagedFiles?.metadata
 				)
 			)
+		} catch is CancellationError {
+			await discardStaged(stagedFiles)
+			return .skipped(.storageFailed)
 		} catch {
 			await discardStaged(stagedFiles)
 			return .skipped(.storageFailed)
@@ -125,6 +133,9 @@ extension RegisterCaptureProcessor {
 			}
 			do {
 				finalizedFiles = try await filePreparation.finalize(stagedFiles)
+			} catch is CancellationError {
+				await discardStaged(stagedFiles)
+				return .skipped(.storageFailed)
 			} catch {
 				await discardStaged(stagedFiles)
 				return .skipped(.storageFailed)
