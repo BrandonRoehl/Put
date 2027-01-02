@@ -4,9 +4,9 @@ import SwiftUI
 /// Shortcuts tab: global hotkey recorder rows, clear buttons, and modifier pickers.
 struct SettingsShortcutsView: View {
 	let model: ShortcutsSettingsModel
-	@State private var keyMonitor: Any?
+	@State var keyMonitor: Any?
 	@State private var hostWindowNumber: Int?
-	@FocusState private var recordingFocus: HotKeyAction?
+	@FocusState var recordingFocus: HotKeyAction?
 
 	var body: some View {
 		Form {
@@ -105,144 +105,6 @@ struct SettingsShortcutsView: View {
 		.onDisappear {
 			removeKeyMonitor()
 			model.cancelRecording()
-		}
-	}
-
-	private func hotKeyRow(_ row: ShortcutRowModel) -> some View {
-		HStack(spacing: 8) {
-			Text(row.title)
-			Spacer(minLength: 12)
-			Button {
-				model.beginRecording(for: row.action)
-				recordingFocus = row.action
-			} label: {
-				Text(row.value)
-					.font(
-						.system(
-							size: 12,
-							weight: row.isRecording ? .semibold : .regular
-						)
-					)
-					.foregroundStyle(
-						row.isRecording
-							? Color.accentColor
-							: (row.isBound ? Color.primary : Color.secondary)
-					)
-					.lineLimit(1)
-					.minimumScaleFactor(0.8)
-					.frame(minWidth: 116)
-					.padding(.horizontal, 10)
-					.padding(.vertical, 5)
-					.background(
-						Color.primary.opacity(0.06),
-						in: RoundedRectangle(
-							cornerRadius: 6,
-							style: .continuous
-						)
-					)
-					.overlay {
-						RoundedRectangle(cornerRadius: 6, style: .continuous)
-							.strokeBorder(
-								row.isRecording
-									? Color.accentColor
-									: Color.primary.opacity(0.12),
-								lineWidth: row.isRecording ? 1.5 : 1
-							)
-					}
-			}
-			.buttonStyle(.plain)
-			.focusable()
-			.focused($recordingFocus, equals: row.action)
-			.accessibilityLabel("\(row.title) shortcut")
-			.accessibilityValue(row.value)
-			Button(ShortcutsPresentation.restoreDefaultButtonTitle) {
-				model.restoreDefaultBinding(for: row.action)
-			}
-			.buttonStyle(.plain)
-			.foregroundStyle(.secondary)
-			.frame(width: 22, height: 22)
-			.disabled(!row.canRestoreDefault)
-			.accessibilityLabel("Restore default \(row.title)")
-			Button(ShortcutsPresentation.clearButtonTitle) {
-				model.clearBinding(for: row.action)
-			}
-			.buttonStyle(.plain)
-			.foregroundStyle(.secondary)
-			.frame(width: 22, height: 22)
-			.disabled(!row.isBound)
-			.accessibilityLabel("Clear \(row.title)")
-		}
-	}
-
-	private func modifierPicker(
-		label: String,
-		selection: PlainTextModifier,
-		set: @escaping (PlainTextModifier) -> Void
-	) -> some View {
-		Picker(
-			label,
-			selection: Binding(get: { selection }, set: set)
-		) {
-			ForEach(model.modifierOptions, id: \.self) { option in
-				Text(option.pickerLabel).tag(option)
-			}
-		}
-		.labelsHidden()
-		.pickerStyle(.menu)
-		.frame(width: 146)
-		.accessibilityLabel("\(label) modifier")
-	}
-
-	private func inlineMessage(_ message: String) -> some View {
-		Text(message)
-			.font(.caption)
-			.foregroundStyle(.red)
-			.fixedSize(horizontal: false, vertical: true)
-	}
-
-	private func applyFocusDecision(
-		_ decision: ShortcutRecordingState.FocusDecision
-	) {
-		switch decision {
-		case .none:
-			break
-		case .clearFocus:
-			recordingFocus = nil
-			updateKeyMonitor(isRecording: false)
-		case .startMonitoring:
-			updateKeyMonitor(isRecording: true)
-		case .stopMonitoring:
-			updateKeyMonitor(isRecording: false)
-		case .cancelRecording:
-			model.cancelRecording()
-			updateKeyMonitor(isRecording: false)
-		}
-	}
-
-	private func updateKeyMonitor(isRecording: Bool) {
-		removeKeyMonitor()
-		guard isRecording else { return }
-		keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) {
-			event in
-			guard let recordingAction = model.recordingAction,
-				model.recordingState.acceptsKey(
-					isFieldFocused: recordingFocus == recordingAction
-				)
-			else {
-				return event
-			}
-			model.handleRecordedKey(
-				keyCode: event.keyCode,
-				modifierFlags: event.modifierFlags
-			)
-			return nil
-		}
-	}
-
-	private func removeKeyMonitor() {
-		if let keyMonitor {
-			NSEvent.removeMonitor(keyMonitor)
-			self.keyMonitor = nil
 		}
 	}
 }

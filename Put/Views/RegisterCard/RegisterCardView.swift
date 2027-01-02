@@ -16,9 +16,9 @@ struct RegisterCardView: View {
 
 	@State private var isHovered = false
 	@Environment(\.accessibilityReduceMotion) private var reduceMotion
-	@Environment(\.colorScheme) private var colorScheme
+	@Environment(\.colorScheme) var colorScheme
 
-	private var metadata: RegisterCardMetadata {
+	var metadata: RegisterCardMetadata {
 		presentation.metadata
 	}
 
@@ -31,11 +31,11 @@ struct RegisterCardView: View {
 		RoundedRectangle(cornerRadius: 14, style: .continuous)
 	}
 
-	private var headerTint: SourceAppTint {
+	var headerTint: SourceAppTint {
 		presentation.sourceAppTint
 	}
 
-	private var sourceAppIcon: NSImage {
+	var sourceAppIcon: NSImage {
 		presentation.sourceAppIcon.image
 	}
 
@@ -104,105 +104,6 @@ struct RegisterCardView: View {
 			isSelected: isSelected,
 			isFocused: isFocused
 		).value
-	}
-
-	private var header: some View {
-		HStack(alignment: .center, spacing: 8) {
-			VStack(alignment: .leading, spacing: 4) {
-				HStack(spacing: 5) {
-					Image(systemName: metadata.symbolName)
-						.font(.subheadline.weight(.semibold))
-						.frame(width: 16, height: 16)
-						.contentShape(Rectangle())
-						.help(metadata.kindLabel)
-						.accessibilityHidden(true)
-					Text(presentation.sourceAppName)
-						.font(.body.weight(.semibold))
-						.lineLimit(1)
-						.truncationMode(.tail)
-				}
-				Text(presentation.captureTimeText)
-					.font(.caption.weight(.medium))
-			}
-			.foregroundStyle(headerTint.foregroundColor(in: colorScheme))
-			Spacer(minLength: 0)
-			VStack(alignment: .trailing, spacing: 5) {
-				Image(nsImage: sourceAppIcon)
-					.resizable()
-					.interpolation(.high)
-					.frame(
-						width: registerBinContext == nil ? 44 : 32,
-						height: registerBinContext == nil ? 44 : 32
-					)
-					.accessibilityHidden(true)
-				if let registerBinContext {
-					registerBinChip(registerBinContext)
-				}
-			}
-		}
-		.padding(.horizontal, 12)
-		.padding(.vertical, 9)
-		.frame(maxWidth: .infinity, minHeight: 62, alignment: .center)
-		.background(headerTint.color(in: colorScheme))
-	}
-
-	private func registerBinChip(_ context: RegisterCardRegisterBinContext)
-		-> some View
-	{
-		let tint =
-			context.palette?.color
-			?? RegisterBinPalette.clipboardHistoryColor
-		return HStack(spacing: 3) {
-			Image(systemName: "clipboard.fill")
-				.font(.caption2.weight(.semibold))
-				.symbolRenderingMode(.hierarchical)
-				.foregroundStyle(tint)
-			Text(context.name)
-				.font(.caption2.weight(.semibold))
-				.foregroundStyle(headerTint.foregroundColor(in: colorScheme))
-				.lineLimit(1)
-				.truncationMode(.tail)
-		}
-		.padding(.horizontal, 5)
-		.padding(.vertical, 2)
-		.frame(maxWidth: 96, alignment: .leading)
-		.background(
-			headerTint.foregroundColor(in: colorScheme).opacity(0.15),
-			in: Capsule()
-		)
-		.accessibilityHidden(true)
-	}
-
-	private var preview: some View {
-		RegisterCardPreview(
-			presentation: presentation,
-			onLocate: onLocate,
-			highlightQuery: searchHighlightQuery
-		)
-	}
-
-	private var footer: some View {
-		ZStack {
-			Text(metadata.footerText)
-				.font(.caption.weight(.medium))
-			HStack(spacing: 0) {
-				if let quickPasteBadge {
-					Text(quickPasteBadge)
-						.font(.caption.weight(.semibold))
-						.accessibilityHidden(true)
-				}
-				Spacer(minLength: 0)
-				if let plainTextModifierGlyph, metadata.kind != .text {
-					Image(systemName: plainTextModifierGlyph)
-						.font(.subheadline.weight(.semibold))
-						.accessibilityHidden(true)
-				}
-			}
-			.padding(.horizontal, 10)
-		}
-		.frame(maxWidth: .infinity)
-		.frame(height: 28)
-		.foregroundStyle(.secondary)
 	}
 }
 
