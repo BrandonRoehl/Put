@@ -5,7 +5,7 @@ struct ToastView: View {
 	let spec: ToastSpec
 
 	var body: some View {
-		HStack(spacing: 10) {
+		VStack(spacing: 4) {
 			Text(spec.message)
 				.font(.body.weight(.semibold))
 				.foregroundStyle(.primary)

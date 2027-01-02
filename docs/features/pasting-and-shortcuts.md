@@ -25,7 +25,8 @@ shortcuts below are Put’s global keyboard shortcuts.
 
 - Write the chosen payload to the general pasteboard, close the overlay and reactivate the destination when available. The user presses ⌘V.
 - Show a transient Liquid Glass toast on the active screen: top-center just below the menu bar, sentence-case "Snippet put on system clipboard" with a `⌘V` keycap hint beneath it.
-- Toast timing: fade in 0.15 s, hold 2.0 s, fade out 0.3 s. Click-through, never takes focus; a new commit replaces/restarts the same toast; VoiceOver announces it.
+- Toast timing is 0.15 s to fade in, 2.0 s to hold, and 0.3 s to fade out. Toasts are click-through and never take focus. VoiceOver announces each request.
+- Up to three distinct toasts stack newest first in one regular Liquid Glass container. Nearby pills blend and move as the stack changes. Each toast expires independently. Repeating a message with the same keycap refreshes its timer and moves it to the top. A fourth distinct toast removes the oldest.
 - This path never requires Accessibility in unsupported builds.
 
 ## Accessibility flow for Direct Paste
