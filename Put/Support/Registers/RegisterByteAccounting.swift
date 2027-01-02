@@ -10,7 +10,8 @@ nonisolated enum RegisterByteAccounting {
 		text: String?,
 		localMetadataPayload: Data? = nil,
 		managedBytes: Int = 0,
-		additionalManagedBytes: Int = 0
+		additionalManagedBytes: Int = 0,
+		searchableText: String? = nil
 	) -> Int {
 		persistedBytes(
 			snapshotPayloadBytes: snapshotPayload?.count ?? 0,
@@ -18,7 +19,8 @@ nonisolated enum RegisterByteAccounting {
 			textBytes: text?.utf8.count ?? 0,
 			localMetadataBytes: localMetadataPayload?.count ?? 0,
 			managedBytes: managedBytes,
-			additionalManagedBytes: additionalManagedBytes
+			additionalManagedBytes: additionalManagedBytes,
+			searchableTextBytes: searchableText?.utf8.count ?? 0
 		)
 	}
 
@@ -28,25 +30,36 @@ nonisolated enum RegisterByteAccounting {
 		textBytes: Int,
 		localMetadataBytes: Int = 0,
 		managedBytes: Int = 0,
-		additionalManagedBytes: Int = 0
+		additionalManagedBytes: Int = 0,
+		searchableTextBytes: Int = 0
 	) -> Int {
 		snapshotPayloadBytes + localPayloadBytes + textBytes
 			+ localMetadataBytes + managedBytes
-			+ additionalManagedBytes
+			+ additionalManagedBytes + searchableTextBytes
 	}
 
 	static func persistedBytes(
 		for register: RegisterSnapshot,
+		searchableText: String? = nil,
 		additionalManagedBytes: Int = 0
 	) -> Int {
-		persistedBytes(
+		let derivedSearchText = searchableText ?? register.searchableText
+		return persistedBytes(
 			snapshotPayloadBytes: register.snapshotPayload?.count ?? 0,
 			localPayloadBytes: register.localPayload?.count ?? 0,
 			textBytes: register.text?.utf8.count ?? 0,
 			localMetadataBytes: register.localMetadataPayload?.count ?? 0,
 			managedBytes: register.managedByteCount,
-			additionalManagedBytes: additionalManagedBytes
+			additionalManagedBytes: additionalManagedBytes,
+			searchableTextBytes: derivedSearchText.utf8.count
 		) + persistedFieldBytes(for: register)
+	}
+
+	static func persistedBytes(for prepared: PreparedRegisterWrite) -> Int {
+		persistedBytes(
+			for: prepared.register,
+			searchableText: prepared.searchableText
+		)
 	}
 
 	static func persistedFieldBytes(for register: RegisterSnapshot) -> Int {
@@ -61,6 +74,7 @@ nonisolated enum RegisterByteAccounting {
 		text: String?,
 		localMetadataPayload: Data? = nil,
 		managedBytes: Int = 0,
+		searchableText: String? = nil,
 		limit: Int = maxPersistedBytes
 	) -> Bool {
 		persistedBytes(
@@ -68,7 +82,8 @@ nonisolated enum RegisterByteAccounting {
 			localPayload: localPayload,
 			text: text,
 			localMetadataPayload: localMetadataPayload,
-			managedBytes: managedBytes
+			managedBytes: managedBytes,
+			searchableText: searchableText
 		) > limit
 	}
 }

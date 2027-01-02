@@ -4,7 +4,7 @@ import Testing
 @testable import Put
 
 struct FileRelinkStagingTests {
-	private let base = CaptureTestSupport.baseTime
+	let base = CaptureTestSupport.baseTime
 
 	func captureRegister(
 		storageMode: FileStorageMode,
@@ -26,13 +26,16 @@ struct FileRelinkStagingTests {
 		harness: FileCaptureHarness,
 		managed: (any ManagedFileStoring)? = nil,
 		witness: RelinkPreparationWitness? = nil,
-		byteCap: Int = RegisterByteAccounting.maxPersistedBytes
+		byteCap: Int = RegisterByteAccounting.maxPersistedBytes,
+		persistencePreparation: (any RegisterPersistencePreparing)? = nil
 	) -> LocalFileReferenceService {
 		let service = LocalFileReferenceService(
 			bookmarks: harness.bookmarks,
 			managed: managed ?? harness.managedStore,
 			byteCap: byteCap,
-			fileRelinkPreparation: witness
+			fileRelinkPreparation: witness,
+			persistencePreparation: persistencePreparation
+				?? RegisterPersistencePreparer()
 		)
 		witness?.install(service)
 		return service

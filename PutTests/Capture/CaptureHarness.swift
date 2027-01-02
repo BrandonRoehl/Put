@@ -21,7 +21,9 @@ final class CaptureHarness {
 		byteCap: Int = RegisterByteAccounting.maxPersistedBytes,
 		storageMode: FileStorageMode = .reference,
 		accessProvider: (any PasteboardAccessProviding)? = nil,
-		preparation: any RegisterCapturePreparing = RegisterCapturePreparer()
+		preparation: any RegisterCapturePreparing = RegisterCapturePreparer(),
+		persistencePreparation: any RegisterPersistencePreparing =
+			RegisterPersistencePreparer()
 	) throws {
 		store = try StorageFixtures.makeStore()
 		try store.saveRegisterBin(
@@ -51,7 +53,8 @@ final class CaptureHarness {
 			byteCap: byteCap,
 			fileReferences: fileReferences,
 			storageModeProvider: { [modeBox] in modeBox.mode },
-			preparation: preparation
+			preparation: preparation,
+			persistencePreparation: persistencePreparation
 		)
 		monitor = ClipboardMonitor(
 			pasteboard: pasteboard,
@@ -74,6 +77,18 @@ final class CaptureHarness {
 		clock.nowDate = date
 		sourceApps.app = app
 		pasteboard.provide(.plainText(text))
+		return await monitor.pollOnce()
+	}
+
+	@discardableResult
+	func copySnapshot(
+		_ snapshot: PasteboardSnapshot,
+		at date: Date = CaptureTestSupport.baseTime,
+		app: SourceApp? = CaptureTestSupport.safari
+	) async -> CaptureOutcome? {
+		clock.nowDate = date
+		sourceApps.app = app
+		pasteboard.provide(snapshot)
 		return await monitor.pollOnce()
 	}
 }

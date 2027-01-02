@@ -70,5 +70,5 @@ Manual drag checks:
 
 ## Size and sync
 
-- Put persists at most **100,000,000 bytes per Register** across all representations and managed bytes (see `capture.md`). Referenced files' target contents are uncapped.
+- Put persists at most **100,000,000 bytes per Register** across all representations, derived Search text, and managed bytes (see `capture.md`). Referenced files' target contents are uncapped. Legacy Registers that exceed the cap under this accounting stay intact during Search-text backfill; they are not truncated or deleted.
 - All Registers containing image or file data — images, files, directories, file references, and rich text with embedded attachments — are **Local-only Registers**: they never sync to iCloud and do not exist on other devices, even if placed on a synced Register Bin (see `settings-sync.md`).

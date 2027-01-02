@@ -47,7 +47,11 @@ extension SwiftDataPutStore {
 		model.updatedAt = board.updatedAt
 	}
 
-	func apply(_ register: RegisterSnapshot, to model: Register) {
+	func apply(
+		_ register: RegisterSnapshot,
+		searchableText: String,
+		to model: Register
+	) {
 		model.registerBinID = register.registerBinID
 		model.kindRawValue = register.kind.rawValue
 		model.text = register.text
@@ -56,11 +60,24 @@ extension SwiftDataPutStore {
 		model.snapshotPayload = register.snapshotPayload
 		model.localPayload = register.localPayload
 		model.localMetadataPayload = register.localMetadataPayload
-		model.searchableText = register.searchableText
+		model.searchableText = searchableText
 		model.isSyncEligible = register.isSyncEligible
 		model.captureTime = register.captureTime
 		model.entryTime = register.entryTime
 		model.updatedAt = register.updatedAt
+	}
+
+	func apply(_ prepared: PreparedRegisterWrite, to model: Register) {
+		apply(
+			prepared.register,
+			searchableText: prepared.searchableText,
+			to: model
+		)
+	}
+
+	/// Fallback for existing unprepared callers; derives Search text once.
+	func apply(_ register: RegisterSnapshot, to model: Register) {
+		apply(register, searchableText: register.searchableText, to: model)
 	}
 }
 

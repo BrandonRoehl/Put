@@ -93,7 +93,9 @@ final class FileCaptureHarness {
 		byteCap: Int = RegisterByteAccounting.maxPersistedBytes,
 		storageMode: FileStorageMode = .reference,
 		readsStorageModeFromStore: Bool = false,
-		store providedStore: (any PutStore)? = nil
+		store providedStore: (any PutStore)? = nil,
+		persistencePreparation: any RegisterPersistencePreparing =
+			RegisterPersistencePreparer()
 	) throws {
 		if let providedStore {
 			store = providedStore
@@ -132,7 +134,8 @@ final class FileCaptureHarness {
 			secureInput: secureInput,
 			byteCap: byteCap,
 			fileReferences: fileReferences,
-			storageModeProvider: modeProvider
+			storageModeProvider: modeProvider,
+			persistencePreparation: persistencePreparation
 		)
 		monitor = ClipboardMonitor(
 			pasteboard: pasteboard,

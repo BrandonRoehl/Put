@@ -74,8 +74,17 @@ extension SwiftDataPutStore {
 	}
 
 	func saveRegister(_ register: RegisterSnapshot) throws {
-		var normalized = register
-		let ownerID = try validatedOwnerID(register.registerBinID)
+		try saveRegister(
+			PreparedRegisterWrite(
+				register: register,
+				searchableText: register.searchableText
+			)
+		)
+	}
+
+	func saveRegister(_ prepared: PreparedRegisterWrite) throws {
+		var normalized = prepared.register
+		let ownerID = try validatedOwnerID(prepared.register.registerBinID)
 		normalized.registerBinID = ownerID
 		let evictedIDs: [UUID]
 		do {
@@ -86,7 +95,11 @@ extension SwiftDataPutStore {
 				target = Register(id: normalized.id)
 				context.insert(target)
 			}
-			apply(normalized, to: target)
+			let normalizedWrite = PreparedRegisterWrite(
+				register: normalized,
+				searchableText: prepared.searchableText
+			)
+			apply(normalizedWrite, to: target)
 			evictedIDs = try evictOverflowingHistory(at: Date())
 		} catch {
 			context.rollback()
