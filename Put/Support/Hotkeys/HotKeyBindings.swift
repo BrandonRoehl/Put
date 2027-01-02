@@ -2,7 +2,7 @@ import Carbon
 import Foundation
 
 /// Global shortcut actions with device-local persisted bindings.
-enum HotKeyAction: String, CaseIterable, Sendable {
+nonisolated enum HotKeyAction: String, CaseIterable, Sendable {
 	case activatePut
 	case showNextRegisterBin
 	case showPreviousRegisterBin
@@ -37,7 +37,7 @@ enum HotKeyAction: String, CaseIterable, Sendable {
 }
 
 /// Stable Carbon hotkey IDs so multiple bindings register independently.
-enum GlobalHotKeyID {
+nonisolated enum GlobalHotKeyID {
 	static let activatePut: UInt32 = 1
 	static let showNextRegisterBin: UInt32 = 2
 	static let showPreviousRegisterBin: UInt32 = 3

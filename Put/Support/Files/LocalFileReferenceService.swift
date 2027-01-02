@@ -31,8 +31,8 @@ nonisolated final class LocalFileReferenceService: FileReferenceServicing,
 	MissingReferenceChecking,
 	CommitFileResolving, FileRelinkPreparing, @unchecked Sendable
 {
-	nonisolated let bookmarks: any BookmarkProviding
-	nonisolated let managed: any ManagedFileStoring
+	let bookmarks: any BookmarkProviding
+	let managed: any ManagedFileStoring
 	nonisolated(unsafe) let fileManager: FileManager
 	nonisolated let byteCap: Int
 	private nonisolated let injectedRelinkPreparation:

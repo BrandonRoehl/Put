@@ -45,7 +45,6 @@ nonisolated struct RegisterCardMetadata: Equatable, Sendable {
 		let kind = snapshot?.registerKind ?? register.kind
 		let isMultiItem = itemCount > 1
 		let allFiles = snapshot?.allItemsAreFiles == true
-		let allImages = snapshot?.allItemsAreImages == true
 		let metadata = register.localMetadata
 		let fileCount = snapshot?.fileCount ?? 0
 		let imageCount = snapshot?.imageCount ?? 0

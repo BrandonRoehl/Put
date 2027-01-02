@@ -100,7 +100,7 @@
         "SWIFT_ACTIVE_COMPILATION_CONDITIONS[config=Release]": "$(inherited) PUT_DIRECT_PASTE_SUPPORTED PUT_SPARKLE_SUPPORTED",
         "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
         "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
-        "SWIFT_VERSION": "5.0",
+        "SWIFT_VERSION": "6.0",
       },
     }, {
       "name": "Put MAS",
@@ -132,7 +132,7 @@
         "SUPPORTED_PLATFORMS": "macosx",
         "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
         "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
-        "SWIFT_VERSION": "5.0",
+        "SWIFT_VERSION": "6.0",
       },
     }, {
       "name": "PutTests",
@@ -161,7 +161,7 @@
         "SUPPORTED_PLATFORMS": "macosx",
         "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
         "SWIFT_EMIT_LOC_STRINGS": "NO",
-        "SWIFT_VERSION": "5.0",
+        "SWIFT_VERSION": "6.0",
         "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/Put.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Put",
       },
     }, {
@@ -188,7 +188,7 @@
         "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
         "SWIFT_EMIT_LOC_STRINGS": "NO",
         "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
-        "SWIFT_VERSION": "5.0",
+        "SWIFT_VERSION": "6.0",
         "TEST_TARGET_NAME": "Put",
       },
     },

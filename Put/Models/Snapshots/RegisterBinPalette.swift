@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The fixed RegisterBin palette. Raw values are the persisted color names.
-enum RegisterBinPalette: String, CaseIterable, Sendable {
+nonisolated enum RegisterBinPalette: String, CaseIterable, Sendable {
 	case red
 	case orange
 	case yellow
@@ -53,7 +53,7 @@ enum RegisterBinRules {
 	}
 }
 
-extension RegisterBinSnapshot {
+nonisolated extension RegisterBinSnapshot {
 	var color: RegisterBinPalette {
 		guard let colorName,
 			let palette = RegisterBinPalette(rawValue: colorName)

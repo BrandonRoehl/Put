@@ -3,7 +3,7 @@ import Foundation
 
 /// Stable App Entity representation of a Register. Exposes readable metadata and
 /// never binary image/file payloads. Locked RegisterBin Registers never resolve.
-nonisolated struct RegisterEntity: AppEntity {
+struct RegisterEntity: AppEntity {
 	static let typeDisplayRepresentation = TypeDisplayRepresentation(
 		name: "Register"
 	)

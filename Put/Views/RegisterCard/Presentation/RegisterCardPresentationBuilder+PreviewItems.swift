@@ -1,6 +1,6 @@
 import Foundation
 
-extension RegisterCardPresentationBuilder {
+nonisolated extension RegisterCardPresentationBuilder {
 	static func decodedPreviewItems(
 		metadata: RegisterCardMetadata,
 		singleRichText: AttributedString?

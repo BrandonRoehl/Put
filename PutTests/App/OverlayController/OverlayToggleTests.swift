@@ -124,7 +124,7 @@ struct OverlayToggleTests {
 	}
 
 	@Test func hotkeyToggleOpensAfterOutsideDismissal() {
-		var clock = 10.0
+		let clock = 10.0
 		let controller = makeController(now: { clock })
 		defer { controller.dismiss() }
 

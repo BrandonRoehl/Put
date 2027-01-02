@@ -36,7 +36,7 @@ struct RegisterStripWheelMonitor: NSViewRepresentable {
 			}
 		}
 
-		deinit { removeEventMonitor() }
+		isolated deinit { removeEventMonitor() }
 
 		private func removeEventMonitor() {
 			guard let eventMonitor else { return }

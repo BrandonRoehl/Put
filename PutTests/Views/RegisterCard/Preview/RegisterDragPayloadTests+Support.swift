@@ -12,7 +12,7 @@ extension RegisterDragPayloadTests {
 		from provider: NSItemProvider
 	) async throws -> PutDragPayload {
 		try await withCheckedThrowingContinuation { continuation in
-			provider.loadTransferable(type: PutDragPayload.self) { result in
+			_ = provider.loadTransferable(type: PutDragPayload.self) { result in
 				continuation.resume(with: result)
 			}
 		}

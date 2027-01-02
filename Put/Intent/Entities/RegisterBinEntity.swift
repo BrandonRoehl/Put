@@ -3,7 +3,7 @@ import Foundation
 
 /// Stable App Entity representation of a RegisterBin. Locked RegisterBins never come
 /// from the shared accessible-RegisterBin seam, so they cannot be selected here.
-nonisolated struct RegisterBinEntity: AppEntity {
+struct RegisterBinEntity: AppEntity {
 	static let typeDisplayRepresentation = TypeDisplayRepresentation(
 		name: "Bin"
 	)

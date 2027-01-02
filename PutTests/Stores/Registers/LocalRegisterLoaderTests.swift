@@ -14,6 +14,7 @@ struct LocalRegisterLoaderTests {
 		return store
 	}
 
+	@discardableResult
 	func save(
 		_ register: RegisterSnapshot,
 		in store: SwiftDataPutStore

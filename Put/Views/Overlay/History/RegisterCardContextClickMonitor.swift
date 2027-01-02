@@ -45,7 +45,7 @@ struct RegisterCardContextClickMonitor: NSViewRepresentable {
 			}
 		}
 
-		deinit {
+		isolated deinit {
 			removeEventMonitor()
 		}
 

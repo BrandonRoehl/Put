@@ -1,6 +1,6 @@
 import Foundation
 
-extension SearchFilters {
+nonisolated extension SearchFilters {
 	/// Applies the non-query filter groups to a Register's lightweight fields.
 	/// Empty groups are inert; missing Source app/capture time are excluded only
 	/// when the corresponding filter group is active.

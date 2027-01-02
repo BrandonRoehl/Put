@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 
-extension RegisterCardPresentationBuilder {
+nonisolated extension RegisterCardPresentationBuilder {
 	static func decodeImage(
 		_ data: Data?,
 		maxPixelSize: Int = imageThumbnailMaxPixelSize

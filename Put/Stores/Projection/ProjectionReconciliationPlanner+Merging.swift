@@ -1,6 +1,6 @@
 import Foundation
 
-extension ProjectionReconciliationPlanner {
+nonisolated extension ProjectionReconciliationPlanner {
 	static func mergeRegisters(
 		local: ProjectionSnapshot,
 		remote: ProjectionSnapshot,

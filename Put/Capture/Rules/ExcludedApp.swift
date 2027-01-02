@@ -2,7 +2,7 @@ import Foundation
 
 /// A Source app excluded from capture, stored by bundle identifier plus display name.
 /// A stored path is optional and only used to resolve the app icon when available.
-struct ExcludedApp: Codable, Equatable, Hashable, Identifiable, Sendable {
+nonisolated struct ExcludedApp: Codable, Equatable, Hashable, Identifiable, Sendable {
 	let bundleID: String
 	let name: String
 	var path: String?

@@ -23,6 +23,7 @@ protocol PutStore: AnyObject {
 	) throws -> RegisterBinSnapshot
 	func renameRegisterBin(id: UUID, to name: String, at date: Date) throws
 		-> RegisterBinSnapshot?
+	@discardableResult
 	func recolorRegisterBin(
 		id: UUID,
 		color: RegisterBinPalette,

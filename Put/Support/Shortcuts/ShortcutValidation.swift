@@ -1,7 +1,7 @@
 import AppKit
 import Carbon
 
-enum ShortcutRejection: Error, Equatable, Sendable {
+nonisolated enum ShortcutRejection: Error, Equatable, Sendable {
 	case missingModifier
 	case duplicate(HotKeyAction)
 	case unavailable

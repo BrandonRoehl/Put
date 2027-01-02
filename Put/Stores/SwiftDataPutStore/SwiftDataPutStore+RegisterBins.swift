@@ -66,6 +66,7 @@ extension SwiftDataPutStore {
 		return RegisterBinSnapshot(model: model)
 	}
 
+	@discardableResult
 	func recolorRegisterBin(
 		id: UUID,
 		color: RegisterBinPalette,

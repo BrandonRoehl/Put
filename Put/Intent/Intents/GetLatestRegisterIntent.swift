@@ -2,7 +2,7 @@ import AppIntents
 import Foundation
 
 /// Returns the newest matching accessible Register as a Register entity, or no result.
-nonisolated struct GetLatestRegisterIntent: AppIntent {
+struct GetLatestRegisterIntent: AppIntent {
 	static let title: LocalizedStringResource = "Get Latest Register"
 	static let description = IntentDescription(
 		"Returns the newest matching Register from Put, optionally filtered by kind or Bin.",

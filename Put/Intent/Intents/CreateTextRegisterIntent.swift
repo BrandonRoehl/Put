@@ -2,7 +2,7 @@ import AppIntents
 import Foundation
 
 /// Creates a new plain-text Register in a chosen RegisterBin or Clipboard History.
-nonisolated struct CreateTextRegisterIntent: AppIntent {
+struct CreateTextRegisterIntent: AppIntent {
 	static let title: LocalizedStringResource = "Create Text Register"
 	static let description = IntentDescription(
 		"Creates a plain-text Register in a chosen Bin or Clipboard History.",

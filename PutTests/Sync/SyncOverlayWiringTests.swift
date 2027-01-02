@@ -58,7 +58,7 @@ struct SyncOverlayWiringTests {
 			overlay.addRegisterBin(at: base.addingTimeInterval(3))
 		)
 		await model.waitForRefresh()
-		try overlay.moveRegisterBinTab(
+		overlay.moveRegisterBinTab(
 			id: second.id,
 			to: board.id,
 			at: base.addingTimeInterval(4)

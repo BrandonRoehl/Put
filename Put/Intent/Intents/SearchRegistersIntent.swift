@@ -2,7 +2,7 @@ import AppIntents
 import Foundation
 
 /// Searches accessible Registers using Put's searchable-text rules.
-nonisolated struct SearchRegistersIntent: AppIntent {
+struct SearchRegistersIntent: AppIntent {
 	static let title: LocalizedStringResource = "Search Registers"
 	static let description = IntentDescription(
 		"Searches accessible Registers by text, optionally filtered by Bin or kind.",

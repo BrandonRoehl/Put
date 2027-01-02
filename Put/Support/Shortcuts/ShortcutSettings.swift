@@ -5,7 +5,7 @@ enum ShortcutSettingKeys {
 	static let plainTextModifier = "plainTextModifier"
 }
 
-enum ShortcutsPresentation {
+nonisolated enum ShortcutsPresentation {
 	static let recordingPrompt = "Press shortcut…"
 	static let unboundValue = "Not set"
 	static let quickPasteDigits = "1…9"

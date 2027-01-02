@@ -14,7 +14,7 @@ import Foundation
 		static func requestAccessibilityPrompt() -> Bool {
 			let options =
 				[
-					kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String:
+					"AXTrustedCheckOptionPrompt":
 						true
 				] as CFDictionary
 			return AXIsProcessTrustedWithOptions(options)

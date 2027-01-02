@@ -2,7 +2,7 @@ import AppIntents
 import Foundation
 
 /// Creates a new link Register from an absolute URL in a chosen RegisterBin or Clipboard History.
-nonisolated struct CreateLinkRegisterIntent: AppIntent {
+struct CreateLinkRegisterIntent: AppIntent {
 	static let title: LocalizedStringResource = "Create Link Register"
 	static let description = IntentDescription(
 		"Creates a link Register from an absolute URL in a Bin or Clipboard History.",

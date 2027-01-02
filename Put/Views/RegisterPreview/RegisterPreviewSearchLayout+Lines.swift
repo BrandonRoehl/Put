@@ -1,6 +1,6 @@
 import Foundation
 
-extension RegisterPreviewSearchLayout {
+nonisolated extension RegisterPreviewSearchLayout {
 	struct Lines: Sendable {
 		private static let checkpointRowInterval = 256
 		private static let checkpointCharacterInterval = 2_048

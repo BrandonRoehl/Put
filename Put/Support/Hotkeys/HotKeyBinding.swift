@@ -2,7 +2,7 @@ import AppKit
 import Carbon
 
 /// A Carbon hotkey binding (key code plus Carbon modifier mask).
-struct HotKeyBinding: Equatable, Hashable, Sendable {
+nonisolated struct HotKeyBinding: Equatable, Hashable, Sendable {
 	var keyCode: UInt32
 	var modifiers: UInt32
 

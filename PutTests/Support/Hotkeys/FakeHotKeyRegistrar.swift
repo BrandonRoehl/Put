@@ -13,6 +13,7 @@ final class FakeHotKeyRegistrar: HotKeyRegistering {
 	private(set) var unregisteredIDs: [UInt32] = []
 	var succeeds = true
 
+	@discardableResult
 	func register(
 		binding: HotKeyBinding,
 		id: UInt32,

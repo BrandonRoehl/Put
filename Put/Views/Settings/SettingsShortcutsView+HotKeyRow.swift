@@ -70,7 +70,7 @@ extension SettingsShortcutsView {
 	func modifierPicker(
 		label: String,
 		selection: PlainTextModifier,
-		set: @escaping (PlainTextModifier) -> Void
+		set: @escaping @MainActor @Sendable (PlainTextModifier) -> Void
 	) -> some View {
 		Picker(
 			label,

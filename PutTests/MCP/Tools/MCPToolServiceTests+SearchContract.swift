@@ -193,7 +193,7 @@ extension MCPToolServiceTests {
 		#expect(summary["entry_time"]?.stringValue != nil)
 
 		let json = String(
-			decoding: try MCPJSONCoding.encode(try MCPJSONValue.array(all)),
+			decoding: try MCPJSONCoding.encode(MCPJSONValue.array(all)),
 			as: UTF8.self
 		)
 		#expect(!json.contains(secretFileBytes))

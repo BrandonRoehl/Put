@@ -3,7 +3,7 @@ import Foundation
 
 /// Moves an existing accessible Register to an accessible RegisterBin and returns
 /// the updated Register entity. Locked RegisterBins are rejected as targets.
-nonisolated struct MoveRegisterToRegisterBinIntent: AppIntent {
+struct MoveRegisterToRegisterBinIntent: AppIntent {
 	static let title: LocalizedStringResource = "Move Register to Bin"
 	static let description = IntentDescription(
 		"Moves a Register to a Bin in Put.",
