@@ -70,9 +70,55 @@ extension PutUITests {
 		bin.click()
 		#expect(alpha.waitForExistence(timeout: 10))
 		#expect(beta.waitForExistence(timeout: 10))
+		#expect(beta.frame.minX < alpha.frame.minX)
 		app.buttons["Clipboard History"].click()
 		#expect(!alpha.exists)
 		#expect(!beta.exists)
+	}
+
+	@Test func draggingFilteredUnselectedCardMovesOnlyThatCard() throws {
+		let app = XCUIApplication()
+		app.launchArguments = ["--ui-testing", "--ui-testing-drag"]
+		app.launch()
+		defer { app.terminate() }
+
+		let alpha = app.buttons.matching(
+			NSPredicate(format: "label CONTAINS %@", "Drag Alpha")
+		).firstMatch
+		let beta = app.buttons.matching(
+			NSPredicate(format: "label CONTAINS %@", "Drag Beta")
+		).firstMatch
+		let gamma = app.buttons.matching(
+			NSPredicate(format: "label CONTAINS %@", "Other Gamma")
+		).firstMatch
+		let bin = app.buttons["UI Test Bin"]
+		try #require(beta.waitForExistence(timeout: 10))
+		try #require(gamma.waitForExistence(timeout: 10))
+		try #require(bin.waitForExistence(timeout: 10))
+
+		app.buttons["Search"].click()
+		let field = app.textFields["Search Registers"]
+		try #require(field.waitForExistence(timeout: 5))
+		field.typeText("Drag ")
+		try #require(alpha.waitForExistence(timeout: 5))
+		try #require(beta.waitForExistence(timeout: 5))
+		try #require(gamma.waitForNonExistence(timeout: 5))
+
+		alpha.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+			.click(
+				forDuration: 0.2,
+				thenDragTo: bin.coordinate(
+					withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)
+				)
+			)
+
+		bin.click()
+		#expect(alpha.waitForExistence(timeout: 10))
+		#expect(!beta.exists)
+		app.buttons["Clipboard History"].click()
+		#expect(beta.waitForExistence(timeout: 10))
+		#expect(gamma.waitForExistence(timeout: 10))
+		#expect(!alpha.exists)
 	}
 
 	@Test func droppingRegisterOnItsCurrentBinKeepsOrder() throws {
@@ -132,9 +178,8 @@ extension PutUITests {
 				)
 			)
 
-		#expect(
-			(textView.value as? String)?.contains("UI test content Drag Alpha")
-				== true
-		)
+		let insertedText = textView.value as? String ?? ""
+		#expect(insertedText.contains("UI test content Drag Alpha"))
+		#expect(!insertedText.contains("UI test content Drag Beta"))
 	}
 }

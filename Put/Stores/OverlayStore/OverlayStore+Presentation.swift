@@ -35,12 +35,16 @@ extension OverlayStore {
 	/// Card drag payload carrying the internal Put payload and lazy image-file export.
 	/// Selected cards drag the whole visible selection; unselected cards drag only themselves.
 	func dragPayload(for register: RegisterSnapshot) -> RegisterDragPayload {
-		RegisterDragPayload(
+		let isSelectedVisible =
+			selection.selectedIDs.contains(register.id)
+			&& visibleRegisterIndices[register.id] != nil
+		let internalPayload: PutDragPayload =
+			isSelectedVisible
+			? .registers(selectedRegisterIDsInVisibleOrder)
+			: .register(register.id)
+		return RegisterDragPayload(
 			register: register,
-			internalPayload: PutDragPayload.registerDrag(
-				registerID: register.id,
-				selectedRegisterIDs: selectedRegisterIDsInVisibleOrder
-			),
+			internalPayload: internalPayload,
 			provider: dragProvider
 		)
 	}
