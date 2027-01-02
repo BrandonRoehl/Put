@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 /// Grouped Search filters shown beside the expanded Search field.
@@ -15,21 +14,46 @@ struct SearchFilterPopoverView: View {
 	}
 
 	private var content: some View {
-		VStack(alignment: .leading, spacing: 10) {
+		let binRows = SearchFilterPopoverRows.bins(
+			store.searchableRegisterBins
+		)
+		let sourceAppRows = SearchFilterPopoverRows.sourceApps(
+			store.searchSourceAppOptions
+		)
+		return VStack(alignment: .leading, spacing: 10) {
 			Text("Search Filters")
 				.font(.system(size: 13, weight: .semibold))
 				.padding(.horizontal, 2)
 				.accessibilityAddTraits(.isHeader)
 
 			ScrollView {
-				VStack(alignment: .leading, spacing: 12) {
-					registerBinsSection
-					Divider()
-					kindsSection
-					Divider()
-					sourceAppsSection
-					Divider()
-					captureDateSection
+				LazyVStack(alignment: .leading, spacing: 7) {
+					sectionHeader("Bins")
+					ForEach(binRows) { row in
+						SearchFilterBinRowView(row: row, store: store)
+					}
+					sectionDivider
+					sectionHeader("Kinds")
+					ForEach(store.searchKindOptions, id: \.self) { kind in
+						kindRow(kind)
+					}
+					sectionDivider
+					sectionHeader("Source apps")
+					if sourceAppRows.isEmpty {
+						Text("No Source apps")
+							.font(.system(size: 12))
+							.foregroundStyle(.secondary)
+					} else {
+						ForEach(sourceAppRows) { row in
+							SearchFilterSourceAppRowView(
+								row: row,
+								store: store
+							)
+						}
+					}
+					sectionDivider
+					sectionHeader("Capture date")
+					captureDatePicker
 				}
 				.padding(.horizontal, 2)
 				.padding(.vertical, 1)
@@ -56,110 +80,38 @@ struct SearchFilterPopoverView: View {
 		.frame(width: 248)
 	}
 
-	private var registerBinsSection: some View {
-		VStack(alignment: .leading, spacing: 7) {
-			sectionHeader("Bins")
-			ForEach(store.searchableRegisterBins, id: \.id) { board in
-				Toggle(
-					isOn: Binding(
-						get: { store.isSearchRegisterBinSelected(board.id) },
-						set: {
-							store.setSearchRegisterBinSelected(board.id, $0)
-						}
-					)
-				) {
-					HStack(spacing: 6) {
-						Image(systemName: "clipboard.fill")
-							.font(.system(size: 11, weight: .medium))
-							.symbolRenderingMode(.hierarchical)
-							.foregroundStyle(tint(for: board))
-							.frame(width: 13)
-							.accessibilityHidden(true)
-						Text(board.name)
-							.font(.system(size: 13))
-							.lineLimit(1)
-							.truncationMode(.tail)
-					}
-				}
-				.toggleStyle(.checkbox)
-				.accessibilityLabel(board.name)
-				.accessibilityHint("Include this Bin in Search")
-			}
+	private func kindRow(_ kind: RegisterKind) -> some View {
+		Toggle(
+			isOn: Binding(
+				get: { store.isSearchKindSelected(kind) },
+				set: { store.setSearchKindSelected(kind, $0) }
+			)
+		) {
+			Text(kind.displayName)
+				.font(.system(size: 13))
+				.lineLimit(1)
 		}
+		.toggleStyle(.checkbox)
+		.accessibilityLabel(kind.displayName)
+		.accessibilityHint("Limit Search results to this Register kind")
 	}
 
-	private var kindsSection: some View {
-		VStack(alignment: .leading, spacing: 7) {
-			sectionHeader("Kinds")
-			ForEach(store.searchKindOptions, id: \.self) { kind in
-				Toggle(
-					isOn: Binding(
-						get: { store.isSearchKindSelected(kind) },
-						set: { store.setSearchKindSelected(kind, $0) }
-					)
-				) {
-					Text(kind.displayName)
-						.font(.system(size: 13))
-						.lineLimit(1)
-				}
-				.toggleStyle(.checkbox)
-				.accessibilityLabel(kind.displayName)
-				.accessibilityHint("Limit Search results to this Register kind")
+	private var captureDatePicker: some View {
+		Picker(
+			"Capture date",
+			selection: Binding(
+				get: { store.searchFilters.dateFilter },
+				set: { store.setSearchDateFilter($0) }
+			)
+		) {
+			ForEach(store.searchDateFilterOptions, id: \.self) { filter in
+				Text(filter.displayName).tag(filter)
 			}
 		}
-	}
-
-	private var sourceAppsSection: some View {
-		VStack(alignment: .leading, spacing: 7) {
-			sectionHeader("Source apps")
-			if store.searchSourceAppOptions.isEmpty {
-				Text("No Source apps")
-					.font(.system(size: 12))
-					.foregroundStyle(.secondary)
-			} else {
-				ForEach(store.searchSourceAppOptions) { option in
-					Toggle(
-						isOn: Binding(
-							get: { store.isSearchSourceAppSelected(option.id) },
-							set: {
-								store.setSearchSourceAppSelected(option.id, $0)
-							}
-						)
-					) {
-						Text(option.displayName)
-							.font(.system(size: 13))
-							.lineLimit(1)
-							.truncationMode(.tail)
-					}
-					.toggleStyle(.checkbox)
-					.accessibilityLabel(option.displayName)
-					.accessibilityHint(
-						"Limit Search results to this Source app"
-					)
-				}
-			}
-		}
-	}
-
-	private var captureDateSection: some View {
-		VStack(alignment: .leading, spacing: 6) {
-			sectionHeader("Capture date")
-			Picker(
-				"Capture date",
-				selection: Binding(
-					get: { store.searchFilters.dateFilter },
-					set: { store.setSearchDateFilter($0) }
-				)
-			) {
-				ForEach(store.searchDateFilterOptions, id: \.self) { filter in
-					Text(filter.displayName).tag(filter)
-				}
-			}
-			.labelsHidden()
-			.pickerStyle(.menu)
-			.accessibilityLabel("Capture date filter")
-			.accessibilityValue(store.searchFilters.dateFilter.displayName)
-		}
+		.labelsHidden()
+		.pickerStyle(.menu)
+		.accessibilityLabel("Capture date filter")
+		.accessibilityValue(store.searchFilters.dateFilter.displayName)
 	}
 
 	private func sectionHeader(_ title: String) -> some View {
@@ -169,32 +121,7 @@ struct SearchFilterPopoverView: View {
 			.accessibilityAddTraits(.isHeader)
 	}
 
-	private func tint(for board: RegisterBinSnapshot) -> Color {
-		board.isClipboardHistory
-			? RegisterBinPalette.clipboardHistoryColor : board.color.color
-	}
-}
-
-private struct SearchFilterPopoverWindowReader: NSViewRepresentable {
-	let onWindowNumberChange: (Int?) -> Void
-
-	func makeNSView(context: Context) -> SearchFilterPopoverWindowView {
-		let view = SearchFilterPopoverWindowView()
-		view.onWindowNumberChange = onWindowNumberChange
-		return view
-	}
-
-	func updateNSView(_ nsView: SearchFilterPopoverWindowView, context: Context)
-	{
-		nsView.onWindowNumberChange = onWindowNumberChange
-	}
-}
-
-private final class SearchFilterPopoverWindowView: NSView {
-	var onWindowNumberChange: ((Int?) -> Void)?
-
-	override func viewDidMoveToWindow() {
-		super.viewDidMoveToWindow()
-		onWindowNumberChange?(window?.windowNumber)
+	private var sectionDivider: some View {
+		Divider().padding(.vertical, 5)
 	}
 }
