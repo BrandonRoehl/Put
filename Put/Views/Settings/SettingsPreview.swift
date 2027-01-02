@@ -62,21 +62,27 @@
 		}
 
 		static func scene() -> SettingsSceneModel {
-			let store = store()
 			let model = SettingsSceneModel()
+			model.content = sceneContent()
+			return model
+		}
+
+		static func sceneContent() -> SettingsSceneContent {
+			let store = store()
 			#if PUT_SPARKLE_SUPPORTED
-				model.content = SettingsSceneContent(
+				return SettingsSceneContent(
 					generalModel: general(store: store),
 					shortcutsModel: shortcuts(store: store),
 					rulesModel: rules(store: store),
 					syncModel: sync(store: store),
 					mcpModel: mcp(store: store),
 					updateController: UpdateController(
-						unavailableReason: "Preview updates"
+						unavailableReason: "Preview updates",
+						defaults: SettingsDefaults.current
 					)
 				)
 			#else
-				model.content = SettingsSceneContent(
+				return SettingsSceneContent(
 					generalModel: general(store: store),
 					shortcutsModel: shortcuts(store: store),
 					rulesModel: rules(store: store),
@@ -84,7 +90,6 @@
 					mcpModel: mcp(store: store)
 				)
 			#endif
-			return model
 		}
 
 		private enum PreviewError: Error {

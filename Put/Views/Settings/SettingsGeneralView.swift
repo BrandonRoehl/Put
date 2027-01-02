@@ -16,6 +16,7 @@ struct SettingsGeneralView: View {
 					)
 				)
 				.toggleStyle(.checkbox)
+				.accessibilityIdentifier("settings.general.launchAtLogin")
 			}
 			Section {
 				directPasteRow
