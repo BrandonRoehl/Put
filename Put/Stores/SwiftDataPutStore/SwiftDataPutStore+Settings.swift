@@ -12,6 +12,9 @@ extension SwiftDataPutStore {
 			)
 		}
 		try context.save()
+		if key == HistoryCapacity.settingKey {
+			recordProjectionCommit()
+		}
 	}
 
 	func setting(forKey key: String) throws -> String? {

@@ -74,6 +74,7 @@ extension SwiftDataPutStore {
 				throw injectedSaveFailure
 			}
 			try context.save()
+			recordProjectionCommit()
 		} catch {
 			context.rollback()
 			throw error
