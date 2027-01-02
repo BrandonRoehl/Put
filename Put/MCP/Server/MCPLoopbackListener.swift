@@ -41,23 +41,33 @@ final class MCPLoopbackListener: MCPListening {
 		self.listener = listener
 		self.onRequest = onRequest
 		requestedPort = port
-		listener.newConnectionHandler = { [weak self] connection in
-			Task { @MainActor [weak self] in
+		listener.newConnectionHandler = {
+			[weak self, weak listener] connection in
+			Task { @MainActor [weak self, weak listener] in
+				guard let listener, self?.listener === listener else {
+					connection.cancel()
+					return
+				}
 				self?.accept(connection)
 			}
 		}
 		return try await withTaskCancellationHandler {
 			try await withCheckedThrowingContinuation { continuation in
 				startContinuation = continuation
-				listener.stateUpdateHandler = { [weak self] state in
-					Task { @MainActor [weak self] in
+				listener.stateUpdateHandler = {
+					[weak self, weak listener] state in
+					Task { @MainActor [weak self, weak listener] in
+						guard let listener, self?.listener === listener else {
+							return
+						}
 						self?.handleListenerState(state)
 					}
 				}
 				listener.start(queue: .main)
 			}
 		} onCancel: {
-			Task { @MainActor [weak self] in
+			Task { @MainActor [weak self, weak listener] in
+				guard let listener, self?.listener === listener else { return }
 				self?.stop()
 			}
 		}

@@ -60,7 +60,7 @@ struct SettingsMCPView: View {
 					HStack(spacing: 8) {
 						Text(tokenDisplayValue)
 							.font(.caption.monospaced())
-							.textSelection(.enabled)
+							.textSelection(.disabled)
 							.lineLimit(1)
 							.truncationMode(.middle)
 						Button(
@@ -100,7 +100,7 @@ struct SettingsMCPView: View {
 			Section {
 				Text(sampleDisplayValue)
 					.font(.caption.monospaced())
-					.textSelection(.enabled)
+					.textSelection(.disabled)
 					.fixedSize(horizontal: false, vertical: true)
 				HStack(spacing: 8) {
 					Button(

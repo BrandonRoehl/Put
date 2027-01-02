@@ -47,9 +47,8 @@ extension MCPSettingsModel {
 			return false
 		}
 		portErrorMessage = nil
-		serverErrorMessage = nil
-		guard newPort != port else { return true }
-		guard isEnabled else {
+		guard newPort != port || pendingStartTask != nil else { return true }
+		guard isEnabled && !token.isEmpty else {
 			do {
 				try store.setMCPPort(newPort)
 			} catch {
@@ -64,13 +63,18 @@ extension MCPSettingsModel {
 			return true
 		}
 
+		serverErrorMessage = nil
 		let previous = port
 		operationGeneration += 1
 		let generation = operationGeneration
 		pendingStartTask?.cancel()
 		pendingStartTask = nil
 		let outcome = await startListener(port: newPort, generation: generation)
-		guard generation == operationGeneration, !Task.isCancelled else {
+		guard generation == operationGeneration else { return false }
+		// The listener has already replaced the old binding. A cancelled editor
+		// must restore it unless a newer operation owns the listener.
+		guard !Task.isCancelled else {
+			await restorePreviousPort(previous, generation: generation)
 			return false
 		}
 		switch outcome {
@@ -117,9 +121,7 @@ extension MCPSettingsModel {
 			port: previous,
 			generation: generation
 		)
-		guard generation == operationGeneration, !Task.isCancelled else {
-			return
-		}
+		guard generation == operationGeneration else { return }
 		switch rollbackOutcome {
 		case .connected(let boundPort):
 			status = .running(port: Int(boundPort))

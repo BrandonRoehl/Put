@@ -135,3 +135,31 @@ extension MCPSettingsModelTests {
 		#expect(try store.mcpPort() == 38_917)
 	}
 }
+
+extension MCPSettingsModelTests {
+	@Test(arguments: [true, false])
+	func dismissedPortEditRestoresListener(bindFails: Bool) async throws {
+		let store = try MCPTestSupport.makeStore()
+		let listener = FakeMCPListener()
+		let model = MCPSettingsModel(
+			store: store,
+			listener: listener,
+			tokenGenerator: { "fixture" }
+		)
+		await model.setEnabled(true)
+		if bindFails { listener.failPorts = [40_000] }
+		let gate = AsyncSignalGate()
+		listener.gate = gate
+		let editor = MCPSettingsPortEditor(model: model)
+		editor.setDraft("40000")
+		let submission = try #require(editor.submit())
+		await listener.waitForStartCount(2)
+		editor.invalidatePendingUpdates()
+		gate.open()
+		await submission.value
+		#expect(listener.startedPorts == [38_917, 40_000, 38_917])
+		#expect(model.status == .running(port: 38_917))
+		#expect(model.port == 38_917)
+		#expect(try store.mcpPort() == 38_917)
+	}
+}

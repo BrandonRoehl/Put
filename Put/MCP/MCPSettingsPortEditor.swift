@@ -80,6 +80,10 @@ final class MCPSettingsPortEditor {
 		pendingToken += 1
 		pendingTask?.cancel()
 		pendingTask = nil
+		if model.isEnabled && handledRevision == revision {
+			draft = String(model.port)
+			syncedPort = model.port
+		}
 	}
 
 	@discardableResult

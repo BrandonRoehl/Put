@@ -25,24 +25,21 @@ extension MCPSettingsModel {
 			pendingStartTask?.cancel()
 			pendingStartTask = nil
 			isEnabled = false
-			try? store.setMCPEnabled(false)
 			listener.stop()
 			status = .off
 			portErrorMessage = nil
 			serverErrorMessage = nil
 			tokenErrorMessage = nil
+			resetReveals()
+			do {
+				try store.setMCPEnabled(false)
+			} catch {
+				serverErrorMessage =
+					"The server is stopped, but Put could not save this setting. It may restart when Put launches."
+			}
 			return
 		}
-		guard !isEnabled else {
-			if status == .off {
-				guard ensureToken() else {
-					status = .off
-					return
-				}
-				operationGeneration += 1
-				let generation = operationGeneration
-				await activate(port: port, generation: generation)
-			}
+		guard !isEnabled || (status == .off && pendingStartTask == nil) else {
 			return
 		}
 		isEnabled = true
@@ -50,7 +47,15 @@ extension MCPSettingsModel {
 			status = .off
 			return
 		}
-		try? store.setMCPEnabled(true)
+		do {
+			try store.setMCPEnabled(true)
+		} catch {
+			isEnabled = false
+			status = .off
+			serverErrorMessage =
+				"Could not save the MCP server setting. The server stays off."
+			return
+		}
 		operationGeneration += 1
 		let generation = operationGeneration
 		await activate(port: port, generation: generation)
@@ -71,6 +76,7 @@ extension MCPSettingsModel {
 				: "Could not save the MCP token. Retry to continue."
 			return false
 		}
+		resetReveals()
 		token = newToken
 		tokenErrorMessage = nil
 		return true
@@ -79,20 +85,8 @@ extension MCPSettingsModel {
 	/// Retries first token creation after a persistence failure and starts the
 	/// previously enabled server once persistence succeeds.
 	func retryTokenCreation() async {
-		guard token.isEmpty else { return }
-		guard ensureToken() else { return }
-		guard isEnabled else { return }
-		do {
-			try store.setMCPEnabled(true)
-		} catch {
-			status = .off
-			serverErrorMessage =
-				"Could not save the MCP server setting. The server stays off."
-			return
-		}
-		operationGeneration += 1
-		let generation = operationGeneration
-		await activate(port: port, generation: generation)
+		guard token.isEmpty, isEnabled else { return }
+		await setEnabled(true)
 	}
 
 	/// Stops the listener on application termination without changing the persisted enable state.
