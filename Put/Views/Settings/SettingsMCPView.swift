@@ -4,8 +4,18 @@ import SwiftUI
 /// MCP tab: opt-in loopback server settings, local auth, status, and sample config.
 struct SettingsMCPView: View {
 	let model: MCPSettingsModel
-	@State var portText = ""
+	let settingsOpener: SettingsSceneOpener?
+	@State var portEditor: MCPSettingsPortEditor
 	@FocusState var portFieldFocused: Bool
+
+	init(
+		model: MCPSettingsModel,
+		settingsOpener: SettingsSceneOpener? = nil
+	) {
+		self.model = model
+		self.settingsOpener = settingsOpener
+		_portEditor = State(initialValue: MCPSettingsPortEditor(model: model))
+	}
 
 	var body: some View {
 		Form {
@@ -26,28 +36,7 @@ struct SettingsMCPView: View {
 							model.status.isError ? Color.red : Color.secondary
 						)
 				}
-				LabeledContent(MCPPresentation.portTitle) {
-					HStack(spacing: 4) {
-						TextField("", text: $portText)
-							.labelsHidden()
-							.frame(width: 68)
-							.multilineTextAlignment(.trailing)
-							.focused($portFieldFocused)
-							.onSubmit { applyPort() }
-						Stepper(
-							"",
-							onIncrement: { adjustPort(by: 1) },
-							onDecrement: { adjustPort(by: -1) }
-						)
-						.labelsHidden()
-					}
-				}
-				if let message = model.portErrorMessage {
-					errorText(message)
-				}
-				if let message = model.serverErrorMessage {
-					errorText(message)
-				}
+				portRows
 			} header: {
 				Text(MCPPresentation.sectionTitle)
 			} footer: {
@@ -142,14 +131,19 @@ struct SettingsMCPView: View {
 		}
 		.formStyle(.grouped)
 		.onAppear {
-			portText = String(model.port)
+			portEditor.modelPortChanged()
 		}
-		.onChange(of: model.port) { _, newPort in
-			portText = String(newPort)
+		.onChange(of: model.port) { _, _ in
+			portEditor.modelPortChanged()
+		}
+		.onChange(of: model.isEnabled) { _, enabled in
+			if !enabled {
+				portEditor.invalidatePendingUpdates()
+			}
 		}
 		.onChange(of: portFieldFocused) { _, focused in
 			if !focused {
-				applyPort()
+				portEditor.endEditing()
 			}
 		}
 		.task {
@@ -161,15 +155,16 @@ struct SettingsMCPView: View {
 			)
 		) { notification in
 			guard let window = notification.object as? NSWindow,
-				window.identifier
-					== SettingsSceneOpener.swiftUISettingsSceneWindowIdentifier
+				settingsOpener?.isSettingsWindow(window) == true
 			else {
 				return
 			}
 			model.resetReveals()
+			portEditor.invalidatePendingUpdates()
 		}
 		.onDisappear {
 			model.resetReveals()
+			portEditor.invalidatePendingUpdates()
 		}
 	}
 

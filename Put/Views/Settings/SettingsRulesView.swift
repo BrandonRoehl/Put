@@ -6,6 +6,15 @@ struct SettingsRulesView: View {
 
 	var body: some View {
 		Form {
+			if let failure = model.rulesSaveFailure {
+				Section {
+					SettingsSaveFailureView(
+						failure: failure,
+						identifier: "settings.rules.saveFailure",
+						retry: { model.retryRulesSave() }
+					)
+				}
+			}
 			Section("Capture rules") {
 				Toggle(
 					RulesCopy.ignoreConfidentialDataTitle,
