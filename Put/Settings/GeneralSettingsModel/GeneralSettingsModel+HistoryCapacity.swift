@@ -10,7 +10,9 @@ extension GeneralSettingsModel {
 		guard HistoryCapacity.allowedCounts.contains(count) else {
 			return .failed
 		}
-		let committed = refreshCommittedHistoryCapacity()
+		guard let committed = refreshCommittedHistoryCapacity() else {
+			return .failed
+		}
 		guard count != committed else { return .unchanged }
 		guard
 			let localCount = try? store.registerCount(
@@ -42,7 +44,9 @@ extension GeneralSettingsModel {
 		else {
 			return .failed
 		}
-		let committed = refreshCommittedHistoryCapacity()
+		guard let committed = refreshCommittedHistoryCapacity() else {
+			return .failed
+		}
 		guard committed == confirmation.committedCount else {
 			return .staleProposal
 		}
@@ -88,15 +92,11 @@ extension GeneralSettingsModel {
 		}
 	}
 
-	private func refreshCommittedHistoryCapacity() -> Int {
-		let loaded =
-			(try? store.historyCapacity()) ?? HistoryCapacity.defaultCount
-		let resolved =
+	private func refreshCommittedHistoryCapacity() -> Int? {
+		guard let loaded = try? store.historyCapacity(),
 			HistoryCapacity.allowedCounts.contains(loaded)
-			? loaded : HistoryCapacity.defaultCount
-		if historyCapacity != resolved {
-			historyCapacity = resolved
-		}
-		return resolved
+		else { return nil }
+		if historyCapacity != loaded { historyCapacity = loaded }
+		return loaded
 	}
 }

@@ -119,3 +119,18 @@ struct GeneralSettingsCapacityTests {
 		#expect(try store.historyCapacity() == 100)
 	}
 }
+
+extension GeneralSettingsCapacityTests {
+	@Test func invalidStoredCapacityCannotAuthorizeReduction() throws {
+		let store = try seededStore(historyCount: 1)
+		try store.setHistoryCapacity(10_000)
+		let model = GeneralSettingsFixtures.makeModel(store: store)
+		try store.setSetting("9999", forKey: HistoryCapacity.settingKey)
+		#expect(
+			model.requestHistoryCapacityChange(to: 100, syncEnabled: false)
+				== .failed
+		)
+		#expect(model.historyCapacity == 10_000)
+		#expect(try store.historyCapacity() == 9_999)
+	}
+}

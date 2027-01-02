@@ -104,22 +104,25 @@ struct SettingsHistorySectionView: View {
 		}
 	}
 
+	private func requestClear() {
+		clearConfirmation = ClearHistoryConfirmation(
+			syncEnabled: syncModel.isEnabled
+		)
+	}
+
 	private var clearHistoryControls: some View {
 		VStack(alignment: .leading, spacing: 8) {
-			Button(ClearClipboardHistoryCopy.buttonTitle) {
-				clearConfirmation = ClearHistoryConfirmation(
-					syncEnabled: syncModel.isEnabled
-				)
-			}
-			.controlSize(.small)
+			Button(ClearClipboardHistoryCopy.buttonTitle, action: requestClear)
+				.controlSize(.small)
 			if let error = model.clearClipboardHistoryError {
 				HStack(alignment: .firstTextBaseline, spacing: 8) {
 					Text(error)
 						.font(.caption)
 						.foregroundStyle(.red)
-					Button(ClearClipboardHistoryCopy.retryTitle) {
-						model.clearClipboardHistory()
-					}
+					Button(
+						ClearClipboardHistoryCopy.retryTitle,
+						action: requestClear
+					)
 					.controlSize(.small)
 					Button(ClearClipboardHistoryCopy.dismissTitle) {
 						model.dismissClearClipboardHistoryError()
