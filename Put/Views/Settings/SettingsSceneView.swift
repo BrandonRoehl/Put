@@ -55,6 +55,14 @@ struct SettingsSceneView: View {
 			)
 			.navigationTitle(selectedTab.title)
 			.background(SettingsWindowConfigurator())
+			.onChange(of: selectedTab) { _, tab in
+				if tab != .mcp {
+					content.mcpModel.resetReveals()
+				}
+			}
+			.onDisappear {
+				content.mcpModel.resetReveals()
+			}
 		} else {
 			ProgressView()
 				.frame(
