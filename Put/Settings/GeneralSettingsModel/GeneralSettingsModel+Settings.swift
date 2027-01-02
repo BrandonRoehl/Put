@@ -80,10 +80,21 @@ extension GeneralSettingsModel {
 	}
 
 	@discardableResult
-	func clearClipboardHistory() -> Int {
-		let removed = (try? store.clearClipboardHistory()) ?? 0
-		onDataChange()
-		return removed
+	func clearClipboardHistory() -> ClearClipboardHistoryOutcome {
+		do {
+			let removed = try store.clearClipboardHistory()
+			clearClipboardHistoryError = nil
+			if removed > 0 { onDataChange() }
+			return .cleared(removed)
+		} catch {
+			let failureMessage = ClearClipboardHistoryCopy.failureMessage
+			clearClipboardHistoryError = failureMessage
+			return .failed
+		}
+	}
+
+	func dismissClearClipboardHistoryError() {
+		clearClipboardHistoryError = nil
 	}
 
 	func openPasteboardSystemSettings() {

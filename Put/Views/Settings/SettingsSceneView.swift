@@ -22,7 +22,10 @@ struct SettingsSceneView: View {
 		if let content = model.content {
 			TabView(selection: selectedTabBinding) {
 				tab(.general) {
-					SettingsGeneralView(model: content.generalModel)
+					SettingsGeneralView(
+						model: content.generalModel,
+						syncModel: content.syncModel
+					)
 				}
 				tab(.shortcuts) {
 					SettingsShortcutsView(model: content.shortcutsModel)

@@ -3,6 +3,7 @@ import SwiftUI
 /// General tab covering startup, integration, files, sound, menu bar, history, and privacy.
 struct SettingsGeneralView: View {
 	let model: GeneralSettingsModel
+	let syncModel: SyncSettingsModel
 
 	var body: some View {
 		Form {
@@ -88,7 +89,7 @@ struct SettingsGeneralView: View {
 				)
 				.toggleStyle(.checkbox)
 			}
-			SettingsHistorySectionView(model: model)
+			SettingsHistorySectionView(model: model, syncModel: syncModel)
 			SettingsPrivacySectionView(model: model)
 		}
 		.formStyle(.grouped)
@@ -134,7 +135,11 @@ struct SettingsGeneralView: View {
 
 #if DEBUG
 	#Preview("General") {
-		SettingsGeneralView(model: SettingsPreview.general())
-			.frame(width: 600, height: 600)
+		let store = SettingsPreview.store()
+		SettingsGeneralView(
+			model: SettingsPreview.general(store: store),
+			syncModel: SettingsPreview.sync(store: store)
+		)
+		.frame(width: 600, height: 600)
 	}
 #endif

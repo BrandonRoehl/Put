@@ -65,9 +65,30 @@ struct SyncSettingsPresentation: Equatable, Sendable {
 enum ClearClipboardHistoryCopy {
 	static let buttonTitle = "Clear Clipboard History"
 	static let title = "Clear Clipboard History?"
-	static let message =
-		"Only this device's Clipboard History Registers will be removed. "
-		+ "Custom Bins are untouched."
 	static let confirmTitle = "Clear Clipboard History"
 	static let cancelTitle = "Cancel"
+	static let retryTitle = "Retry"
+	static let dismissTitle = "Dismiss"
+	static let failureMessage =
+		"Clipboard History wasn't cleared. Nothing was deleted. Try again."
+
+	static func message(syncEnabled: Bool) -> String {
+		if syncEnabled {
+			return
+				"Clipboard History Registers are removed on this Mac. "
+				+ "Sync-eligible Registers are also removed from other Macs. "
+				+ "Local-only Registers on other Macs are not removed. "
+				+ "Custom Bins are untouched."
+		}
+		return
+			"Clipboard History Registers are removed on this Mac only. "
+			+ "Nothing is removed from other Macs. "
+			+ "Custom Bins are untouched."
+	}
+}
+
+/// Explicit outcome for clearing Clipboard History, distinguishing empty success from failure.
+enum ClearClipboardHistoryOutcome: Equatable, Sendable {
+	case cleared(Int)
+	case failed
 }
