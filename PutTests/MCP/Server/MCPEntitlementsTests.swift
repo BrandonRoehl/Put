@@ -5,10 +5,13 @@ import Testing
 
 struct MCPEntitlementsTests {
 	private static var repositoryRoot: URL {
-		URL(fileURLWithPath: #filePath)
-			.deletingLastPathComponent()
-			.deletingLastPathComponent()
-			.deletingLastPathComponent()
+		var url = URL(fileURLWithPath: #filePath)
+		while !FileManager.default.fileExists(
+			atPath: url.appendingPathComponent("Put.xcodeproj").path
+		) {
+			url.deleteLastPathComponent()
+		}
+		return url
 	}
 
 	@Test func entitlementsAllowLoopbackServerAndClientInSandboxedBuild() throws
