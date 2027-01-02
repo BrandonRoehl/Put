@@ -115,3 +115,44 @@ extension SyncRefreshConcurrencyTests {
 		#expect(controller.isEnabled)
 	}
 }
+
+extension SyncRefreshConcurrencyTests {
+	@Test func localMoveDuringPlanningSurvivesRemoteDeletion() async throws {
+		let store = try StorageFixtures.makeStore()
+		try StorageFixtures.seed(store)
+		let converter = GatedProjectionConverter()
+		let factory = SyncTestTransportFactory()
+		let controller = SyncProjectionController(
+			store: store,
+			makeTransport: { try factory.make() },
+			converter: converter
+		)
+		try await controller.setEnabled(true)
+		let transport = try #require(factory.transports.first)
+		let id = StorageFixtures.historyRegisterID
+		transport.remoteSnapshot.registers.removeAll { $0.id == id }
+		let gate = RefreshGate()
+		await converter.gateNextConversion(gate)
+		let refresh = Task { try await controller.refreshFromStore() }
+		await gate.waitUntilHeld()
+		let move = Result {
+			try store.moveRegister(
+				id: id,
+				toRegisterBin: StorageFixtures.customBoardID,
+				at: StorageFixtures.timestamp.addingTimeInterval(120)
+			)
+		}
+		await gate.release()
+		let outcome = try await refresh.value
+		_ = try move.get()
+		#expect(outcome == .completed)
+		#expect(
+			try store.register(id: id)?.registerBinID
+				== StorageFixtures.customBoardID
+		)
+		#expect(
+			transport.uploads.last?.registers.first { $0.id == id }?
+				.registerBinID == StorageFixtures.customBoardID
+		)
+	}
+}

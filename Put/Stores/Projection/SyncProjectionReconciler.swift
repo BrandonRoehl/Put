@@ -21,29 +21,39 @@ struct SyncProjectionReconciler {
 	func sync(
 		isCurrent: @escaping @MainActor () -> Bool = { true }
 	) async throws -> SyncReconciliationOutcome {
-		guard isCurrent() else { return .superseded }
-		try Task.checkCancellation()
-		let sourceRevision = store.projectionRevision
-		let source = try store.canonicalProjectionSource()
-		let remote = try transport.currentSnapshot()
-		let baseline =
-			try store.projectionBaseline() ?? ProjectionSyncBaseline()
-		try Task.checkCancellation()
-		let local = try await converter.convert(source)
-		guard isCurrent() else { return .superseded }
-		try Task.checkCancellation()
-		let plan = try await ProjectionReconciliationPlanner.plan(
-			local: local,
-			remote: remote,
-			baseline: baseline
-		)
-		guard isCurrent() else { return .superseded }
-		try Task.checkCancellation()
+		// A local edit during conversion or planning can invalidate a remote
+		// deletion. Replan before touching canonical data, not just before upload.
+		let local: ProjectionSnapshot
+		let plan: ProjectionReconciliationPlan
+		while true {
+			guard isCurrent() else { return .superseded }
+			try Task.checkCancellation()
+			let sourceRevision = store.projectionRevision
+			let source = try store.canonicalProjectionSource()
+			let remote = try transport.currentSnapshot()
+			let baseline =
+				try store.projectionBaseline() ?? ProjectionSyncBaseline()
+			try Task.checkCancellation()
+			let candidate = try await converter.convert(source)
+			guard isCurrent() else { return .superseded }
+			try Task.checkCancellation()
+			let proposed = try await ProjectionReconciliationPlanner.plan(
+				local: candidate,
+				remote: remote,
+				baseline: baseline
+			)
+			guard isCurrent() else { return .superseded }
+			try Task.checkCancellation()
 
+			guard store.projectionRevision == sourceRevision else { continue }
+			local = candidate
+			plan = proposed
+			break
+		}
 		try apply(plan)
 
 		let final: ProjectionSnapshot
-		if plan.isEmpty, store.projectionRevision == sourceRevision {
+		if plan.isEmpty {
 			final = local
 		} else {
 			guard
