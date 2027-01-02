@@ -14,6 +14,8 @@ final class GeneralSettingsModel {
 	var historyCapacity: Int
 	var directPaste: DirectPasteSettings
 	var clearClipboardHistoryError: String?
+	var preferenceSaveFailure: SettingsSaveFailure?
+	@ObservationIgnored var pendingPreferenceEdit: GeneralPreferenceEdit?
 
 	@ObservationIgnored let store: any PutStore
 	@ObservationIgnored let launchAtLoginService: any LaunchAtLoginServicing
@@ -91,22 +93,8 @@ final class GeneralSettingsModel {
 		} catch {
 			storedLaunch = nil
 		}
-		if storedLaunch != nil {
-			let actual = launchAtLoginService.isEnabled
-			self.launchAtLoginEnabled = actual
-			try? store.setLaunchAtLogin(actual)
-		} else {
-			do {
-				try launchAtLoginService.setEnabled(
-					GeneralSettingDefaults.launchAtLogin
-				)
-			} catch {
-				// Registration can fail; the checkbox reflects the actual system status.
-			}
-			let actual = launchAtLoginService.isEnabled
-			self.launchAtLoginEnabled = actual
-			try? store.setLaunchAtLogin(actual)
-		}
+		self.launchAtLoginEnabled = false
+		self.restoreLaunchAtLogin(hasStoredValue: storedLaunch != nil)
 	}
 
 	var historyCapacityIndex: Int {

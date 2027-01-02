@@ -4,6 +4,10 @@ import Testing
 
 @testable import Put
 
+private enum SaveFailureForDirectPaste: Error {
+	case failed
+}
+
 extension GeneralSettingsModelTests {
 	@Test
 	func directPasteWiringCoversSupportedUnsupportedAndAccessibilityStates()
@@ -56,6 +60,30 @@ extension GeneralSettingsModelTests {
 		model.refreshDirectPasteStatus()
 		#expect(model.directPaste.accessibilityStatusText == nil)
 		#expect(model.directPaste.openSystemSettingsButtonTitle == nil)
+
+		let failing = try DirectPasteHarness()
+		let failingModel = GeneralSettingsFixtures.makeModel(
+			store: failing.store,
+			directPaste: failing.coordinator
+		)
+		#expect(failingModel.directPaste.isEnabled)
+		failing.store.injectedSaveFailure = SaveFailureForDirectPaste.failed
+		failingModel.setDirectPasteEnabled(false)
+		#expect(failingModel.directPaste.isEnabled)
+		#expect(try failing.store.directPasteEnabled())
+		#expect(failingModel.preferenceSaveFailure?.kind == .saveFailed)
+		#expect(failing.accessibility.promptCalls == 0)
+		failingModel.retryFailedPreferenceSave()
+		#expect(!failingModel.directPaste.isEnabled)
+		#expect(try !failing.store.directPasteEnabled())
+		#expect(failingModel.preferenceSaveFailure == nil)
+		failing.store.injectedSaveFailure = SaveFailureForDirectPaste.failed
+		failingModel.setDirectPasteEnabled(true)
+		#expect(!failingModel.directPaste.isEnabled)
+		#expect(failing.accessibility.promptCalls == 0)
+		failingModel.retryFailedPreferenceSave()
+		#expect(failingModel.directPaste.isEnabled)
+		#expect(failing.accessibility.promptCalls == 1)
 
 		let unsupported = try DirectPasteHarness(isSupported: false)
 		let unsupportedModel = GeneralSettingsFixtures.makeModel(

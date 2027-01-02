@@ -1,13 +1,36 @@
 import Foundation
 
+private enum MCPPortCopy {
+	static func invalid(attempted: String, effective: Int) -> String {
+		"Port \"\(attempted)\" is invalid. Use a port between "
+			+ "\(MCPServerDefaults.minPort) and \(MCPServerDefaults.maxPort). "
+			+ "Still using port \(effective)."
+	}
+
+	static func saveFailed(attempted: Int, effective: Int) -> String {
+		"Could not save the MCP port \(attempted). Still using port "
+			+ "\(effective)."
+	}
+
+	static func unavailable(attempted: Int, effective: Int) -> String {
+		"Port \(attempted) is unavailable. Kept port \(effective)."
+	}
+
+	static func startFailed(attempted: Int, effective: Int) -> String {
+		"The server could not start on port \(attempted). Kept port "
+			+ "\(effective)."
+	}
+}
+
 extension MCPSettingsModel {
 	@discardableResult
 	func applyPortText(_ text: String) async -> Bool {
 		let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
 		guard let value = Int(trimmed) else {
-			portErrorMessage =
-				"Port must be between \(MCPServerDefaults.minPort) "
-				+ "and \(MCPServerDefaults.maxPort)."
+			portErrorMessage = MCPPortCopy.invalid(
+				attempted: text,
+				effective: port
+			)
 			return false
 		}
 		return await setPort(value)
@@ -15,10 +38,12 @@ extension MCPSettingsModel {
 
 	@discardableResult
 	func setPort(_ newPort: Int) async -> Bool {
+		guard !Task.isCancelled else { return false }
 		guard MCPPortRules.isValid(newPort) else {
-			portErrorMessage =
-				"Port must be between \(MCPServerDefaults.minPort) "
-				+ "and \(MCPServerDefaults.maxPort)."
+			portErrorMessage = MCPPortCopy.invalid(
+				attempted: String(newPort),
+				effective: port
+			)
 			return false
 		}
 		portErrorMessage = nil
@@ -28,7 +53,10 @@ extension MCPSettingsModel {
 			do {
 				try store.setMCPPort(newPort)
 			} catch {
-				serverErrorMessage = "Could not save the MCP port."
+				portErrorMessage = MCPPortCopy.saveFailed(
+					attempted: newPort,
+					effective: port
+				)
 				return false
 			}
 			port = newPort
@@ -42,7 +70,9 @@ extension MCPSettingsModel {
 		pendingStartTask?.cancel()
 		pendingStartTask = nil
 		let outcome = await startListener(port: newPort, generation: generation)
-		guard generation == operationGeneration else { return false }
+		guard generation == operationGeneration, !Task.isCancelled else {
+			return false
+		}
 		switch outcome {
 		case .connected(let boundPort):
 			do {
@@ -50,8 +80,10 @@ extension MCPSettingsModel {
 			} catch {
 				port = previous
 				try? store.setMCPPort(previous)
-				portErrorMessage =
-					"Could not save the MCP port. Kept port \(previous)."
+				portErrorMessage = MCPPortCopy.saveFailed(
+					attempted: newPort,
+					effective: previous
+				)
 				await restorePreviousPort(previous, generation: generation)
 				return false
 			}
@@ -65,11 +97,15 @@ extension MCPSettingsModel {
 			port = previous
 			try? store.setMCPPort(previous)
 			if case .unavailable = outcome {
-				portErrorMessage =
-					"Port \(newPort) is unavailable. Kept port \(previous)."
+				portErrorMessage = MCPPortCopy.unavailable(
+					attempted: newPort,
+					effective: previous
+				)
 			} else {
-				portErrorMessage =
-					"The server could not start on port \(newPort). Kept port \(previous)."
+				portErrorMessage = MCPPortCopy.startFailed(
+					attempted: newPort,
+					effective: previous
+				)
 			}
 			await restorePreviousPort(previous, generation: generation)
 			return false
@@ -81,7 +117,9 @@ extension MCPSettingsModel {
 			port: previous,
 			generation: generation
 		)
-		guard generation == operationGeneration else { return }
+		guard generation == operationGeneration, !Task.isCancelled else {
+			return
+		}
 		switch rollbackOutcome {
 		case .connected(let boundPort):
 			status = .running(port: Int(boundPort))
