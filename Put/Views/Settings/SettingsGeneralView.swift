@@ -7,6 +7,15 @@ struct SettingsGeneralView: View {
 
 	var body: some View {
 		Form {
+			if let failure = model.preferenceSaveFailure {
+				Section {
+					SettingsSaveFailureView(
+						failure: failure,
+						identifier: "settings.general.saveFailure",
+						retry: { model.retryFailedPreferenceSave() }
+					)
+				}
+			}
 			Section("Startup") {
 				Toggle(
 					"Launch Put at login",

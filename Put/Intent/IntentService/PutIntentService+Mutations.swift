@@ -22,6 +22,8 @@ extension PutIntentService {
 				toRegisterBin: destinationID,
 				at: date
 			)
+		} catch is CancellationError {
+			throw CancellationError()
 		} catch let error as PutIntentError {
 			throw error
 		} catch let error as PutStoreError {
@@ -123,6 +125,8 @@ extension PutIntentService {
 		let snapshotPayload: Data
 		do {
 			snapshotPayload = try JSONEncoder().encode(snapshot)
+		} catch is CancellationError {
+			throw CancellationError()
 		} catch {
 			throw PutIntentError.storageFailure
 		}
@@ -140,6 +144,8 @@ extension PutIntentService {
 		)
 		do {
 			try store.saveRegister(register)
+		} catch is CancellationError {
+			throw CancellationError()
 		} catch let error as PutIntentError {
 			throw error
 		} catch {

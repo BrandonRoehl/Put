@@ -51,6 +51,8 @@ nonisolated enum MCPPresentation {
 	static let enableTitle = "Enable MCP server"
 	static let statusTitle = "Status"
 	static let portTitle = "Port"
+	static let portFieldLabel = "MCP port"
+	static let portStepperLabel = "MCP port stepper"
 	static let endpointTitle = "Endpoint"
 	static let tokenTitle = "Bearer token"
 	static let regenerateTokenTitle = "Regenerate Token"
