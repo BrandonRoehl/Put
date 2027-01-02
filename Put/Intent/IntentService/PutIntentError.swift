@@ -1,7 +1,10 @@
 import Foundation
 
-/// User-facing App Intents errors. Every failure maps to a clear localized message.
-enum PutIntentError: Error, Equatable, LocalizedError {
+/// User-facing App Intents errors. Every failure maps to a clear localized message
+/// exposed through `CustomLocalizedStringResourceConvertible` for Shortcuts and Siri.
+enum PutIntentError: Error, Equatable, LocalizedError,
+	CustomLocalizedStringResourceConvertible
+{
 	case registerNotFound(UUID)
 	case registerBinNotFound(UUID)
 	case registerBinInaccessible(UUID)
@@ -12,14 +15,14 @@ enum PutIntentError: Error, Equatable, LocalizedError {
 	case invalidURL
 	case storageFailure
 
-	var errorDescription: String? {
+	var localizedStringResource: LocalizedStringResource {
 		switch self {
 		case .registerNotFound:
 			"The requested Register no longer exists."
 		case .registerBinNotFound:
-			"The requested Bin no longer exists."
+			"The requested Register Bin no longer exists."
 		case .registerBinInaccessible:
-			"That Bin is locked. Unlock it in Put before using it from Shortcuts or Siri."
+			"That Register Bin is locked. Choose another accessible Register Bin. An overlay Session unlock does not grant Shortcuts or Siri access."
 		case .blankText:
 			"Text cannot be blank or contain only whitespace."
 		case .blankURL:
@@ -33,5 +36,9 @@ enum PutIntentError: Error, Equatable, LocalizedError {
 		case .storageFailure:
 			"Put could not access its library. Please try again."
 		}
+	}
+
+	var errorDescription: String? {
+		String(localized: localizedStringResource)
 	}
 }
