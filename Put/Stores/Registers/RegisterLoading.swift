@@ -39,6 +39,7 @@ nonisolated enum RegisterFetchPurpose: Equatable, Sendable {
 	case loadSnapshot
 	case searchOrdering(query: String)
 	case searchPreview(query: String)
+	case registerBatch(includingSummaryPayloads: Bool)
 }
 
 nonisolated struct RegisterFetchObservation: Equatable, Sendable {
