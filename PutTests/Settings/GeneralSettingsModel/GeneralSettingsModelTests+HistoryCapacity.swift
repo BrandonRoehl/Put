@@ -6,7 +6,7 @@ import Testing
 
 extension GeneralSettingsModelTests {
 	@Test
-	func historyCapacitySnapsTrimImmediatelyAndPreserveCustomRegisterBins()
+	func historyCapacityConfirmTrimsOnceAndPreservesCustomRegisterBins()
 		throws
 	{
 		let store = try StorageFixtures.makeStore()
@@ -46,7 +46,21 @@ extension GeneralSettingsModelTests {
 		#expect(model.historyCapacity == 1_000)
 		#expect(model.historyCapacityIndex == 1)
 
-		model.setHistoryCapacityIndex(0)
+		let request = model.requestHistoryCapacityChange(
+			to: 100,
+			syncEnabled: false
+		)
+		guard case .confirmationRequired(let confirmation) = request else {
+			Issue.record("Expected confirmation for destructive reduction")
+			return
+		}
+		#expect(model.historyCapacity == 1_000)
+		#expect(
+			model.confirmHistoryCapacityChange(
+				confirmation,
+				syncEnabled: false
+			) == .committed
+		)
 		#expect(model.historyCapacity == 100)
 		#expect(try store.historyCapacity() == 100)
 		let history = try store.clipboardHistoryRegisters()
