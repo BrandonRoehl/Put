@@ -2,6 +2,31 @@ import Foundation
 import SwiftData
 
 extension SwiftDataPutStore {
+	func saveRegisterBin(_ board: RegisterBinSnapshot) throws {
+		if let model = try fetchRegisterBin(id: board.id) {
+			apply(board, to: model)
+		} else {
+			let model = RegisterBin(id: board.id)
+			apply(board, to: model)
+			context.insert(model)
+		}
+		try context.save()
+	}
+
+	func deleteRegisterBin(id: UUID) throws {
+		try deleteCustomRegisterBin(id: id, at: Date())
+	}
+
+	func registerBin(id: UUID) throws -> RegisterBinSnapshot? {
+		try fetchRegisterBin(id: id).map { RegisterBinSnapshot(model: $0) }
+	}
+
+	func registerBins() throws -> [RegisterBinSnapshot] {
+		try context.fetch(FetchDescriptor<RegisterBin>())
+			.map { RegisterBinSnapshot(model: $0) }
+			.sorted { StorageSnapshotSorting.boards($0, $1) }
+	}
+
 	@discardableResult
 	func createRegisterBin(
 		name: String,
