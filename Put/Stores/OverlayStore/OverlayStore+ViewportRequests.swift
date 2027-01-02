@@ -7,6 +7,11 @@ extension OverlayStore {
 		case failed
 	}
 
+	struct ViewportRequestReuse: Sendable, Equatable {
+		let requestID: Int
+		let ids: [UUID]
+	}
+
 	struct ViewportLoadRequest {
 		let id: Int
 		let dataGeneration: Int
